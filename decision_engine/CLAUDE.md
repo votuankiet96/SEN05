@@ -1,979 +1,878 @@
-# core_python — Kiến trúc & Quy chuẩn hệ thống
+# decision_engine — Kiến trúc & Quy chuẩn hệ thống
 
-Tài liệu này là bản kiến trúc chung và quy chuẩn duy nhất của `core_python`.
-Đây là hệ thống nội bộ (SEN05, vận hành trên VM `vm-og`) — không có
-CONTRACTS hay requirements.txt riêng lẻ theo kiểu dự án mã nguồn mở; mọi
-thứ gom về một file này. Ngoại lệ duy nhất:
-`research/README_REDIS_AUDIT.md` — tài liệu chi tiết riêng cho bộ công cụ
-audit Redis (xem mục 8).
+Tài liệu này là bản kiến trúc chung và quy chuẩn duy nhất của repo `decision_engine`
+(hệ thống nội bộ, vận hành trên máy `og18`). Nó chỉ mô tả package còn tồn tại:
+`de/` (DE chạy thật).
 
-**Mọi khẳng định trong file này phải khớp code thật.** Bản này được viết
-lại ngày 2026-09-13 bằng cách đọc lại từng dòng `core_python/` +
-`og_signal/` và đối chiếu với `config.yaml` đang chạy.
+**Mọi khẳng định trong file này phải khớp code thật.** Bản này được viết lại ngày
+2026-11-16 bằng cách đọc lại từng file trong `de/src/`, `des/src/`, hai bộ
+`tests/`, hai file `run_*.sh`, các unit systemd, và đối chiếu với `de_config.yaml`
+đang chạy (lúc đó repo còn cả `des/`). Cập nhật ngày 2026-11-22 (theo lệnh chủ hệ): thêm các profile `m30`, `m45`,
+`m5` của MA Cross và `m45` của Combo, hạn chờ nến trend `trend_wait_seconds` (mục 4.3,
+luật 5), bảng "ai nghe cái gì, ghi vào đâu" (mục 4.1), `trade_chart.py` (đã chuyển khỏi repo ngày 2026-11-25), và phần giới hạn
+"DE chưa tự biết nến nào đóng" (nay đã thay bằng luật ngày 2026-11-23). Cập nhật ngày 2026-11-23
+(theo lệnh chủ hệ): luật epoch của DE đổi từ "đoán bằng phép chia dư rồi chờ có điều kiện" sang
+"mọi tín hiệu thô chờ đủ cửa sổ `trend_wait_seconds` rồi mới quyết; điểm epoch suy từ nến trend đã
+về" (mục 4.3 luật 1 và 5); số đo ghi rõ ngày đo.
+Cập nhật tiếp cùng ngày 2026-11-23 (theo lệnh chủ hệ): thêm hai profile `h1` (trigger H1, trend H3) và
+`h2` (trigger H2, trend H4) của MA Cross, config v17 (mục 1, 4.1, 4.3, 7.2, 10). Cập nhật tiếp (theo lệnh
+chủ hệ, config v18 lúc 15:24 UTC rồi v19 lúc 15:34 UTC): ĐA KHUNG THỜI GIAN cho MA Cross, mỗi profile dùng `macd` và
+`sma20` ở hai khung khác nhau (`macd` khung kế, `sma20` khung kế nữa trong dãy M5, M10, M15, M20, M30, M45, H1, H2,
+H3, H4, tức mỗi profile dùng 3 khung khác nhau: 1 trigger và 2 khung trend), và thêm profile `m15` (mục 1, 4.1, 7.2,
+10); v19 sửa m5 và m10 về đúng dãy này (v18 nạp theo một ví dụ nhầm của chủ hệ).
+Cập nhật ngày 2026-11-25 (theo lệnh chủ hệ): xoá `de/src/vendor/` (dashboard "OE Account Snapshot": `trade_chart.py` và thư
+viện biểu đồ đi kèm; OE đã tự chép về máy họ để triển khai tiếp) và xoá thư mục `des/` (DES; WE đã kéo về OG8, mục 6); bỏ
+các mục dashboard khỏi `run_de.sh` và đánh số lại menu (mục 7.4); `de/tests` còn 404 test. Bản sao lưu cuối trước khi xoá:
+`~/de_backups/de_des_pre_removal_20261125.tar.gz` (`de/`, `des/` không kèm log, `run_de.sh`, CLAUDE.md, `docs/`, hai unit `des-*`)
+và `~/de_backups/des_logs_20261125.tar.gz` (log của `des/`). Cùng ngày (theo lệnh chủ hệ, sau khi xong việc trên): tắt dashboard cũ
+`de-trade-chart`; xoá db11 của Redis `de` (kết quả cũ của DES, 106.352 key; db3 là sổ lệnh OE và db10 là nến DFS không đụng); bỏ mục
+`trade_chart:` khỏi `de_config.yaml` và nạp config v20 lúc 04:31:11 UTC (so với v19 chỉ bỏ mục đó; 5 tiến trình tự nạp lại, không restart;
+bản sao lưu config: `~/de_backups/de_config.yaml.pre_trade_chart_removal_20261125`). Cũng ngày đó (theo lệnh chủ hệ): tạo lại file config mẫu
+`de/src/de_config.example.yaml` để đẩy lên GitHub (mục 7.1).
+
+> Bản trước của file này mô tả `core_python` / `og_signal` / `order_gateway` /
+> `strategy_lab` (đọc nến từ SQL Server, xuất CSV, dashboard). Các thư mục đó **không
+> còn trong working tree** (đã xoá, chưa commit). Muốn xem lại thì đọc git history,
+> commit `60d08a9` là bản cuối còn đủ chúng. Đừng dùng bất cứ điều gì của kiến trúc đó
+> để suy ra cách `de` chạy.
 
 ## 1. Hệ thống này làm gì (và không làm gì)
 
-`core_python` = **Order Generation (OG)**. Nhiệm vụ đúng 3 bước, không hơn:
+**DE = Decision Engine.** Nhiệm vụ đúng 3 bước:
 
 ```text
-SQL Server (DP6) OHLCV -> tính chiến lược -> xuất tín hiệu BUY/SELL + entry
+nến ĐÃ ĐÓNG trong Redis  ->  chiến lược + yếu tố trend  ->  tín hiệu BUY/SELL cuối cùng trong Redis
 ```
 
-1. Đọc OHLCV lịch sử từ SQL Server trên DP6 — **chỉ đọc** (SELECT), không
-   ghi.
-2. Chạy chiến lược kỹ thuật: chỉ báo → tín hiệu BUY/SELL → điểm vào lệnh.
-3. Xuất tín hiệu ra CSV (đưa đi backtest), hiển thị lên chart HTML tĩnh,
-   hoặc xem qua dashboard sống trên trình duyệt.
+1. Đọc nến (OHLC, mới nhất) mà hệ thống khác ghi vào Redis. DE **chỉ đọc** Redis nguồn.
+2. Mỗi chiến lược tìm nến có tín hiệu thô; mỗi yếu tố trend cho biết khung lớn đang
+   ủng hộ hướng nào; `decision_engine.py` áp luật chốt (không nhìn trước tương lai,
+   dời, hủy, bỏ).
+3. Ghi tín hiệu cuối vào Redis đầu ra và báo một kênh Pub/Sub để **OE** (Order Engine,
+   hệ thống khác, ngoài repo này) đọc và đặt lệnh.
 
-**Không làm trong `core_python`**: Redis/PubSub, order execution, Order
-Follower hay Discord. Luồng live nằm riêng ở `og_signal/`; tầng này gọi
-`configuration.run_strategy()` theo phụ thuộc một chiều, còn `core_python`
-không import ngược lại `og_signal`.
+**Không làm trong repo này**: đọc SQL Server, đặt lệnh, tính khối lượng, đặt SL/TP,
+Discord, xuất CSV, dashboard backtest. DE chỉ ghi `atr` để OE tự tính khối lượng.
+Không có `sl_price`, `tp_price`, `ksl`, `ktp` ở bất kỳ đâu trong đầu ra.
 
-**SL/TP/risk-reward KHÔNG thuộc OG.** Đó là việc của OF (Order Follower).
-`levels.py` chỉ điền `entry_price`/`entry_time`; các cột `sl_price`,
-`tp_price`, `risk_reward` vẫn được tạo nhưng **luôn để rỗng (NaN)** cho
-payload/dashboard cũ không gãy. Không có KTP, không có công thức TP nào
-trong repo này nữa.
+**Một thứ trong repo** (DES, bản chạy thử trên nến ảo, đã chuyển khỏi repo ngày 2026-11-25: mục 6):
 
-**3 chiến lược được đăng ký** (`configuration.STRATEGIES`):
-
-| Key | Nhãn | Timeframe | Giới hạn cứng? |
+| Thư mục | Là gì | Nến lấy từ | Ghi vào |
 |---|---|---|---|
-| `combo` | Combo | khuyến nghị H1-H4 | Không — chạy được mọi TF hệ thống |
-| `ma_cross` | MA Cross | M10/M20/M30/M45 | Có — TF khác bị `run_strategy` raise |
-| `ema_cross` | EMA Cross | M10/M20/M30/M45 | Có |
+| `de/` | DE chạy thật | Core AEN (`L_CANDLE_*` ở db0, Redis 6379), nguồn DUY NHẤT (nguồn OG8 đã bỏ 2026-11-17) | Redis `de` (127.0.0.1:6380) db0 |
 
-`strategies/trend.py` **không phải** chiến lược thứ 4 — đó là module lọc
-trend KNN dùng chung cho cả 3 (xem mục 6).
+**Hai chiến lược (mười profile), hai yếu tố trend đang đăng ký** (theo `de_config.yaml`
+thật, phiên bản config 20, kiểm 2026-11-25; so với v19 chỉ bỏ mục `trade_chart:`, bảng dưới giữ nguyên):
 
-## 2. Nguyên tắc thiết kế — bắt buộc tuân thủ khi sửa/thêm code
+| Chiến lược | Profile | Khung trigger | Loại lệnh | Hiệu lực | Dời tối đa | Cửa sổ chờ (timeout) | Yếu tố trend tham chiếu |
+|---|---|---|---|---|---|---|---|
+| `ma_cross` | `m5` | M5 | MARKET | `validity_seconds: 300` | `max_shift_bars: 3` | `trend_wait_seconds: 30` | `macd` @M10, `sma20` @M15 |
+| `ma_cross` | `m10` | M10 | MARKET | `validity_seconds: 300` | `max_shift_bars: 3` | `trend_wait_seconds: 30` | `macd` @M15, `sma20` @M20 |
+| `ma_cross` | `m15` | M15 | MARKET | `validity_seconds: 300` | `max_shift_bars: 3` (45 phút) | `trend_wait_seconds: 30` | `macd` @M20, `sma20` @M30 |
+| `ma_cross` | `m20` | M20 | MARKET | `validity_seconds: 300` | `max_shift_bars: 3` | `trend_wait_seconds: 30` | `macd` @M30, `sma20` @M45 |
+| `ma_cross` | `m30` | M30 | MARKET | `validity_seconds: 300` | `max_shift_bars: 3` | `trend_wait_seconds: 30` | `macd` @M45, `sma20` @H1 |
+| `ma_cross` | `m45` | M45 | MARKET | `validity_seconds: 300` | `max_shift_bars: 3` | `trend_wait_seconds: 30` | `macd` @H1, `sma20` @H2 |
+| `ma_cross` | `h1` | H1 | MARKET | `validity_seconds: 300` | `max_shift_bars: 3` (3 giờ) | `trend_wait_seconds: 30` | `macd` @H2, `sma20` @H3 |
+| `ma_cross` | `h2` | H2 | MARKET | `validity_seconds: 300` | `max_shift_bars: 3` (6 giờ) | `trend_wait_seconds: 30` | `macd` @H3, `sma20` @H4 |
+| `combo` | `m30` | M30 | STOP | `validity_bars: 3` (3 nến M30 = 90 phút) | `max_shift_bars: 0` (không dời) | `trend_wait_seconds: 30` | `macd` @H1 |
+| `combo` | `m45` | M45 | STOP | `validity_bars: 3` (3 nến M45 = 135 phút) | `max_shift_bars: 0` (không dời) | `trend_wait_seconds: 30` | `macd` @H2 |
 
-- **Chỉ code khi đã được chốt/đồng thuận triển khai rõ ràng — áp dụng cho
-  MỌI session, không riêng session nào.** Không tự ý sửa/thêm/xoá code hay
-  file ngoài đúng phạm vi vừa được yêu cầu, kể cả khi thấy hợp lý, tiện làm
-  luôn, hay là bước tiếp theo "hiển nhiên". Bàn bạc, đề xuất, phân tích,
-  liệt kê phương án — làm tự do. Chỉ bắt đầu thực thi (sửa file, chạy
-  lệnh có thay đổi trạng thái) khi người dùng xác nhận rõ ràng đã chốt
-  hoặc đồng ý triển khai (vd "triển khai đi", "làm đi", "chốt vậy", "ok
-  làm luôn") — không tự suy diễn sự đồng ý từ ngữ cảnh hay từ việc câu hỏi
-  trước đó "có vẻ" đã được trả lời. Chốt ngày 2026-09-21 giữa lúc tái cấu
-  trúc `core_python` thành `order_gateway`/`strategy_lab` — xem memory
-  `feedback_require_explicit_go_ahead`.
-- **Mỗi file một trách nhiệm duy nhất.** Không gộp, không lấn sang việc của
-  file khác (xem bảng trách nhiệm ở mục 3).
-- **Phụ thuộc một chiều, không vòng lặp.** `db_connector.py`/`indicator.py`/
-  `levels.py` là tầng đáy (không import gì trong core_python).
-  `strategies/*.py` chỉ import `indicator.py` và `strategies/trend.py`.
-  `configuration.py` nối `indicator.py` + `strategies/*.py` + `levels.py`
-  lại thành pipeline. `export_cli.py`/`signal_display/*` là tầng wiring
-  trên cùng. (Đã kiểm bằng đồ thị import AST: 0 vòng lặp.)
-- **Không dư thừa, không phức tạp hoá.** Không tạo abstraction/setting cho
-  trường hợp chưa xảy ra. Không thêm file/class/layer nếu vài dòng lặp lại
-  đơn giản hơn (vd `_to_int`/`_to_float` được phép trùng giữa các nơi nếu
-  tách file làm tăng coupling không cần thiết).
-- **Không ghi cột DataFrame mà không ai đọc.** Đợt dọn 2026-09-13 đã xoá 10
-  cột loại này (`prev_ma`, `ema_gap`, `ema_gap_pct`, `ma_gap`, `ma_gap_atr`,
-  `dow_swing_high`, `trend_aligned`, cột `trend_filter_enabled`,
-  `trend_bias_segment`, `trend_window_end`). Thêm cột mới thì phải có nơi
-  đọc thật (strategy, levels, payload, export, publisher hoặc test).
-- **Không có `__init__.py`.** Package kiểu namespace (PEP 420, Python 3.3+)
-  — chạy bằng `python -m core_python.<module>` từ đúng thư mục gốc repo,
-  không cần cài đặt package. Ngoại lệ DUY NHẤT: `tests/__init__.py` — bắt
-  buộc phải giữ vì pytest cần nó để resolve `from tests.fixtures import ...`
-  đúng cách.
-- **Tham số vận hành → `config.yaml`. Cấu trúc/logic hệ thống → code.**
-  Bất kỳ giá trị nào operator có thể muốn chỉnh (SQL connection, symbol/bars
-  mặc định, tham số chiến lược: X buffer, chu kỳ MA/MACD/ATR, session hours,
-  timeframe hỗ trợ, công tắc trend...) phải nằm ở `config.yaml`, KHÔNG
-  hardcode trong `.py`. **`core_python` không có fallback nào** — thiếu key
-  nào trong `config.yaml` thì `_require()` raise `KeyError` rõ ràng ngay lúc
-  import. 1 giá trị chỉ tồn tại ở đúng 1 nơi.
-  - **Ngoại lệ đã biết, có chủ đích: `og_signal` giữ lại vài default kỹ
-    thuật thuần trong code.** `og_signal/redis_client.py` vẫn giữ
-    `REDIS_DEFAULTS` (port, timeout, healthcheck, reconnect delay) +
-    `reconcile_interval_seconds`/`retention_seconds`/`retention_max_entries`
-    trong code, vì đó là tinh chỉnh kỹ thuật chưa từng thật sự đổi trên
-    khía cạnh operator. **8 key vận hành thật** (đã đổi nhiều lần, sửa
-    xong chỉ cần restart service) bắt buộc khai ở `redis.input`/
-    `redis.output` trong `config.yaml`, enforced bởi `_require()` riêng
-    của `redis_client.py` — xem mục 5 để biết danh sách đầy đủ.
-  - **Ngoại lệ thứ hai: default kỹ thuật thuần của indicator.**
-    `DowStructureParams` (left=3, right=5, min_atr_mult=0.5, atr_period=14)
-    sống trong `indicator.py` vì đó là công thức, không phải tham số vận
-    hành. Production luôn gọi `add_dow_structure_indicators(out)` không
-    truyền params → **luôn dùng đúng 4 giá trị trên**, độc lập hoàn toàn với
-    `atr_period` của chiến lược. Tương tự, tham số KNN (`PRICE_VALUE`,
-    `AI_K`...) nằm ở `strategies/trend.py: KNN_TREND_DEFAULT_PARAMS`.
-  - **Ngoại lệ thứ ba: 10 mức KSL/KTP (`KSL_LEVELS`/`KTP_LEVELS` trong
-    `levels.py`).** Công thức phi^(n/2) cố định, không đổi theo thời gian
-    — cùng lý do với `DowStructureParams`. Đừng nhầm với **bảng tra theo
-    (strategy, symbol, timeframe)** (`core_python/ksl_ktp.csv`) — đó MỚI
-    là giá trị vận hành thật (kết quả walk-forward optimize, đổi mỗi lần
-    optimize lại), nhưng nằm ở CSV riêng chứ không phải `config.yaml`, vì
-    2 hệ thống khác nhau cùng cần đọc/ghi nó (`core_python` đọc,
-    `backtest_optimize/` ghi) — xem mục 6.
-- **Dữ liệu khớp schema ngoài (DP6) → không hardcode, luôn query trực
-  tiếp.** Danh sách symbol/timeframe hợp lệ lấy thẳng từ
-  `DWH.Dim_Symbol`/`DWH.Dim_Timeframe` trên DP6 (nguồn sự thật duy nhất),
-  cache lại 1 lần/tiến trình — không phải danh sách tay trong code.
-- **`strategies/*.py` CHỈ có logic quyết định tín hiệu BUY/SELL** — khi
-  nào, hướng nào. Không giữ tham số, không tính chỉ báo, không tính entry,
-  không tự validate/merge gì — luôn nhận `params` là dict đã hoàn chỉnh từ
-  `configuration.py`.
-- **`levels.py` CHỈ có logic entry** — vào giá nào, tại thời điểm nào.
-  Không giữ tham số, không tự validate/merge gì.
-- **`indicator.py` chỉ tính chỉ báo kỹ thuật thuần.** Không có logic
-  signal/entry.
-- **Test phải hermetic.** Không test nào được đụng SQL Server thật — xem
-  mục 8.
-- **Dọn sạch artifact sau khi chạy/test thật**: `__pycache__/`,
-  `.pytest_cache/`, `.ruff_cache/` — xem mục 9 (KHÔNG bao gồm
-  `runtime/exports/`).
-- **Sửa code xong luôn chạy `ruff check .` + `vulture core_python og_signal
-  tests --min-confidence 80` + `pytest -q`** trước khi coi là hoàn tất. Cả
-  3 lệnh phải sạch, kể cả notebook trong `research/`.
+**Profile (2026-11-18):** một chiến lược là MỘT hàm `detect` với MỘT bộ tham số (`file`,
+`params`, dùng chung), và có một hay nhiều **profile** (`profiles:` trong config), mỗi
+profile là một cách chạy nó: khung trigger, symbol, `atr_period`, `max_shift_bars`,
+hiệu lực, cửa sổ chờ nến trend (`trend_wait_seconds`), loại lệnh và các yếu tố trend tham chiếu. Phần khai ở mức chiến lược là giá trị
+chung, mỗi profile ghi đè từng trường theo ý (hiệu lực: profile khai `validity_seconds`
+hay `validity_bars` thì cách còn lại của phần chung bị bỏ). Chiến lược không khai
+`profiles:` có đúng một profile tên `default` là chính khối của nó. Mọi profile của một
+chiến lược dùng chung tên trong key kết quả/kênh/`clientOrderId` (`ma_cross` →
+`MACROSS`; khung phân biệt chúng). OE nghe kênh tín hiệu bằng SUBSCRIBE theo danh sách tên
+(kiểm 2026-11-23), nên kênh của một khung mới (M5, M10, M15, M20, M30, M45, H1, H2) chỉ tới OE sau khi
+OE khai thêm nó.
+
+**Đa khung thời gian (2026-11-23):** mỗi yếu tố trend của một profile khai khung RIÊNG (`trend:
+{macd: M10, sma20: M20}`), không bắt buộc cùng khung; epoch, cửa sổ chờ và bỏ tín hiệu tính riêng từng yếu tố
+(`decision_engine` đã làm vậy từ trước, không đổi mã). Quy ước hiện hành do chủ hệ chốt: `macd` lấy khung kế,
+`sma20` lấy khung kế nữa trong dãy M5, M10, M15, M20, M30, M45, H1, H2, H3, H4 (đúng các khung trong
+`redis.candles.timeframes`), tức m5 (M10, M15), m10 (M15, M20), m15 (M20, M30), m20 (M30, M45), m30 (M45, H1),
+m45 (H1, H2), h1 (H2, H3), h2 (H3, H4): mỗi profile dùng 3 khung khác nhau (1 trigger, 2 khung trend), mỗi yếu tố
+được tham chiếu bằng cơ chế reality epoch riêng ở khung của nó. Combo không đổi (chỉ `macd` @H1 và @H2).
+
+Yếu tố trend: `macd` (dấu MACD Histogram 5/25/5; MA Cross dùng ở M10, M15, M20, M30, M45, H1, H2 và H3,
+Combo dùng ở H1 và H2, nên runner `macd` chạy ở tám khung M10, M15, M20, M30, M45, H1, H2, H3), `sma20`
+(close so với SMA 20; MA Cross dùng ở M15, M20, M30, M45, H1, H2, H3 và H4 nên runner `sma20` chạy ở tám
+khung đó). Loại yếu tố
+`break` (chiều lần phá đỉnh/đáy của N nến trước) vẫn có trong code nhưng chưa chiến lược
+nào tham chiếu; Combo từng dùng `break20` @M45 đến 2026-11-16. Hai chiến lược chạy trên 8 symbol của nguồn `default` (Core AEN: US30, US500,
+US100, GER40, HK50, JP225, XAUUSD, BTCUSD). Nguồn `og8` (7 symbol EURUSD, GBPUSD,
+USDCAD, USDJPY, FR40, SP35, UK100) đã bỏ khỏi DE ngày 2026-11-17: config, 5 dịch vụ và các
+khoá của 7 symbol đó ở db0 đã xoá. Code vẫn hỗ trợ nhiều
+nguồn (`test_sources.py` dùng nguồn thử tên `og8`). Đây là **cấu hình**, không phải mã: đổi bằng
+`de_config.yaml`, xem mục 5 và 7.
+
+## 2. Nguyên tắc làm việc — bắt buộc tuân thủ khi sửa/thêm code
+
+- **Chỉ code khi đã được chốt rõ ràng — áp dụng cho MỌI session.** Không tự sửa,
+  thêm hay xoá code/file ngoài đúng phạm vi vừa được yêu cầu, kể cả khi thấy hợp lý
+  hoặc là bước "hiển nhiên" tiếp theo. Bàn bạc, đề xuất, phân tích, liệt kê phương
+  án thì làm tự do. Chỉ thực thi (sửa file, chạy lệnh đổi trạng thái hệ thống) khi
+  người dùng xác nhận rõ (vd "làm đi", "triển khai", "chốt vậy"); không tự suy diễn
+  sự đồng ý từ ngữ cảnh.
+- **Báo trước file mới và mọi chỗ lệch kế hoạch.** Kế hoạch phải liệt kê file sẽ
+  tạo; tạo file không có trong kế hoạch, hoặc sửa file khác với file đã nói, thì dừng
+  lại và hỏi.
+- **Mỗi file một trách nhiệm duy nhất** (bảng ở mục 3). Vai trò được khoá bằng mã
+  trong `tests/test_architecture.py`, không chỉ bằng lời.
+- **Phụ thuộc một chiều, không vòng lặp**. Sơ đồ cho phép nằm ở `ALLOWED_IMPORTS` của
+  `test_architecture.py`; thêm file vào `src/` mà không khai ở đó thì test fail.
+- **Chỉ `redis_connector.py` được nối Redis** (`redis.Redis(...)`, nghe keyspace,
+  kiểm cờ, ghi nguyên tử bằng `eval`, hỏi một mốc đã ghi chưa bằng `exists` qua
+  `hash_exists`, đọc/ghi config có phiên bản). `data_engine.py`
+  chỉ đọc dữ liệu (`lrange`, `hmget`, `hgetall`) trên kết nối đã có. Mọi file khác
+  không gọi lệnh Redis nào: quyết định ghi gì rồi giao cho `redis_connector`.
+- **Tham số vận hành → `de_config.yaml`. Cấu trúc/logic → code.** Không có giá trị
+  ngầm cho tham số vận hành: thiếu key thì `KeyError` nêu đúng đường dẫn, config sai
+  thì không được nạp lên Redis. Tên chiến lược, tên yếu tố, khung, symbol, tham số, số
+  nến dời, hiệu lực **không được viết cứng trong `.py`**.
+- **Không có `__init__.py`** (package kiểu namespace). Chạy bằng
+  `python -m de.src.<module>` từ đúng thư mục gốc repo. `tests/conftest.py`
+  chèn gốc repo vào `sys.path`.
+- **`strategies` (file trong `de_module/`) CHỈ quyết định khi nào có tín hiệu thô và
+  hướng nào.** Không biết yếu tố trend, không dời, không tính giá vào lệnh/atr, không
+  giữ tham số (nhận từ `configuration.py`).
+- **`decision_engine.py` là thuần pandas**: không đọc/ghi Redis, không giữ tên chiến
+  lược hay yếu tố nào. `decide` là hàm **xác định**: gọi lại với cùng dữ liệu cho cùng
+  kết quả; chống ghi trùng là việc của `util.SignalWriter` + Lua script.
+- **`indicator.py` chỉ tính chỉ báo thuần** (sma, ema, macd_hist, atr, prior_high,
+  prior_low) và hai khối trạng thái (`last_break`, `alternating`), không import gì trong
+  `src/`. Mỗi chỉ báo tự khai số nến warm-up của nó ngay trên hàm tính (`@warmup`); module
+  chiến lược và yếu tố trend KHÔNG khai số nến nào (mục 4.5).
+- **Test phải hermetic**: không Redis thật, không file log thật.
+- **Không in nội dung `de_config.yaml` thật** (có mật khẩu Redis)
+  ra terminal hay log; khi chạy test thì tránh traceback in repr config (dùng
+  `--tb=no` nếu cần chạy thử).
+- **Viết tài liệu bằng lời thường, đối chiếu code trước khi khẳng định.**
+- **Sửa code xong luôn chạy** `ruff`, `vulture`, `pytest` (mục 8) rồi **dọn artifact**
+  (mục 9) trước khi coi là hoàn tất.
 
 ## 3. Kiến trúc — bảng trách nhiệm từng file
 
 ```text
-core_python/
-  db_connector.py      Kết nối + cung cấp MỌI dữ liệu từ DP6 (tầng đáy):
-                        - Nạp config.yaml (mục `sql:`), get_connection() có retry.
-                        - load(symbol, tf, n_bars, before=None): N bar mới
-                          nhất, hoặc N bar ngay trước 1 mốc thời gian (dùng
-                          cho chart/dashboard + cuộn ngược lịch sử).
-                        - load_range(symbol, tf, date_from, date_to): theo
-                          khoảng thời gian, không giới hạn số bar (dùng cho
-                          export_cli.py) — để trống cả 2 mốc = toàn bộ lịch
-                          sử có trong DP6.
-                        - load_range_with_warmup(symbol, tf, date_from,
-                          date_to, warmup_bars): như trên, kèm tải thêm
-                          warmup_bars bar TRƯỚC date_from để chỉ báo kịp
-                          "ấm" — xem mục 5 "Warm-up chỉ báo".
-                        - symbols()/tf_minutes()/get_symbol(): query trực
-                          tiếp DWH.Dim_Symbol/Dim_Timeframe (không hardcode),
-                          cache 1 lần/tiến trình.
-                        KHÔNG giữ tham số chiến lược nào.
+de/
+  deploy/
+    de-runner@.service     Unit systemd user: --runner --lane %i
+    de-publisher@.service  Unit systemd user: --publisher --lane %i
+  src/
+    main.py                Lối vào mỏng: đọc tham số dòng lệnh, bắt SIGTERM, giao cho
+                           configuration.run_*. Ba vai trò: --runner, --publisher,
+                           --load-config.
+    configuration.py       Đọc + kiểm config, đăng ký chiến lược (và profile)/yếu tố, dựng việc cho
+                           từng tiến trình, chạy vòng lặp sự kiện. Không chứa logic
+                           tín hiệu.
+    data_engine.py         Cửa vào DUY NHẤT của dữ liệu đọc vào: nến của nguồn và kết
+                           quả module ở Redis đầu ra. Nghe keyspace theo đúng các cặp
+                           cần, đọc cửa sổ nến có bộ đệm gia tăng.
+    redis_connector.py     Cửa DUY NHẤT nối và ghi Redis: make_client, Link,
+                           KeyspaceListener, keep_connected, write_list_hash(_many),
+                           hash_exists (chỉ đọc: một mốc đã ghi chưa),
+                           trim_lists_before, write_config/read_config.
+    util.py                Phía XUẤT BẢN: dựng tên key/kênh, nội dung HASH, hạn hiệu
+                           lực; ModuleWriter (kết quả module), SignalWriter (tín hiệu
+                           cuối + báo kênh). Không tự gọi lệnh Redis.
+    decision_engine.py     Sổ đăng ký ô quyết định + luật chốt tín hiệu (mục 4.3), kể cả
+                           TrendWaits: sổ cửa sổ chờ nến trend (chỉ ở bộ nhớ, đồng hồ do
+                           người gọi đưa vào). Thuần pandas; evaluate/decide là hàm thuần.
+    indicator.py           sma, ema, macd_hist, atr (Wilder seed bằng SMA, khớp
+                           TradingView), prior_high, prior_low; khối trạng thái
+                           last_break và alternating (bộ lọc xen kẽ của Combo); công
+                           thức warm-up từng chỉ báo (@warmup, measure_warmup).
+                           Không import gì trong src/.
+    log.py                 Logging tập trung: MỘT RotatingFileHandler mỗi tiến trình.
+    de_config.example.yaml Bản MẪU của de_config.yaml: không bí mật, đẩy lên GitHub được (mục 7.1).
+    de_module/
+      mac_strategy.py      detect() của MA Cross.
+      combo_strategy.py    detect() của Combo (kèm điều kiện xen kẽ).
+      trend.py             Các yếu tố trend: bias_macd, bias_sma, bias_break.
+  tests/                   Hermetic (mục 8).
+  logs/                    Log thật (gitignored).
 
-  indicator.py          Tầng đáy — chỉ tính chỉ báo kỹ thuật thuần:
-                        - sma/ema/wma/rma/macd_hist/atr.
-                        - add_combo_indicators / add_ma_cross_indicators /
-                          add_ema_cross_indicators / add_knn_trend_indicators
-                          (df, params) — params luôn truyền từ ngoài vào.
-                        - add_dow_structure_indicators: swing Dow đã xác
-                          nhận, không repaint -> sl_dow_buy/sl_dow_sell.
-                        - calc_ai_trend_navigator: KNN trend (indicator
-                          deterministic, KHÔNG phải model ML train offline).
-                        - merge_trend_reference: merge_asof trend bar ĐÃ ĐÓNG
-                          vào entry bar (không lookahead).
-                        - timeframe_minutes: parser mã TF -> phút.
-
-  levels.py             Điểm vào lệnh + SL/TP tuyệt đối (combo/ma_cross):
-                        - add_combo_levels:     entry = high + X (BUY) / low - X (SELL).
-                        - add_ma_cross_levels:  entry = close.
-                        - add_ema_cross_levels: entry = close, entry_time lấy
-                          từ entry_close_time nếu có.
-                        - sl_price/tp_price (combo/ma_cross): entry ∓/± K×atr,
-                          K = KSL/KTP tra theo (strategy,symbol,tf) từ
-                          ksl_ktp.csv (đọc bởi configuration.py, xem mục 6).
-                          ema_cross CHƯA có — sl_price/tp_price luôn NaN.
-                        risk_reward LUÔN NaN (không có công thức, KSL/KTP
-                        độc lập nhau, không theo tỉ lệ cố định).
-                        ma_cross/ema_cross copy thêm sl_dow từ tham chiếu Dow
-                        — tham chiếu phụ cho OF, KHÔNG phải sl_price ở trên.
-  ksl_ktp.csv           Bảng KSL/KTP theo (strategy,symbol,timeframe) — kết
-                        quả walk-forward optimize, KHÔNG phải config.yaml vì
-                        đây là dữ liệu thay đổi mỗi lần optimize lại, khác
-                        bản chất tham số vận hành ổn định. Mỗi ô là 1 mã
-                        kiểu "KSL0618" (giải mã + validate bởi
-                        levels.decode_level, xem mục 2 "Ngoại lệ thứ ba").
-                        Thiếu dòng cho 1 (strategy,symbol,tf) → raise KeyError
-                        rõ ràng lúc chạy, không fallback 0 (0 nghĩa là SL/TP
-                        trùng giá vào lệnh).
-
-  strategies/
-    combo.py             CHỈ detect_combo_signals.
-    ma_cross.py          CHỈ detect_ma_cross_signals.
-    ema_cross.py         CHỈ detect_ema_cross_signals.
-    trend.py             Trend reference dùng chung, KHÔNG phải strategy:
-                          - trend_filter_enabled(params) -> bool.
-                          - apply_trend_filter(df, params): raw_signal ->
-                            signal (lọc theo trend_bias nếu bật).
-                          - knn_trend_indicator_params: tham số công thức KNN.
-                         Cả 4 file không giữ tham số vận hành nào.
-
-  configuration.py      Tham số CHO TỪNG chiến lược (đọc từ config.yaml,
-                        mục `strategies:`) + sổ đăng ký pipeline:
-                        - DEFAULT_SYMBOL/N_BARS (mục `defaults:`).
-                        - COMBO_*/MA_CROSS_*/EMA_CROSS_* — bắt buộc đọc từ
-                          config.yaml qua _require(), không fallback.
-                        - PARAM_FIELDS (schema validate/UI: min/max/label) +
-                          normalize_*_params (merge + validate + clamp).
-                        - StrategySpec + STRATEGIES + get_strategy().
-                        - run_strategy(): pipeline 1 timeframe.
-                        - run_strategy_with_trend_reference(): pipeline 2
-                          timeframe (entry TF + trend TF).
-
-  export_cli.py         CLI xuất CSV: load_range -> run_strategy -> CSV tín
-                        hiệu (chỉ các dòng có signal). Mặc định (không
-                        truyền --from/--to) = toàn bộ lịch sử có trong DP6.
-                        Có --from thì tải kèm warmup (load_range_with_warmup)
-                        rồi cắt kết quả về lại đúng khoảng yêu cầu sau khi
-                        chạy strategy — xem mục 5 "Warm-up chỉ báo".
-                        Hỗ trợ --trend-mode no_trend|trend_filter.
-
-  signal_display/       Hiển thị BUY/SELL — 2 chế độ dùng chung payload.py:
-    payload.py             DataFrame -> candles/markers/overlays/panels/
-                            table/stats (JSON-safe, thuần, không I/O).
-    renderer.py             candles/markers -> 1 file HTML tĩnh tự chứa.
-    cli.py                   wiring chế độ tĩnh: load -> run_strategy ->
-                            payload -> renderer -> ghi file .html.
-                            Giữ BARS_MIN/BARS_MAX + clamp_bars dùng chung.
-    live_page.py             HTML dashboard sống (form strategy/symbol/tf/
-                            bars + param override, chart giá/MACD + chart
-                            trend khung lớn đồng bộ, nút Export CSV).
-    server.py                wiring dashboard sống: Flask, load ->
-                            run_strategy -> payload -> JSON (/api/scan),
-                            /api/export (CSV), /health, /.
-    vendor/                  Lightweight Charts vendor sẵn (không cần internet).
-
-tests/                  Test characterization — hermetic, xem mục 8.
-config.yaml             Setting THẬT (gitignored) — xem mục 5.
-
-og_signal/              Live wiring: Redis DB0 -> run_strategy -> Redis DB1
-                        + Discord. Không chứa logic chiến lược riêng.
-  redis_client.py        Kết nối Redis, dựng key, đọc snapshot nến, default
-                          runtime Redis.
-  redis_listener.py      SUBSCRIBE kênh Pub/Sub + nhịp reconcile định kỳ.
-  signal_publisher.py    Dựng payload DB1 + publish + gửi Discord.
-  live_worker.py         Vòng đời worker, định tuyến TF -> strategy, cửa sổ
-                          hiệu lực signal.
-
-research/               Công cụ audit Redis/SQL — xem mục 8 và
-                        research/README_REDIS_AUDIT.md.
-deploy/                 Unit file systemd user service — xem mục 7.
-run_og.sh               Launcher Linux duy nhất — xem mục 7.
+docs/DE_Workflow.html      Trang giải thích DE theo Input / Processing / Output, kèm
+                           ví dụ tín hiệu thật.
+run_de.sh                  Launcher Linux cho DE: menu theo việc vận hành thật (mục 7.4).
+.claude/settings.local.json  Cấu hình Claude Code cục bộ (không phải mã hệ thống).
+graphify-out/              Đồ thị tri thức do /graphify sinh ra; không sửa tay.
 ```
 
-**Luồng dữ liệu 1 lượt chạy** — có đúng 2 đường, cả hai đều ở
-`configuration.py`:
+**Chiều phụ thuộc cho phép** (đúng bằng `ALLOWED_IMPORTS`, đã được test khoá):
+
+| File | Chỉ được import |
+|---|---|
+| `indicator`, `log`, `redis_connector` | không file nào |
+| `data_engine` | `redis_connector` |
+| `util` | `data_engine`, `redis_connector` |
+| `decision_engine`, `de_module/*` | `indicator` |
+| `configuration` | `data_engine`, `de_module`, `decision_engine`, `indicator`, `redis_connector`, `util`, `log` |
+| `main` | `configuration` |
+
+## 4. Luồng dữ liệu và quy tắc quyết định
+
+### 4.1 Hai loại tiến trình, chỉ nói chuyện qua Redis
 
 ```text
-[A] 1 timeframe — run_strategy()
-db_connector.load() | load_range()
-  -> normalize_params -> add_indicators -> detect_signals -> add_levels
-  -> (export_cli.to_csv | signal_display.payload.* -> renderer/live_page)
-
-[B] 2 timeframe — run_strategy_with_trend_reference()
-entry_bars (TF vào lệnh) + trend_bars (TF khung lớn)
-  -> add_indicators(entry) + add_knn_trend_indicators(trend)
-  -> merge_trend_reference (chỉ trend bar ĐÃ ĐÓNG)
-  -> detect_signals (apply_trend_filter lọc raw_signal -> signal)
-  -> add_levels
+Redis nguồn (nến đã đóng)
+   |  keyspace notification
+   v
+runner   (mỗi (chiến lược HOẶC yếu tố trend) x (nguồn nến) một tiến trình)
+   |  ghi kết quả module vào Redis đầu ra
+   v
+L_MODSTR_*  (kết quả chiến lược)    L_MODTRE_*  (kết quả yếu tố trend)
+   |  keyspace notification (cả hai) + nến khung trigger của nguồn
+   v
+publisher  (mỗi nguồn nến một tiến trình)
+   |  epoch / cửa sổ chờ nến trend / dời / hủy / bỏ -> ghi tín hiệu cuối + PUBLISH một kênh
+   v
+L_DE_{CHIẾN LƯỢC}_{SYMBOL}_{KHUNG}  +  kênh L_CHANNEL_*   ->   OE
 ```
 
-`StrategySpec` ghim chết thứ tự của [A] (docstring `StrategySpec.Invariant`)
-— không được đảo, mỗi bước nhận output bước trước làm input.
+- **runner** (`--runner --lane <tên>.<nguồn>`): `<tên>` là khoá ở `strategies:` hoặc
+  `trends:`, `<nguồn>` là khoá ở `redis.candles.sources` (`default` là nguồn mặc
+  định). Mỗi nến mới của một cặp: đọc cửa sổ `snapshot_bars` cộng số nến warm-up của
+  CHÍNH module (mục 4.5), chạy hàm đã đăng ký (`detect` của file chiến lược, hoặc
+  `bias_<type>`), ghi các dòng của cửa sổ ghi (sau số nến warm-up đầu). Cặp có không quá
+  số nến warm-up của module thì không ghi (log `warmup_incomplete`). Runner của một
+  chiến lược chạy MỌI profile của nó (mỗi khung trigger một nhóm cặp, chung `detect` và
+  `params`); runner của một yếu tố trend chạy mọi khung mà các profile tham chiếu nó.
+- **publisher** (`--publisher --lane <nguồn>`): với mỗi ô quyết định (chiến lược,
+  symbol) của nguồn đó, đọc kết quả chiến lược, kết quả từng yếu tố trend và nến khung
+  trigger rồi gọi `TrendWaits.decide` (bên trong là `evaluate`: epoch, dời, hủy; thêm cửa
+  sổ chờ nến trend, mục 4.3 luật 5); sự kiện của bất kỳ ba loại dữ liệu đó đều đánh dấu ô
+  cần đánh giá lại, và ô có nến vừa hết cửa sổ chờ cũng được đánh giá lại dù không có sự
+  kiện nào (mục 4.2).
+- Chết hay restart một tiến trình không kéo theo tiến trình khác; một nguồn mất kết
+  nối chỉ làm các tiến trình của nguồn đó chờ nối lại.
+- Tên tiến trình systemd: `de-runner@<tên>.<nguồn>.service`,
+  `de-publisher@<nguồn>.service`.
 
-`export_cli.py` dùng `load_range()`; `signal_display/cli.py` và `server.py`
-dùng `load()` (N bar gần nhất). Dashboard ở chế độ range thì `server.py`
-ghép `load()` warmup + `load_range()` để chỉ báo đủ warmup trước mốc `from`.
+**Ai nghe cái gì, ghi vào đâu** (kiểm trực tiếp ở Redis bằng `CLIENT LIST` ngày 2026-11-22;
+mỗi tiến trình có MỘT kết nối đọc và các kết nối nghe riêng vì một kết nối đã nghe thì không
+đọc được):
 
-## 4. Hợp đồng với DP6 (SQL Server)
+| Tiến trình | Nghe keyspace (PSUBSCRIBE) | Đọc khi có sự kiện | Ghi |
+|---|---|---|---|
+| runner `ma_cross` | Core (127.0.0.1:6379 db0): mỗi (symbol, khung trigger) một mẫu `__keyspace@0__:L_CANDLE_{SYMBOL}_{KHUNG}:*` = 64 mẫu (8 symbol x M5, M10, M15, M20, M30, M45, H1, H2) | cửa sổ nến của cặp vừa đổi | `L_MODSTR_MACROSS_*` ở Redis `de` (127.0.0.1:6380) db0 |
+| runner `combo` | Core: 16 mẫu (8 symbol x M30, M45) | như trên | `L_MODSTR_COMBO_*` |
+| runner `macd`, `sma20` | Core: 64 mẫu mỗi runner (8 symbol x 8 khung: `macd` M10, M15, M20, M30, M45, H1, H2, H3; `sma20` M15, M20, M30, M45, H1, H2, H3, H4) | như trên | `L_MODTRE_MACD_*`, `L_MODTRE_SMA20_*` |
+| publisher | Core: 64 mẫu nến khung trigger (8 symbol x M5, M10, M15, M20, M30, M45, H1, H2); Redis `de` db0: MỘT mẫu mỗi module `__keyspace@0__:L_MODSTR_{MODULE}_*:*` (2 chiến lược) và `__keyspace@0__:L_MODTRE_{MODULE}_*:*` (2 yếu tố) | nến khung trigger, kết quả chiến lược và kết quả các yếu tố trend của ô vừa đổi | `L_DE_*` + PUBLISH `L_CHANNEL_*` ở Redis `de` db0 |
+| mọi tiến trình | Redis `de` db0: `__keyspace@0__:L_CONFIG:*` (1 mẫu) | phiên bản config mới | không ghi (nạp config bằng `--load-config`) |
 
-`db_connector.py` là file DUY NHẤT kết nối + đọc (SELECT) từ database
-`SEN05_AutoTrading` trên DP6. Schema kỳ vọng:
+Điều cần nhớ: (1) publisher KHÔNG nghe nến của yếu tố trend ở Core; nó biết một nến trend
+đã đóng khi runner của yếu tố đó ghi dòng kết quả vào `L_MODTRE_*` (sự kiện HSET ở Redis
+`de`). (2) Chỉ sự kiện `hset` được xử lý và nó chỉ nói "HASH này vừa được ghi": mọi dữ liệu
+đều đọc lại từ Redis. (3) Ngoài bộ đệm đọc và sổ cửa sổ chờ (mục 4.3 luật 5), các tiến trình không
+giữ trạng thái nào: trạng thái nằm ở Redis (nến của Core, `L_MODSTR_*`, `L_MODTRE_*`,
+`L_DE_*`, `L_CONFIG`). (4) OE (ngoài repo) nghe kênh `L_CHANNEL_*` bằng SUBSCRIBE theo danh sách
+tên kênh, mỗi kênh 4 kết nối; danh sách do phía OE khai nên số kênh đổi theo OE (kiểm 2026-11-23: 56 kênh
+lúc 13:45 UTC gồm COMBO M30, M45 và MACROSS M5, M10, M20, M30, M45, mỗi cái 8 symbol; 40 kênh lúc 14:42 UTC,
+không còn kênh COMBO; 56 kênh từ 14:46 UTC gồm MACROSS M5, M10, M20, M30, M45, H1, H2; 64 kênh từ 15:31 UTC, thêm 8 kênh MACROSS M15 của
+khung trigger mới; từ 13:51 UTC vẫn không có COMBO).
 
-```text
-DWH.Fact_OHLCV
-  SymbolID     — khớp DWH.Dim_Symbol.SymbolID
-  TimeframeID  — khớp DWH.Dim_Timeframe.TimeframeID (query qua JOIN theo Code)
-  BarTime      — UTC-naive datetime, thời điểm MỞ của bar (không phải đóng)
-  [Open], High, Low, [Close], Volume
+### 4.2 Vòng lặp sự kiện (`configuration._run_loop`)
 
-DWH.Dim_Timeframe
-  TimeframeID, Code (mã TF dạng chuỗi: "M5", "H1"...), Minutes
+- Redis báo keyspace (HSET trên HASH của một mốc) → cặp bị đánh dấu "bẩn" → vòng lặp
+  lấy từng việc bẩn và xử lý trên dữ liệu **mới nhất**. Nhiều sự kiện của cùng một
+  cặp (ghi bù) gộp thành một lần xử lý.
+- Lúc khởi động (`redis.candles.process_on_startup: true`) quét toàn bộ việc **một
+  lần** để bù những gì đã tới khi tiến trình tắt. **Không có nhịp quét định kỳ**:
+  thông báo rơi mất thì cặp đó chỉ được xử lý lại ở sự kiện kế tiếp hoặc lần khởi
+  động lại.
+- Publisher có thêm một lý do đánh dấu ô "bẩn" (2026-11-23): ô có nến vừa **hết cửa sổ chờ**
+  (mục 4.3 luật 5) được đánh giá lại dù không có sự kiện nào, qua móc tuỳ chọn `due` của
+  `_run_loop` (`TrendWaits.due_cells`). Vòng lặp publisher thức mỗi 0,1 giây
+  (`_DECISION_WAIT_SECONDS`) nên hết cửa sổ được thấy đúng lúc. Runner không dùng móc này.
+- Cần `notify-keyspace-events` có lớp `K` + `h` trên Redis nguồn, Redis đầu ra và
+  Redis cất config. Thiếu thì `RuntimeError` nêu đúng lệnh `CONFIG SET` ngay lúc
+  khởi động.
+- Mất Redis (`redis.RedisError`): ghi `event=redis_connection_lost`, đợi rồi nối lại
+  (`redis_connector.keep_connected`). Lỗi của riêng một việc được cô lập
+  (`event=process_failed`), không làm chết tiến trình.
+- Có phiên bản config mới trên Redis → vòng lặp raise `_Reload`, tiến trình dựng lại
+  việc từ phiên bản đó **không restart**. Chạy mà cấu hình sai thì thoát mã 1
+  (`event=config_error`); `redis.enabled: false` thì thoát êm mã 0.
 
-DWH.Dim_Symbol
-  SymbolID, Symbol (mã TradingView, vd "US30"), AssetType,
-  IsActive (chỉ symbol IsActive=1 được nạp)
-```
+### 4.3 Luật chốt tín hiệu (`decision_engine.py`)
 
-`db_connector.symbols()`/`tf_minutes()` query trực tiếp 2 bảng
-`Dim_Symbol`/`Dim_Timeframe` (không hardcode danh sách trong code) — cache
-lại 1 lần trong tiến trình. Đổi cột/tên bảng phía DP6 sẽ làm core_python
-lỗi ngay khi cần symbol/TF, không âm thầm lệch dữ liệu.
+1. **Reality epoch (không nhìn trước tương lai).** Nến trigger đóng lúc `Ce` chỉ được
+   nhìn nến của một yếu tố trend **đã đóng**, giờ đóng `<= Ce` (bằng nhau vẫn tính).
+   `merge_closed_reference` chọn và ghép nến theo luật đó cho từng yếu tố: nến đã đóng gần
+   nhất, không bao giờ nến đóng sau `Ce`. `reference_state` nói nến trend của một yếu tố lúc
+   `Ce` đang ở đâu: `PRESENT` (đã có nến đóng đúng `Ce`: dùng nó), `DUE` (chưa có nến đóng
+   đúng `Ce` mà nến trend mới nhất đã về cách `Ce` ĐÚNG MỘT độ dài khung, tức nến kế tiếp
+   đáng lẽ vừa đóng: đây là **điểm epoch** của yếu tố đó, phải có nến) hoặc `NONE` (không
+   phải điểm epoch, kể cả sang tuần mới hay nghỉ giữa phiên: dùng nến đã đóng gần nhất). Bảng
+   trend rỗng cũng là `DUE`. DE tự sở hữu epoch: không có lịch giờ đóng/mở cửa và không nhờ
+   Core; điểm epoch chỉ suy từ các nến trend đã về, và khi nến trend mới nhất cách xa hơn một
+   độ dài khung thì KHÔNG suy gì (chỉ quan sát trong cửa sổ chờ, luật 5).
+2. **Mọi yếu tố cùng chiều thì phát; lệch thì dời.** Tín hiệu phát ở nến mà mọi yếu
+   tố tham chiếu cùng chiều với nó. Có yếu tố ngược chiều thì xét tiếp nến kế, tối đa
+   `max_shift_bars` nến sau nến tín hiệu, phát ở nến đầu tiên mọi yếu tố cùng chiều.
+   `max_shift_bars` khai riêng từng profile: **MA Cross dời (3, ở cả năm profile)**,
+   **Combo KHÔNG dời (0)**. Tín hiệu thô của Combo rất nhiều nên nến tín hiệu lệch trend thì bỏ
+   luôn; MA Cross hiếm và theo trend thuần (mất tín hiệu đầu xu hướng là mất cả chuỗi)
+   nên được chờ trend.
+   Giá vào lệnh và `atr` lấy từ **nến phát**, không phải nến tín hiệu thô.
+3. **Tín hiệu thô ngược chiều xuất hiện giữa chừng thì hủy** tín hiệu đang chờ.
+4. **Hết số nến dời mà vẫn lệch thì bỏ.** Nến không có `atr` thì không phát.
+5. **Cửa sổ chờ (2026-11-23, thay luật chờ có điều kiện của 2026-11-22).** Mọi nến cần quyết
+   (nến tín hiệu thô và các nến dời của nó) chờ **đủ** `trend_wait_seconds` của profile (30
+   giây; timeout chỉnh trong config) kể từ LẦN ĐẦU DE đánh giá nến đó, kể cả khi không phải
+   điểm epoch, rồi mới được quyết MỘT lần (`TrendWaits`; đã chờ đúng bằng hạn là hết cửa sổ).
+   Nến trend đóng đúng giờ đóng nến trigger mà DE không suy ra trước (đầu tuần, sau nghỉ phiên,
+   nhịp nến đổi) vẫn kịp về trong cửa sổ và được dùng: DE quan sát chứ không đoán. Lúc quyết:
+   yếu tố `PRESENT` dùng nến đó; yếu tố `NONE` dùng nến đã đóng gần nhất; **yếu tố `DUE` mà nến
+   đóng đúng giờ đó chưa về thì bỏ hẳn tín hiệu thô**: nến về sau cũng không phát, không dời
+   sang nến kế; log `event=signal_skipped reason=trend_late` đúng một lần (`waited_s` đo từ lúc
+   bắt đầu chờ). Tín hiệu thô đã bỏ vẫn đứng trong bảng nên vẫn hủy được tín hiệu NGƯỢC chiều
+   đứng trước nó. Nến trend đóng đúng giờ đó về SAU khi đã quyết bằng nến cũ hơn (yếu tố `NONE`)
+   thì log WARNING `event=trend_arrived_after_decision` một lần: tín hiệu đã phát không rút lại
+   được; nếu lần quyết trước chưa phát thì lần đánh giá sau theo nến đúng epoch có thể phát
+   muộn trong hiệu lực. Nến cũ hơn nến mới nhất trong bảng nến coi như đã hết cửa sổ (khi độ
+   dài khung trigger không ngắn hơn cửa sổ), nên restart không phải chờ lại cả chuỗi nến.
+   Hệ quả: mọi tín hiệu phát muộn thêm cửa sổ chờ, khoảng 40-45 giây sau giờ đóng nến thay vì
+   khoảng 13 giây (mô phỏng 2026-11-23 trên tín hiệu thật: trung vị 39,2 giây, từ 34,5 tới
+   46,6). Đồng hồ là đồng hồ THẬT (`time.monotonic`, do `_run_decision_forever` đưa vào
+   `TrendWaits`), không phải giờ nến hay giờ ảo: ở DES (bản chạy thử, đã chuyển khỏi repo, mục 6) giờ ảo nhảy 10 phút ảo mỗi mốc (khoảng 2
+   giây thật) nên đo bằng giờ ảo thì một lần chờ vài trăm mili giây thật bị tính thành 600 giây
+   (đã xảy ra 2026-11-22). Sổ (`decision_engine.TrendWaits`: mỗi ô một mốc "lần đầu thấy" cho
+   mỗi nến đang chờ, các tín hiệu thô đã bỏ, các nến trend đang canh) chỉ ở bộ nhớ: restart
+   hoặc nạp lại config thì mất và cửa sổ đếm lại (nối lại Redis thì còn). Hẹn giờ:
+   `TrendWaits.due_cells` báo ô vừa hết cửa sổ cho vòng lặp (mục 4.2), vì không có sự kiện nào
+   đánh thức ô đúng lúc đó.
 
-**Giả định core_python dựa vào** (vi phạm sẽ tính sai chỉ báo/tín hiệu):
+Giá: MARKET → HASH không có field giá; STOP → `stopPrice` = High của nến phát (BUY)
+hoặc Low của nến phát (SELL). `atr` là ATR (Wilder, chu kỳ `atr_period` của chiến
+lược) tính từ chính nến phát.
 
-- BarTime tăng dần, không trùng lặp cho cùng (SymbolID, TimeframeID).
-- Bar cuối cùng trả về CÓ THỂ là bar đang mở (chưa đóng) — không có cột
-  "is_closed" riêng, caller tự lọc nếu cần chỉ dùng bar đã đóng.
-- BarTime là UTC-naive nhất quán (không lẫn giờ địa phương).
+Chờ không có hàng đợi riêng: cửa sổ chờ là một mốc trong sổ `TrendWaits`, và vòng lặp đánh giá
+lại ô khi có sự kiện (nến hoặc kết quả mới về) hoặc khi mốc tới hạn. Publisher **không nhớ** đã
+phát tín hiệu nào: mỗi lần đánh giá nó tính lại từ đầu, nên một tín hiệu đã phát vẫn được
+tính lại ở các nến sau và ra cùng kết quả; `SignalWriter.publish` chặn ghi trùng. Điều
+duy nhất nó nhớ là sổ cửa sổ chờ của luật 5.
 
-**Đã kiểm chứng thật (2026-07-07)**: từ Linux (`vm-og`), phải dùng **SQL
-Authentication** (`uid`/`pwd` thật) với `driver: freetds`. Để trống uid/pwd
-(Windows Integrated Auth) KHÔNG hoạt động trên máy Linux không join domain
-— FreeTDS rơi về GSSAPI/Kerberos và lỗi thẳng (`gss_init_sec_context:
-GSS_S_FAILURE`).
+**Cửa sổ xét lại (`lookback_bars`, 2026-11-17).** `decide` xét lại một tín hiệu tới
+`lookback_bars` nến sau nến tín hiệu = số nến dời + số nến còn hiệu lực sau nến phát
+(`configuration._lookback_bars`: `max_shift_bars + ceil(hiệu lực / độ dài khung) - 1`):
+MA Cross 3 ở cả năm profile (dời 3, hiệu lực 300 giây không quá 1 nến), Combo 2 ở cả hai
+profile (không dời, hiệu lực 3 nến); tính riêng cho từng profile. Nhờ vậy tín hiệu
+mà publisher bỏ lỡ lúc nến đóng (tắt, restart, tồn đọng) vẫn được phát nếu còn hiệu lực
+(chủ hệ chốt: còn hiệu lực thì vẫn phát), đúng một lần. Việc DỜI vẫn chỉ tối đa
+`max_shift_bars` nến: xét lại không làm tín hiệu nào phát ở nến khác nến đáng phát, và
+Combo vẫn bỏ luôn nếu trend không ủng hộ ngay nến tín hiệu. Quét lại hàng loạt nến cũ khi
+restart đã bị chủ hệ bác (OE đang nghe có thể bị dồn tín hiệu).
 
-`export_cli.py` và `signal_display.cli` đều in `ERROR: <message>` + exit
-code 1 cho cả lỗi input dự đoán được (strategy/symbol/timeframe không hợp
-lệ) lẫn lỗi hạ tầng (không kết nối được SQL Server).
+Ba kết cục của một lần `SignalWriter.publish` (mỗi cái một event ở log): chưa có trong db
+và còn hạn → ghi và báo kênh (`signal_published`); đã có trong db, còn hạn hay hết hạn →
+không làm gì (`signal_already_published`); chưa có và đã quá hạn → bỏ thật
+(`signal_expired`, chỉ khi tín hiệu tới quá muộn).
 
-**Lưu ý về `db_connector.py`**: khác `configuration.py`, file này KHÔNG dùng
-`_require()` — 12 hằng `SQL_*` đều có fallback im lặng
-(`str(_SQL.get("server") or "localhost")`...). Hiện không gây lỗi vì
-`config.yaml` thật có đủ key, nhưng đây là điểm lệch chuẩn đã biết so với
-nguyên tắc mục 2.
+**Giới hạn đã biết của luật epoch (2026-11-23).** Điểm epoch suy từ nến trend đã về, nên: (a) ngày
+đổi giờ mùa hè/đông của symbol chạy 24/7, nhịp nến khung dài đổi giờ đóng và nến kế tiếp có thể bị
+coi là đến hạn một lần rồi bị bỏ oan (đã thấy 2 lần trong 3 tuần: nến D1 của BTCUSD ngày
+2026-11-02, D1 đóng 21:00 chuyển sang 22:00); (b) nến trend đóng cùng giờ mà DE không suy ra trước
+về trễ hơn cửa sổ chờ thì DE đã quyết bằng nến cũ (có cảnh báo, không rút được tín hiệu); (c) mọi
+tín hiệu phát muộn thêm cửa sổ chờ; (d) Core từng ghi nến ĐẦU TIÊN của nhịp mới sau 22:00 thứ Hai
+trễ (02/11 và 09/11: khoảng 15 phút với M45, 1 giờ với H2, H3, H4, ở 6 chỉ số; 16/11 đúng giờ, 11-19 giây):
+với cặp H1->H3 và H2->H4 DE khi đó quyết bằng nến trend cũ và ghi cảnh báo `trend_arrived_after_decision`
+(đo trên nến Core 3 tuần từ 02/11: 13 ca mỗi cặp, 0 bỏ oan, 0 tín hiệu bị bỏ vì trễ); cặp M45->H2 không bị
+vì nến H2 về sau nến M45 khoảng 17 giây, trong cửa sổ 30 giây. Các cặp đa khung nạp ở config v18/v19 M20->M30, M30->M45,
+M45->H1, H1->H2, H2->H3 CHƯA được đo trước khi nạp (chủ hệ bảo không cần đo): theo dõi bằng log
+(`trend_arrived_after_decision`, `signal_skipped`). Đã đo (nến Core, dữ liệu M5 khoảng 4 ngày, M10 khoảng 8 ngày): M5->M15
+0 bỏ oan, nến M15 về sau nến M5 tối đa 29,1 giây (sát cửa sổ 30 giây: cặp dễ bị bỏ vì trễ nhất); M10->M15 0 bỏ oan;
+M10->M20 0 bỏ oan, một lần nến M20 về trễ 34,5 giây (09/11, sẽ bị bỏ); M15->M20 và M15->M30 0 bỏ oan, về sau tối đa
+8,6 và 11,5 giây.
 
-## 5. `config.yaml` — nơi operator chỉnh trực tiếp
+**Vì sao luật cũ bị thay.** Luật cũ (`reference_ready`) coi là có nến đóng đúng `Ce` khi `Ce` trừ giờ
+đóng nến trend mới nhất đã về chia hết độ dài khung. Core đặt lại nhịp nến các khung M45, M90, H2,
+H3, H4, H6 lúc mở cửa tuần (CN 23:00 UTC; 22:00 trong tháng 10) và lúc T2 22:00 (nến mới mở 22:00 khi
+nến cũ còn chạy tới 23:00), nên suy từ nhịp cũ thì sai: SÓT (không chờ nến có thật, dùng nến cũ) và
+NHẦM (chờ nến không có, rồi bỏ tín hiệu). M5, M10, M20, M30 và H1 chia hết 60 phút nên không bao giờ
+lệch.
 
-`config.yaml` ở gốc repo, **gitignored** (không commit — chứa mật khẩu SQL
-thật, password Redis và webhook Discord). Không có file `.example` mẫu —
-cấu trúc thật ghi lại đây:
+Số đo (chỉ đọc Redis Core; 8 symbol; mỗi lần `Ce` của khung trigger là một phép thử):
+
+- Nhịp nến Core, 3 tuần từ 2026-11-02: 6 chỉ số và XAUUSD mở cửa đúng CN 23:00 UTC cả 4 lần
+  (BTCUSD chạy 24/7); nến đầu tiên của MỌI khung mở đúng giờ mở cửa và đóng sau đúng một độ dài khung
+  (294/294), hiện ra ở Redis sau giờ đóng 6-24 giây (M5 6-9, M30 9-12, H1 12-18, H4 14-18, H6 18-24):
+  H1 chỉ có từ T2 00:00, H2 từ 01:00, H3 từ 02:00, H4 từ 03:00. Nến trend về sau nến trigger khi cùng giờ
+  đóng: trung vị 2-5 giây, tối đa 14 giây ở các cặp đo; 7 ngày trên 28.817 lần: tối đa 33,1 giây, chỉ 1
+  lần quá 30 giây.
+- Luật cũ, 3 tuần: 5 cặp đang chạy (M5 -> M10, M10 -> M30, M20 -> M45, M30 -> H1, M45 -> H2) 0 sót, 0
+  nhầm; cặp chưa dùng sai ở 3 mốc mỗi tuần (ngay trước nến đầu tuần của khung trend, chính nến đó, và nến
+  đầu tiên sau T2 22:00): vd M30 -> H4 sót 44 nhầm 25, M30 -> H2 38/19, M30 -> H3 44/25.
+- Luật mới (cùng dữ liệu; 441.105 phép thử mọi cặp trigger x trend trong các khung của DE, 103.197
+  lần có nến đóng cùng giờ): bỏ oan 2 (cả hai là nến D1 của BTCUSD ngày 2026-11-02), trong khi luật cũ bỏ oan
+  590 và sót 1.379; 1.877 lần nến đóng cùng giờ mà luật mới không suy ra trước đều do cửa sổ chờ bắt (nến về sau
+  nến trigger trung vị 2,8 giây, tối đa 14,1 giây, 0 ca quá 30 giây trong 1.474 lần đo được); 5 cặp đang chạy 0 bỏ oan.
+- Mô phỏng trên tín hiệu thật (2026-11-20 12:00 -> 2026-11-23 06:00 UTC, dữ liệu về theo đúng giờ Core ghi):
+  luật mới phát lại đúng 88/88 tín hiệu cuối DE đã phát, cùng nến trend đã dùng (comment giống hệt).
+- Core ghi sẵn trong mỗi nến trường `closing` (các khung đóng đúng lúc đó; có từ khoảng 2026-11-18, thiếu ở
+  khoảng 0,4% nến). Chủ hệ chốt 2026-11-23 rằng epoch phải do DE tự sở hữu, nên DE KHÔNG dùng `closing`.
+- Hệ past-signal WE trên OG8 (đọc chỉ-đọc 2026-11-23, `core_engine/src/decision_engine.py`) dùng đúng
+  `merge_closed_reference` này trên lịch sử SQL đã đủ: không có bước chờ nào, vì dữ liệu đã đủ.
+- Đối chiếu DE với đáp án WE (2026-11-23 11:49 UTC; đọc chỉ-đọc Redis OG8, nhánh `ma_cross_de` = đúng 4 profile
+  MA Cross của DE, key `L_PastSignal_RAW_MACROSSDE_*`; tên symbol WE DE40/J225/GOLD là GER40/JP225/XAUUSD của DE):
+  119 tín hiệu cuối của DE (M10 65, M20 36, M30 11, M45 7; tính từ khi mỗi profile chạy: M10/M20 từ 18/11 08:00,
+  M30/M45 từ 20/11 06:00; nến đóng tới 23/11 11:00) trùng 119/119 với WE: cùng nến phát, cùng chiều, cùng ATR; 0 tín
+  hiệu chỉ có ở WE, 0 chỉ có ở DE. Trong 119 tín hiệu đó: 24 bị dời nến, 55 rơi đúng điểm epoch (nến trend đóng
+  cùng giờ đóng nến phát), 17 là tín hiệu M20/M30/M45 sau mở cửa tuần (CN 22/11 23:00 UTC). Chạy mô phỏng luật mới
+  trên 20/11 12:00 -> 23/11 06:00: 51/51 tín hiệu M10..M45 trùng WE (đó là phần MA Cross M10..M45 trong tập 88 ở trên). Trong log publisher
+  16/11 -> 23/11 11:45: 0 WARNING/ERROR, 0 `signal_skipped`, 0 `trend_arrived_after_decision`, và `signal_expired` của MA
+  Cross chỉ có ở 16-17/11 (trước cửa sổ so). Lưu ý phạm vi: đoạn này phần lớn chạy luật cũ, chỉ vài tín hiệu cuối (từ
+  09:42:10 ngày 23/11) do luật mới phát thật, luật mới được kiểm chủ yếu bằng mô phỏng; chưa phủ M5 và Combo (WE
+  không chạy hai thứ này ở các khung của DE) và ngày đổi giờ mùa hè/đông.
+
+### 4.4 Ba chiến lược/yếu tố trong code
+
+- **MA Cross** (`de_module/mac_strategy.py`): BUY khi nến trước `fast_ma <= slow_ma`,
+  nến này `fast_ma > slow_ma` và `macd_h > 0`; SELL đối xứng (`>=`, `<`, `macd_h < 0`).
+  Không lọc lặp cùng chiều: lần cắt không được MACD xác nhận thì không có tín hiệu.
+  Là chiến lược theo trend thuần nên được dời tối đa 3 nến chờ trend (`max_shift_bars: 3`).
+  `detect` raise nếu `fast_ma >= slow_ma` hoặc `macd_fast >= macd_slow`.
+- **Combo** (`de_module/combo_strategy.py`): BUY khi nến tăng (`close > open`),
+  `close > ma`, `macd_h > 0` và **vừa cắt lên** = MỘT trong hai: `open < ma` (nến tự cắt
+  lên ngay trong thân nến) hoặc `prev_close < prev_ma` (close nến trước dưới ma CỦA NẾN
+  TRƯỚC, cắt thật giữa hai lần đóng cửa); SELL đối xứng (`open > ma` hoặc
+  `prev_close > prev_ma`). Chủ hệ chốt 2026-11-16: trước đó là `prev_close < ma` của nến
+  HIỆN TẠI (hệ cũ cũng thế) nên khi ma dốc vài điểm trong một nến thì nến cắt thật bị bỏ
+  lỡ, và luật xen kẽ biến một lần bỏ lỡ thành mất cả tín hiệu ngược chiều kế tiếp (HK50
+  10/08/2022 10:30, US30 15/08/2022 02:30 và 13:30). Có thêm **điều kiện xen kẽ**: một setup chỉ thành tín hiệu khi setup gần nhất trước
+  đó không cùng chiều (hoặc chưa có setup nào trong bảng), nên tín hiệu luôn xen kẽ
+  BUY, SELL. Trạng thái chỉ nhớ trong bảng nến được truyền vào, nên setup đầu bảng
+  luôn thành tín hiệu. Không dời tín hiệu (`max_shift_bars: 0`): tín hiệu thô đã nhiều,
+  nến tín hiệu lệch trend thì bỏ luôn.
+- **Yếu tố trend** (`de_module/trend.py`): hàm `bias_<type>(frame, *, ...)` trả mảng
+  `+1/-1/0` theo từng nến. Tham số keyword-only, không có giá trị mặc định (config
+  khai thừa hoặc thiếu thì bị từ chối).
+
+`signal_reason` thành field `comment` của tín hiệu cuối, **dành cho người đọc; OE không đọc
+comment** (chủ hệ xác nhận 2026-11-18). Nội dung do `decision_engine._reference_comment` dựng
+(2026-11-18, thay đuôi cố định cũ `; aligned with trend reference`): lý do của chiến lược;
+nếu tín hiệu bị dời thì thêm `signal bar <giờ mở nến tín hiệu thô>, fired +N bar(s)`; rồi
+`trend: <yếu tố>@<khung> bar <giờ MỞ nến trend đã dùng theo epoch> <UP|DOWN>` cho từng yếu tố
+tham chiếu theo thứ tự khai (mọi yếu tố đều cùng chiều tín hiệu mới được phát nên chỉ có UP cho
+BUY, DOWN cho SELL). Ví dụ: `fast SMA crossed above slow SMA; signal bar 2026-11-17 22:00,
+fired +2 bar(s); trend: macd@M30 bar 2026-11-17 22:00 UP, sma20@M30 bar 2026-11-17 22:00 UP`.
+Comment chỉ được ghi một lần cùng HASH của tín hiệu, nên tín hiệu đã lưu từ trước vẫn mang
+đuôi cũ.
+
+### 4.5 Kích thước cửa sổ
+
+`snapshot_bars` (500) = số nến gần nhất mà module ghi kết quả. Số nến tính thêm phía
+trước để chỉ báo kịp "ấm" (không ghi ra) KHÔNG còn là một số chung: mỗi chỉ báo khai công
+thức của nó ở `indicator.py` (`@warmup`), hằng số ở cụm `warmup:` của config, theo chuẩn
+TA-Lib PREC_4 (4 chữ số có nghĩa không còn phụ thuộc điểm bắt đầu dữ liệu): `sma` 1n,
+`ema` 5n, `macd_hist` 5 x (slow + signal), `atr` 20n (ATR được làm tròn rồi OE dùng tính
+volume; PREC_4 làm lệch số lẻ cuối ~11% nến ở số đo của OG8), `prior_high`/`prior_low` n+1;
+khối trạng thái `last_break`, `alternating` (không có chuẩn ngành, khoảng giữa hai lần xảy
+ra do giá quyết định) cố định 150 nến và CỘNG vào mức cửa sổ. Lúc nạp config hệ thống
+chạy thử từng module trong `indicator.measure_warmup`; mức của module = chỉ báo cửa sổ lớn
+nhất + bộ nhớ khối trạng thái: hiện `ma_cross` 150, `combo` 300 (MACD 150 + xen kẽ 150),
+yếu tố `macd` 150, `sma20` 20, ATR của tín hiệu cuối 100. Runner đọc `snapshot_bars` + mức
+của module (650/800/650/520 nến); publisher đọc nến khung trigger `snapshot_bars` + mức
+ATR (600). Thiết kế này chuyển từ `we_refactor` của OG8 (2026-11-16); số đo trên nến thật
+của Core AEN (2026-11-17): với đúng các cửa sổ đó 24 chuỗi (500 nến cuối) không lệch nến
+nào và ATR làm tròn 2 số lẻ lệch 0/8.000 điểm. Ràng buộc: module cần `snapshot_bars` +
+warm-up <= 1200 (số nến nguồn giữ), kiểm lúc nạp config; `max_shift_bars < snapshot_bars`.
+Giới hạn đã biết: hằng số của khối trạng thái là số cố định (đo ở OG8: khoảng giữa hai
+setup combo thường vài nến, lớn nhất từng thấy 345); chỉ báo EMA/Wilder chu kỳ lớn hoặc
+yếu tố `break` với lookback > 100 phải nâng hằng số, nếu không config bị từ chối khi vượt
+nến nguồn giữ. Mỗi `L_MODSTR_*`/`L_MODTRE_*` LIST giữ `snapshot_bars`
+mốc (mốc cũ hơn đầu cửa sổ bị bỏ, xoá luôn HASH); mỗi HASH của module hết hạn sau
+`2 x snapshot_bars x độ dài khung` giây.
+
+## 5. Hợp đồng Redis
+
+**Nến (đầu vào, do Core AEN ghi, DE chỉ đọc):** LIST `{key_prefix}_{SYMBOL}_{KHUNG}`
+(vd `L_CANDLE_US30_M10`; SYMBOL trước, KHUNG sau), mới nhất đứng **đầu**; HASH
+`<key LIST>:{mốc}` giữ `open/high/low/close/volume` (chuỗi thập phân). Mốc là
+`YYYY-MM-DD HH:MM:SS` (UTC, giờ **mở** nến, rộng cố định nên so chuỗi đúng thứ tự thời
+gian). Phân biệt LIST và HASH bằng **sự hiện diện** của `:`. `data_engine` vẫn xin
+`volume` để bảng nến cùng hình dạng OHLCV; không module nào đọc nó.
+
+**Đầu ra của DE: một Redis (`de`), MỘT db (db0), ba loại key** (khai ở
+`redis.output`, prefix phải khác nhau):
+
+| Key | Nội dung |
+|---|---|
+| LIST `L_MODSTR_{CHIẾN LƯỢC}_{SYMBOL}_{KHUNG}` + HASH `<LIST>:{mốc}` | Kết quả chiến lược, chỉ có dòng ở nến **có tín hiệu**: `close_time`, `signal`, `reason`. Mới nhất đứng **cuối**. |
+| LIST `L_MODTRE_{YẾU TỐ}_{SYMBOL}_{KHUNG}` + HASH | Kết quả yếu tố trend, có dòng ở **mọi nến** của khung của nó: `close_time`, `trend_bias`. |
+| LIST `L_DE_{CHIẾN LƯỢC}_{SYMBOL}_{KHUNG}` + HASH `<LIST>:{mốc}` | **Tín hiệu cuối cho OE.** Key có tên chiến lược (viết hoa, bỏ gạch dưới, đúng như tên kênh: `L_DE_MACROSS_US30_M30`, `L_DE_COMBO_US30_M30`) nên nhiều chiến lược chạy chung một (symbol, khung trigger) được; mỗi (chiến lược, symbol, khung trigger) chỉ có đúng một profile (config kiểm). Từ 2026-11-20; trước đó key là `L_DE_{SYMBOL}_{KHUNG}` (không có tên chiến lược) và mỗi (symbol, khung) chỉ cho một chiến lược. |
+| Kênh Pub/Sub `L_CHANNEL_{CHIẾN LƯỢC}_{SYMBOL}_{KHUNG}` | Message chỉ là **mốc** (`YYYY-MM-DD HH:MM:SS`) của tín hiệu vừa ghi. Không lưu key. |
+
+Trong tên key/kênh, tên chiến lược hay yếu tố viết hoa và **bỏ gạch dưới**
+(`ma_cross` → `MACROSS`), nên không hai tên nào được trùng sau phép đổi đó (config
+kiểm). Field `strategy` và `clientOrderId` trong HASH vẫn giữ tên thật.
+
+**HASH tín hiệu cuối** (`util.to_hash_fields`), tên field theo `ProtoOANewOrderReq` của
+cTrader nơi khớp được:
+
+| Nhóm | Field |
+|---|---|
+| Định danh | `symbol`, `timeframe`, `strategy` (chữ thường), `bartime` (ISO, giờ **mở** nến) |
+| Đặt lệnh | `tradeSide` (`BUY`/`SELL`), `orderType` (`MARKET`/`STOP`), `stopPrice` (chỉ lệnh STOP), `expirationTimestamp` (epoch **giây**), `clientOrderId` (`{chiến lược}:{KHUNG}:{SYMBOL}:{YYYYMMDDTHHMMSSZ}`), `comment` |
+| Hỗ trợ OE | `atr`, `valid_from` (ISO, giờ **đóng** nến = sớm nhất được vào lệnh) |
+
+`entry` và `atr` làm tròn theo `live.price_decimals` của symbol (không khai thì 2 số
+lẻ; forex phải khai 5 hoặc 3, nếu không giá bị hỏng). `symbol` của DE **không** khớp
+`symbolId` của cTrader; `orderType` vẫn là chuỗi, OE tự map.
+
+**Hiệu lực:** tín hiệu chỉ được ghi khi `now` còn trong `[giờ nến đóng, hạn chót)`,
+hạn chót = giờ nến đóng + `validity_seconds` (hoặc `validity_bars` x độ dài khung
+trigger). Chưa phát mà quá hạn → bỏ, log `signal_expired` (đã phát rồi thì chỉ ghi
+`signal_already_published`). DE chỉ **công bố** khoảng hiệu lực;
+OE quyết định làm gì trong đó.
+
+**Ghi một lần, nguyên tử** (`redis_connector._WRITE_LIST_HASH_SCRIPT`, Lua): nếu HASH
+của mốc đã tồn tại thì không làm gì và **không PUBLISH** lại (nên bên nhận không bao giờ
+bị báo hai lần, log `signal_already_published`); nếu chưa thì HSET + EXPIRE + RPUSH, bỏ mốc
+cũ nhất (và xoá HASH của nó) khi LIST dài quá `retention_max_entries`, rồi PUBLISH.
+Hạn lưu mỗi tín hiệu `redis.output.retention_seconds` **tối đa 7 ngày** (khai lớn hơn
+thì từ chối lúc nạp config); LIST `L_DE_*` giữ tối đa `retention_max_entries` mốc
+(500).
+
+**Pub/Sub là at-most-once**: OE phải vừa nghe kênh vừa tự quét lại `L_DE_*` định kỳ
+để không bỏ sót khi mất kết nối.
+
+## 6. DES — đã chuyển khỏi repo (2026-11-25)
+
+DES (Decision Engine Simulator) từng là bản sao của `de/` chạy cùng một engine trên nến quá khứ do DFS (Datafeed
+Simulator) phát: nến ở Redis 6380 db10 (prefix `L_DFS`), kết quả ở db11, kênh `S_CHANNEL_*`, giờ ảo `dfs:clock`, kèm
+một chart chỉ đọc ở cổng 8518. Ngày 2026-11-25 chủ hệ cho xoá thư mục `des/` khỏi repo này vì WE đã kéo nó về OG8 để
+triển khai tiếp. Đã làm theo thứ tự: sao lưu, dừng publisher rồi bốn runner rồi chart, tắt tự khởi động (`disable`),
+xoá hai file unit `des-*` đã cài ở `~/.config/systemd/user/`, rồi xoá thư mục. Bản cuối của DES nằm ở
+`~/de_backups/de_des_pre_removal_20261125.tar.gz` (quyền 600 vì có file config chứa mật khẩu) và log của nó ở
+`~/de_backups/des_logs_20261125.tar.gz`.
+
+Từ nay `de/` không còn quy tắc đồng bộ với bản nào khác trong repo và không đọc hay ghi db10, db11. Kết quả cũ của DES
+ở Redis `de` db11 đã xoá ngày 2026-11-25 (106.352 key; chỉ db11, không đụng db3 và db10). Điều rút ra từ DES còn đúng cho DE: đồng hồ của cửa sổ chờ nến trend
+là đồng hồ THẬT, không phải giờ nến hay giờ ảo (mục 4.3 luật 5). Đừng dùng tài liệu cũ của DES để suy ra cách `de` chạy.
+
+## 7. `de_config.yaml`, vận hành và launcher
+
+### 7.1 Config có phiên bản trên Redis
+
+`de/src/de_config.yaml` (**gitignored**, có mật khẩu Redis) là **nguồn**. Mỗi
+tiến trình khi khởi động nạp nó lên Redis (`upload_config`: chỉ tạo phiên bản mới khi
+nội dung khác phiên bản mới nhất), rồi **đọc config từ Redis** (`fetch_plan`). Hệ quả:
+
+- Sửa `de_config.yaml` rồi chạy
+  `./.venv/bin/python -m de.src.main --load-config` là mọi tiến trình đang
+  chạy dùng ngay, **không cần restart**. Config sai thì không có gì lên Redis.
+- Hai mục chỉ ở file, không nạp lên Redis: `redis.servers` (địa chỉ và mật khẩu mọi
+  Redis) và `redis.store` (nơi cất config: `server`, `db`, `key_prefix: L_CONFIG`,
+  `keep_versions`). Config trên Redis = LIST `L_CONFIG` giữ số phiên bản, HASH
+  `L_CONFIG:{phiên bản}` giữ văn bản trong field `config`, không hết hạn.
+- Mục 3 (Load config) của `run_de.sh` bọc đúng lệnh nạp này, kèm bước kiểm, so với bản đang chạy và xác nhận sau khi nạp.
+
+File config mẫu: `de/src/de_config.example.yaml` (bản cũ đã xoá 2026-11-18, ở `~/de_backups/*.example.yaml.deleted_20261118`; tạo lại
+2026-11-25). Không có bí mật nào, mật khẩu để `""`; `.gitignore` chỉ chặn `de_config.yaml` thật nên file mẫu đẩy lên GitHub được. Dựng config cho một
+máy mới: `cp de/src/de_config.example.yaml de/src/de_config.yaml`, thay địa chỉ và mật khẩu Redis, rồi `--load-config`. Bản mẫu chỉ có 4 profile tiêu biểu
+(`ma_cross` m5, m30, h1 và `combo` m30), bản đang chạy có đủ 10 (mục 1); các tham số, `trends`, `warmup` và `output` giống bản đang chạy. Mẫu đã qua
+`parse_plan` ngày 2026-11-25 nhưng CHƯA có test tự động giữ nó khớp với mã: đổi cấu trúc config thì phải sửa cả file mẫu.
+
+### 7.2 Cấu trúc config
 
 ```yaml
-sql:
-  server: 10.11.12.6        # địa chỉ DP6
-  database: SEN05_AutoTrading
-  driver: freetds            # Linux: bắt buộc freetds
-  port: 1433
-  tds_version: "7.4"
-  uid: <thật>                 # SQL Authentication — để trống KHÔNG chạy trên Linux
-  pwd: <thật>
-  encrypt: false
-  trust_server_cert: true
-  retry_count: 3
-  retry_delay_seconds: 5
-  timeout_seconds: 30
-
 redis:
   enabled: true
-  host: "127.0.0.1"          # Redis chạy cùng máy OG8
-  password: <thật>
-  input:                      # 5 key vận hành bắt buộc — xem mục 5 bên dưới
-    db: 0
-    key_prefix: "L_CANDLE"
-    event_channel: "dp:events:candles"
+  servers: {aen: {host, port, password}, de: {...}}   # mật khẩu "" = không AUTH
+  store:   {server: de, db: 0, key_prefix: L_CONFIG, keep_versions: 20}
+  candles:
+    timeframes: [M5, M10, M15, M20, M30, M45, H1, H2, H3, H4]   # mọi khung của module phải nằm trong đây
     snapshot_bars: 500
     process_on_startup: true
-  output:                     # 3 key vận hành bắt buộc
-    db: 1
-    key_prefix: "L_SIGNAL"
-    event_channel: "og:events:signals"
-
-live:
-  enabled_strategies: [combo, ma_cross]   # ema_cross CHƯA bật live
-  log_level: INFO
-  discord:
-    enabled: true
-    webhook_url: <thật>
-    username: "OG Signal"
-    timeout_seconds: 10
-    retry_count: 2
-    retry_delay_seconds: 2
-  signal_validity:            # cửa sổ hiệu lực, tính từ lúc bar ĐÓNG
-    combo:     {mode: next_bar, valid_bars: 1}
-    ma_cross:  {mode: seconds_after_bar_close, seconds: 180}
-    ema_cross: {mode: seconds_after_bar_close, seconds: 180}
-
-defaults:
-  symbol: BTCUSD               # dùng khi CLI không truyền --symbol
-  bars: 500                    # dùng cho chart/dashboard (export_cli KHÔNG
-                                # dùng key này — export mặc định lấy toàn bộ
-                                # lịch sử)
-  warmup_bars: 300              # số bar tải thêm TRƯỚC mốc --from/from_time
-                                # để chỉ báo kịp "ấm" (xem mục "Warm-up chỉ
-                                # báo" bên dưới) — khác bản chất với
-                                # redis.input.snapshot_bars (đó là "xin
-                                # Redis bao nhiêu", cố ý không gộp)
-
-strategies:
-  combo:
-    ma_period: 20
-    macd_fast: 5
-    macd_slow: 25
-    macd_signal: 5
-    atr_period: 5
-    recommended_timeframes: [H1, H2, H3, H4]
-    default_timeframe: H4
-    trend_filter_enabled: false
-    trend_type: knn            # hiện chỉ chấp nhận "knn"
-    trend_timeframes: [H1, H2, H3, H4]
-    default_trend_tf: H4
-    symbol_x:                  # buffer X (điểm) cộng/trừ khi tính Entry
-      US30: 10.0
-      US500: 1.0
-      US100: 5.0
-      DE40: 5.0
-      UK100: 5.0
-      FR40: 5.0
-      SP35: 5.0
-      HK50: 15.0
-      J225: 15.0
-      GOLD: 0.5
-      BTCUSD: 50.0
-    session_hours_utc: {}      # symbol: [giờ UTC]; rỗng = giao dịch mọi giờ
-
+    sources:                     # mỗi symbol đúng MỘT nguồn; nguồn `default` bắt buộc
+      default: {server: aen, db: 0, key_prefix: L_CANDLE, symbols: [...]}
+  output:                        # MỘT db cho mọi đầu ra
+    server: de
+    db: 0
+    strategy_prefix: L_MODSTR
+    trend_prefix: L_MODTRE
+    signal_prefix: L_DE
+    channel_prefix: L_CHANNEL
+    retention_seconds: 604800    # tối đa 7 ngày
+    retention_max_entries: 500
+warmup:                          # ĐÚNG các tên chỉ báo của indicator.WARMUP_NAMES, mỗi tên {factor, extra} hoặc {window}
+  sma:          {factor: 1,  extra: 0}      # số nến cần = factor x chu kỳ + extra
+  ema:          {factor: 5,  extra: 0}
+  atr:          {factor: 20, extra: 0}
+  macd_hist:    {factor: 5,  extra: 0}      # chu kỳ của macd_hist là slow + signal
+  prior_high:   {factor: 1,  extra: 1}
+  prior_low:    {factor: 1,  extra: 1}
+  last_break:   {factor: 0,  extra: 150}    # khối trạng thái: số nến cố định, cộng vào mức cửa sổ
+  alternating:  {factor: 0,  extra: 150}
+trends:                          # tên -> {type: <bias_type>, tham số}
+  macd:    {type: macd, fast: 5, slow: 25, signal: 5}
+  sma20:   {type: sma, period: 20}
+strategies:                      # tên -> file trong de_module/ có hàm detect + params (chung) + profiles
   ma_cross:
-    fast_ma: 13
-    slow_ma: 34
-    macd_fast: 5
-    macd_slow: 25
-    macd_signal: 5
+    file: mac_strategy
+    params: {fast_ma: 13, slow_ma: 34, macd_fast: 5, macd_slow: 25, macd_signal: 5}   # file và params CHỈ khai ở mức chiến lược
+    symbols: all                 # hoặc danh sách symbol
     atr_period: 5
-    supported_timeframes: [M10, M20, M30, M45]
-    default_timeframe: M30
-    trend_filter_enabled: false
-    trend_type: knn
-    trend_timeframes: [H1, H2, H3, H4]
-    default_trend_tf: H4
-
-  ema_cross:
-    fast_ema: 13
-    slow_ema: 34
-    atr_period: 5
-    supported_timeframes: [M10, M20, M30, M45]
-    default_timeframe: M45
-    trend_filter_enabled: false
-    trend_type: knn
-    trend_timeframes: [H1, H2, H3, H4]
-    default_trend_tf: H4
+    max_shift_bars: 3
+    validity_seconds: 300        # khai ĐÚNG MỘT trong validity_seconds / validity_bars
+    trend_wait_seconds: 30       # cửa sổ chờ (timeout, giây) sau MỖI tín hiệu thô: chờ đủ rồi mới quyết; điểm epoch mà nến trend chưa về thì BỎ HẲN tín hiệu thô; khai bắt buộc, phải NHỎ HƠN hiệu lực
+    order_type: MARKET
+    profiles:                    # các trường trên là giá trị CHUNG; mỗi profile ghi đè từng trường theo ý
+      m5:  {trigger: M5,  trend: {macd: M10, sma20: M15}}   # trend: yếu tố -> khung của yếu tố; mỗi yếu tố một khung RIÊNG (đa khung)
+      m10: {trigger: M10, trend: {macd: M15, sma20: M20}}   # vd thêm symbols: [US30, BTCUSD] để profile này chỉ chạy vài symbol
+      m15: {trigger: M15, trend: {macd: M20, sma20: M30}}   # khung trigger M15 phải có trong redis.candles.timeframes
+      m20: {trigger: M20, trend: {macd: M30, sma20: M45}}
+      m30: {trigger: M30, trend: {macd: M45, sma20: H1}}
+      m45: {trigger: M45, trend: {macd: H1,  sma20: H2}}
+      h1:  {trigger: H1,  trend: {macd: H2,  sma20: H3}}
+      h2:  {trigger: H2,  trend: {macd: H3,  sma20: H4}}
+  # Chiến lược KHÔNG khai profiles: thì chính khối của nó là một profile duy nhất (tên default), khai đủ
+  # trigger, symbols, params, atr_period, max_shift_bars, validity_*, trend_wait_seconds, order_type, trend (cách khai cũ, vẫn đúng).
+  # combo (cùng cách khai): max_shift_bars: 0, validity_bars: 3, trend_wait_seconds: 30, order_type: STOP,
+  # profiles m30 {trigger: M30, trend: {macd: H1}} và m45 {trigger: M45, trend: {macd: H2}}.
+live:
+  log_level: INFO
+  price_decimals: {}             # symbol không khai = 2 số lẻ; thêm forex thì PHẢI khai 5 hoặc 3
 ```
 
-Sửa bất kỳ giá trị nào trong mục `strategies:` sẽ có hiệu lực ngay ở lần
-chạy tiếp theo — không cần sửa `configuration.py`.
+`parse_plan` từ chối config khi: thiếu key bất kỳ (kể cả `trend_wait_seconds`); `trend_wait_seconds`
+không phải số nguyên `>= 1` hoặc không NHỎ HƠN hiệu lực của profile (một cửa sổ chờ dài bằng hiệu lực thì
+tín hiệu luôn hết hạn trước khi được quyết); tham số của `detect`/`bias_*` không
+phải số nguyên `>= 1` hoặc không khớp chữ ký hàm hoặc làm hàm raise khi chạy thử trên nến
+giả; yếu tố khung **nhỏ hơn** khung trigger; chiến lược không tham chiếu yếu tố nào;
+yếu tố khai ở `trends:` mà không chiến lược nào dùng; hai profile của cùng một chiến
+lược cùng chạy một (symbol, khung trigger) (hai chiến lược khác nhau thì được); trong `profiles:`: một
+profile khai `file`/`params` (chỉ khai ở mức chiến lược), khoá lạ (ở profile hoặc ở mức
+chiến lược có `profiles:`, để gõ sai tên một trường ghi đè không âm thầm dùng giá trị
+chung), `profiles` rỗng hoặc một profile không phải mapping; hai nguồn cùng nuôi một symbol; tên trùng sau khi bỏ gạch
+dưới; module cần `snapshot_bars` + warm-up > 1200; cụm `warmup` thiếu hoặc thừa chỉ báo, hoặc
+vẫn còn khoá cũ `redis.candles.warmup_bars`; `max_shift_bars >= snapshot_bars`;
+`retention_seconds > 604800`; `price_decimals` cho symbol không thuộc DE hoặc ngoài 0..8;
+`strategy_prefix`/`trend_prefix`/`signal_prefix` trùng nhau.
 
-**Chỉ `combo` có `symbol_x`** — đúng vì chỉ Combo dùng buffer X để tính
-entry; MA Cross và EMA Cross vào lệnh tại `close`.
+### 7.3 Cài đặt
 
-**`strategies:` là bắt buộc, không có fallback nào trong code.** Thiếu file
-hoặc thiếu bất kỳ key nào ở trên, `configuration.py` raise `KeyError` rõ
-ràng ngay khi import (chỉ đúng tên key còn thiếu, vd `"config.yaml thiếu
-'strategies.combo.ma_period' — xem CLAUDE.md mục 5"`).
-
-Ngoại lệ suy diễn duy nhất: `ma_cross`/`ema_cross` không có
-`recommended_timeframes` — `configuration.py` tự suy ra bằng đúng
-`supported_timeframes` thay vì bắt operator gõ lại cùng 1 danh sách 2 lần.
-
-`PARAM_FIELDS` (giới hạn min/max/label cho form dashboard/CLI `--param`)
-KHÔNG nằm trong `config.yaml` — đó là schema validate đầu vào (an toàn phần
-mềm), không phải giá trị vận hành chiến lược.
-
-### `redis.input.*` / `redis.output.*` trong config.yaml
-
-Chốt 2026-09-17 (mở rộng 2026-09-18 thêm `output.event_channel`): 8 key vận
-hành thật của Redis nằm ở `config.yaml`, bắt buộc khai đủ — thiếu key nào
-thì `normalize_redis_config()` (trong `og_signal/redis_client.py`,
-`_require()` riêng của module này, cùng kiểu với `configuration._require()`)
-raise `KeyError` rõ ràng ngay lúc load config, không có fallback. Tiêu chí
-chọn các key này: **đã thật sự bị đổi nhiều lần trên khía cạnh operator**
-(sửa `config.yaml` + restart service là đủ áp dụng) — không phải thông số
-kỹ thuật thuần chưa từng cần đổi:
-
-| Key | Giá trị thật hiện tại (`config.yaml`) | Vì sao thuộc vận hành |
-|---|---|---|
-| `input.db` | 0 | Theo hợp đồng DB0 của DP — DP có thể đổi bất cứ lúc nào |
-| `input.key_prefix` | `L_CANDLE` | Đã đổi 4 lần trong DP contract chỉ riêng tháng 9/2026 |
-| `input.event_channel` | `dp:events:candles` | Cùng hợp đồng DP với key_prefix, cùng rủi ro đổi không báo trước |
-| `input.snapshot_bars` | 500 (đổi từ 100 ngày 2026-09-20, DP nâng cửa sổ DB0) | Cửa sổ đọc phụ thuộc cấu hình cửa sổ phía DP |
-| `input.process_on_startup` | `true` | Công tắc an toàn — chọn `false` lúc cẩn trọng rồi restart |
-| `output.db` | 1 | Đối xứng `input.db`, OG tự quyết DB nào chứa DB1 |
-| `output.key_prefix` | `L_SIGNAL` | Vừa đổi 2026-09-16 (`og:signals` → `L_SIGNAL` khi chuyển sang List+Hash) |
-| `output.event_channel` | `og:events:signals` | Mới thêm 2026-09-18 khi triển khai Pub/Sub OG→OF — cùng lý do `input.event_channel`, tên kênh OF phụ thuộc trực tiếp |
-
-Các giá trị Redis còn lại **vẫn là default trong code**
-(`REDIS_DEFAULTS`/`REDIS_INPUT_DEFAULTS`/`REDIS_OUTPUT_DEFAULTS` trong
-`og_signal/redis_client.py`) vì chưa từng thật sự cần operator đổi —
-thuần tinh chỉnh kỹ thuật:
-
-| Giá trị | Mặc định | Nguồn |
-|---|---|---|
-| `input.reconcile_interval_seconds` | 1800 | code |
-| `output.retention_seconds` | 604800 (7 ngày) | code |
-| `output.retention_max_entries` | 500 | code |
-| `port`, các `*_timeout_seconds`, `reconnect_delay_seconds`, `healthcheck_interval_seconds` | 6379 / 5 / 5 / 3 / 30 | code |
-
-Muốn đổi 1 trong 4 giá trị kỹ thuật này thì thêm đè lên trong
-`redis.input:`/`redis.output:` — `normalize_redis_config()` vẫn merge đè
-được, chỉ là operator không bắt buộc phải khai.
-
-### Warm-up chỉ báo (`defaults.warmup_bars`)
-
-Chốt 2026-09-18, nâng lên 300 ngày 2026-09-20 (quyết định vận hành của
-operator, xem bên dưới): `defaults.warmup_bars` là số bar tải thêm NGAY
-TRƯỚC mốc `--from`/`from_time` để SMA/MACD/ATR/KNN trend kịp "ấm" (hết
-NaN, hết lệch do seed) trước khi vào đúng khoảng người dùng yêu cầu —
-không có bước này, vài bar đầu của khoảng sẽ NaN hoặc lệch giá trị dù dữ
-liệu thật sự tồn tại trước đó trong DP6.
-
-**Đo thật** (không suy đoán — cắt ngắn dần độ dài dữ liệu trước 1 điểm cố
-định, so với giá trị tính từ lịch sử đầy đủ, lặp nhiều seed lấy trung
-bình): SMA không có vấn đề hội tụ (không đệ quy, chỉ cần đúng `period`
-bar). MACD Histogram (5/25/5) hội tụ gần như tức thì. Điểm nghẽn thật là
-**ATR period=14** (Dow structure, dùng cho `sl_dow`) — lệch ~1% ở warm-up
-30 bar, còn ~0,007% ở warm-up 100 bar, về 0% ở 150 — khớp với phát hiện
-thực nghiệm cũ ở mục 6 (Wilder seeding, period=14 cần +81 bar mới về dưới
-0,01%). RMA period=50 (KNN trend `ai_avg`, chỉ tính khi bật trend filter)
-hội tụ nhanh hơn, ~0,01% ở warm-up 100. **150 bar đã đủ để hội tụ hoàn
-toàn** theo đo thật — 300 (2026-09-20) là biên an toàn operator chủ động
-chọn thêm, không phải số đo mới; không sai, chỉ tải nhiều hơn mức cần
-thiết một chút mỗi lần export/dashboard có `--from`.
-
-Đây là **giá trị vận hành duy nhất**, dùng chung cho:
-- `core_python/db_connector.py`: `load_range_with_warmup()` — tải
-  `warmup_bars` bar trước `date_from` (qua `load(before=date_from)`) rồi
-  ghép với `load_range(date_from, date_to)`, bỏ trùng theo `bartime`, sort
-  tăng dần. Trùng bar thì phần `load_range` (window chính) thắng.
-- `export_cli.py`: `_load_entry_range()` gọi hàm trên khi có `--from`, rồi
-  `_trim_to_requested_range()` cắt kết quả về đúng `bartime >= date_from`
-  sau khi chạy strategy — không làm vậy thì tín hiệu thật nằm trong đoạn
-  warmup sẽ lọt vào CSV dù nằm ngoài khoảng người dùng yêu cầu. Không
-  `--from` (full-history) thì không cần bước này — không có gì đứng
-  "trước" bar đầu tiên của toàn bộ lịch sử.
-- `signal_display/server.py`: chế độ dashboard xem theo khoảng ngày cũng
-  gọi `load_range_with_warmup()` y hệt (`_filter_time_window()` làm việc
-  trim). Trước đây file này tự giữ 2 hằng riêng
-  (`TREND_DISPLAY_WARMUP_BARS=100`, `RANGE_ENTRY_WARMUP_BARS=300`) — đã bỏ
-  hẳn, `RANGE_ENTRY_WARMUP_BARS=300` trước đó không có căn cứ đo thật nào.
-
-**Cố ý KHÔNG gộp với `redis.input.snapshot_bars`** dù cùng là "bao nhiêu
-bar" — 2 khái niệm khác bản chất: `warmup_bars` là "cần bao nhiêu để chỉ
-báo đáng tin" (SQL, không giới hạn dung lượng), `snapshot_bars` là "xin
-Redis bao nhiêu" (bị giới hạn bởi cửa sổ thật DP đang duy trì trên DB0,
-hiện ~500 nến/pair kể từ 2026-09-20 — xem mục 7). Nếu sau này cần nâng
-`warmup_bars` vượt quá cửa sổ Redis thật, `og_signal` (luồng live, chỉ đọc Redis không đọc
-SQL) sẽ không tự đủ được — phải báo DP mở rộng cửa sổ của họ trước, không
-tự sửa được ở phía OG.
-
-## 6. Chiến lược
-
-Trong `strategies/<tên>.py`, phần "khi nào/hướng nào" (điều kiện BUY/SELL)
-luôn được đóng khung rõ bằng banner comment — chỉ cần sửa đúng khối đó khi
-đổi ý tưởng chiến lược.
-
-**Không chiến lược nào có state machine giữa các bar** (bỏ từ 2026-09-01 —
-trước đó Combo dùng `_alternating_signals`). Mỗi bar thoả điều kiện là bắn
-tín hiệu, bất kể tín hiệu gần nhất trước đó là gì. Lý do: OG không theo dõi
-lệnh thật (không biết SL đã dính hay chưa), nên giữ giả định "còn đang ở
-trạng thái BUY tới khi có SELL" là sai — dễ bỏ lỡ tín hiệu thật sau khi
-lệnh cũ đã dừng lỗ từ lâu. OF là nơi quyết định vào lệnh ở tín hiệu nào.
-
-### Combo V0 = MA + MACD Histogram
-
-- BUY: `close > open` (nến tăng) và `close > ma` và `prev_close < ma`
-  (vừa cắt lên MA, không phải đã ở trên từ trước) và `macd_h > 0`.
-- SELL: đối xứng.
-- Có lọc session: `session_hours_utc` rỗng = giao dịch mọi giờ.
-- Entry: `high + X` (BUY) / `low - X` (SELL), X theo symbol.
-
-### MA Cross = SMA Fast/Slow crossover, xác nhận bằng MACD Histogram
-
-- BUY: `prev_fast_ma <= prev_slow_ma` và `fast_ma > slow_ma` và
-  `macd_h > 0`. SELL đối xứng.
-- Yêu cầu `atr` không NaN mới xét tín hiệu (giữ cùng warmup với bản cũ).
-- Entry: `close`. Kèm `sl_dow` tham chiếu từ swing Dow.
-- Giới hạn cứng: chỉ chạy M10/M20/M30/M45.
-
-### EMA Cross = EMA 13/34 crossover
-
-- BUY: `prev_ema_fast <= prev_ema_slow` và `ema_fast > ema_slow`.
-  SELL đối xứng. **Không dùng MACD xác nhận.**
-- Entry: `close`. Kèm `sl_dow`. `entry_time` lấy theo `entry_close_time`
-  (thời điểm bar đóng) thay vì thời điểm bar mở.
-- Giới hạn cứng: chỉ chạy M10/M20/M30/M45.
-
-### Trend filter KNN (`strategies/trend.py`)
-
-Dùng chung cho cả 3 chiến lược, tắt mặc định
-(`trend_filter_enabled: false`).
-
-- Bật: `signal` chỉ giữ khi `raw_signal` cùng chiều `trend_bias` khung lớn;
-  trend trung tính/thiếu/ngược chiều đều bị lọc về 0.
-- Tắt: `signal = raw_signal`.
-- `trend_bias` đến từ AI Trend Navigator KNN chạy trên trend timeframe, rồi
-  `merge_trend_reference` gắn **trend bar đã đóng** gần nhất vào từng entry
-  bar (`trend_close_time <= entry bartime`) — không lookahead.
-- Cột `trend_filter_status` (`disabled`/`aligned`/`filtered`/
-  `no_raw_signal`/`neutral_trend`) được test characterization khoá giá trị.
-- KNN là **indicator deterministic**, không phải model ML train offline.
-
-### Công thức ATR/RMA — khớp TradingView
-
-`atr()` và `rma()` dùng chung `_wilder_smooth()`: bar hợp lệ đầu tiên seed
-bằng **SMA(period)**, các bar sau mới chạy đệ quy
-`alpha*x + (1-alpha)*prev` với `alpha = 1/period` — đúng cách `ta.atr`/
-`ta.rma` của TradingView làm.
-
-**KHÔNG được thay bằng `series.ewm(alpha=1/period, adjust=False)` thuần.**
-Cách đó seed đệ quy bằng đúng 1 điểm dữ liệu đầu tiên, và `min_periods` chỉ
-che NaN chứ không seed lại. Đo thật ngày 2026-09-13: period=5 lệch 2,52% ở
-bar hiện ra đầu tiên và cần thêm 24 bar mới về dưới 0,01%; period=14 lệch
-4,17% và cần thêm 81 bar. Sai lệch này vô hình ở bar cuối của cửa sổ 500
-bar nhưng lộ rõ khi export khoảng ngày ngắn. `tests/test_indicators.py` có
-2 test khoá riêng hành vi seed này.
-
-### Thêm chiến lược mới — checklist đầy đủ
-
-Phải sửa **10 chỗ** (bảng này là danh sách thật, đã đếm lại trong code):
-
-1. `indicator.py`: `add_<tên>_indicators`.
-2. `strategies/<tên>.py`: `detect_<tên>_signals` (chỉ tín hiệu).
-3. `levels.py`: `add_<tên>_levels` (chỉ entry).
-4. `configuration.py`: `_<TÊN>_CFG` + hằng timeframe
-   (`*_SUPPORTED/RECOMMENDED_TIMEFRAMES`, `*_DEFAULT_TIMEFRAME`,
-   `*_TREND_TIMEFRAMES`).
-5. `configuration.py`: `<TÊN>_DEFAULT_PARAMS` + `<TÊN>_PARAM_FIELDS` +
-   `normalize_<tên>_params`.
-6. `configuration.py`: đăng ký `StrategySpec` vào `STRATEGIES`.
-7. `config.yaml`: mục `strategies.<tên>` (giá trị thật).
-8. `config.yaml`: `live.signal_validity.<tên>` nếu định chạy live, và thêm
-   vào `live.enabled_strategies`.
-9. `export_cli.py`: `csv_columns()` + `to_csv()` nếu schema CSV khác mặc
-   định. **Cảnh báo**: `csv_columns()` hiện trả `CSV_COLUMNS` cho key lạ
-   thay vì raise — quên bước này sẽ ra CSV sai schema mà không báo lỗi.
-10. `signal_display/server.py`: `_STRATEGY_OVERLAYS` (đường overlay trên
-    chart) và `run_og.sh` (dòng nhắc `Strategy (combo/ma_cross)`).
-
-## 7. Vận hành
-
-**Cài đặt** (không có `requirements.txt`/`pyproject.toml` — cài trực
-tiếp):
+Không có `requirements.txt`/`pyproject.toml`; cài trực tiếp vào `.venv` (Python 3.14):
 
 ```bash
 python3 -m venv .venv
-./.venv/bin/pip install pandas numpy pyyaml pyodbc flask redis        # chạy hệ thống
-./.venv/bin/pip install pytest ruff vulture nbconvert ipykernel       # phát triển/test
+./.venv/bin/pip install pandas numpy pyyaml redis              # chạy hệ thống
+./.venv/bin/pip install pytest ruff vulture                    # phát triển/test
 ```
 
-`nbconvert`/`ipykernel` chỉ cần khi chạy `research/redis_audit_dashboard.ipynb`
-bằng dòng lệnh.
-
-Không cần cài `core_python` như 1 package — chạy trực tiếp bằng
-`python -m core_python.<module>` từ đúng thư mục gốc repo.
-
-**Chạy**:
+### 7.4 Chạy
 
 ```bash
-# Xuất CSV tín hiệu — không truyền --from/--to = toàn bộ lịch sử có trong DP6
-./.venv/bin/python -m core_python.export_cli --strategy combo --symbol US30 --tf H1
+./run_de.sh                       # menu DE live theo việc vận hành, chia theo mức độ nguy hiểm (mô tả bên dưới)
 
-# Xuất theo khoảng thời gian cụ thể
-./.venv/bin/python -m core_python.export_cli --strategy combo --symbol US30 --tf H1 --from 2024-01-01 --to 2024-06-01
-
-# Xuất bản đã lọc theo trend khung lớn
-./.venv/bin/python -m core_python.export_cli --strategy ema_cross --symbol US30 --tf M45 --trend-mode trend_filter --trend-tf H4
-
-# Chart HTML tĩnh (mở trực tiếp bằng trình duyệt) — theo N bar gần nhất
-./.venv/bin/python -m core_python.signal_display.cli --strategy combo --symbol US30 --tf H1
-
-# Dashboard sống
-./.venv/bin/python -m core_python.signal_display.server --port 8516
-
-# Override tham số chiến lược (lặp lại --param cho nhiều tham số)
-./.venv/bin/python -m core_python.export_cli --strategy combo --symbol US30 --param MA_PERIOD=25 --param X=12
-
-# Menu tương tác trên Linux
-./run_og.sh
+# Chạy tay một tiến trình (chạy từ gốc repo):
+./.venv/bin/python -m de.src.main --runner --lane ma_cross.default
+./.venv/bin/python -m de.src.main --runner --lane macd.default --symbols BTCUSD,US30
+./.venv/bin/python -m de.src.main --publisher --lane default
+./.venv/bin/python -m de.src.main --load-config
 ```
 
-### Tên file CSV export
+`--symbols` chia việc theo symbol cho nhiều tiến trình cùng vai trò (bỏ đi = mọi
+symbol đã đăng ký); `--lane` của publisher bỏ đi = nguồn `default`.
 
-```text
-{strategy}_{symbol}_{tf}_{label}_{mode}.csv
+Nếu bỏ một yếu tố khỏi `trends:` thì dừng và tắt (`disable --now`) runner của nó TRƯỚC khi nạp config.
+
+**Menu của `run_de.sh`** (viết lại 2026-11-20 theo việc người vận hành thật sự làm, không còn bộ
+Start/Stop/Restart/Log chung chung; bỏ mục dashboard và đánh số lại menu 2026-11-25; **toàn bộ nội dung launcher (menu, lời nhắc, thông báo, bình luận trong script) bằng tiếng Anh**; mở bằng terminal, không có lối tắt `.desktop`; nếu chạy mà không có
+terminal thì tự mở một cửa sổ terminal chứa menu). Đầu menu có dòng trạng thái: số tiến trình DE chạy,
+phiên bản config và số kênh có người nghe.
+
+| Nhóm | Mục | Làm gì |
+|---|---|---|
+| XEM (không đổi gì) | 1 Status | tiến trình (chạy từ, tự restart, bộ nhớ, đang dùng config vN), `de_config.yaml` khớp hay khác bản đang chạy, lỗi và số tín hiệu đã phát / hết hạn / bị bỏ vì nến trend ở điểm epoch không về kịp cửa sổ chờ trong 30 phút qua, tín hiệu cuối mới nhất, kênh nào có người nghe và từ máy nào (`CLIENT LIST`) |
+| | 2 View logs | chọn một tiến trình hoặc nhiều tiến trình; "lỗi và cảnh báo 2 giờ qua" (kèm số tín hiệu đã phát, đã có, hết hạn, bị bỏ vì nến trend không về kịp cửa sổ chờ của từng tiến trình) hoặc "theo dõi trực tiếp" (cửa sổ mới) |
+| THAY ĐỔI (có hỏi `y/N`, nói rõ hậu quả) | 3 Load config | kiểm `parse_plan`, in các thay đổi so với bản đang chạy, cảnh báo thứ không nạp nóng được, bỏ chiến lược/yếu tố thì đề nghị dừng runner của nó TRƯỚC, nạp, rồi kiểm mọi tiến trình đã dùng bản mới; chiến lược MỚI thì đề nghị bật runner còn thiếu |
+| | 4 Restart | cả DE (dừng publisher trước rồi runner; bật runner, chờ 5 giây, bật publisher; chờ ra khỏi 45 giây đầu của mỗi mốc 10 phút, `DE_SAFE_WAIT=off` để bỏ chờ; kiểm sau: chạy, đã dựng việc lại, đúng bản config, không cảnh báo/lỗi), hoặc một tiến trình |
+| | 5 Start / Stop | Start DE (cảnh báo `process_on_startup`, từ chối nếu còn tiến trình BẢN CŨ, cài lại 2 unit mẫu, runner trước rồi publisher), Stop DE (publisher trước; nói rõ OE không nhận tín hiệu mới) |
+| ADVANCED | 6 | chạy MỘT tiến trình thủ công ngoài systemd (cảnh báo nếu nó đang chạy dưới systemd), xem journal systemd |
+
+Danh sách tiến trình suy từ config thật và **đọc lại mỗi lần chọn mục** (`de_sources`, `de_modules` đọc
+`redis.candles.sources`, `strategies:`, `trends:`): mỗi (module x nguồn) một runner và mỗi nguồn một
+publisher, nên sửa config rồi dùng ngay.
+Biến môi trường: `DE_LAUNCH_MODE=current` (không mở cửa sổ mới), `DE_SAFE_WAIT=off`, `DE_VERIFY_WAIT=<giây>`.
+Phần "Tình trạng" và "Nạp config" là Python chạy trong bash (`de_py`), chỉ ĐỌC trừ lệnh `--load-config`;
+chúng không có test tự động (đã kiểm bằng cách chạy thật và bằng `systemctl` giả).
+
+Hiện trạng kiểm 2026-11-25: DE chạy **5 tiến trình** (4 module `ma_cross`, `combo`,
+`macd`, `sma20` x nguồn `default` = 4 runner + 1 publisher). Dashboard cũ `de-trade-chart` đã tắt và DES đã dừng, gỡ
+(mục 6). Mọi unit `Restart=on-failure`,
+`RestartSec=5`, tối đa 20 lần trong 300 giây. `loginctl` báo `Linger=no`: service user
+chỉ sống khi còn phiên đăng nhập; muốn sống khi chưa đăng nhập thì
+`loginctl enable-linger <user>`. Từ 2026-11-23 15:34 UTC (config v19, sửa `m5` và `m10`, nạp bằng `--load-config`,
+không restart; trước đó v18 lúc 15:24 UTC đa khung và profile `m15`, v17 lúc 14:41 UTC thêm `h1`, `h2`): publisher 80 ô
+quyết định, runner `ma_cross` 64 cặp, runner `macd` và `sma20` 64 cặp mỗi runner; vẫn 5 tiến trình. Config v20 (2026-11-25 04:31 UTC) chỉ
+bỏ mục `trade_chart:`; số ô và cặp không đổi.
+
+### 7.5 Log
+
+Log CHỈ ra **file**, không ra stdout/stderr (journald gần như trống): thư mục
+`de/logs/`, mỗi tiến trình một file vì `RotatingFileHandler`
+không an toàn khi nhiều tiến trình cùng xoay vòng một file (5 MB x 3 bản).
+`de_run_runner_<module>[_<nguồn>].log`, `de_run_publisher[_<nguồn>].log` (nguồn
+`default` bị bỏ khỏi tên), `de_run_load_config.log`. Dòng log:
+`thời gian MỨC tiến-trình[pid] module.hàm:dòng: event=...`. Các event chính:
+`startup`, `config_uploaded`, `config_reload`, `redis_connected`, `subscribed`,
+`reconcile_start`/`reconcile_end`, `signal_published`, `signal_already_published`,
+`signal_expired`, `signal_skipped` (luật 5 mục 4.3: nến trend ở điểm epoch không về kịp cửa sổ; kèm
+`reason=trend_late`, `strategy`, `symbol`, `timeframe`, `bartime` của tín hiệu thô bị bỏ, `waited_s`,
+`limit_s`), `trend_arrived_after_decision` (WARNING; nến trend đóng cùng giờ về sau khi đã quyết bằng
+nến cũ; kèm `strategy`, `symbol`, `timeframe`, `bartime`, `trend=<tên>@<khung>`, `used_close`, `late_s`,
+`limit_s`), `warmup_incomplete`,
+`process_failed`, `redis_connection_lost`, `config_error`, `stopped`, `disabled`.
+
+**Cảnh báo trước lần Start đầu tiên hoặc sau khi tắt lâu:** `process_on_startup: true` quét
+lại mọi cặp nến ngay lúc khởi động và có thể ghi + báo kênh tín hiệu còn trong cửa sổ
+hiệu lực. Nếu OE đang nghe thì nó nhận ngay. Kiểm payload hợp lý trước khi để OE nghe.
+
+
+### 7.6 Triển khai một thay đổi (thứ tự đã dùng ngày 2026-11-22 và 2026-11-23)
+
+- **Chỉ đổi giá trị config** mà mã đang chạy đã hiểu: sửa `de_config.yaml`, `--load-config`; mọi
+  tiến trình dựng lại việc, không restart.
+- **Đổi mã** (hoặc thêm khoá config mới): (1) sao lưu `de/` và file config vào
+  `~/de_backups/` (quyền 600, config có mật khẩu); (2) `pytest de/tests`, `ruff`,
+  `vulture` (mục 8); (3) chọn lúc yên giữa hai mốc nến, vd phút chia 5 dư 1, giây 10 tới
+  40 (Core ghi nến sau giờ đóng thường 8-24 giây, tối đa 47 giây trong 7 ngày đo); (4) dừng publisher TRƯỚC, rồi runner; (5) có khoá config mới: sửa yaml rồi `--load-config` bằng MÃ MỚI khi mọi
+  tiến trình còn dừng (mã cũ từ chối khoá lạ, mã mới từ chối config thiếu khoá bắt buộc); (6) bật runner,
+  chờ 5 giây, bật publisher; (7) kiểm: mọi unit `active` và `NRestarts=0`, dòng `event=startup
+  ... config_version=N` đúng bản vừa nạp, `reconcile_end`, 0 dòng WARNING/ERROR, `signal_published`
+  chạy tiếp; (8) dọn artifact (mục 11). Chỉ publisher dùng luật quyết định, nên đổi riêng luật đó chỉ
+  cần restart publisher; runner đổi khi hàm chiến lược/yếu tố hoặc chỉ báo đổi.
+- **Ví dụ 2026-11-23 (đổi luật epoch, không có khoá config mới):** chỉ publisher dùng luật quyết định
+  nên chỉ restart `de-publisher@default` (lúc phút chia 5 dư 2, giây >= 10); runner không động tới. Sửa riêng chú thích trong yaml không tạo phiên bản config mới (`--load-config` báo
+  `new_version=False`) và không làm tiến trình nạp lại.
+- **Quay lui**: giải nén bản sao lưu mã, khôi phục file config, rồi `--load-config` (khi đó mọi tiến
+  trình phải đang dừng nếu bản cũ không biết khoá mới).
+
+## 8. Test và công cụ kiểm
+
+```bash
+./.venv/bin/python -m pytest de/tests -q        # 404 test (kiểm 2026-11-25)
+./.venv/bin/python -m ruff check de
+./.venv/bin/python -m vulture de --min-confidence 80
 ```
 
-- `label`: `full_history` (không truyền `--from/--to`) | `from_YYYYMMDD` |
-  `to_YYYYMMDD` | `YYYYMMDD_YYYYMMDD`.
-- `mode`: `nt` (no_trend — mặc định) | `tf_<trend_type>_<TREND_TF>`
-  (vd `tf_knn_H4`).
+- Hiện trạng kiểm 2026-11-25: `pytest` qua hết (404 test); `vulture` và `ruff` sạch (thư mục
+  `archived/` đã xoá 2026-11-23; mã cũ của nó chỉ còn ở bản nén ngoài repo
+  `~/de_backups/core_engine_src_archived_20261117.tar.gz`, vì thư mục này chưa từng nằm trong git).
+  Mục tiêu là cả 3 lệnh luôn sạch.
+- Test **hermetic**: Redis giả (`tests/engine_support.py`: `FakeCore`, `RecordingRedis`,
+  `FakeSnapshots`, `FakeClock`, `LoopEngine`...), không Redis thật, không file log thật.
+- Phần lớn test là **characterization**: giá trị mong đợi tính từ đúng logic thật.
+  Khi đổi logic có chủ đích thì tính lại giá trị mới bằng pipeline thật rồi cập nhật
+  test, không tự đoán số.
 
-Ví dụ: `combo_US30_H1_full_history_nt.csv`.
-
-**Đây là format mới** (từ 2026-09-13). Bản cũ dùng hậu tố `_signals.csv`,
-không có phần mode. VM-BO20 mount `runtime/exports/` qua SSHFS cho
-`ctrader-cli` — đổi format phải báo bên đó.
-
-Schema cột CSV khác nhau theo chiến lược:
-
-| Chiến lược | Cột |
+| File test | Khoá cái gì |
 |---|---|
-| `combo` | `bartime, atr, entry, signal` |
-| `ma_cross` | `bartime, atr, signal` |
-| `ema_cross` | `bartime, signal, entry` |
+| `test_architecture.py` | Vai trò file: ai được nối/đọc/ghi Redis, chiều import, mọi file trong `src/` phải khai ở `ALLOWED_IMPORTS` |
+| `test_config_guards.py` | `parse_plan` (kể cả `profiles:` kế thừa/ghi đè/từ chối, khoá bắt buộc `trend_wait_seconds` và quan hệ với hiệu lực), nạp/đọc config có phiên bản, dựng việc từng tiến trình (mỗi profile một nhóm cặp) |
+| `test_sources.py` | `redis.candles.sources` (mỗi symbol một nguồn, `default` bắt buộc) |
+| `test_core_engine.py` | `indicator` (ATR seed SMA khớp TradingView), MA Cross, Combo |
+| `test_trend_methods.py` | `bias_macd`, `bias_sma`, `bias_break` |
+| `test_epoch_rule.py` | `merge_closed_reference`, `reference_state` (`PRESENT`, `DUE`, `NONE`) |
+| `test_signal_publisher.py` | `decision_engine` (đăng ký, dời, hủy, `evaluate`, sổ cửa sổ chờ `TrendWaits` với đồng hồ giả: chờ đủ cửa sổ, bỏ khi điểm epoch thiếu nến, nến về sau, hẹn giờ) và `util` (tên key, nội dung, hạn, ghi db) |
+| `test_epoch_exhaustive.py` | Luật epoch và cửa sổ chờ so với một MÔ HÌNH LUẬT số nguyên độc lập (không dùng pandas): `reference_state` + `merge_closed_reference` trên mọi tập nến trend đã về (không giả định lưới đều), `evaluate` trên miền thu nhỏ nhiều tín hiệu mỗi lần gọi (kể cả nến chưa hết cửa sổ và tín hiệu thô bị bỏ), cộng mẫu ngẫu nhiên hạt 2311; khoảng 19 giây |
+| `test_data_engine.py` | Đọc nến/kết quả module, bộ đệm gia tăng phải giống hệt đọc đầy đủ, nghe keyspace |
+| `test_redis_connector.py` | Nối, nghe, nối lại, ghi List–Hash nguyên tử |
+| `test_lane.py` | Xử lý một việc (kể cả cửa sổ chờ nến trend qua `process_decision`: đồng hồ giả, log `signal_skipped` và `trend_arrived_after_decision`, giờ ảo nhảy mà đồng hồ thật không), vòng lặp sự kiện, nạp lại config không restart, `main.py` |
+| `test_log.py` | File log riêng mỗi tiến trình, quy ước logger |
 
-**Cột `signal` trong CSV dùng mã `ProtoOATradeSide` của cTrader — `BUY=1`,
-`SELL=2`** (chốt 2026-09-19, xác nhận qua proto chính thức
-`spotware/openapi-proto-messages`) — **KHÔNG phải quy ước nội bộ `1`/`-1`**
-mà `core_python` dùng xuyên suốt indicator/strategy/levels/dashboard. Quy
-đổi diễn ra đúng 1 chỗ, lúc ghi CSV (`export_cli.py:to_csv()`), không đụng
-gì tới cột `signal` nội bộ ở bất kỳ nơi nào khác trong pipeline. Đây là
-đổi Ý NGHĨA giá trị (không đổi tên cột) — cùng mức độ cần báo VM-BO20 như
-đổi format ở trên.
+## 9. Thêm chiến lược / yếu tố trend
 
-`run_og.sh` menu chính: **1. Export Signal CSV**, **2. Open Dashboard**,
-**3. Manage Live Signal Worker**. Tự dò display xrdp thật (không nhầm
-display `:0` cục bộ), mở Chrome với profile riêng
-(`~/.cache/core-python-dashboard-chrome`) để tránh bị single-instance Chrome
-chuyển hướng sang cửa sổ đang chạy trên display khác.
+**Thêm một chiến lược** (đã được khoá bởi test: tên không viết cứng trong mã):
 
-### `og_signal` — luồng live 24/7
+1. `de_module/<tên>.py`: hàm `detect(frame, *, <tham số>)` nhận nến khung trigger
+   (cột `bartime, open, high, low, close, volume`, tăng dần) và trả bản sao có thêm
+   `signal` (+1/-1/0) và `signal_reason`. Tham số keyword-only, không giá trị mặc
+   định. Chỉ chứa luật "khi nào, hướng nào", công thức chỉ báo mới thì thêm vào
+   `indicator.py`.
+2. `tests/test_architecture.py`: thêm `"de_module/<tên>": {"indicator"}` vào
+   `ALLOWED_IMPORTS` (không thì test fail vì file ngoài sơ đồ).
+3. `de_config.yaml`: thêm `strategies.<tên>` (đủ `file`, `trigger`, `symbols`, `params`,
+   `atr_period`, `max_shift_bars`, `validity_seconds` hoặc `validity_bars`, `trend_wait_seconds`,
+   `order_type`, `trend`; hoặc khai phần chung rồi các cách chạy trong `profiles:`) rồi `--load-config`.
+   Mỗi (chiến lược, symbol, khung trigger) chỉ một profile; chiến lược khác nhau chạy chung một (symbol, khung trigger) được.
+4. Bật runner cho module mới: mục 3 (Load config) đề nghị bật runner còn thiếu, hoặc mục 5 (Start DE) trong `run_de.sh` (tự thêm
+   `de-runner@<tên>.<nguồn>` theo config). Publisher đang chạy tự dựng lại việc khi
+   config đổi.
+5. Thêm test hermetic cho luật mới.
+6. Loại lệnh mới ngoài `MARKET`/`STOP` thì phải sửa `util.ORDER_TYPES` và
+   `util.to_hash_fields` (và báo OE).
 
-```text
-Redis DB0 (DP ghi)  --Pub/Sub-->  og_signal  --Pub/Sub-->  Redis DB1  -->  OF
-                                      |
-                                      +--> Discord
-```
+**Thêm một profile cho chiến lược có sẵn** (chỉ đổi config, không sửa mã): khai nó trong
+`strategies.<tên>.profiles` với khung trigger khác (hoặc cùng khung nhưng symbol tách
+rời), rồi `--load-config`. Các tiến trình đang chạy tự dựng lại việc, KHÔNG cần runner
+hay unit mới vì runner của chiến lược chạy mọi profile của nó, và runner yếu tố trend tự
+chạy thêm khung mà profile mới tham chiếu. Kênh và key kết quả dùng chung tên chiến lược
+(khung phân biệt), nên OE nghe theo mẫu tên sẽ nhận luôn khung mới. Chú ý hiệu lực của
+profile mới so với độ trễ ghi nến của khung trend nó tham chiếu (mục 10). Không cần thêm
+file; nếu `de_config.yaml` đang khai dạng cũ thì chuyển nó sang `profiles:` trước. Profile mới
+thừa kế `trend_wait_seconds` của phần chung (hoặc khai riêng, vẫn phải nhỏ hơn hiệu lực của nó).
 
-Layout DB0 của DP (chốt lần thứ 4 từ 2026-09-15 05:37 UTC trong vòng chưa
-tới 1 tuần — **luôn kiểm lại thực tế trên Redis trước khi tin mô tả này**;
-**không còn đánh số phiên bản schema**, key `dp:candles:schema` đã bỏ hẳn):
+**Thêm một yếu tố trend:** thêm hàm `bias_<type>(frame, *, ...)` vào `de_module/trend.py`
+(trả mảng int64 `+1/-1/0` đúng độ dài frame), khai ở `trends:` (`type: <type>` và tham
+số), rồi cho chiến lược tham chiếu nó ở `strategies.<tên>.trend` với khung **không nhỏ
+hơn** khung trigger và thuộc `redis.candles.timeframes`. Bật runner của yếu tố mới như
+trên. Không phải sửa file nào khác.
 
-- `LIST {key_prefix}_{SYMBOL}_{TIMEFRAME}` — danh sách mốc thời gian, tăng
-  dần. Đây là chỉ mục duy nhất của pair. Toàn bộ là gạch dưới, **không có
-  dấu `:` nào** ở key LIST. **SYMBOL trước, TIMEFRAME sau**:
-  `L_CANDLE_US30_M5`, không phải `L_CANDLE_M5_US30`.
-- `HASH <key LIST>:{stamp}` — đúng **một phép nối**: tên LIST + `":"` +
-  phần tử lấy từ LIST. Mốc hiện có `:` bên trong nó (xem định dạng bên
-  dưới) nên key HASH có thể mang vài dấu `:`, không phải đúng 1. **6 field
-  phẳng** (chuỗi, **không phải JSON**): `timestamp`, `open`, `high`, `low`,
-  `close`, `time_update`. Giá giữ nguyên scale DECIMAL của warehouse.
-  **Không có field `bartime`** — mốc thời gian nằm trong chính tên key.
-  **Không còn field `volume`/`datetime`/`source`.** `timestamp` (nay là
-  chuỗi datetime, không phải epoch) / mốc trong LIST / đuôi key HASH là 3
-  cách viết của cùng một BarTime SQL, sinh từ đúng 1 hàm nên không thể lệch
-  nhau — `redis_snapshot_audit.py` kiểm trực tiếp điều này (rule 3 của DP).
-  Chỉ `time_update` là khác (= `Fact_OHLCV.CreatedAt`, trước gọi
-  `inserttime`).
+## 10. Hạn chế đã biết
 
-**`volume` không còn tồn tại trên Redis từ contract này** —
-`read_candles_from_redis()` vẫn HMGET xin field `volume` (để giữ đúng
-schema `OHLCV_COLUMNS` khớp với `db_connector.load()` phía SQL), nhưng
-HMGET trên field không tồn tại trả về `None` → luôn thành NaN. Không lỗi,
-không cảnh báo — chỉ là cột `volume` từ Redis giờ **luôn NaN**. Không
-strategy nào đọc `volume` nên không ảnh hưởng tín hiệu. `redis_sql_audit.py`
-đã loại `volume` khỏi phần so OHLCV Redis-vs-SQL (`_COMPARABLE_OHLCV_COLUMNS`
-chỉ còn 4 giá) — nếu không loại, mọi bar sẽ báo lệch volume giả (SQL có số
-thật, Redis luôn NaN).
+- Luật epoch của DE suy từ nến trend đã về (mục 4.3): ngày đổi giờ mùa hè/đông của symbol chạy 24/7
+  có thể bỏ oan một nến khung dài; nến cùng giờ mà DE không suy ra trước, về trễ hơn cửa sổ chờ, thì DE
+  dùng nến cũ (có cảnh báo `trend_arrived_after_decision`, không rút được tín hiệu); mọi tín hiệu phát
+  muộn thêm cửa sổ chờ (khoảng 40-45 giây sau giờ đóng nến).
+- Core ghi nến ĐẦU TIÊN của nhịp mới sau 22:00 thứ Hai trễ ở hai tuần 02/11 và 09/11 (khoảng 15 phút với
+  M45, 1 giờ với H2, H3, H4, ở 6 chỉ số; BTCUSD luôn đúng giờ, XAUUSD không có nến 22:00), tuần 16/11 đúng
+  giờ; chưa biết các tuần sau. Các profile có yếu tố trend ở M45, H2, H3 hoặc H4 (m20, m30, m45, h1, h2; `h1` và `h2` cả hai yếu tố)
+  dính việc này (mục 4.3, giới hạn d). Đó là chuyện phía Core ghi nến; DE không tự bù.
+- Sau khi nạp một profile mới hoặc đổi trend của profile, publisher xét lại 3 nến cuối của các ô đó: tín hiệu đã
+  quá hạn thì ghi `signal_expired` (không phát) và dòng này LẶP LẠI ở mỗi nến mới tới cho tới khi tín hiệu rời cửa
+  sổ xét lại (vd JP225 H1 nến 13:00: 14:41:43 lúc nạp `h1`, `h2`, rồi 15:00:11, 15:24:32 lúc nạp v18, 15:34:32 lúc nạp v19, dự kiến 16:00).
+  Khi nạp một khung trend MỚI, publisher có thể xét lại nến cũ trước khi runner kịp ghi kết quả trend của khung đó,
+  nên ghi `signal_skipped reason=trend_late waited_s=0.0` cho tín hiệu thô cũ (đã quá hạn, không mất tín hiệu còn
+  hiệu lực): lúc nạp v18 có đúng 1 dòng (HK50 M15 nến 14:15); lúc nạp v19 (thêm khung trend M15) không có dòng nào.
+- Sổ cửa sổ chờ nến trend chỉ ở bộ nhớ (mục 4.3 luật 5): restart hoặc nạp lại config thì mất, cửa sổ
+  đếm lại (tín hiệu chậm tối đa một cửa sổ sau restart) và một tín hiệu thô đã bị bỏ có thể được phát
+  nếu lúc đó còn hiệu lực.
+- Đổi tham số của một chiến lược đang chạy **chưa** tự xoá kết quả cũ trong `L_MODSTR_*`:
+  cần chọn giữa xoá rồi tính lại, hoặc đặt tên mới cho chiến lược.
+- Tham số của chiến lược/yếu tố hiện chỉ nhận **số nguyên >= 1** (`_bind_params`).
+- Nến về Redis nguồn **sau** giờ đóng (không tức thì), và độ trễ khác nhau theo nguồn
+  và khung: ghi chú trong bản mẫu config (đã xoá 2026-11-18, còn ở `~/de_backups/`) nêu
+  Core AEN ghi nến M45 chậm đều khoảng 310-373 giây nên `ma_cross` từng dùng
+  `validity_seconds: 600` thay vì 180. Hạn hiệu
+  lực quá hẹp thì tín hiệu bị bỏ (`signal_expired`). Từ 2026-11-18 chủ hệ chốt 300 giây cho
+  mọi profile của `ma_cross`; profile `m20` tham chiếu M45 nên cứ 3 giờ lại có một nến M20 đóng
+  trùng đúng lúc nến M45 đóng, publisher phải chờ nến M45 (epoch). Số đo 2026-11-22 (7 ngày, mọi cặp
+  khung của Core): nến về sau giờ đóng từ 7,7 giây (trung vị, M5) tới 18 giây (H3), lớn nhất 47 giây,
+  không nến nào trễ quá 60 giây; trong 28.088 lần nến trigger và nến yếu tố đóng cùng giờ, nến yếu tố
+  về sau nến trigger tối đa 33,1 giây và chỉ 1 lần quá 30 giây. Tức không còn thấy mức 310-373 giây
+  của ghi chú cũ.
+- Trong một chiến lược nhiều profile, `file` và `params` dùng chung: runner chạy một hàm
+  với một bộ tham số cho mọi profile, nên chưa có profile nào đổi được chu kỳ SMA/MACD
+  riêng (muốn vậy phải thêm tham số theo cặp ở `ModuleJob`).
+- `docs/DE_Workflow.html` là tài liệu viết tay: khi đổi hành vi (luật chốt, tên key, hạn
+  hiệu lực) phải cập nhật nó cùng lúc.
 
-Định dạng mốc: `YYYY-MM-DD HH:MM:SS` (vd `2026-09-15 05:37:00`, có dấu cách
-và dấu `:`), luôn UTC, không hậu tố offset. Rộng cố định nên **so sánh
-chuỗi đã cho đúng thứ tự thời gian**, code chỉ parse ra datetime khi thật
-sự cần đối tượng datetime.
+## 11. Dọn dẹp sau khi chạy thật/test
 
-**Phân biệt LIST với HASH bằng SỰ HIỆN DIỆN của dấu `:`** (không phải số
-lượng) — key LIST không có dấu nào, key HASH luôn có ít nhất 1 (nhiều hơn
-1 vì mốc giờ cũng chứa `:`). `parse_pair_key()` dùng `":" in key` để loại
-— **logic này không đổi so với contract liền trước**, vẫn đúng vì nó kiểm
-sự hiện diện chứ không đếm số lượng. `scan_candle_pairs()` lọc `TYPE=list`
-phía server nên đúng bất kể cách đặt tên.
-
-Đọc bằng `LRANGE` + 1 pipeline `HMGET` (2 round-trip bất kể bao nhiêu bar).
-`LRANGE` dùng chỉ số âm nên list ngắn hơn chỉ trả ít bar hơn — cửa sổ
-500 nến/pair hiện tại (nâng từ 100 ngày 2026-09-20, `redis.input.snapshot_bars`
-trong config.yaml) không bị hardcode ở phía OG.
-
-`symbol`/`timeframe` của `read_candles_from_redis()` là **keyword-only**:
-truyền nhầm thứ tự sẽ đọc ra list rỗng chứ không báo lỗi, nên chữ ký hàm
-chặn hẳn khả năng đó.
-
-Cập nhật đến qua `SUBSCRIBE dp:events:candles` (kênh không đổi). Message
-chỉ là **trigger** — OG luôn đọc lại toàn bộ cửa sổ từ Redis, không dùng
-`candles` trong payload, không giữ state nến nội bộ. Lưu ý 2 kiểu dữ liệu
-tách bạch: trong payload event OHLCV là **số JSON**, còn trong HASH là
-**chuỗi**. DP chỉ publish khi giá trị thực sự đổi. Pub/Sub là fire-and-forget
-nên có thêm nhịp `reconcile_interval_seconds` (1800s) quét lại toàn bộ pair,
-đúng cách DP tự làm cho chính họ.
-
-**Redis KHÔNG luôn khớp SQL tức thì — đây là thiết kế, không phải lỗi.**
-Backfill và spool replay của DP không publish, nến của chúng chỉ tới Redis ở
-lần reconcile kế tiếp (trễ tối đa 30 phút). Ngay sau mỗi lần DP restart, vài
-pair có thể thiếu nến mới nhất trong tối đa 30 phút. Quy tắc phán đoán:
-thiếu vài nến ngay sau restart hoặc trong vòng 30 phút = **bình thường**;
-lệch kéo dài qua **hai** chu kỳ reconcile mới là bất thường và cần báo DP.
-
-**Layout DB1 (OG ghi, chốt 2026-09-16)** — List+Hash, mirror đúng thiết kế
-DB0 của DP, thiết kế cùng anh Kiệt qua nhiều vòng để chuẩn bị cho OF
-(VM-OF11, đọc DB1 để đặt lệnh qua cTrader Open API — xem memory
-`project_of_ctrader_integration`):
-
-```text
-LIST L_SIGNAL_{SYMBOL}_{TIMEFRAME}_{STRATEGY}   -- vd L_SIGNAL_US30_H1_COMBO
-HASH <LIST key>:{stamp}                          -- 1 phép nối, giống DB0
-```
-
-Khác DB0 (2 chiều: symbol+timeframe) ở chỗ DB1 có **3 chiều** — STRATEGY
-phải nằm trong key vì tín hiệu (không như nến) luôn gắn với đúng 1 chiến
-lược, và `combo` không bị giới hạn cứng theo timeframe (chỉ `ma_cross`/
-`ema_cross` mới bị chặn cứng) nên 1 key chỉ 2 chiều có thể bị 2 chiến lược
-cùng ghi đè nếu sau này cấu hình timeframe của chúng chồng nhau.
-`ma_cross`/`ema_cross` chứa sẵn `_` trong tên (`MA_CROSS`) nên
-`parse_signal_list_key()` (trong `research/redis_signal_audit.py`, KHÔNG
-phải `og_signal/signal_publisher.py` — xem lý do bên dưới) khớp theo hậu tố
-chiến lược đã biết trước, không split `_` ngây thơ.
-
-**HASH — 3 nhóm field** (chi tiết đối chiếu từng field với
-`ProtoOANewOrderReq` của cTrader, xem memory `project_of_ctrader_integration`):
-
-1. **Định danh, chữ thường, dư thừa có chủ đích** (đọc thẳng, khỏi parse
-   tên key — giống cách DB0 lặp lại `timestamp`): `symbol`, `timeframe`,
-   `strategy`, `bartime`.
-2. **Dữ liệu đặt lệnh, camelCase, khớp tên field cTrader nơi khớp được**:
-   `tradeSide`, `orderType` (`STOP`=combo, `MARKET`=ma_cross/ema_cross,
-   cố định theo chiến lược — không phải config), `stopPrice` (chỉ có khi
-   `orderType=STOP`), `stopLoss`/`takeProfit` (chỉ có khi combo/ma_cross đã
-   tính được, xem mục 6 phần KSL/KTP — ema_cross không có), `expirationTimestamp`
-   (**epoch giây**, không phải ISO — cTrader cần int64; OF đặt
-   `timeInForce=GOOD_TILL_DATE` thì cTrader tự huỷ lệnh STOP chờ đúng lúc
-   quá hạn, không cần OF tự canh giờ huỷ), `clientOrderId` (= signal_id,
-   cTrader trả nguyên lại trong execution report), `comment` (= lý do tín
-   hiệu; **không có `label`** — cTrader có 2 field tách biệt nhưng OG chỉ
-   có 1 nguồn text, chọn giữ đúng 1).
-3. **Hỗ trợ OF, không thuộc cTrader**: `atr` (OF tự tính volume), `valid_from`
-   (OF tự kiểm hiệu lực trước khi gửi request — mốc bar tín hiệu ĐÓNG, sớm
-   nhất được phép vào lệnh, khác `bartime` là mốc bar MỞ), `ksl`/`ktp` (từ
-   2026-09-18: chính ratio K dùng để tính `stopLoss`/`takeProfit`, vd
-   `1.618`/`2.618` — KHÔNG phải khoảng cách đã nhân atr; OF tự nhân với
-   `atr` đã có sẵn trong hash để ra khoảng cách. Có mặt cùng điều kiện với
-   `stopLoss`/`takeProfit` — combo/ma_cross khi tính được, luôn vắng mặt ở
-   ema_cross. Mục đích: ma_cross là MARKET order, giá khớp thật lúc OF gửi
-   lệnh khác giá đóng nến lúc OG sinh tín hiệu, nên `stopLoss`/`takeProfit`
-   tuyệt đối OG tính sẵn chỉ là tham chiếu — OF cần `ksl`/`ktp` để tự tính
-   `relativeStopLoss`/`relativeTakeProfit` áp vào giá khớp thật).
-
-**Biết chắc `symbol` KHÔNG khớp `symbolId` của cTrader** (số nội bộ theo
-account/server, OF tự map qua `ProtoOASymbolsListReq`) — và `orderType` dù
-khớp tên field vẫn là chuỗi, OF vẫn phải tự map sang protobuf enum. Đây là
-giới hạn chấp nhận được, không phải thiếu sót — ghi rõ để không ai tưởng
-nhầm Hash này đã "sẵn sàng cắm thẳng" vào `NewOrderReq`.
-
-**Ghi 1 lần duy nhất, atomic, qua Lua script** (`_PUBLISH_SIGNAL_SCRIPT`
-trong `signal_publisher.py`) — EXISTS HASH trước, có rồi thì bỏ qua (đúng
-tính chất "chỉ publish 1 lần" mà `SET NX` cũ có, giờ trải trên 2 key thay
-vì 1). `EXPIRE` áp lên từng HASH riêng (`retention_seconds`, vẫn 7 ngày —
-per-signal, y hệt `SET EX` cũ). LIST không có TTL theo từng phần tử được
-nên chặn bằng `LTRIM` giữ `retention_max_entries` (500) dòng mới nhất thay
-vì theo thời gian.
-
-**OG → OF Pub/Sub — triển khai 2026-09-18**, đối xứng với chiều DP → OG
-(`dp:events:candles`). Cùng script Lua trên, ngay sau bước ghi (không chạy
-ở nhánh "đã tồn tại, bỏ qua" — nên trùng lặp không bao giờ bắn lại thông
-báo), thêm đúng 1 `PUBLISH` lên kênh `redis.output.event_channel`
-(`og:events:signals`, khai ở `config.yaml`, bắt buộc — xem mục 5). Message
-chỉ là **trigger**, cùng triết lý DP đã áp cho OG: `{"symbol", "timeframe",
-"strategy", "stamp"}` — đủ để OF tự dựng lại đúng key LIST/HASH
-(`signal_list_key`/`signal_hash_key`) và tự `HGETALL`, KHÔNG được tin bất
-kỳ field nào nhúng sẵn trong message. OF bắt buộc có thêm 1 vòng reconcile
-định kỳ tự quét `L_SIGNAL_*` — Pub/Sub tự thân là fire-and-forget (Redis
-xác nhận at-most-once), 1 lần OF mất kết nối là mất vĩnh viễn thông báo đó
-nếu không có bước quét lại này (checklist đầy đủ cho OF: memory
-`project_of_ctrader_integration`).
-
-`parse_signal_list_key()` chỉ nằm trong `research/redis_signal_audit.py`,
-KHÔNG phải `og_signal/signal_publisher.py` — không có chỗ nào trong luồng
-ghi thật cần parse ngược key (OG chỉ ghi DB1, không bao giờ tự SCAN lại
-output của chính mình như cách nó reconcile DB0), nên hàm parse chỉ phục
-vụ audit, không phải logic sản xuất.
-
-**Chạy qua systemd user service (không cần sudo)**:
-
-`deploy/og-signal-user.service` chạy `python -m og_signal.live_worker`,
-`Restart=on-failure` + `RestartSec=5`, `StartLimitBurst=20` trong 300s.
-Submenu **3** của `run_og.sh` bọc sẵn các lệnh dưới đây:
-
-```bash
-install -D -m 0644 deploy/og-signal-user.service ~/.config/systemd/user/og-signal.service
-systemctl --user daemon-reload
-systemctl --user enable --now og-signal.service   # Start Live Worker
-systemctl --user disable --now og-signal.service  # Stop Live Worker
-systemctl --user restart og-signal.service        # Restart Live Worker
-systemctl --user status og-signal.service         # Show Worker Status
-journalctl --user -u og-signal.service -f         # Tail Live Logs
-```
-
-Muốn service sống cả khi chưa đăng nhập: `loginctl enable-linger <user>`.
-
-Log CHỈ ra qua `journald` (`Environment=PYTHONUNBUFFERED=1`) — không có file
-log riêng, không rotation tự viết trong code. Submenu **3** cũng có lựa chọn
-chạy foreground thủ công (`python -m og_signal.live_worker`).
-
-**Cảnh báo trước lần Start đầu tiên**: `process_on_startup` mặc định `true`
-(**default trong `og_signal/redis_client.py`**, không phải trong
-`config.yaml` — xem mục 5) khiến worker quét lại toàn bộ snapshot DB0 ngay
-khi khởi động và có thể publish + gửi Discord ngay lập tức cho bất kỳ signal
-nào còn trong cửa sổ hiệu lực. `run_og.sh` bắt xác nhận `y` trước khi chạy
-đúng vì lý do này. Giữ OF dừng cho tới khi đã kiểm tra payload DB1/Discord
-hợp lý ở lần start đầu tiên.
-
-## 8. Test và công cụ audit
-
-```bash
-./.venv/bin/python -m pytest -q                  # 133 test
-./.venv/bin/python -m ruff check .               # phải sạch, kể cả notebook
-./.venv/bin/python -m vulture core_python og_signal tests --min-confidence 80
-```
-
-Test trong `tests/` **không được đụng SQL Server thật** — không test nào
-được mở kết nối DB thật hay query dữ liệu OHLCV/symbol/timeframe thật.
-`tests/conftest.py` có 1 fixture `autouse` nạp sẵn cache của
-`db_connector.symbols()`/`tf_minutes()` bằng dữ liệu tổng hợp trước mỗi
-test.
-
-Test **cần `config.yaml` tồn tại và đủ mục `strategies:`** để import được
-`core_python.configuration` — hệ thống này chỉ chạy trên 1 máy (`vm-og`),
-luôn có sẵn `config.yaml` thật.
-
-Phần lớn test là **characterization/golden test**: giá trị mong đợi được
-tính từ chính pipeline thật (không phải số bịa), khoá lại hành vi hiện tại
-để phát hiện thay đổi logic ngoài ý muốn. Khi sửa logic chiến lược có chủ
-đích, phải chạy lại pipeline thật để tính giá trị mới rồi cập nhật test —
-không tự đoán số.
-
-**Hệ quả cần biết**: một số cột không có reader production vẫn phải giữ vì
-test đang khoá giá trị của chúng — `entry_time`, `trend_filter_status`,
-`dow_swing_low`. Muốn xoá thì phải sửa test trước, và đó là quyết định có
-chủ đích chứ không phải dọn rác.
-
-### `research/` — không hermetic, có chủ đích
-
-4 script + 1 notebook cần Redis/SQL Server thật. Chi tiết đầy đủ ở
-`research/README_REDIS_AUDIT.md`; tóm tắt:
-
-| Công cụ | Trả lời câu hỏi |
-|---|---|
-| `redis_snapshot_audit.py` | Cấu trúc DB0 hiện tại có hợp lệ không? |
-| `redis_event_observer.py` | Redis có thật sự phát event không? |
-| `redis_signal_audit.py` | Signal DB1 có đúng schema/TTL không? |
-| `redis_sql_audit.py` | N nến SQL có đủ và khớp OHLCV/MA20/MACD Hist/ATR trên DB0 không? |
-| `redis_audit_dashboard.ipynb` | Gọi 4 audit, mặc định full scope; hiển thị bảng trạng thái và chi tiết SQL -> Redis |
-
-Các script chỉ dùng lệnh Redis đọc và đường `db_connector.load()` SELECT có
-sẵn; không publish DB1, không gọi Discord, không tạo lệnh, **không được tự
-thêm credential hoặc sao chép credential từ DP6**. Report ghi vào
-`research/reports/` (gitignored), không chứa host/password/webhook. Report
-SQL-Redis chỉ giữ giá tại các điểm bị lệch để debug, không sao chép toàn bộ
-các nến đã khớp.
-
-```bash
-PYTHONDONTWRITEBYTECODE=1 ./.venv/bin/python research/redis_sql_audit.py --all --report-dir research/reports
-```
-
-## 9. Dọn dẹp sau khi chạy thật
-
-Sau mỗi lần chạy thật/verify bằng dữ liệu thật, xoá sạch cache/build
-artifact không thuộc hệ thống:
+Sau mỗi lần chạy thật hoặc kiểm bằng `pytest`/`ruff`/`vulture`:
 
 ```bash
 rm -rf .ruff_cache .pytest_cache
 find . -name "__pycache__" -not -path "./.venv/*" -exec rm -rf {} +
 ```
 
-**Không tự động xoá `runtime/exports/`.** Trước đây mục này gộp chung cả
-`runtime/` vào lệnh `rm -rf` — đã gây sự cố thật (2026-09-04): xoá mất
-88 file CSV mà VM-BO20 đang mount qua SSHFS và phụ thuộc trực tiếp cho
-`ctrader-cli` backtest, làm hỏng 1 lượt chạy thật đang dở của bên đó.
-`runtime/exports/` là **sản phẩm đầu ra**, không phải artifact tạm —
-không coi nó như `.pytest_cache`/`.ruff_cache`/`__pycache__`. Muốn dọn
-`runtime/exports/` phải hỏi trước, không tự quyết.
+Chạy kiểm với `PYTHONDONTWRITEBYTECODE=1`, `pytest -p no:cacheprovider` và
+`ruff --no-cache` thì không sinh artifact. **Không xoá `de/logs/`** (đó là log vận hành thật, không phải cache). Service tự sinh lại
+`__pycache__` mỗi lần restart; dọn rồi kiểm `find` rỗng.

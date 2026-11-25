@@ -10,11 +10,12 @@ __pycache__/
 venv/
 
 # Config THẬT chứa secret (mật khẩu SQL/Redis, webhook Discord thật) --
-# KHÔNG bao giờ commit. Bản mẫu không secret: core_engine/de_config.
+# KHÔNG bao giờ commit. Bản mẫu không secret: de/de_config.
 # example.yaml và strategy_lab/sl_config.example.yaml (đã push, copy đổi
 # tên bỏ .example rồi điền giá trị thật để chạy).
 /config.yaml
 de_config.yaml
+des_config.yaml
 sl_config.yaml
 
 # Output vận hành, không phải mã nguồn -- runtime/exports/ là dữ liệu
@@ -22,5 +23,6 @@ sl_config.yaml
 # log service thật. Cả 2 tự sinh lại khi service chạy, không cần version.
 /runtime/
 /research/reports/
-/core_engine/logs/
+/de/logs/
+/des/logs/
 /strategy_lab/logs/
