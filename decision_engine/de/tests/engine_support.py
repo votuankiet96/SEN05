@@ -10,6 +10,8 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from de.src.data_engine import CandleClose
+
 STAMP_FORMAT = "%Y-%m-%d %H:%M:%S"
 PREFIX = "L_CANDLE"
 
@@ -146,15 +148,13 @@ def make_bars(n: int = 600, freq: str = "h") -> pd.DataFrame:
 
 
 # =============================================================================
-# Cấu hình thử (đúng hình dạng de_config.yaml mới): nguồn nến AEN (+ OG8), Redis đầu ra, đăng ký module, số lẻ giá.
+# Cấu hình thử (đúng hình dạng de_config.yaml): nguồn nến AEN (duy nhất), Redis đầu ra, đăng ký module, số lẻ giá.
 # =============================================================================
 
 GROUP_SYMBOLS: tuple[str, ...] = ("US30", "BTCUSD")
-OG8_SYMBOLS: tuple[str, ...] = ("EURUSD", "FR40")
 GROUP_TIMEFRAMES: tuple[str, ...] = ("M10", "M20", "M30", "M45", "H1", "H2", "H3", "H4")
 SERVERS: dict = {
     "aen": {"host": "127.0.0.1", "port": 6379, "password": ""},
-    "og8": {"host": "10.11.12.8", "port": 6380, "password": "mat-khau-og8"},
     "de": {"host": "127.0.0.1", "port": 6380, "password": "mat-khau-de"},
 }
 STORE: dict = {"server": "de", "db": 0, "key_prefix": "L_CONFIG", "keep_versions": 20}
@@ -165,18 +165,14 @@ WARMUP: dict = {
 }
 
 
-def shared_config(*, og8: bool = False, **changes: object) -> dict:
-    """Phần config được nạp lên Redis (mọi thứ trừ ``redis.servers`` và ``redis.store``): giá trị khớp config mẫu nhưng ít symbol. ``og8`` thêm nguồn nến thứ hai (tên nguồn chỉ là nhãn thử tính năng nhiều nguồn); ``changes`` đè các khoá cấp 1
+def shared_config(**changes: object) -> dict:
+    """Phần config được nạp lên Redis (mọi thứ trừ ``redis.servers`` và ``redis.store``): giá trị khớp config mẫu nhưng ít symbol. Đè từng khối cấp một bằng ``changes``
     (``redis``, ``warmup``, ``trends``, ``strategies``, ``live``). Trả về dict MỚI mỗi lần gọi nên test sửa tự do."""
     import copy
 
-    sources = {"default": {"server": "aen", "db": 0, "key_prefix": PREFIX, "symbols": list(GROUP_SYMBOLS)}}
-    if og8:
-        sources["og8"] = {"server": "og8", "db": 0, "key_prefix": PREFIX, "symbols": list(OG8_SYMBOLS)}
     config = {
         "redis": {
-            "enabled": True,
-            "candles": {"timeframes": list(GROUP_TIMEFRAMES), "snapshot_bars": 500, "process_on_startup": True, "sources": sources},
+            "candles": {"timeframes": list(GROUP_TIMEFRAMES), "snapshot_bars": 500, "process_on_startup": True, "server": "aen", "db": 0, "key_prefix": PREFIX, "symbols": list(GROUP_SYMBOLS)},
             "output": {
                 "server": "de", "db": 0, "strategy_prefix": "L_MODSTR", "trend_prefix": "L_MODTRE", "signal_prefix": "L_DE", "channel_prefix": "L_CHANNEL",
                 "retention_seconds": 604800, "retention_max_entries": 500,
@@ -192,9 +188,10 @@ def shared_config(*, og8: bool = False, **changes: object) -> dict:
                 "file": "mac_strategy", "trigger": "M10", "symbols": "all",
                 "params": {"fast_ma": 13, "slow_ma": 34, "macd_fast": 5, "macd_slow": 25, "macd_signal": 5},
                 "atr_period": 5, "max_shift_bars": 3, "validity_seconds": 600, "trend_wait_seconds": 30, "order_type": "MARKET", "trend": {"macd": "M30", "sma20": "M30"},
+                "profiles": {"default": {}},  # mọi trường khai ở mức chiến lược (giá trị chung) nên test sửa thẳng trigger, trend... ở đó
             },
         },
-        "live": {"log_level": "INFO", "price_decimals": {"EURUSD": 5} if og8 else {}},
+        "live": {"log_level": "INFO", "price_decimals": {}},
     }
     config.update(copy.deepcopy(changes))
     return config
@@ -206,6 +203,7 @@ def with_combo(config: dict) -> dict:
         "file": "combo_strategy", "trigger": "M30", "symbols": "all",
         "params": {"ma_period": 20, "macd_fast": 5, "macd_slow": 25, "macd_signal": 5},
         "atr_period": 5, "max_shift_bars": 0, "validity_bars": 3, "trend_wait_seconds": 30, "order_type": "STOP", "trend": {"macd": "H1"},
+        "profiles": {"default": {}},
     }
     return config
 
@@ -232,15 +230,26 @@ def plan(**kwargs: object):
 
 
 class FakeSnapshots:
-    """Engine giả cho ``process_module`` / ``process_decision``: ``snapshot(pair)`` trả bảng đã nạp cho cặp (None nếu chưa có), ghi lại các cặp đã hỏi."""
+    """Engine giả cho ``process_module`` / ``process_decision``: ``snapshot(pair)`` trả bảng đã nạp cho cặp (None nếu chưa có), ghi lại các cặp đã hỏi. ``candle_close`` trả ``closing``/``closingtime`` của Core
+    đã nạp ở ``closes`` (khoá ``(symbol, khung, mốc)``; mốc không có thì ``CandleClose(None, None)``), ghi lại các lần hỏi; ``close_error`` khác None thì raise đúng lỗi đó (kiểm đường hỏng của lớp đối chiếu)."""
 
-    def __init__(self, frames: dict) -> None:
+    def __init__(self, frames: dict, closes: dict | None = None, close_error: Exception | None = None) -> None:
         self.frames = frames
         self.asked: list = []
+        self.closes = {} if closes is None else closes
+        self.close_error = close_error
+        self.close_asked: list = []
 
     def snapshot(self, pair):
         self.asked.append(pair)
         return self.frames.get(pair)
+
+    def candle_close(self, symbol, timeframe, stamps):
+        stamps = list(stamps)
+        self.close_asked.append((symbol, timeframe, stamps))
+        if self.close_error is not None:
+            raise self.close_error
+        return {stamp: self.closes.get((symbol, timeframe, stamp), CandleClose(None, None)) for stamp in stamps}
 
 
 # =============================================================================

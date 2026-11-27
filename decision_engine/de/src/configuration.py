@@ -9,12 +9,12 @@ Mô tả:
     2. ĐĂNG KÝ chỉ bằng config, không viết cứng tên nào trong mã. ``trends:`` khai các yếu tố trend (tên -> ``type`` là hàm ``bias_<type>`` trong de_module/trend.py cùng tham số); ``strategies:`` khai các chiến lược
        (tên -> ``file`` là file trong de_module/ có hàm ``detect`` cùng tham số của ``detect`` dùng chung, rồi một hay nhiều PROFILE ``profiles:``: mỗi profile là một cách chạy chiến lược với khung trigger, symbol, atr/dời/hiệu lực, loại lệnh và các yếu tố trend tham chiếu kèm khung của từng yếu tố; chiến lược không khai ``profiles:`` có đúng một profile là chính khối của nó). Tham số được kiểm
        theo chữ ký hàm và bằng một lần chạy thử trên nến giả; tên thừa, thiếu hay vô lý thì config bị từ chối. Mỗi (chiến lược, symbol, khung trigger) chỉ có một profile. Sổ đăng ký các ô quyết định là của decision_engine.register.
-    2b. WARM-UP: cụm ``warmup`` khai HẰNG SỐ số nến warm-up của TỪNG chỉ báo (``factor`` x chu kỳ + ``extra``, hoặc ``window``); công thức của từng chỉ báo nằm ở indicator.py (``@warmup``), module không khai gì: ``parse_plan``
+    2b. WARM-UP: cụm ``warmup`` khai HẰNG SỐ số nến warm-up của TỪNG chỉ báo (``factor`` x chu kỳ + ``extra``); công thức của từng chỉ báo nằm ở indicator.py (``@warmup``), module không khai gì: ``parse_plan``
        chạy thử mỗi module trong ``measure_warmup`` và mọi chỉ báo nó gọi tự ghi lại mức cần (mức của module = chỉ báo cửa sổ lớn nhất cộng bộ nhớ của khối trạng thái), kiểm vừa số nến nguồn giữ, rồi mỗi runner đọc đúng cửa sổ ghi
        cộng warm-up của CHÍNH module đó (``ModuleJob.warmup_bars``), publisher đọc nến khung trigger cộng warm-up của ATR.
     3. ĐIỀU PHỐI HAI loại tiến trình, dựng việc từ config trước khi chạm Redis (``build_module_job`` / ``build_decision_job``), vòng lặp sự kiện, ``run_runner`` / ``run_publisher``:
-         * runner, mỗi (tên chiến lược hoặc yếu tố, nguồn nến) một tiến trình: nến của nguồn -> chạy hàm đã đăng ký (``detect`` của file chiến lược, hoặc hàm ``bias_<type>``) -> kết quả vào db0 (``process_module``);
-         * publisher, mỗi nguồn nến một tiến trình: kết quả chiến lược và các yếu tố ở db0 + nến khung trigger -> luật epoch, dời, hủy, hạn chờ nến trend (decision_engine.TrendWaits) -> tín hiệu cuối vào db0 và báo kênh (``process_decision``).
+         * runner, mỗi tên chiến lược hoặc yếu tố một tiến trình: nến của nguồn -> chạy hàm đã đăng ký (``detect`` của file chiến lược, hoặc hàm ``bias_<type>``) -> kết quả vào db0 (``process_module``);
+         * publisher, MỘT tiến trình: kết quả chiến lược và các yếu tố ở db0 + nến khung trigger -> luật epoch, dời, hủy, hạn chờ nến trend (decision_engine.TrendWaits) -> tín hiệu cuối vào db0 và báo kênh (``process_decision``).
        Các tiến trình chỉ trao đổi qua Redis; chết hay restart tiến trình này không kéo theo tiến trình kia.
 
 Không giữ logic tín hiệu hay quyết định nào: chỉ diễn giải config, nối các file lại với nhau và chạy vòng lặp.
@@ -39,9 +39,21 @@ import pandas as pd
 import redis
 import yaml
 
-from de.src.data_engine import STAMP_FORMAT, DataEngine, Pair
+from de.src.data_engine import STAMP_FORMAT, CandleClose, DataEngine, Pair
 from de.src.de_module import trend as trend_module
-from de.src.decision_engine import Registration, TrendRef, TrendWaits, register
+from de.src.decision_engine import (
+    MISMATCH,
+    OK,
+    TIME_DIFFERS,
+    UNKNOWN,
+    Claim,
+    Registration,
+    TrendRef,
+    TrendWaits,
+    confirm_epoch,
+    confirmation_result,
+    register,
+)
 from de.src.indicator import WARMUP_NAMES, atr, measure_warmup
 from de.src.redis_connector import (
     KeyspaceListener,
@@ -64,8 +76,6 @@ LOGGER = logging.getLogger(__name__)
 CONFIG_PATH = Path(__file__).resolve().parent / "de_config.yaml"
 STRATEGY_PACKAGE = "de.src.de_module"  # nơi chứa các file chiến lược (có hàm detect) và trend.py (các hàm bias_<tên>)
 BIAS_PREFIX = "bias_"
-DEFAULT_SOURCE = "default"
-DEFAULT_PROFILE = "default"  # tên profile của chiến lược không khai ``profiles:`` (profile duy nhất là chính khối của chiến lược)
 _STRATEGY_KEYS = ("file", "params")  # chỉ khai ở mức chiến lược: runner chạy MỘT hàm với MỘT bộ tham số cho mọi profile của nó
 _VALIDITY_KEYS = ("validity_seconds", "validity_bars")  # hai cách khai hiệu lực, khai đúng một
 _PROFILE_KEYS = ("trigger", "symbols", "atr_period", "max_shift_bars", *_VALIDITY_KEYS, "trend_wait_seconds", "order_type", "trend")  # các trường một profile khai (hoặc kế thừa từ phần chung ở mức chiến lược)
@@ -77,6 +87,7 @@ _REDIS_DEFAULTS: dict[str, Any] = {
     "reconnect_delay_seconds": 3,
 }
 _SOURCE_MAX_BARS = 1200  # số nến nguồn (Core/AEN) giữ mỗi cặp; ``redis.candles.source_max_bars`` đè lên
+_RESULT_TTL_GAP_SECONDS = 3 * 86400  # cộng vào hạn lưu kết quả module: cửa sổ snapshot_bars nến qua cuối tuần/nghỉ lễ dài hơn snapshot_bars x độ dài khung (M5: ~90 h so với 83,3 h)
 _MAX_SIGNAL_TTL_SECONDS = 604800  # 7 ngày: hạn lưu TỐI ĐA của một tín hiệu cuối (chủ hệ chốt 09/11/2026); khai quá thì từ chối lúc nạp config
 _IDLE_WAIT_SECONDS = 1.0  # runner chờ event tối đa chừng này mỗi vòng (cũng là độ trễ phát hiện config mới)
 _DECISION_WAIT_SECONDS = 0.1  # publisher nghe hai Redis nên chia nhỏ thời gian chờ cho từng bên
@@ -99,10 +110,10 @@ def _int(cfg: dict[str, Any], key: str, path: str, minimum: int) -> int:
 
 def timeframe_duration(timeframe: object) -> pd.Timedelta:
     """Đổi mã khung (M10, M45, H3, D1, W...) thành độ dài chính xác. Mã sai thì ValueError. Nơi DUY NHẤT trong DE đọc mã khung: các file khác nhận độ dài (Timedelta) từ đây."""
-    code = str(timeframe or "").strip().upper()
+    code = str(timeframe).strip().upper()
     units = {"M": "minutes", "H": "hours", "D": "days", "W": "weeks"}
     unit = units.get(code[:1])
-    amount_text = code[1:] or "1"
+    amount_text = code[1:]
     if unit is None or not amount_text.isdigit() or int(amount_text) <= 0:
         raise ValueError(f"Unsupported timeframe '{timeframe}'")
     return pd.Timedelta(**{unit: int(amount_text)})
@@ -133,7 +144,7 @@ def _load_yaml(path: Path) -> dict[str, Any]:
 
 
 def _servers(redis_cfg: dict[str, Any]) -> dict[str, dict[str, Any]]:
-    """Đọc ``redis.servers``: mọi Redis mà DE nói chuyện tới (các nguồn nến và Redis đầu ra), mỗi cái khai MỘT lần với đủ host, port, password (password "" = không AUTH)."""
+    """Đọc ``redis.servers``: mọi Redis mà DE nói chuyện tới (nguồn nến và Redis đầu ra), mỗi cái khai MỘT lần với đủ host, port, password (password "" = không AUTH)."""
     raw = require(redis_cfg, "servers", "redis.servers")
     if not isinstance(raw, dict) or not raw:
         raise TypeError("de_config.yaml: 'redis.servers' must map server name -> {host, port, password}")
@@ -233,8 +244,7 @@ class Source:
 
 @dataclass(frozen=True)
 class Warmup:
-    """Cụm ``warmup``: số nến warm-up của TỪNG chỉ báo. Mỗi chỉ báo khai ``factor`` và ``extra`` (số nến cần = ``factor`` x chu kỳ + ``extra``), hoặc ``window`` (tổng số nến module đọc, gồm cả ``snapshot_bars`` cửa sổ ghi,
-    nên warm-up = ``window`` - ``snapshot_bars``; dùng cho chỉ báo cần quá nhiều nến: lấy cả cửa sổ nguồn có). ``need`` là hàm các công thức ``@warmup`` của indicator.py gọi; ``check`` từ chối module cần nhiều nến hơn nguồn có."""
+    """Cụm ``warmup``: số nến warm-up của TỪNG chỉ báo. Mỗi chỉ báo khai ``factor`` và ``extra`` (số nến cần = ``factor`` x chu kỳ + ``extra``). ``need`` là hàm các công thức ``@warmup`` của indicator.py gọi; ``check`` từ chối module cần nhiều nến hơn nguồn có."""
 
     rules: dict[str, dict[str, int]]
     snapshot_bars: int
@@ -245,8 +255,6 @@ class Warmup:
         if name not in self.rules:
             raise ValueError(f"a module asks the warm-up of '{name}', which is not an indicator of the warmup cluster ({', '.join(self.rules)})")
         rule = self.rules[name]
-        if "window" in rule:
-            return rule["window"] - self.snapshot_bars
         return rule["factor"] * int(base) + rule["extra"]
 
     def check(self, path: str, bars: int) -> int:
@@ -254,7 +262,7 @@ class Warmup:
         if self.snapshot_bars + bars > self.source_max_bars:
             raise ValueError(
                 f"de_config.yaml: '{path}' needs {bars} warm-up candles, so {self.snapshot_bars + bars} candles with redis.candles.snapshot_bars ({self.snapshot_bars}), "
-                f"but a candle source keeps only {self.source_max_bars}: lower a warmup factor/window, a parameter period or snapshot_bars"
+                f"but a candle source keeps only {self.source_max_bars}: lower a warmup factor, a parameter period or snapshot_bars"
             )
         return bars
 
@@ -307,48 +315,27 @@ class Strategy:
 class Plan:
     """Toàn bộ config đã kiểm của một phiên bản."""
 
-    enabled: bool
     log_level: str
     reconnect_delay: float
     timeouts: dict[str, Any]
     snapshot_bars: int
     warmup: Warmup
     process_on_startup: bool
-    sources: dict[str, Source]
+    source: Source
     output: dict[str, Any]
     strategies: dict[str, Strategy]
     trends: dict[str, TrendFactor]
     price_decimals: dict[str, int]
 
 
-def _sources(candles_cfg: dict[str, Any], servers: dict[str, dict[str, Any]]) -> dict[str, Source]:
-    """Đọc ``redis.candles.sources``: mọi nguồn nến, mỗi nguồn cùng một hình dạng (server, db, key_prefix, symbols). Tên là chữ thường + số vì nó là hậu tố tên tiến trình (vd ``de-runner@ma_cross.default``);
-    bắt buộc có nguồn ``default``. Mỗi symbol chỉ có MỘT nguồn nến: hai nguồn cùng nuôi một symbol là cấu hình sai (cùng khoá đầu ra, hai tiến trình tranh nhau ghi)."""
-    raw = require(candles_cfg, "sources", "redis.candles.sources")
-    if not isinstance(raw, dict):
-        raise TypeError("de_config.yaml: 'redis.candles.sources' must map source name -> {server, db, key_prefix, symbols}")
-    sources: dict[str, Source] = {}
-    owner: dict[str, str] = {}
-    for raw_name, block in raw.items():
-        name = str(raw_name).strip().lower()
-        path = f"redis.candles.sources.{name}"
-        if not re.fullmatch(r"[a-z0-9]+", name):
-            raise ValueError(f"de_config.yaml: 'redis.candles.sources.{raw_name}': a source name uses lowercase letters and digits only (it ends the process name, e.g. de-runner@ma_cross.og8)")
-        if name in sources:
-            raise ValueError(f"de_config.yaml: 'redis.candles.sources' lists source '{name}' twice")
-        if not isinstance(block, dict):
-            raise TypeError(f"de_config.yaml: '{path}' must be a mapping of server, db, key_prefix, symbols")
-        for key in ("server", "db", "key_prefix", "symbols"):
-            require(block, key, f"{path}.{key}")
-        symbols = _names(block["symbols"], f"{path}.symbols")
-        for symbol in symbols:
-            if symbol in owner:
-                raise ValueError(f"de_config.yaml: symbol {symbol} is listed by both '{owner[symbol]}' and '{path}': each symbol needs exactly one candle source")
-            owner[symbol] = path
-        sources[name] = Source(_endpoint(servers, block["server"], f"{path}.server"), _int(block, "db", path, 0), str(block["key_prefix"]), symbols)
-    if DEFAULT_SOURCE not in sources:
-        raise KeyError(f"de_config.yaml thiếu 'redis.candles.sources.{DEFAULT_SOURCE}'")
-    return sources
+def _source(candles_cfg: dict[str, Any], servers: dict[str, dict[str, Any]]) -> Source:
+    """Đọc nguồn nến DUY NHẤT khai thẳng ở ``redis.candles``: ``server`` (tên ở ``redis.servers``), ``db``, ``key_prefix`` và ``symbols`` (danh sách symbol nguồn nuôi)."""
+    for key in ("server", "db", "key_prefix", "symbols"):
+        require(candles_cfg, key, f"redis.candles.{key}")
+    return Source(
+        _endpoint(servers, candles_cfg["server"], "redis.candles.server"), _int(candles_cfg, "db", "redis.candles", 0), str(candles_cfg["key_prefix"]),
+        _names(candles_cfg["symbols"], "redis.candles.symbols"),
+    )
 
 
 def _output(redis_cfg: dict[str, Any], servers: dict[str, dict[str, Any]]) -> dict[str, Any]:
@@ -378,7 +365,7 @@ def _output(redis_cfg: dict[str, Any], servers: dict[str, dict[str, Any]]) -> di
 
 
 def _name(raw: object, path: str) -> str:
-    """Tên một chiến lược hoặc yếu tố trend (khoá config): chữ thường, số và gạch dưới, vì nó là một phần tên tiến trình runner (``de-runner@<tên>.<nguồn>``) và (bỏ gạch dưới, viết hoa) là tên trong key kết quả."""
+    """Tên một chiến lược hoặc yếu tố trend (khoá config): chữ thường, số và gạch dưới, vì nó là một phần tên tiến trình runner (``de-runner@<tên>``) và (bỏ gạch dưới, viết hoa) là tên trong key kết quả."""
     name = str(raw).strip()
     if not re.fullmatch(r"[a-z0-9_]+", name):
         raise ValueError(f"de_config.yaml: '{path}.{raw}': a name uses lowercase letters, digits and underscores only")
@@ -428,26 +415,19 @@ def _bind_params(function: Callable[..., Any], raw: Any, path: str) -> dict[str,
 
 
 def _warmup(config: dict[str, Any], snapshot_bars: int, source_max_bars: int) -> Warmup:
-    """Đọc cụm ``warmup``: ĐÚNG các chỉ báo ở ``indicator.WARMUP_NAMES`` (thiếu là KeyError, thừa là ValueError để gõ sai tên không âm thầm bị bỏ qua), mỗi chỉ báo khai hoặc ``factor`` + ``extra`` (số nguyên >= 0)
-    hoặc ``window`` (số nguyên trong khoảng (snapshot_bars, nến nguồn giữ])."""
+    """Đọc cụm ``warmup``: ĐÚNG các chỉ báo ở ``indicator.WARMUP_NAMES`` (thiếu là KeyError, thừa là ValueError để gõ sai tên không âm thầm bị bỏ qua), mỗi chỉ báo khai ``factor`` + ``extra`` (số nguyên >= 0)."""
     raw = require(config, "warmup", "warmup")
     if not isinstance(raw, dict):
-        raise TypeError("de_config.yaml: 'warmup' must map indicator name -> {factor, extra} or {window}")
+        raise TypeError("de_config.yaml: 'warmup' must map indicator name -> {factor, extra}")
     rules: dict[str, dict[str, int]] = {}
     for name in WARMUP_NAMES:
         block = require(raw, name, f"warmup.{name}")
         path = f"warmup.{name}"
         if not isinstance(block, dict):
-            raise TypeError(f"de_config.yaml: '{path}' must be a mapping: {{factor, extra}} or {{window}}")
-        if set(block) == {"window"}:
-            window = _int(block, "window", path, snapshot_bars + 1)
-            if window > source_max_bars:
-                raise ValueError(f"de_config.yaml: '{path}.window' ({window}) exceeds the candles a source keeps ({source_max_bars})")
-            rules[name] = {"window": window}
-        elif set(block) == {"factor", "extra"}:
-            rules[name] = {"factor": _int(block, "factor", path, 0), "extra": _int(block, "extra", path, 0)}
-        else:
-            raise ValueError(f"de_config.yaml: '{path}' must have exactly the keys factor and extra, or exactly the key window")
+            raise TypeError(f"de_config.yaml: '{path}' must be a mapping: {{factor, extra}}")
+        if set(block) != {"factor", "extra"}:
+            raise ValueError(f"de_config.yaml: '{path}' must have exactly the keys factor and extra")
+        rules[name] = {"factor": _int(block, "factor", path, 0), "extra": _int(block, "extra", path, 0)}
     unknown = sorted(str(name) for name in raw if name not in WARMUP_NAMES)
     if unknown:
         raise ValueError(f"de_config.yaml: 'warmup' has unknown indicators: {', '.join(unknown)} (known: {', '.join(WARMUP_NAMES)})")
@@ -502,9 +482,7 @@ def _profile_blocks(block: dict[str, Any], path: str) -> list[tuple[str, str, di
     """Các profile của một chiến lược, mỗi cái là (tên profile, đường dẫn để báo lỗi, khối đã ghép đủ trường). Chiến lược không khai ``profiles:`` có đúng một profile tên ``default`` là chính khối của nó (cách khai cũ).
     Có ``profiles:`` thì các trường profile khai ở mức chiến lược là giá trị CHUNG, mỗi profile ghi đè từng trường theo ý (hiệu lực khai bằng ``validity_seconds`` hoặc ``validity_bars``: profile khai cách nào thì cách kia
     của phần chung bị bỏ). ``file`` và ``params`` chỉ khai ở mức chiến lược vì runner chạy một hàm với một bộ tham số cho mọi profile. Khoá lạ bị từ chối để gõ sai tên một trường ghi đè không âm thầm dùng giá trị chung."""
-    if "profiles" not in block:
-        return [(DEFAULT_PROFILE, path, block)]
-    raw = block["profiles"]
+    raw = require(block, "profiles", f"{path}.profiles")
     if not isinstance(raw, dict) or not raw:
         raise TypeError(f"de_config.yaml: '{path}.profiles' must map profile name -> its settings (at least one profile)")
     shared = {key: value for key, value in block.items() if key not in ("profiles", *_STRATEGY_KEYS)}
@@ -558,8 +536,7 @@ def _profile(
         ref_name, frame = str(raw_ref).strip(), str(raw_frame).strip().upper()
         if ref_name not in trends:
             raise ValueError(f"de_config.yaml: '{path}.trend' references '{ref_name}', which is not declared in trends (declared: {', '.join(trends)})")
-        timeframe_duration(frame)
-        if frame not in allowed:
+        if frame not in allowed:  # mọi khung trong redis.candles.timeframes đã qua timeframe_duration ở parse_plan
             raise ValueError(f"de_config.yaml: '{path}.trend.{ref_name}' is {frame}, which is not in redis.candles.timeframes ({', '.join(allowed)})")
         refs.append((ref_name, frame))
     register(label, ("-",), trigger, trigger_length, [TrendRef(ref_name, frame, timeframe_duration(frame)) for ref_name, frame in refs])  # luật khung: yếu tố >= khung trigger
@@ -573,8 +550,8 @@ def _profile(
 def _strategies(
     config: dict[str, Any], trends: dict[str, TrendFactor], allowed: tuple[str, ...], operating: tuple[str, ...], warmup: Warmup
 ) -> dict[str, Strategy]:
-    """Đọc ``strategies``: mỗi chiến lược là tên -> {file, params, và một hay nhiều profile}. Chiến lược không khai ``profiles:`` thì chính khối của nó là profile duy nhất (tên ``default``) và khai đủ {trigger, symbols,
-    atr_period, max_shift_bars, validity_seconds hoặc validity_bars, trend_wait_seconds, order_type, trend}; có ``profiles:`` thì mỗi profile khai (hoặc kế thừa từ phần chung ở mức chiến lược) đủ chừng ấy trường. Mỗi (symbol, khung trigger)
+    """Đọc ``strategies``: mỗi chiến lược là tên -> {file, params, và một hay nhiều profile}. Mỗi profile (``profiles:``, bắt buộc) khai đủ {trigger, symbols,
+    atr_period, max_shift_bars, validity_seconds hoặc validity_bars, trend_wait_seconds, order_type, trend} hoặc khai (hoặc kế thừa từ phần chung ở mức chiến lược) đủ chừng ấy trường. Mỗi (symbol, khung trigger)
     chỉ được một profile trong mọi chiến lược, mỗi yếu tố khai ở ``trends`` phải có profile tham chiếu, và tên chiến lược/yếu tố không được trùng nhau (kể cả sau khi bỏ gạch dưới và viết hoa làm tên key)."""
     raw = require(config, "strategies", "strategies")
     if not isinstance(raw, dict) or not raw:
@@ -600,7 +577,7 @@ def _strategies(
         bars = _module_warmup(detect_function, f"{path}.params", warmup, params)
         profiles: list[Profile] = []
         for profile_name, profile_path, merged in _profile_blocks(block, path):
-            label = name if profile_name == DEFAULT_PROFILE else f"{name}.{profile_name}"
+            label = f"{name}.{profile_name}"
             profile = _profile(profile_name, label, merged, profile_path, trends, allowed, operating, warmup)
             for symbol in profile.symbols:
                 slot = (module_token(name), symbol, profile.trigger)
@@ -626,7 +603,7 @@ def _strategies(
 def _price_decimals(live: dict[str, Any], operating: tuple[str, ...]) -> dict[str, int]:
     """Đọc ``live.price_decimals`` (tuỳ chọn): symbol -> số lẻ làm tròn entry/atr của tín hiệu (forex cần 5 hoặc 3; symbol không khai dùng 2). Symbol không thuộc DE hoặc số lẻ ngoài 0..8 thì ValueError,
     để gõ sai tên symbol không âm thầm làm tròn forex về 2 số lẻ."""
-    raw = live.get("price_decimals") or {}
+    raw = require(live, "price_decimals", "live.price_decimals")
     if not isinstance(raw, dict):
         raise TypeError("de_config.yaml: 'live.price_decimals' must map symbol -> number of decimals")
     decimals: dict[str, int] = {}
@@ -645,17 +622,12 @@ def _price_decimals(live: dict[str, Any], operating: tuple[str, ...]) -> dict[st
 def parse_plan(config: dict[str, Any], servers: dict[str, dict[str, Any]]) -> Plan:
     """Đọc và kiểm TOÀN BỘ config (phần được nạp lên Redis) cùng địa chỉ các Redis. Sai thì KeyError/TypeError/ValueError nêu đúng đường dẫn."""
     redis_cfg = require(config, "redis", "redis")
-    enabled = require(redis_cfg, "enabled", "redis.enabled")
-    if not isinstance(enabled, bool):
-        raise TypeError("redis.enabled must be true or false")
     top = {**_REDIS_DEFAULTS, **redis_cfg}
     candles_cfg = require(redis_cfg, "candles", "redis.candles")
     timeframes = _names(require(candles_cfg, "timeframes", "redis.candles.timeframes"), "redis.candles.timeframes")
     for timeframe in timeframes:
         timeframe_duration(timeframe)
     snapshot_bars = _int(candles_cfg, "snapshot_bars", "redis.candles", 1)
-    if "warmup_bars" in candles_cfg:
-        raise ValueError("de_config.yaml: 'redis.candles.warmup_bars' no longer exists: the warm-up candles are declared per indicator in the top-level 'warmup' cluster")
     source_max_bars = int(candles_cfg.get("source_max_bars", _SOURCE_MAX_BARS))
     if snapshot_bars > source_max_bars:
         raise ValueError(f"redis.candles.snapshot_bars ({snapshot_bars}) exceeds the candles a source keeps ({source_max_bars})")
@@ -663,8 +635,8 @@ def parse_plan(config: dict[str, Any], servers: dict[str, dict[str, Any]]) -> Pl
     on_startup = require(candles_cfg, "process_on_startup", "redis.candles.process_on_startup")
     if not isinstance(on_startup, bool):
         raise TypeError("redis.candles.process_on_startup must be true or false")
-    sources = _sources(candles_cfg, servers)
-    operating = tuple(symbol for source in sources.values() for symbol in source.symbols)
+    source = _source(candles_cfg, servers)
+    operating = source.symbols
     output = _output(redis_cfg, servers)
 
     trends = _trends(config, warmup)
@@ -675,7 +647,6 @@ def parse_plan(config: dict[str, Any], servers: dict[str, dict[str, Any]]) -> Pl
     if log_level not in logging.getLevelNamesMapping():
         raise ValueError(f"de_config.yaml: 'live.log_level' is not a logging level: {log_level}")
     return Plan(
-        enabled=enabled,
         log_level=log_level,
         reconnect_delay=float(top["reconnect_delay_seconds"]),
         timeouts={
@@ -686,7 +657,7 @@ def parse_plan(config: dict[str, Any], servers: dict[str, dict[str, Any]]) -> Pl
         snapshot_bars=snapshot_bars,
         warmup=warmup,
         process_on_startup=on_startup,
-        sources=sources,
+        source=source,
         output=output,
         strategies=strategies,
         trends=trends,
@@ -736,25 +707,13 @@ class DecisionJob:
     store: dict[str, Any]
 
 
-def _wanted_symbols(symbols: Sequence[str] | None, operating: tuple[str, ...]) -> frozenset[str] | None:
-    """Tập symbol một tiến trình bị giới hạn vào (``--symbols``), hoặc None = mọi symbol. Symbol không thuộc DE thì ValueError."""
-    if not symbols:
-        return None
-    wanted = frozenset(str(symbol).strip().upper() for symbol in symbols)
-    unknown = sorted(wanted - set(operating))
-    if unknown:
-        raise ValueError(f"no work for symbols {', '.join(unknown)}")
-    return wanted
+def result_retention_seconds(snapshot_bars: int, length: pd.Timedelta) -> int:
+    """Hạn lưu (giây) của MỖI HASH kết quả module ở khung có độ dài ``length``: 2 x ``snapshot_bars`` x độ dài khung, cộng ``_RESULT_TTL_GAP_SECONDS`` (từ 2026-11-26)."""
+    return int(2 * snapshot_bars * length.total_seconds()) + _RESULT_TTL_GAP_SECONDS
 
 
-def _source_of(plan: Plan, name: str) -> Source:
-    if name not in plan.sources:
-        raise ValueError(f"candle source '{name or DEFAULT_SOURCE}' is not declared in redis.candles.sources (declared: {', '.join(plan.sources)})")
-    return plan.sources[name]
-
-
-def build_module_job(plan: Plan, local: dict[str, Any], module: str, source_name: str = DEFAULT_SOURCE, symbols: Sequence[str] | None = None) -> ModuleJob:
-    """Dựng và kiểm việc của một tiến trình runner TRƯỚC khi chạm Redis: ``module`` là tên một chiến lược hoặc một yếu tố trend đã đăng ký, nguồn nến ``source_name``, ``symbols`` (tuỳ chọn) giới hạn symbol để
+def build_module_job(plan: Plan, local: dict[str, Any], module: str) -> ModuleJob:
+    """Dựng và kiểm việc của một tiến trình runner TRƯỚC khi chạm Redis: ``module`` là tên một chiến lược hoặc một yếu tố trend đã đăng ký; để
     chia việc. Chiến lược chạy ở khung trigger của MỖI profile của nó, cho symbol của profile đó; yếu tố trend chạy ở mọi khung mà các profile tham chiếu nó khai, cho symbol của các profile đó. Chỉ chạy các (symbol, khung) mà nguồn nuôi."""
     if module in plan.strategies:
         strategy = plan.strategies[module]
@@ -766,12 +725,8 @@ def build_module_job(plan: Plan, local: dict[str, Any], module: str, source_name
         wanted_pairs = [(symbol, frame) for each in plan.strategies.values() for profile in each.profiles for ref, frame in profile.trends if ref == module for symbol in profile.symbols]
     else:
         raise ValueError(f"module '{module}' is not a registered strategy or trend (registered: {', '.join([*plan.strategies, *plan.trends])})")
-    source = _source_of(plan, source_name or DEFAULT_SOURCE)
-    operating = tuple(symbol for each in plan.sources.values() for symbol in each.symbols)
-    wanted = _wanted_symbols(symbols, operating)
-    pairs = tuple(dict.fromkeys(Pair(symbol, frame) for symbol, frame in wanted_pairs if symbol in source.symbols and (wanted is None or symbol in wanted)))
-    if not pairs:
-        raise ValueError(f"no pair to run for module {module} on source {source_name or DEFAULT_SOURCE}")
+    source = plan.source
+    pairs = tuple(dict.fromkeys(Pair(symbol, frame) for symbol, frame in wanted_pairs))  # config đã buộc mọi symbol thuộc nguồn và mọi yếu tố có profile dùng
     lengths = {pair.timeframe: timeframe_duration(pair.timeframe) for pair in pairs}
     output = plan.output
     return ModuleJob(
@@ -781,7 +736,7 @@ def build_module_job(plan: Plan, local: dict[str, Any], module: str, source_name
         pairs=pairs,
         params=params,
         lengths=lengths,
-        retention={timeframe: int(2 * plan.snapshot_bars * length.total_seconds()) for timeframe, length in lengths.items()},
+        retention={timeframe: result_retention_seconds(plan.snapshot_bars, length) for timeframe, length in lengths.items()},
         warmup_bars=warmup_bars,
         process_on_startup=plan.process_on_startup,
         reconnect_delay_seconds=plan.reconnect_delay,
@@ -794,21 +749,15 @@ def build_module_job(plan: Plan, local: dict[str, Any], module: str, source_name
     )
 
 
-def build_decision_job(plan: Plan, local: dict[str, Any], source_name: str = DEFAULT_SOURCE, symbols: Sequence[str] | None = None) -> DecisionJob:
-    """Dựng và kiểm việc của một tiến trình publisher TRƯỚC khi chạm Redis: với mỗi profile của mỗi chiến lược đã đăng ký, các symbol của nguồn nến ``source_name`` (``symbols`` tuỳ chọn giới hạn thêm để chia việc) ở khung trigger của profile,
+def build_decision_job(plan: Plan, local: dict[str, Any]) -> DecisionJob:
+    """Dựng và kiểm việc của một tiến trình publisher TRƯỚC khi chạm Redis: với mỗi profile của mỗi chiến lược đã đăng ký, các symbol của profile ở khung trigger của profile,
     mỗi ô tham chiếu các yếu tố trend của profile đó (sổ đăng ký của decision_engine)."""
-    source = _source_of(plan, source_name or DEFAULT_SOURCE)
-    operating = tuple(symbol for each in plan.sources.values() for symbol in each.symbols)
-    wanted = _wanted_symbols(symbols, operating)
+    source = plan.source
     book: list[Registration] = []
     for name, strategy in plan.strategies.items():
         for profile in strategy.profiles:
-            mine = tuple(symbol for symbol in profile.symbols if symbol in source.symbols and (wanted is None or symbol in wanted))
-            if mine:
-                refs = [TrendRef(ref, frame, timeframe_duration(frame)) for ref, frame in profile.trends]
-                book.extend(register(name, mine, profile.trigger, timeframe_duration(profile.trigger), refs))
-    if not book:
-        raise ValueError(f"no symbol to decide for source {source_name or DEFAULT_SOURCE}")
+            refs = [TrendRef(ref, frame, timeframe_duration(frame)) for ref, frame in profile.trends]
+            book.extend(register(name, profile.symbols, profile.trigger, timeframe_duration(profile.trigger), refs))
     routes: dict[Pair, list[Registration]] = {}
     for registration in book:
         for pair in (
@@ -883,13 +832,60 @@ def _lookback_bars(profile: Profile, trigger_length: pd.Timedelta) -> int:
     return profile.max_shift_bars + after_fire
 
 
+_CONFIRM_EVENTS = {OK: "epoch_confirmed", TIME_DIFFERS: "epoch_confirmed_time_differs", UNKNOWN: "epoch_unconfirmed", MISMATCH: "epoch_mismatch"}  # kết quả gộp -> event ghi log
+
+
+def _confirm_epoch(registration: Registration, claims: Sequence[Claim], candle_engine: Any) -> None:
+    """Đối chiếu kết luận epoch của engine (``claims``, mỗi nến một lần) với ``closing`` và ``closingtime`` Core ghi trên nến trigger, trên nến trend đã dùng và trên nến trend kế tiếp đã về (``decision_engine.confirm_epoch``),
+    rồi ghi log: ``epoch_confirmed`` (INFO, mọi phép kiểm khớp), ``epoch_confirmed_time_differs`` (INFO, Core ghi giờ đóng nến trend khác giờ engine tin nhưng nến đã dùng vẫn đúng, vd nến cắt ngắn lúc nghỉ phiên),
+    ``epoch_unconfirmed`` (INFO, Core không cho đủ dữ liệu: trường thiếu) hoặc ``epoch_mismatch`` (WARNING, có phép lệch). Chỉ xác nhận: chạy SAU khi tín hiệu đã ghi và mọi lỗi (kể cả đọc Core)
+    chỉ thành ``event=epoch_confirmation_failed``, không bao giờ làm mất hay đổi một tín hiệu."""
+    if not claims:
+        return
+    try:
+        symbol, trigger_frame = registration.symbol, registration.trigger_tf
+        trigger = candle_engine.candle_close(symbol, trigger_frame, [stamp.strftime(STAMP_FORMAT) for stamp in sorted({claim.bartime for claim in claims})])
+        opens: dict[str, set[str]] = {}
+        for claim in claims:
+            for stamp in (claim.used_open, claim.next_open):
+                if stamp is not None:
+                    opens.setdefault(claim.frame, set()).add(stamp.strftime(STAMP_FORMAT))
+        trend_closes = {(frame, stamp): value for frame, stamps in opens.items() for stamp, value in candle_engine.candle_close(symbol, frame, sorted(stamps)).items()}
+
+        def closingtime_of(frame: str, stamp: pd.Timestamp | None) -> pd.Timestamp | None:
+            value = None if stamp is None else trend_closes.get((frame, stamp.strftime(STAMP_FORMAT)))
+            return None if value is None else value.closingtime
+
+        for claim in claims:
+            on_trigger = trigger.get(claim.bartime.strftime(STAMP_FORMAT), CandleClose(None, None))
+            checks = confirm_epoch(
+                claim, trigger_frame=trigger_frame, trigger_closing=on_trigger.closing, trigger_closingtime=on_trigger.closingtime,
+                used_closingtime=closingtime_of(claim.frame, claim.used_open), next_closingtime=closingtime_of(claim.frame, claim.next_open),
+            )
+            result = confirmation_result(checks)
+            closes = "unknown" if on_trigger.closing is None else "yes" if claim.frame.upper() in on_trigger.closing else "no"
+            text = ",".join(f"{check.name}:{check.result}" for check in checks)
+            details = "; ".join(f"{check.name} {check.detail}" for check in checks if check.detail and check.result != OK)
+            LOGGER.log(
+                logging.WARNING if result == MISMATCH else logging.INFO,
+                "event=%s strategy=%s symbol=%s timeframe=%s bartime=%s trend=%s@%s engine=%s core_closes=%s checks=%s details=%s",
+                _CONFIRM_EVENTS[result],
+                registration.strategy, symbol, trigger_frame, claim.bartime.strftime(STAMP_FORMAT), claim.trend, claim.frame, claim.state, closes, text, details or "-",
+            )
+    except Exception as error:  # noqa: BLE001 -- xác nhận chỉ là phụ: không được làm hỏng việc quyết định đã xong
+        LOGGER.warning(
+            "event=epoch_confirmation_failed strategy=%s symbol=%s timeframe=%s error=%s detail=%s", registration.strategy, registration.symbol, registration.trigger_tf, type(error).__name__, str(error)[:200]
+        )
+
+
 def process_decision(
     job: DecisionJob, strategy_engine: Any, trend_engine: Any, candle_engine: Any, writer: Any, registration: Registration, now: pd.Timestamp, waits: TrendWaits
 ) -> int:
     """Một ô quyết định cần đánh giá lại (kết quả chiến lược, một yếu tố trend hoặc nến khung trigger của nó vừa đổi): đọc kết quả chiến lược, nến khung trigger và kết quả của từng yếu tố tham chiếu, để
     decision_engine.TrendWaits.decide ra các tín hiệu cuối đang đến lúc phát, rồi ghi từng tín hiệu (``now`` chỉ để kiểm hạn hiệu lực; ``waits`` là sổ cửa sổ chờ của tiến trình publisher, có đồng hồ thật riêng). Mỗi tín hiệu
     thô chờ đủ ``trend_wait_seconds`` của profile rồi mới được quyết; hết cửa sổ mà nến trend ở điểm epoch chưa về thì tín hiệu thô bị bỏ hẳn và ghi ``event=signal_skipped reason=trend_late`` đúng một lần; nến trend đóng
-    cùng giờ về SAU khi đã quyết bằng nến cũ hơn thì ghi ``event=trend_arrived_after_decision`` (cảnh báo, một lần). Thiếu kết quả chiến lược hoặc nến thì chưa có gì để quyết. Trả về số tín hiệu ghi mới."""
+    cùng giờ về SAU khi đã quyết bằng nến cũ hơn thì ghi ``event=trend_arrived_after_decision`` (cảnh báo, một lần). Sau khi ghi tín hiệu, mỗi nến VỪA được quyết lần đầu được đối chiếu với ``closing`` và ``closingtime`` của
+    Core (``_confirm_epoch``: ``epoch_confirmed`` / ``epoch_confirmed_time_differs`` / ``epoch_unconfirmed`` / ``epoch_mismatch``); chỉ để xác nhận, không đổi tín hiệu nào. Thiếu kết quả chiến lược hoặc nến thì chưa có gì để quyết. Trả về số tín hiệu ghi mới."""
     profile = job.strategies[registration.strategy].profile_for(registration.symbol, registration.trigger_tf)
     signals = strategy_engine.snapshot(Pair(registration.symbol, registration.trigger_tf, module_token(registration.strategy)))
     candles = candle_engine.snapshot(Pair(registration.symbol, registration.trigger_tf))
@@ -919,6 +915,7 @@ def process_decision(
             length=registration.trigger_length, validity_seconds=profile.validity_seconds, order_type=profile.order_type, now=now,
         )
         published += outcome.published
+    _confirm_epoch(registration, decision.claims, candle_engine)
     return published
 
 
@@ -933,9 +930,7 @@ def _describe(key: Any) -> str:
     """Nhãn của một việc cho dòng log lỗi: cặp (symbol, khung) của runner hoặc ô quyết định (symbol, khung trigger, khung trend) của publisher."""
     if isinstance(key, Registration):
         return f"strategy={key.strategy} symbol={key.symbol} timeframe={key.trigger_tf}"
-    if isinstance(key, Pair):
-        return f"symbol={key.symbol} timeframe={key.timeframe}"
-    return f"key={key}"
+    return f"symbol={key.symbol} timeframe={key.timeframe}"  # còn lại là Pair (runner)
 
 
 def _guarded(step: Callable[[], Any], key: Any) -> Any:
@@ -1093,15 +1088,14 @@ def _run_decision_forever(job: DecisionJob) -> None:
 # -- lối vào của main.py --------------------------------------------------------------------------------------------------------------------------------
 
 
-def _lane_name(role: str, source_name: str, symbols: Sequence[str] | None, part: str = "") -> str:
-    """Tên tiến trình trong log (cũng là tên file log ``de_run_<tên>.log``): vai trò, rồi module (runner), rồi nguồn nến, rồi các symbol nếu tiến trình bị giới hạn. Chỉ chữ thường, số và gạch dưới."""
-    wanted = sorted(str(symbol).strip().lower() for symbol in (symbols or ()))
-    return "_".join(name for name in (role, part, source_name, *wanted) if name)
+def _lane_name(role: str, part: str = "") -> str:
+    """Tên tiến trình trong log (cũng là tên file log ``de_run_<tên>.log``): vai trò, rồi module (runner). Chỉ chữ thường, số và gạch dưới."""
+    return "_".join(name for name in (role, part) if name)
 
 
 def _serve(name: str, make_job: Callable[[Plan, dict[str, Any]], Any], forever: Callable[[Any], None]) -> int:
     """Khung chạy chung của runner và publisher: ghi log, nạp de_config.yaml lên Redis (khởi tạo), đọc config từ Redis, dựng việc rồi chạy. Có phiên bản config mới thì dựng lại việc và chạy tiếp, không restart.
-    Mất Redis lúc đọc config thì đợi rồi thử lại. Trả về mã thoát: 0 khi dừng êm hoặc redis.enabled=false, 1 khi cấu hình sai (đã ghi event=config_error)."""
+    Mất Redis lúc đọc config thì đợi rồi thử lại. Trả về mã thoát: 0 khi dừng êm, 1 khi cấu hình sai (đã ghi event=config_error)."""
     from de.src.log import configure_logging, set_log_level
 
     configure_logging("INFO", name)
@@ -1116,9 +1110,6 @@ def _serve(name: str, make_job: Callable[[Plan, dict[str, Any]], Any], forever: 
                     LOGGER.info("event=config_uploaded version=%d new_version=%s", version, created)
                 version, plan = fetch_plan(local)
                 set_log_level(plan.log_level)
-                if not plan.enabled:
-                    LOGGER.info("event=disabled reason=redis_disabled_by_config")
-                    return 0
                 job = make_job(plan, local)
                 LOGGER.info("event=startup lane=%s config_version=%d log_level=%s", name, version, plan.log_level)
                 forever(job)
@@ -1135,15 +1126,14 @@ def _serve(name: str, make_job: Callable[[Plan, dict[str, Any]], Any], forever: 
     return 0
 
 
-def run_runner(source_name: str = "", symbols: Sequence[str] | None = None, lane: str = "") -> int:
-    """Chạy một tiến trình runner (gọi từ main.py): module ``lane`` (tên một chiến lược hoặc một yếu tố trend đã đăng ký, vd ``ma_cross``, ``macd``) trên nguồn nến ``source_name`` (rỗng = ``default``), ``symbols`` (tuỳ chọn) giới hạn symbol để chia việc.
-    File log ``de_run_runner_<module>[_<nguồn>][_<symbol>...].log``."""
-    return _serve(_lane_name("runner", source_name, symbols, lane), lambda plan, local: build_module_job(plan, local, lane, source_name, symbols), _run_module_forever)
+def run_runner(lane: str) -> int:
+    """Chạy một tiến trình runner (gọi từ main.py): module ``lane`` (tên một chiến lược hoặc một yếu tố trend đã đăng ký, vd ``ma_cross``, ``macd``). File log ``de_run_runner_<module>.log``."""
+    return _serve(_lane_name("runner", lane), lambda plan, local: build_module_job(plan, local, lane), _run_module_forever)
 
 
-def run_publisher(source_name: str = "", symbols: Sequence[str] | None = None) -> int:
-    """Chạy một tiến trình publisher (gọi từ main.py) cho nguồn nến ``source_name`` (rỗng = ``default``); ``symbols`` (tuỳ chọn) giới hạn symbol để chia việc. File log ``de_run_publisher[_<nguồn>][_<symbol>...].log``."""
-    return _serve(_lane_name("publisher", source_name, symbols), lambda plan, local: build_decision_job(plan, local, source_name, symbols), _run_decision_forever)
+def run_publisher() -> int:
+    """Chạy tiến trình publisher (gọi từ main.py). File log ``de_run_publisher.log``."""
+    return _serve(_lane_name("publisher"), build_decision_job, _run_decision_forever)
 
 
 def run_load_config() -> int:

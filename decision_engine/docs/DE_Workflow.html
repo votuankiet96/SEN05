@@ -527,6 +527,20 @@ footer { font-size: 13px; color: var(--muted); border-top: 1px solid var(--line)
     <li>Đo 7 ngày (22/11): nến yếu tố về sau nến trigger tối đa 33,1 giây trên 28.817 lần cùng giờ đóng, chỉ 1 lần quá 30 giây và không lần nào quá 60 giây; timeout chỉnh được trong config.</li>
   </ul>
 
+  <h4>Đối chiếu epoch với Core (26/11)</h4>
+  <p>Core ghi hai trường trên mỗi nến: <code>closing</code> (các khung đóng đúng lúc đó, ví dụ <code>M5,M10,M15</code>) và <code>closingtime</code> (giờ đóng nến, có từ 26/11 04:10 UTC). DE <strong>vẫn tự suy epoch</strong> như các luật trên và quyết một mình. Bên cạnh đó, mỗi nến được quyết lần đầu còn được đối chiếu với hai trường này. Phép đối chiếu <strong>chỉ xác nhận và cảnh báo</strong>: nó chạy sau khi tín hiệu đã ghi và không đổi tín hiệu, cửa sổ chờ hay quyết định nào.</p>
+  <div class="wide"><table>
+    <tr><th>Phép kiểm</th><th>Khớp khi</th><th>Lệch khi</th></tr>
+    <tr class="hit"><td><code>epoch_point</code></td><td>Engine coi là điểm epoch (PRESENT, DUE) và <code>closing</code> có khung trend; hoặc engine không coi (NONE) và <code>closing</code> không có khung đó.</td><td>NONE mà Core nói khung đóng; PRESENT mà Core nói không đóng; DUE mà Core nói không đóng (engine đang chờ nến sẽ không có).</td></tr>
+    <tr><td><code>trigger_close_time</code></td><td><code>closingtime</code> của nến trigger bằng giờ DE tự tính (giờ mở cộng độ dài khung).</td><td>Khác giờ đó.</td></tr>
+    <tr><td><code>trend_close_time</code></td><td><code>closingtime</code> của nến trend đã dùng bằng giờ engine tin.</td><td>Nến trend đóng <em>sau</em> nến trigger (nhìn trước tương lai), hoặc Core nói nến trend <em>kế tiếp</em> đã đóng kịp mà engine dùng nến cũ hơn. Giờ khác nhưng vẫn đúng nến thì chỉ là <code>time_differs</code>.</td></tr>
+  </table></div>
+  <ul>
+    <li>Mỗi (nến, yếu tố) ghi một dòng log: <code>epoch_confirmed</code> (INFO, mọi phép khớp), <code>epoch_confirmed_time_differs</code> (INFO, Core ghi giờ đóng nến trend khác giờ engine tin nhưng nến đã dùng vẫn đúng, ví dụ nến cắt ngắn lúc nghỉ phiên), <code>epoch_unconfirmed</code> (INFO, Core không cho đủ dữ liệu, ví dụ nến cũ chưa có trường) hoặc <code>epoch_mismatch</code> (WARNING, có phép lệch). Đọc Core hỏng thì chỉ ghi <code>epoch_confirmation_failed</code>; tín hiệu vẫn ra như thường.</li>
+    <li><code>closing</code> không đảm bảo nến sẽ có (giờ nghỉ có khung được nói đóng mà không có nến), nên lớp này không thay cửa sổ chờ hay luật bỏ tín hiệu.</li>
+    <li>Replay chỉ-đọc trên dữ liệu thật 26/11 (80 ô, 1.650 nến đã quyết, 2.894 cặp nến x yếu tố): 0 lệch; 736 điểm epoch được Core xác nhận, 1.187 trường hợp không phải điểm epoch cũng khớp; phần còn lại là nến cũ chưa có trường (<code>unknown</code>).</li>
+  </ul>
+
   <h4>Giá vào lệnh và ATR</h4>
   <p>Với <strong>MARKET</strong> (MA Cross), engine lấy giá đóng của nến phát làm giá tham chiếu nội bộ nhưng không ghi trường giá vào tín hiệu cuối. Với <strong>STOP</strong> (Combo), BUY lấy High và SELL lấy Low của nến phát làm <code>stopPrice</code>. Ở ví dụ 2, Low là 3.859,84. ATR chu kỳ 5 cũng được tính tại nến phát và ghi kèm trong tín hiệu.</p>
 
@@ -665,8 +679,8 @@ footer { font-size: 13px; color: var(--muted); border-top: 1px solid var(--line)
   <h3>7.1 Các tiến trình đang chạy</h3>
   <div class="wide"><table>
     <tr><th>Tiến trình</th><th>Unit systemd (user)</th><th>Việc</th></tr>
-    <tr><td>4 runner của DE</td><td><code>de-runner@ma_cross.default</code>, <code>@combo.default</code>, <code>@macd.default</code>, <code>@sma20.default</code></td><td>Nến của Core → kết quả module ở Redis của DE</td></tr>
-    <tr><td>publisher của DE</td><td><code>de-publisher@default</code></td><td>Kết quả module + nến khung trigger → tín hiệu cuối và kênh cho OE</td></tr>
+    <tr><td>4 runner của DE</td><td><code>de-runner@ma_cross</code>, <code>@combo</code>, <code>@macd</code>, <code>@sma20</code></td><td>Nến của Core → kết quả module ở Redis của DE</td></tr>
+    <tr><td>publisher của DE</td><td><code>de-publisher</code></td><td>Kết quả module + nến khung trigger → tín hiệu cuối và kênh cho OE</td></tr>
   </table></div>
   <p>Mỗi unit <code>Restart=on-failure</code>, <code>RestartSec=5</code>, tối đa 20 lần trong 300 giây. Máy báo <code>Linger=no</code>: dịch vụ chỉ sống khi còn phiên đăng nhập. Log chỉ ra file (<code>de/logs/</code>), mỗi tiến trình một file.</p>
 

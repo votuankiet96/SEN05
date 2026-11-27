@@ -1,0 +1,558 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>de chart</title>
+<style>
+  html, body { margin: 0; padding: 0; min-height: 100%; }
+  body { font-family: -apple-system, "Segoe UI", Roboto, sans-serif; background: #0f172a; color: #e2e8f0; }
+  #controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid #1e293b; }
+  #controls label { font-size: 13px; }
+  #controls select, #controls input { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; border-radius: 4px; padding: 4px 6px; font-size: 13px; }
+  #controls input[type=number] { width: 70px; }
+  #controls button { background: #2563eb; color: #fff; border: none; border-radius: 4px; padding: 5px 12px; font-size: 13px; cursor: pointer; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #64748b; }
+  .dot.ok { background: #22c55e; }
+  .dot.warn { background: #eab308; }
+  .dot.bad { background: #ef4444; }
+  #statusbar { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 6px 16px; font-size: 12px; color: #94a3b8; border-bottom: 1px solid #1e293b; }
+  #refs { padding: 6px 16px; font-size: 12px; color: #cbd5e1; border-bottom: 1px solid #1e293b; }
+  #refs b { color: #e2e8f0; font-weight: 600; }
+  #layers { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 6px 16px; font-size: 12px; color: #cbd5e1; border-bottom: 1px solid #1e293b; min-height: 18px; }
+  #layers label { cursor: pointer; max-width: 100%; }
+  #error { display: none; padding: 8px 16px; background: #7f1d1d; color: #fecaca; font-size: 13px; }
+  #warnings { padding: 4px 16px; font-size: 12px; color: #fbbf24; }
+  .pane { border-bottom: 1px solid #1e293b; }
+  .pane-head { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 4px 16px; font-size: 12px; color: #94a3b8; }
+  .pane-head b { color: #e2e8f0; font-weight: 600; }
+  .pane-legend { color: #cbd5e1; }
+  .pane-chart { width: 100%; position: relative; }
+  .pane-key { margin-left: auto; color: #94a3b8; }
+  .pane-key i { display: inline-block; width: 9px; height: 9px; margin: 0 4px 0 9px; border-radius: 2px; vertical-align: -1px; }
+  .chart-legend { position: absolute; top: 6px; right: 74px; z-index: 5; max-width: 250px; padding: 4px 8px; font-size: 11px; line-height: 1.55; color: #cbd5e1; background: rgba(15,23,42,0.9); border: 1px solid #334155; border-radius: 4px; }
+  .chart-legend .legend-title { cursor: pointer; font-weight: 600; color: #e2e8f0; user-select: none; }
+  .chart-legend .legend-row { display: flex; gap: 8px; align-items: baseline; }
+  .chart-legend .legend-sym { flex: none; min-width: 34px; white-space: nowrap; }
+  .chart-legend .legend-hint { margin-top: 3px; color: #94a3b8; }
+  #signal-detail { display: none; position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; max-height: 32vh; overflow: auto; margin: 0; padding: 8px 16px; font-size: 12px; line-height: 1.6; background: #111c33; border-top: 3px solid #64748b; box-shadow: 0 -6px 14px rgba(0,0,0,0.45); overflow-wrap: anywhere; }
+  #signal-detail[data-side="BUY"] { border-top-color: #22c55e; }
+  #signal-detail[data-side="SELL"] { border-top-color: #ef4444; }
+  #signal-detail .detail-close { float: right; background: none; border: none; color: #94a3b8; font-size: 18px; line-height: 1; cursor: pointer; }
+  #signal-detail .head { font-weight: 600; }
+  #signal-detail .note { color: #94a3b8; }
+  #nav { font-size: 13px; color: #94a3b8; }
+  #nav b { color: #e2e8f0; }
+  #nav a { color: #60a5fa; text-decoration: none; }
+  #nav a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<div id="controls">
+  <span id="nav"><b>Chart</b> &middot; <a id="nav-audit" href="/audit">Audit &rarr;</a></span>
+  <label>Strategy <select id="strategy"></select></label>
+  <label>Symbol <select id="symbol"></select></label>
+  <label>Bars <input id="bars" type="number" step="50"></label>
+  <label>Auto
+    <select id="auto">
+      <option value="2000">2s</option>
+      <option value="5000" selected>5s</option>
+      <option value="15000">15s</option>
+      <option value="0">Off</option>
+    </select>
+  </label>
+  <button id="refresh">Refresh</button>
+  <span id="live-dot" class="dot"></span>
+</div>
+<div id="statusbar"><span id="config"></span><span id="pair"></span><span id="updated"></span></div>
+<div id="refs"></div>
+<div id="layers"></div>
+<div id="error"></div>
+<div id="warnings"></div>
+<div id="panes"></div>
+<div id="signal-detail"></div>
+<script src="/vendor/lightweight-charts.js"></script>
+<script>
+(function () {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const el = {
+    strategy: $("strategy"), symbol: $("symbol"), bars: $("bars"), auto: $("auto"), refresh: $("refresh"), dot: $("live-dot"),
+    config: $("config"), pair: $("pair"), updated: $("updated"), layers: $("layers"), error: $("error"), warnings: $("warnings"),
+    panes: $("panes"), detail: $("signal-detail"), refs: $("refs"), navAudit: $("nav-audit"),
+  };
+  const BUY = "#16a34a", SELL = "#dc2626", NEUTRAL = "#94a3b8";
+  const DOT_BUY = "rgba(34,197,94,0.9)", DOT_SELL = "rgba(239,68,68,0.9)";   // chấm tròn = tín hiệu thô
+  const initialQuery = Object.fromEntries(new URLSearchParams(window.location.search));   // đọc trước khi updateUrl ghi đè
+
+  let catalog = null;          // danh mục từ /api/catalog (đọc từ config DE đang chạy)
+  let view = null;             // khung nhìn đang vẽ
+  let token = null;            // dấu vân tay của khung nhìn đang vẽ
+  let viewKey = "";
+  let layoutKey = "";
+  let timer = null, loading = false, requestId = 0, syncing = false, crossSyncing = false;
+  const hidden = new Set();    // khoá các lớp người xem đã tắt
+  const panes = new Map();     // id pane -> { chart, candle, lines: Map(key -> series), bias, legend, byTime }
+
+  // ---------------------------------------------------------------- tiện ích
+  function showError(message) { el.error.textContent = message; el.error.style.display = "block"; }
+  function clearError() { el.error.style.display = "none"; el.error.textContent = ""; }
+  function setDot(kind) { el.dot.className = "dot " + kind; }
+  function fmt(value) {
+    if (value === undefined || value === null || !Number.isFinite(Number(value))) return "-";
+    return Number(value).toLocaleString("en-US", { maximumFractionDigits: 6 });
+  }
+  function fmtTime(unix) { return new Date(unix * 1000).toISOString().slice(0, 16).replace("T", " "); }
+  function clampBars(value) {
+    const n = Number.isFinite(value) ? Math.round(value) : catalog.defaultBars;
+    return Math.min(catalog.barsMax, Math.max(catalog.barsMin, n));
+  }
+  // items: giá trị thuần hoặc cặp [giá trị, nhãn hiển thị].
+  function setOptions(select, items, selected) {
+    const pairs = items.map((item) => (Array.isArray(item) ? item : [item, item]));
+    select.replaceChildren(...pairs.map(([value, text]) => {
+      const option = document.createElement("option");
+      option.value = value; option.textContent = text;
+      return option;
+    }));
+    if (pairs.some(([value]) => value === selected)) select.value = selected;
+  }
+
+  // ----------------------------------------------------------- bộ chọn (từ config)
+  function populate(initial) {
+    const names = Object.keys(catalog.strategies);
+    const strategy = names.includes(initial.strategy) ? initial.strategy : names[0];
+    setOptions(el.strategy, names.map((name) => [name, catalog.strategies[name].label]), strategy);
+    populateSymbols(initial.symbol);
+    renderRefs();
+    el.bars.value = String(clampBars(parseInt(initial.bars || "", 10)));
+    el.bars.min = catalog.barsMin; el.bars.max = catalog.barsMax;
+    updateNav();
+  }
+  function populateSymbols(selected) {
+    setOptions(el.symbol, catalog.strategies[el.strategy.value].symbols, selected);
+  }
+  // Dòng "khung nhìn này tham chiếu trend nào": khung trigger, loại lệnh và mọi yếu tố trend (tên chuẩn + khung); tín hiệu chỉ được phát khi TẤT CẢ cùng chiều.
+  function renderRefs() {
+    const info = catalog && catalog.strategies[el.strategy.value];
+    if (!info) { el.refs.textContent = ""; return; }
+    const refs = info.trends.map((t) => t.label + " @ " + t.frame).join("  ·  ");
+    el.refs.replaceChildren();
+    const head = document.createElement("b"); head.textContent = info.label + ": ";
+    el.refs.append(head, "trigger " + info.trigger + " · " + info.orderType + " order · trend reference (all must agree with the signal): " + refs);
+  }
+  function currentSelection() { return { strategy: el.strategy.value, symbol: el.symbol.value, bars: el.bars.value }; }
+  function selectionQuery() { return new URLSearchParams(currentSelection()).toString(); }
+  function updateNav() { if (el.strategy.value) el.navAudit.href = "/audit?" + selectionQuery(); }   // trang Audit nhớ cùng lựa chọn
+  function updateUrl() { if (!el.strategy.value) return; window.history.replaceState(null, "", "?" + selectionQuery()); updateNav(); }
+
+  // ------------------------------------------------------------------- chart
+  function chartOptions(height) {
+    return {
+      height: height,
+      layout: { background: { color: "#0f172a" }, textColor: "#e2e8f0" },
+      grid: { vertLines: { color: "#1e293b" }, horzLines: { color: "#1e293b" } },
+      timeScale: { timeVisible: true, secondsVisible: false, rightOffset: 6 },
+    };
+  }
+
+  // Đồng bộ khoảng nhìn theo THỜI GIAN giữa mọi pane (các pane khác khung nên số nến khác nhau). Cờ ``syncing`` chống vòng lặp sự kiện.
+  function syncRanges(source) {
+    return (range) => {
+      if (!range || syncing) return;
+      syncing = true;
+      try {
+        panes.forEach((pane) => {
+          if (pane.chart === source) return;
+          try { pane.chart.timeScale().setVisibleRange(range); } catch (err) { /* khoảng nằm ngoài dữ liệu của pane này */ }
+        });
+      } finally { syncing = false; }
+    };
+  }
+
+  function destroyPanes() {
+    panes.forEach((pane) => pane.chart.remove());
+    panes.clear();
+    el.panes.replaceChildren();
+  }
+
+  function buildPanes(defs) {
+    destroyPanes();
+    defs.forEach((def) => {
+      const wrap = document.createElement("div");
+      wrap.className = "pane";
+      const head = document.createElement("div");
+      head.className = "pane-head";
+      const title = document.createElement("b");
+      title.textContent = def.title;
+      const legend = document.createElement("span");
+      legend.className = "pane-legend";
+      const key = document.createElement("span");
+      key.className = "pane-key";
+      key.append(...paneKey(def));
+      head.append(title, legend, key);
+      const holder = document.createElement("div");
+      holder.className = "pane-chart";
+      wrap.append(head, holder);
+      el.panes.appendChild(wrap);
+      const chart = LightweightCharts.createChart(holder, chartOptions(def.height));
+      const pane = { def: def, chart: chart, holder: holder, legend: legend, box: null, titleEl: title, candle: null, lines: new Map(), bias: null, byTime: new Map() };
+      // Đường (SMA, breakout) tạo TRƯỚC nến để nằm DƯỚI nến: nến luôn đọc được, đường không che nến.
+      def.series.filter((s) => s.kind !== "histogram").forEach((s) => seriesFor(pane, s));
+      if (def.hasCandles) {
+        pane.candle = chart.addCandlestickSeries({ upColor: BUY, downColor: SELL, borderVisible: false, wickUpColor: BUY, wickDownColor: SELL });
+      }
+      if (def.id === "price") { pane.box = document.createElement("div"); pane.box.className = "chart-legend"; holder.appendChild(pane.box); }
+      panes.set(def.id, pane);
+      chart.timeScale().subscribeVisibleTimeRangeChange(syncRanges(chart));
+      chart.subscribeCrosshairMove((param) => onCrosshair(pane, param));
+      if (def.id === "price") chart.subscribeClick(showDetail);
+    });
+    resize();
+  }
+
+  function resize() { panes.forEach((pane) => pane.chart.resize(pane.holder.clientWidth, pane.def.height)); }
+
+  function seriesFor(pane, def) {
+    let series = pane.lines.get(def.key);
+    if (!series) {
+      if (def.kind === "histogram") {
+        series = pane.chart.addHistogramSeries({ priceLineVisible: false, lastValueVisible: false });
+      } else {
+        series = pane.chart.addLineSeries({ color: def.color, lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
+      }
+      pane.lines.set(def.key, series);
+    }
+    return series;
+  }
+
+  // Tên lớp trong danh sách công tắc: nhóm của pane (Price, Trend · M30) + tên lớp, nên hai lớp cùng tên ở hai pane không lẫn nhau.
+  function layerKeys(def) {
+    const keys = def.series.map((s) => ({ key: s.key, label: def.group + ": " + s.label }));
+    if (def.biasStrip && def.bias.length) keys.push({ key: def.id + ".bias", label: def.group + ": " + def.factorLabel + " bias strip" });
+    return keys;
+  }
+
+  function applyPane(def) {
+    const pane = panes.get(def.id);
+    pane.def = def;
+    pane.titleEl.textContent = def.title;   // đổi symbol mà bố cục pane giữ nguyên thì tiêu đề vẫn phải theo
+    pane.byTime = new Map();
+    if (pane.candle) {
+      pane.candle.setData(def.candles);
+      def.candles.forEach((c) => pane.byTime.set(c.time, { candle: c, price: c.close }));
+    }
+    const wanted = new Set(def.series.map((s) => s.key));
+    pane.lines.forEach((series, key) => { if (!wanted.has(key)) { pane.chart.removeSeries(series); pane.lines.delete(key); } });
+    def.series.forEach((s) => {
+      const series = seriesFor(pane, s);
+      series.setData(s.data);
+      series.applyOptions({ visible: !hidden.has(s.key) });
+      s.data.forEach((p) => { if (p.value !== undefined) { const slot = pane.byTime.get(p.time) || {}; (slot.values = slot.values || []).push(s.label + " " + fmt(p.value)); if (slot.price === undefined) slot.price = p.value; pane.byTime.set(p.time, slot); } });
+    });
+    if (def.biasStrip && def.bias.length) {
+      if (!pane.bias) {
+        pane.bias = pane.chart.addHistogramSeries({ priceLineVisible: false, lastValueVisible: false, priceScaleId: "bias" });
+        pane.bias.priceScale().applyOptions({ scaleMargins: { top: 0.93, bottom: 0 } });
+      }
+      pane.bias.setData(def.bias.map((b) => ({ time: b.time, value: 1, color: b.value > 0 ? BUY : b.value < 0 ? SELL : NEUTRAL })));
+      pane.bias.applyOptions({ visible: !hidden.has(def.id + ".bias") });
+    } else if (pane.bias) {
+      pane.chart.removeSeries(pane.bias); pane.bias = null;
+    }
+    def.bias.forEach((b) => { const slot = pane.byTime.get(b.time) || {}; slot.bias = b.value; pane.byTime.set(b.time, slot); });   // bias đã lưu luôn hiện ở legend, dù vẽ bằng dải hay bằng màu
+    pane.times = [...pane.byTime.keys()].sort((a, b) => a - b);   // giờ mở các nến của pane, để tìm nến trend tham chiếu
+    if (def.id === "price") { applyMarkers(pane); renderLegend(pane); }
+  }
+
+  // Chú thích tĩnh ở góc phải đầu pane trend: màu của pane (hướng trend) và dấu "ref" khi bấm vào một tín hiệu.
+  function swatch(color) { const i = document.createElement("i"); i.style.background = color; return i; }
+  function paneKey(def) {
+    if (def.id.startsWith("trend.")) return [swatch(BUY), "+1 BUY", swatch(SELL), "-1 SELL", swatch(NEUTRAL), "0 / no result", "  ·  ref marker = trend bar used by the clicked signal"];
+    if (def.id === "trigger.macd") return [swatch(BUY), "> 0 confirms a BUY", swatch(SELL), "< 0 confirms a SELL"];
+    return [];
+  }
+
+  // Chú thích góc trên bên phải của pane giá (thu gọn được): ý nghĩa của chấm, mũi tên, "+n" và nến. Chỉ nêu những gì khung nhìn đang xem có thật.
+  let legendOpen = true;
+  function colored(text, color) { const s = document.createElement("span"); s.textContent = text; s.style.color = color; return s; }
+  function legendRow(symbols, text) {
+    const row = document.createElement("div"); row.className = "legend-row";
+    const sym = document.createElement("span"); sym.className = "legend-sym"; sym.append(...symbols);
+    const label = document.createElement("span"); label.textContent = text;
+    row.append(sym, label);
+    return row;
+  }
+  function renderLegend(pane) {
+    if (!pane.box) return;
+    const title = document.createElement("div");
+    title.className = "legend-title"; title.textContent = (legendOpen ? "▾" : "▸") + " Legend";
+    title.addEventListener("click", () => { legendOpen = !legendOpen; renderLegend(pane); });
+    const items = [title];
+    if (legendOpen) {
+      items.push(legendRow([colored("●", DOT_BUY), colored("●", DOT_SELL)], "Raw signal (strategy output)"));
+      items.push(legendRow([colored("▲", BUY), colored("▼", SELL)], "Decided signal (DE, after trend)"));
+      if (view.meta.maxShiftBars > 0) items.push(legendRow([colored("BUY +n", BUY)], "fired n bars late (max " + view.meta.maxShiftBars + ")"));
+      else items.push(legendRow([], "No delay: ▲▼ is on the bar of its ●"));
+      items.push(legendRow([colored("●", DOT_BUY)], "alone: not published (see the Audit page)"));
+      pane.def.series.filter((s) => s.kind !== "histogram").forEach((s) => items.push(legendRow([colored("━━", s.color)], s.label)));
+      items.push(legendRow([colored("▮", BUY), colored("▮", SELL)], "Candle up / down"));
+      const hint = document.createElement("div"); hint.className = "legend-hint"; hint.textContent = "Click a signal: marks the trend bars it used";
+      items.push(hint);
+    }
+    pane.box.replaceChildren(...items);
+  }
+
+  // Hai lớp dấu tách bạch: CHẤM TRÒN = tín hiệu thô của chiến lược, đặt ở nến tín hiệu gốc; MŨI TÊN = tín hiệu DE đã quyết định sau khi tham chiếu trend, đặt ở nến phát.
+  // Tín hiệu bị dời thì mũi tên nằm sau chấm gốc và ghi "+n" (n nến).
+  function markerFor(m) {
+    const buy = m.side === "BUY";
+    if (m.kind === "raw") return { time: m.time, position: buy ? "belowBar" : "aboveBar", shape: "circle", color: buy ? DOT_BUY : DOT_SELL, size: 1 };
+    return { time: m.time, position: buy ? "belowBar" : "aboveBar", shape: buy ? "arrowUp" : "arrowDown", color: buy ? BUY : SELL, text: m.side + (m.shift ? " +" + m.shift : "") };
+  }
+  function applyMarkers(pane) {
+    const showRaw = !hidden.has("raw"), showFinal = !hidden.has("final");
+    pane.candle.setMarkers(pane.def.markers.filter((m) => (m.kind === "raw" ? showRaw : showFinal)).map(markerFor));
+  }
+
+  // ---------------------------------------------------------- công tắc lớp vẽ
+  function renderLayers(defs) {
+    const items = [];
+    defs.forEach((def) => layerKeys(def).forEach((k) => items.push(k)));
+    items.push({ key: "raw", label: "● Raw signals (strategy output)" });
+    items.push({ key: "final", label: "▲▼ Decided signals (DE, after trend reference)" });
+    el.layers.replaceChildren(...items.map((item) => {
+      const label = document.createElement("label");
+      const box = document.createElement("input");
+      box.type = "checkbox"; box.checked = !hidden.has(item.key);
+      box.addEventListener("change", () => { if (box.checked) hidden.delete(item.key); else hidden.add(item.key); applyLayerVisibility(); });
+      label.append(box, " " + item.label);
+      return label;
+    }));
+  }
+  function applyLayerVisibility() {
+    panes.forEach((pane) => {
+      pane.lines.forEach((series, key) => series.applyOptions({ visible: !hidden.has(key) }));
+      if (pane.bias) pane.bias.applyOptions({ visible: !hidden.has(pane.def.id + ".bias") });
+      if (pane.def.id === "price") applyMarkers(pane);
+    });
+  }
+
+  // ------------------------------------------------------- legend / chi tiết
+  function showLegend(pane, time) {
+    const slot = time === undefined || time === null ? null : pane.byTime.get(time);
+    if (!slot) { pane.legend.textContent = ""; return; }
+    const parts = [fmtTime(time) + " UTC"];
+    if (slot.candle) parts.push("O " + fmt(slot.candle.open), "H " + fmt(slot.candle.high), "L " + fmt(slot.candle.low), "C " + fmt(slot.candle.close));
+    if (slot.values) parts.push(...slot.values);
+    if (slot.bias !== undefined) parts.push("bias " + (slot.bias > 0 ? "+1 (BUY only)" : slot.bias < 0 ? "-1 (SELL only)" : "0 (neutral)"));
+    pane.legend.textContent = parts.join("  ·  ");
+  }
+
+  // Crosshair đồng bộ: rê hoặc bấm trên pane giá thì mọi pane trend hiện crosshair và số liệu ở nến trend mà engine đã tham chiếu (luật reality epoch: nến trend ĐÃ ĐÓNG gần nhất có giờ đóng không muộn hơn
+  // giờ đóng của nến trigger), cùng nến với dấu "ref". Rê trên pane trend không đồng bộ ngược lại.
+  function referencedTime(pane, triggerTime) {
+    const closeAt = triggerTime + view.meta.triggerSeconds, length = pane.def.frameSeconds, times = pane.times;
+    let low = 0, high = times.length - 1, found = null;
+    while (low <= high) {
+      const mid = (low + high) >> 1;
+      if (times[mid] + length <= closeAt) { found = times[mid]; low = mid + 1; } else { high = mid - 1; }
+    }
+    return found;
+  }
+  function crosshairTarget(pane, triggerTime) {
+    if (pane.def.frame === view.meta.trigger) return pane.byTime.has(triggerTime) ? triggerTime : null;
+    return referencedTime(pane, triggerTime);
+  }
+  function syncCrosshair(source, triggerTime) {
+    crossSyncing = true;   // setCrosshairPosition làm các pane kia phát sự kiện crosshair: cờ này chặn vòng lặp
+    try {
+      panes.forEach((pane) => {
+        if (pane === source) return;
+        const target = triggerTime === null ? null : crosshairTarget(pane, triggerTime);
+        const slot = target === null ? null : pane.byTime.get(target);
+        const series = markerSeries(pane);
+        if (!slot || !series) { pane.chart.clearCrosshairPosition(); showLegend(pane, null); return; }
+        pane.chart.setCrosshairPosition(slot.price === undefined ? 0 : slot.price, target, series);
+        showLegend(pane, target);
+      });
+    } finally { crossSyncing = false; }
+  }
+  function onCrosshair(pane, param) {
+    if (crossSyncing) return;
+    showLegend(pane, param.time);
+    if (view && pane.def.frame === view.meta.trigger) syncCrosshair(pane, param.time === undefined ? null : param.time);
+  }
+  // Cột liên kết giữa tín hiệu thô và tín hiệu đã quyết định.
+  function linkText(r) {
+    const noShift = view && view.meta && view.meta.maxShiftBars === 0;   // chiến lược không dời tín hiệu (Combo)
+    if (r.kind === "final") {
+      if (r.origin === null || r.origin === undefined) return "Raw signal not known (written with the old comment format)";
+      if (r.orphan) return "Raw signal " + r.origin + " is not in the stored results";
+      return "from raw signal " + r.origin + (r.shift ? " (delayed " + r.shift + " bar" + (r.shift > 1 ? "s" : "") + " until the trend reference agreed)" : " (decided on the same bar)")
+        + (r.beyond ? "; the raw signal is older than the results DE keeps" : "");
+    }
+    if (r.decidedAt) return "decided on bar " + r.decidedAt;
+    if (noShift) return r.pending ? "waiting for the trend reference" : "not published (the trend reference did not agree on this bar, or its trend bar came late)";
+    return r.pending ? "waiting (still inside the shift window)" : "not published (the trend reference did not agree within the shift window, an opposite signal cancelled it, or a trend bar came late)";
+  }
+  // Bấm vào một nến trigger có tín hiệu: hiện chi tiết và, với MỖI yếu tố trend, đánh dấu "ref" đúng nến trend mà engine tham chiếu (luật reality epoch: nến trend đã đóng gần nhất, giờ đóng không muộn
+  // hơn giờ đóng của nến trigger). Tín hiệu bị dời thì có nhiều nến trigger được xét (từ nến gốc tới nến phát), mỗi nến một dòng và một dấu "ref n" (n = số nến sau nến gốc).
+  let selected = null;   // giờ (unix) của nến trigger đang được chọn
+  function markerSeries(pane) { return pane.candle || pane.lines.values().next().value || null; }
+  function clearReferenceMarks() {
+    panes.forEach((pane, id) => { if (id.startsWith("trend.")) { const series = markerSeries(pane); if (series) series.setMarkers([]); } });
+  }
+  function hideDetail() {
+    selected = null;
+    clearReferenceMarks();
+    el.detail.style.display = "none"; el.detail.replaceChildren(); delete el.detail.dataset.side;
+  }
+  function line(text, className) { const d = document.createElement("div"); d.textContent = text; if (className) d.className = className; return d; }
+  function biasColor(bias) { return bias > 0 ? BUY : bias < 0 ? SELL : NEUTRAL; }
+  function showDetail(param) { select(param.time === undefined ? null : param.time); }
+  function select(time) {
+    const rows = time === null || !view ? [] : view.signals.filter((r) => r.time === time);
+    if (!rows.length) { hideDetail(); return; }
+    selected = time;
+    const close = document.createElement("button");
+    close.className = "detail-close"; close.textContent = "×"; close.title = "Close"; close.addEventListener("click", hideDetail);
+    const lines = [close];
+    rows.forEach((r) => {
+      lines.push(line((r.kind === "final" ? "DECIDED " : "RAW ") + r.side + " · bar open " + r.bar + " UTC · close " + r.close + " UTC", "head"));
+      if (r.kind === "final") {
+        lines.push(line("Order " + (r.orderType || "-") + (r.orderType === "STOP" ? " · stop " + fmt(r.stop) : "") + " · ATR " + fmt(r.atr) + " · valid until " + (r.until || "-") + " UTC"));
+      }
+      lines.push(line(linkText(r)));
+      if (r.reason) lines.push(line((r.kind === "final" ? "Comment: " : "Reason: ") + r.reason));
+    });
+    const seen = new Set();
+    const marks = new Map();   // id pane trend -> Map(giờ nến trend -> dấu "ref")
+    rows.forEach((r) => {
+      if (r.chain === null || r.chain === undefined || seen.has(r.chain)) return;
+      seen.add(r.chain);
+      const chain = view.chains[r.chain];
+      chain.evals.forEach((ev, step) => {
+        const fired = ev.bar === chain.fired;
+        ev.refs.forEach((x) => {
+          if (x.time === null) return;
+          const id = "trend." + x.name;
+          const byTime = marks.get(id) || new Map();
+          const mark = byTime.get(x.time) || { time: x.time, bias: x.bias, steps: [], decisive: false, total: chain.evals.length };
+          mark.steps.push(step);
+          mark.decisive = mark.decisive || (ev.ok && fired);
+          byTime.set(x.time, mark);
+          marks.set(id, byTime);
+        });
+      });
+      chain.evals.forEach((ev) => {
+        lines.push(line("  bar " + ev.bar + (ev.bar === chain.fired ? " (fired)" : "") + ": " + ev.refs.map((x) => x.name + " " + (x.bar === null ? "no trend bar" : "bar " + x.bar + " bias " + (x.bias === null ? "?" : (x.bias > 0 ? "+1" : x.bias < 0 ? "-1" : "0")) + (x.agree ? " agrees" : " disagrees"))).join(" · ") + (ev.ok ? " → all agree" : " → not all agree")));
+      });
+    });
+    lines.push(line("Green / red / grey mark on a trend pane = the trend bar used (bias +1 / -1 / 0), square = the bar where the signal fired. Evaluated from the stored trend results with config v" + view.meta.configVersion + ".", "note"));
+    el.detail.replaceChildren(...lines);
+    el.detail.dataset.side = rows[0].side;
+    el.detail.style.display = "block";
+    panes.forEach((pane, id) => {
+      if (!id.startsWith("trend.")) return;
+      const series = markerSeries(pane);
+      if (!series) return;
+      const list = [...(marks.get(id) || new Map()).values()].sort((a, b) => a.time - b.time).map((m) => ({
+        time: m.time, position: "inBar", shape: m.decisive ? "square" : "circle", color: biasColor(m.bias), size: m.decisive ? 2 : 1, text: m.total > 1 ? "ref " + m.steps.join(",") : "ref",
+      }));
+      series.setMarkers(list);
+    });
+  }
+
+  // ------------------------------------------------------------ trạng thái
+  function renderStatus(meta) {
+    el.config.textContent = "config v" + meta.configVersion;
+    el.updated.textContent = "updated " + new Date().toLocaleTimeString("en-GB") + " (local)";
+    setDot("ok");
+  }
+  function renderMeta(meta) {
+    if (!meta.lastCandle) { el.pair.textContent = ""; return; }
+    el.pair.textContent = meta.strategyLabel + " " + meta.symbol + " " + meta.trigger + " · " + meta.paramsLabel + " · last bar " + meta.lastCandle + " · last decided signal " + meta.lastSignal;
+  }
+
+  // ------------------------------------------------------------ nạp & vẽ
+  function clearView() {
+    view = null; token = null; viewKey = ""; layoutKey = "";
+    destroyPanes();
+    el.pair.textContent = ""; el.layers.replaceChildren(); el.warnings.textContent = "";
+    hideDetail();
+  }
+
+  function applyView(payload, key) {
+    const reset = key !== viewKey;
+    const layout = payload.panes.map((p) => p.id + ":" + p.height + ":" + p.hasCandles + ":" + p.biasStrip).join("|") + "#" + payload.meta.configVersion;
+    if (layout !== layoutKey) { buildPanes(payload.panes); layoutKey = layout; renderLayers(payload.panes); }
+    const price = panes.get("price");
+    const range = reset || !price ? null : price.chart.timeScale().getVisibleLogicalRange();
+    const atRight = reset || !range || !view || !view.panes.length || range.to >= view.panes[0].candles.length - 2;
+    const keep = reset || atRight || !price ? null : price.chart.timeScale().getVisibleRange();
+    if (reset) hideDetail();
+    view = payload; viewKey = key; token = payload.token;
+    payload.panes.forEach(applyPane);
+    renderMeta(payload.meta);
+    if (selected !== null) select(selected);   // dữ liệu tự cập nhật: giữ lựa chọn và vẽ lại dấu ref
+    el.warnings.textContent = payload.meta.warnings.join(" · ");
+    if (reset) panes.forEach((pane) => pane.chart.timeScale().fitContent());
+    else if (atRight) panes.forEach((pane) => pane.chart.timeScale().scrollToRealTime());
+    else if (keep) { try { price.chart.timeScale().setVisibleRange(keep); } catch (err) { /* khoảng cũ không còn */ } }
+  }
+
+  async function ensureCatalog(version) {
+    if (catalog && catalog.configVersion === version) return false;
+    const response = await fetch("/api/catalog", { cache: "no-store" });
+    const next = await response.json();
+    if (!response.ok) throw new Error(next.error || ("HTTP " + response.status));
+    const initial = catalog ? currentSelection() : initialQuery;
+    catalog = next;
+    populate(initial);
+    return true;
+  }
+
+  async function load(force) {
+    const id = ++requestId;
+    loading = true;
+    try {
+      if (!catalog) await ensureCatalog(null);
+      const key = [el.strategy.value, el.symbol.value, el.bars.value].join("|");
+      const params = new URLSearchParams(currentSelection());
+      if (!force && view && token && key === viewKey) params.set("token", token);
+      const response = await fetch("/api/view?" + params.toString(), { cache: "no-store" });
+      const payload = await response.json();
+      if (id !== requestId) return;
+      if (!response.ok) { clearView(); showError(payload.error || ("HTTP " + response.status)); setDot("bad"); return; }
+      clearError();
+      renderStatus(payload.meta);
+      if (await ensureCatalog(payload.meta.configVersion)) { reload(); return; }   // config đổi: nạp lại bộ chọn rồi vẽ lại
+      if (payload.changed === false) return;
+      applyView(payload, key);
+    } catch (err) {
+      if (id === requestId) { showError("Lost connection to the chart server: " + err); setDot("bad"); }
+    } finally {
+      if (id === requestId) loading = false;
+    }
+  }
+  function reload() { updateUrl(); load(true); }
+  function setAuto() {
+    if (timer) { clearInterval(timer); timer = null; }
+    const ms = parseInt(el.auto.value, 10);
+    if (ms > 0) timer = setInterval(() => { if (!loading) load(false); }, ms);
+  }
+
+  // ------------------------------------------------------------------- khởi động
+  window.addEventListener("error", (event) => showError("JS error: " + event.message));
+  window.addEventListener("resize", resize);
+  el.strategy.addEventListener("change", () => { populateSymbols(el.symbol.value); renderRefs(); reload(); });
+  el.symbol.addEventListener("change", reload);
+  el.bars.addEventListener("change", () => { el.bars.value = String(clampBars(parseInt(el.bars.value, 10))); reload(); });
+  el.refresh.addEventListener("click", reload);
+  el.auto.addEventListener("change", setAuto);
+  reload();
+  setAuto();
+})();
+</script>
+</body>
+</html>

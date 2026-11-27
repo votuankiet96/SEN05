@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>de audit</title>
+<style>
+  :root { --ok: #22c55e; --info: #60a5fa; --warn: #eab308; --bad: #ef4444; --na: #64748b; --line: #1e293b; --muted: #94a3b8; }
+  html, body { margin: 0; padding: 0; min-height: 100%; }
+  body { font-family: -apple-system, "Segoe UI", Roboto, sans-serif; background: #0f172a; color: #e2e8f0; }
+  #controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+  #controls label { font-size: 13px; }
+  #controls select, #controls input { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; border-radius: 4px; padding: 4px 6px; font-size: 13px; }
+  #controls input[type=number] { width: 70px; }
+  #controls button { background: #2563eb; color: #fff; border: none; border-radius: 4px; padding: 5px 12px; font-size: 13px; cursor: pointer; }
+  #nav { font-size: 13px; color: var(--muted); }
+  #nav b { color: #e2e8f0; }
+  #nav a { color: #60a5fa; text-decoration: none; }
+  #nav a:hover { text-decoration: underline; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--na); }
+  .dot.ok { background: var(--ok); }
+  .dot.bad { background: var(--bad); }
+  #statusbar { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 6px 16px; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--line); }
+  #error { display: none; padding: 8px 16px; background: #7f1d1d; color: #fecaca; font-size: 13px; }
+  #warnings { padding: 4px 16px; font-size: 12px; color: #fbbf24; }
+  section { padding: 12px 16px 6px; border-bottom: 1px solid var(--line); }
+  section h2 { margin: 0 0 2px; font-size: 14px; font-weight: 600; }
+  .why { margin: 0 0 10px; font-size: 12px; color: var(--muted); max-width: 980px; line-height: 1.5; }
+  .badge { display: inline-block; min-width: 38px; text-align: center; padding: 1px 7px; border-radius: 10px; font-size: 11px; font-weight: 700; color: #0f172a; }
+  .s-ok { background: var(--ok); } .s-info { background: var(--info); } .s-warn { background: var(--warn); } .s-bad { background: var(--bad); } .s-na { background: var(--na); color: #e2e8f0; }
+  #verdict { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; padding-bottom: 12px; }
+  .chip { background: #111c33; border: 1px solid #334155; border-left: 5px solid var(--na); border-radius: 6px; padding: 8px 10px; }
+  .chip.ok { border-left-color: var(--ok); } .chip.info { border-left-color: var(--info); } .chip.warn { border-left-color: var(--warn); } .chip.bad { border-left-color: var(--bad); }
+  .chip-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 600; }
+  .chip-head .letter { color: var(--muted); font-weight: 700; margin-right: 6px; }
+  .chip-text { margin-top: 4px; font-size: 12px; color: #cbd5e1; line-height: 1.4; }
+  .chip-why { margin-top: 5px; font-size: 11px; color: var(--muted); line-height: 1.45; }
+  #history-wrap { overflow-x: auto; }
+  #history { display: block; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 11px; color: var(--muted); margin: 4px 0 8px; }
+  .legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; }
+  .ex { display: grid; grid-template-columns: 52px 22px minmax(180px, 320px) 1fr; gap: 8px; align-items: baseline; padding: 5px 0; border-bottom: 1px solid var(--line); font-size: 12px; }
+  .ex .where { color: #cbd5e1; overflow-wrap: anywhere; }
+  .ex .text { color: var(--muted); overflow-wrap: anywhere; }
+  .empty { font-size: 13px; color: var(--ok); padding: 4px 0 10px; }
+  .card { background: #111c33; border: 1px solid #334155; border-left: 5px solid var(--na); border-radius: 6px; margin-bottom: 8px; padding: 8px 10px; }
+  .card.ok { border-left-color: var(--ok); } .card.info { border-left-color: var(--info); } .card.warn { border-left-color: var(--warn); } .card.bad { border-left-color: var(--bad); }
+  .card-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 13px; }
+  .card-head .time { font-weight: 600; }
+  .side-BUY { color: var(--ok); font-weight: 700; } .side-SELL { color: var(--bad); font-weight: 700; }
+  .card-head .origin { color: var(--muted); font-size: 12px; }
+  .pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .pill { font-size: 11px; padding: 2px 8px; border-radius: 10px; border: 1px solid #334155; color: #cbd5e1; }
+  .pill.ok { border-color: var(--ok); } .pill.info { border-color: var(--info); } .pill.warn { border-color: var(--warn); } .pill.bad { border-color: var(--bad); background: #3b1118; }
+  details { margin-top: 6px; }
+  details > summary { cursor: pointer; font-size: 12px; color: #60a5fa; }
+  .tl-bar { position: relative; height: 26px; margin: 8px 6px 4px; background: #0b1224; border-radius: 4px; }
+  .tl-band { position: absolute; top: 0; bottom: 0; background: rgba(96,165,250,0.18); border-left: 1px solid var(--info); border-right: 1px solid var(--info); }
+  .tl-dot { position: absolute; top: 8px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: #e2e8f0; }
+  .tl-dot.final { background: var(--ok); width: 12px; height: 12px; top: 7px; margin-left: -6px; }
+  .tl-dot.arrive { background: var(--warn); }
+  .tl-dot.wait { background: var(--info); }
+  .tl-list { display: grid; grid-template-columns: 90px 1fr; gap: 2px 12px; margin: 6px 0; font-size: 12px; }
+  .tl-list b { text-align: right; font-weight: 500; color: #e2e8f0; font-variant-numeric: tabular-nums; }
+  .tl-list span { color: var(--muted); }
+  .notes { font-size: 12px; color: var(--muted); line-height: 1.6; }
+  .comment { font-size: 11px; color: #64748b; overflow-wrap: anywhere; margin-top: 4px; }
+  table.grid { border-collapse: collapse; width: 100%; font-size: 12px; margin: 8px 0; }
+  table.grid th { position: sticky; top: 0; background: #0f172a; text-align: left; color: var(--muted); font-weight: 500; padding: 5px 8px; border-bottom: 1px solid #334155; white-space: nowrap; }
+  table.grid td { padding: 4px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  table.grid td.num { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  table.grid td.wide { min-width: 240px; max-width: 460px; overflow-wrap: anywhere; }
+  table.grid tr.kind-raw td { color: var(--muted); }
+  .scroll { overflow-x: auto; }
+  .proof-block { background: #111c33; border: 1px solid #334155; border-radius: 6px; margin: 0 0 8px; padding: 6px 10px; }
+  .proof-block > summary { font-size: 13px; color: #e2e8f0; font-weight: 600; }
+  .proof-block h4 { margin: 10px 0 3px; font-size: 12px; color: #94a3b8; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+  .proof-block ol { margin: 0 0 4px 18px; padding: 0; font-size: 13px; color: #cbd5e1; line-height: 1.6; }
+  .proof-block .table-title { margin: 8px 0 2px; font-size: 12px; color: #cbd5e1; }
+  .proof-block .note { font-size: 12px; color: var(--muted); margin: 6px 0 2px; line-height: 1.5; }
+  .proof-block .result { margin: 8px 0 2px; font-size: 13px; }
+  .more-link { margin-top: 6px; font-size: 12px; color: #60a5fa; cursor: pointer; background: none; border: none; padding: 0; text-align: left; }
+  .more-link:hover { text-decoration: underline; }
+  .cell-bad { color: var(--bad); font-weight: 600; } .cell-warn { color: var(--warn); } .cell-good { color: var(--ok); }
+</style>
+</head>
+<body>
+<div id="controls">
+  <span id="nav"><a id="nav-chart" href="/">&larr; Chart</a> &middot; <b>Audit</b></span>
+  <label>Strategy <select id="strategy"></select></label>
+  <label>Symbol <select id="symbol"></select></label>
+  <label>Bars <input id="bars" type="number" step="50"></label>
+  <label>Auto
+    <select id="auto">
+      <option value="2000">2s</option>
+      <option value="5000" selected>5s</option>
+      <option value="15000">15s</option>
+      <option value="0">Off</option>
+    </select>
+  </label>
+  <button id="refresh">Refresh</button>
+  <span id="live-dot" class="dot"></span>
+</div>
+<div id="statusbar"><span id="config"></span><span id="pair"></span><span id="range"></span><span id="updated"></span></div>
+<div id="error"></div>
+<div id="warnings"></div>
+
+<section>
+  <h2>Is DE working correctly?</h2>
+  <p class="why">Each box is one question. We find the answer ourselves by replaying the Core candles through the same code, and compare it with what DE stored or published. A <b>raw signal</b> is the strategy's signal before the trend filter. A <b>final signal</b> is what DE publishes after the filter. Press <b>Show how this was checked</b> under a box to see every step and the numbers we compared. Green means everything matched.</p>
+  <div id="verdict"></div>
+  <div id="proofs"></div>
+</section>
+
+<section>
+  <h2>How long DE takes to publish each signal</h2>
+  <p class="why">DE waits a set time (the wait window, now 30 seconds) before it decides on a signal, so a final signal can never appear sooner than that after its candle closed. Each dot is one published signal: how many seconds passed between its candle closing and DE saving it. A dot on or above the dashed line is normal. A dot below it means DE decided too early. The jump on the left is the day this rule started.</p>
+  <div class="legend"><span><i style="background:#22c55e"></i>on time</span><span><i style="background:#ef4444"></i>decided too early</span><span><i style="background:#64748b"></i>made under the old rules (not checked)</span><span id="history-note"></span></div>
+  <div id="history-wrap"><svg id="history" height="220"></svg></div>
+</section>
+
+<section>
+  <h2>Things to look at</h2>
+  <p class="why">Only what needs a look, each with the reason. <b>FAIL</b> = DE did something it should not. <b>CHECK</b> = allowed, but good to know (for example a trend candle came late, so DE used the older one). <b>NOTE</b> = only information, not a problem (for example back-filled results saved after a restart).</p>
+  <div id="exceptions"></div>
+</section>
+
+<section>
+  <h2>Final signals DE published</h2>
+  <p class="why">One card per final signal. The small labels say which trend candle each trend series used (the epoch rule) and how long DE waited. Open a card to see what happened, second by second, after the trigger candle closed.</p>
+  <div id="cards"></div>
+</section>
+
+<section>
+  <details id="frames-box"><summary>Counts per series</summary>
+    <p class="why">Candles = closed Core candles that should have a result. Missing = candles without a result. Slow = results that took too long. Back-filled = results saved long after the candle (restart or new profile). Time = how long DE took after Core saved the candle.</p>
+    <div class="scroll"><table class="grid" id="frames"><thead><tr><th>Series</th><th>Candles</th><th>Missing</th><th>Slow</th><th>Back-filled</th><th>Usual time</th><th>Slowest</th><th>Different from the replay</th></tr></thead><tbody></tbody></table></div>
+  </details>
+  <details id="raw-box"><summary>All signals in this range (full table)</summary>
+    <p class="why">Every raw signal and every final signal with all their details, including the ones OE uses (order type, stop, ATR, valid until).</p>
+    <div class="scroll"><table class="grid" id="raw"><thead><tr><th>Candle open (UTC)</th><th>Candle close (UTC)</th><th>Type</th><th>Side</th><th>Order</th><th>Stop</th><th>ATR</th><th>Valid until</th><th>What happened</th><th>Reason / comment</th></tr></thead><tbody></tbody></table></div>
+  </details>
+</section>
+
+<script>
+(function () {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const el = {
+    strategy: $("strategy"), symbol: $("symbol"), bars: $("bars"), auto: $("auto"), refresh: $("refresh"), dot: $("live-dot"), navChart: $("nav-chart"),
+    config: $("config"), pair: $("pair"), range: $("range"), updated: $("updated"), error: $("error"), warnings: $("warnings"),
+    verdict: $("verdict"), proofs: $("proofs"), exceptions: $("exceptions"), cards: $("cards"), history: $("history"), historyNote: $("history-note"),
+    frames: document.querySelector("#frames tbody"), raw: document.querySelector("#raw tbody"), rawBox: $("raw-box"),
+  };
+  const initialQuery = Object.fromEntries(new URLSearchParams(window.location.search));
+  const LABEL = { ok: "PASS", info: "NOTE", warn: "CHECK", bad: "FAIL", na: "n/a" };
+  const openProofs = new Set();   // các khối "how this was checked" đang mở: giữ nguyên khi trang tự làm mới
+
+  let catalog = null, view = null, token = null, viewKey = "", timer = null, historyTimer = null, loading = false, requestId = 0, historyData = null;
+
+  // ---------------------------------------------------------------- tiện ích
+  function showError(message) { el.error.textContent = message; el.error.style.display = "block"; }
+  function clearError() { el.error.style.display = "none"; el.error.textContent = ""; }
+  function setDot(kind) { el.dot.className = "dot " + kind; }
+  function fmt(value) {
+    if (value === undefined || value === null || !Number.isFinite(Number(value))) return "-";
+    return Number(value).toLocaleString("en-US", { maximumFractionDigits: 6 });
+  }
+  function sec(value, digits) { return value === null || value === undefined ? "-" : Number(value).toFixed(digits === undefined ? 3 : digits) + " s"; }
+  function clampBars(value) {
+    const n = Number.isFinite(value) ? Math.round(value) : catalog.defaultBars;
+    return Math.min(catalog.barsMax, Math.max(catalog.barsMin, n));
+  }
+  function setOptions(select, items, selected) {
+    const pairs = items.map((item) => (Array.isArray(item) ? item : [item, item]));
+    select.replaceChildren(...pairs.map(([value, text]) => {
+      const option = document.createElement("option");
+      option.value = value; option.textContent = text;
+      return option;
+    }));
+    if (pairs.some(([value]) => value === selected)) select.value = selected;
+  }
+  function make(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+  function cell(text, className) { const td = make("td", className, text); return td; }
+  function badge(status) { return make("span", "badge s-" + status, LABEL[status] || status); }
+
+  // ----------------------------------------------------------- bộ chọn (từ config)
+  function populate(initial) {
+    const names = Object.keys(catalog.strategies);
+    const strategy = names.includes(initial.strategy) ? initial.strategy : names[0];
+    setOptions(el.strategy, names.map((name) => [name, catalog.strategies[name].label]), strategy);
+    populateSymbols(initial.symbol);
+    el.bars.value = String(clampBars(parseInt(initial.bars || "", 10)));
+    el.bars.min = catalog.barsMin; el.bars.max = catalog.barsMax;
+    updateNav();
+  }
+  function populateSymbols(selected) { setOptions(el.symbol, catalog.strategies[el.strategy.value].symbols, selected); }
+  function currentSelection() { return { strategy: el.strategy.value, symbol: el.symbol.value, bars: el.bars.value }; }
+  function selectionQuery() { return new URLSearchParams(currentSelection()).toString(); }
+  function updateNav() { if (el.strategy.value) el.navChart.href = "/?" + selectionQuery(); }
+  function updateUrl() { if (!el.strategy.value) return; window.history.replaceState(null, "", "?" + selectionQuery()); updateNav(); }
+
+  // ------------------------------------------------------------- phán quyết
+  function cellClass(value) {
+    if (/^(FAIL|DIFFERENT|NO$)/.test(value)) return "cell-bad";
+    if (/^(look|NOT)/.test(value)) return "cell-warn";
+    if (/^(pass|match|same)/.test(value)) return "cell-good";
+    return "";
+  }
+  function proofTable(table) {
+    const box = make("div");
+    const grid = make("table", "grid");
+    const head = make("tr"); table.columns.forEach((c) => head.append(make("th", "", c)));
+    grid.append(make("thead")); grid.firstChild.append(head);
+    const body = make("tbody");
+    table.rows.forEach((row) => { const tr = make("tr"); row.forEach((v) => tr.append(make("td", cellClass(v), v))); body.append(tr); });
+    grid.append(body);
+    const wrap = make("div", "scroll"); wrap.append(grid);
+    box.append(make("div", "table-title", table.title), wrap);
+    return box;
+  }
+  function proofBlock(c) {
+    const block = make("details", "proof-block");
+    block.id = "proof-" + c.key;
+    block.open = openProofs.has(c.key);
+    block.addEventListener("toggle", () => { if (block.open) openProofs.add(c.key); else openProofs.delete(c.key); });
+    block.append(make("summary", "", c.key + " · " + c.title + ": how this was checked"));
+    block.append(make("h4", "", "What we did"));
+    const steps = make("ol"); c.proof.steps.forEach((s) => steps.append(make("li", "", s))); block.append(steps);
+    if (c.proof.tables.length) block.append(make("h4", "", "What we found"));
+    c.proof.tables.forEach((t) => block.append(proofTable(t)));
+    if (c.proof.note) block.append(make("div", "note", c.proof.note));
+    const result = make("div", "result"); result.append(make("b", "", "Result: "), badge(c.status), " " + c.text);
+    block.append(make("h4", "", "Conclusion"), result);
+    return block;
+  }
+  function renderVerdict(items) {
+    el.verdict.replaceChildren(...items.map((c) => {
+      const box = make("div", "chip " + c.status);
+      const head = make("div", "chip-head");
+      const title = make("span"); title.append(make("span", "letter", c.key), c.title);
+      head.append(title, badge(c.status));
+      const more = make("button", "more-link", "Show how this was checked ↓");
+      more.addEventListener("click", () => { const block = $("proof-" + c.key); block.open = true; block.scrollIntoView({ behavior: "smooth", block: "start" }); });
+      box.append(head, make("div", "chip-text", c.text), make("div", "chip-why", c.why), more);
+      return box;
+    }));
+    el.proofs.replaceChildren(...items.map(proofBlock));
+  }
+
+  // ----------------------------------------------------- độ trễ công bố (SVG)
+  function svgEl(name, attrs) {
+    const node = document.createElementNS("http://www.w3.org/2000/svg", name);
+    Object.entries(attrs).forEach(([key, value]) => node.setAttribute(key, value));
+    return node;
+  }
+  function renderHistory() {
+    const svg = el.history;
+    svg.replaceChildren();
+    if (!historyData || !historyData.points.length) { el.historyNote.textContent = "no published signals yet"; return; }
+    const points = historyData.points, since = historyData.ruleLiveSince;
+    const width = Math.max(640, svg.parentElement.clientWidth - 4), height = 220, left = 46, right = 12, top = 10, bottom = 24;
+    svg.setAttribute("width", width);
+    const tMin = points[0].t, tMax = Math.max(points[points.length - 1].t, historyData.now);
+    const yMax = 80;
+    const x = (t) => left + (t - tMin) / Math.max(1, tMax - tMin) * (width - left - right);
+    const y = (v) => top + (1 - Math.min(v, yMax) / yMax) * (height - top - bottom);
+    for (let v = 0; v <= yMax; v += 20) {
+      svg.append(svgEl("line", { x1: left, x2: width - right, y1: y(v), y2: y(v), stroke: "#1e293b" }));
+      const label = svgEl("text", { x: left - 6, y: y(v) + 4, "text-anchor": "end", "font-size": 10, fill: "#94a3b8" }); label.textContent = v + " s"; svg.append(label);
+    }
+    const dayMs = 86400000;
+    for (let d = Math.ceil(tMin * 1000 / dayMs) * dayMs; d < tMax * 1000; d += dayMs) {
+      const px = x(d / 1000);
+      svg.append(svgEl("line", { x1: px, x2: px, y1: top, y2: height - bottom, stroke: "#162036" }));
+      const label = svgEl("text", { x: px + 3, y: height - 8, "font-size": 10, fill: "#94a3b8" }); label.textContent = new Date(d).toISOString().slice(5, 10); svg.append(label);
+    }
+    [...new Set(points.map((p) => p.w))].forEach((w) => {
+      svg.append(svgEl("line", { x1: left, x2: width - right, y1: y(w), y2: y(w), stroke: "#60a5fa", "stroke-dasharray": "5 4" }));
+      const label = svgEl("text", { x: width - right - 2, y: y(w) - 4, "text-anchor": "end", "font-size": 10, fill: "#60a5fa" }); label.textContent = "wait " + w + " s"; svg.append(label);
+    });
+    if (since >= tMin && since <= tMax) {
+      svg.append(svgEl("line", { x1: x(since), x2: x(since), y1: top, y2: height - bottom, stroke: "#eab308", "stroke-dasharray": "2 3" }));
+      const label = svgEl("text", { x: x(since) + 4, y: top + 10, "font-size": 10, fill: "#eab308" }); label.textContent = "current rules start"; svg.append(label);
+    }
+    let bad = 0, judged = 0;
+    points.forEach((p) => {
+      const old = p.t < since;
+      const violation = !old && p.v < p.w - 0.05;
+      if (!old) judged += 1;
+      if (violation) bad += 1;
+      const circle = svgEl("circle", { cx: x(p.t), cy: y(p.v), r: 2.2, fill: old ? "#64748b" : violation ? "#ef4444" : "#22c55e", opacity: old ? 0.6 : 0.85 });
+      const tip = svgEl("title", {}); tip.textContent = p.k + " · closed " + new Date(p.t * 1000).toISOString().slice(0, 19).replace("T", " ") + " · published " + p.v.toFixed(1) + " s after"; circle.append(tip);
+      svg.append(circle);
+    });
+    el.historyNote.textContent = judged + " signals checked since the current rules started · " + bad + " decided too early";
+  }
+  async function loadHistory() {
+    try {
+      const response = await fetch("/api/audit/history", { cache: "no-store" });
+      const payload = await response.json();
+      if (!response.ok) return;
+      historyData = payload;
+      renderHistory();
+    } catch (err) { /* lần sau thử lại */ }
+  }
+
+  // ------------------------------------------------------------- ngoại lệ
+  function renderExceptions(list) {
+    if (!list.length) { el.exceptions.replaceChildren(make("div", "empty", "Nothing to look at in this range.")); return; }
+    el.exceptions.replaceChildren(...list.map((e) => {
+      const row = make("div", "ex");
+      row.append(badge(e.status), make("b", "", e.check), make("span", "where", e.where), make("span", "text", e.text));
+      return row;
+    }));
+  }
+
+  // ------------------------------------------------------------------ thẻ
+  function factorPill(f) {
+    let text;
+    if (f.otherConfig) text = "older config (not checked)";
+    else if (f.status === "bad") text = "used the wrong candle";
+    else if (f.late) text = "epoch candle came late";
+    else if (f.status === "na") text = "no data";
+    else text = f.epochPoint ? "used the epoch candle" : "used the latest closed candle";
+    const core = f.epochByClosing === null || f.otherConfig ? "" : (f.epochByClosing === f.epochPoint ? " · Core agrees" : " · Core disagrees");
+    const pill = make("span", "pill " + f.status, f.name + "@" + f.frame + ": " + text + core);
+    pill.title = f.note;
+    return pill;
+  }
+  function timeline(card) {
+    const events = card.timeline;
+    const box = make("div");
+    if (!events.length) return box;
+    const lo = Math.min(0, ...events.map((e) => e.t)) - 1, hi = Math.max(...events.map((e) => e.t)) + 1;
+    const pos = (t) => ((t - lo) / (hi - lo) * 100) + "%";
+    const bar = make("div", "tl-bar");
+    const start = events.find((e) => e.kind === "start"), end = events.find((e) => e.kind === "end");
+    if (start && end) { const band = make("div", "tl-band"); band.style.left = pos(start.t); band.style.width = ((end.t - start.t) / (hi - lo) * 100) + "%"; band.title = "the wait"; bar.append(band); }
+    events.forEach((e) => {
+      const dot = make("span", "tl-dot " + (e.kind === "start" || e.kind === "end" ? "wait" : e.kind === "final" || e.kind === "arrive" ? e.kind : "")); dot.style.left = pos(e.t); dot.title = e.label + " (" + e.t.toFixed(3) + " s)"; bar.append(dot);
+    });
+    const list = make("div", "tl-list");
+    events.forEach((e) => { list.append(make("b", "", (e.t >= 0 ? "+" : "") + e.t.toFixed(3) + " s"), make("span", "", e.label)); });
+    box.append(make("div", "notes", "Seconds after the trigger candle closed:"), bar, list);
+    return box;
+  }
+  function renderCards(cards) {
+    if (!cards.length) { el.cards.replaceChildren(make("div", "why", "No final signal in this range.")); return; }
+    el.cards.replaceChildren(...cards.map((c) => {
+      const box = make("div", "card " + c.status);
+      const head = make("div", "card-head");
+      head.append(make("span", "time", c.bar + " UTC"), make("span", "side-" + c.side, c.side));
+      head.append(make("span", "origin", c.shift ? "decided " + c.shift + " candle" + (c.shift > 1 ? "s" : "") + " after the raw signal (" + c.origin + ")" : c.origin ? "decided on the same candle as the raw signal" : "raw signal not known"), badge(c.status));
+      const pills = make("div", "pills");
+      c.factors.forEach((f) => pills.append(factorPill(f)));
+      const wp = make("span", "pill " + c.window.status, c.window.deltaSeconds === null ? "the wait: no data" : "waited " + c.window.deltaSeconds.toFixed(3) + " s"); wp.title = c.window.note; pills.append(wp);
+      const more = make("details");
+      more.append(make("summary", "", "What happened, second by second"));
+      more.append(timeline(c));
+      const notes = make("div", "notes");
+      c.factors.forEach((f) => notes.append(make("div", "", f.name + "@" + f.frame + ": " + f.note + (f.used ? " (DE used " + f.used + ", the right one is " + f.expected + ")" : ""))));
+      notes.append(make("div", "", "The wait: " + c.window.note));
+      more.append(notes, make("div", "comment", c.comment));
+      box.append(head, pills, more);
+      return box;
+    }));
+  }
+
+  // ------------------------------------------------------------ số liệu và bảng thô
+  function renderFrames(list) {
+    el.frames.replaceChildren(...list.map((f) => {
+      const tr = make("tr");
+      [f.label + (f.kind === "strategy" ? " (raw signals)" : ""), f.bars, f.kind === "strategy" ? "n/a" : f.missing, f.late, f.backfilled, sec(f.reaction.median), sec(f.reaction.max), f.biasMismatch].forEach((v, i) => tr.append(cell(String(v), i ? "num" : "")));
+      return tr;
+    }));
+  }
+  function linkText(r) {
+    const noShift = view && view.meta && view.meta.maxShiftBars === 0;
+    if (r.kind === "final") {
+      if (r.origin === null || r.origin === undefined) return "Raw signal not known (old format)";
+      if (r.orphan) return "Raw signal " + r.origin + " is not in DE's stored results";
+      return "from the raw signal of " + r.origin + (r.shift ? " (decided " + r.shift + " candle" + (r.shift > 1 ? "s" : "") + " later, after the trend agreed)" : " (decided on the same candle)") + (r.beyond ? "; that raw signal is older than the results DE keeps" : "");
+    }
+    if (r.decidedAt) return "became a final signal on the candle of " + r.decidedAt;
+    if (noShift) return r.pending ? "waiting for the trend" : "not published: the trend did not agree on this candle, or a trend candle came late";
+    return r.pending ? "waiting: still inside the allowed delay" : "not published: the trend did not agree within the allowed delay, an opposite signal cancelled it, or a trend candle came late";
+  }
+  function renderRaw() {
+    if (!view) return;
+    el.raw.replaceChildren(...view.details.map((r) => {
+      const tr = make("tr", "kind-" + r.kind);
+      [cell(r.bar, "num"), cell(r.close, "num"), cell(r.kind === "final" ? "final" : "raw"), cell(r.side, "side-" + r.side), cell(r.orderType || "-"), cell(r.kind === "final" && r.orderType === "STOP" ? fmt(r.stop) : "-", "num"),
+        cell(fmt(r.atr), "num"), cell(r.until || "-", "num"), cell(linkText(r), "wide"), cell(r.reason || "", "wide")].forEach((td) => tr.append(td));
+      return tr;
+    }));
+  }
+
+  // ------------------------------------------------------------ nạp và vẽ
+  function renderStatus(meta) {
+    el.config.textContent = "config v" + meta.configVersion;
+    el.updated.textContent = "updated " + new Date().toLocaleTimeString("en-GB") + " (local)";
+    setDot("ok");
+  }
+  function renderMeta(meta) {
+    if (!meta.lastCandle) { el.pair.textContent = ""; el.range.textContent = ""; return; }
+    el.pair.textContent = meta.strategyLabel + " " + meta.symbol + " " + meta.trigger + " · waits " + meta.waitSeconds + " s before deciding · last candle " + meta.lastCandle;
+    el.range.textContent = "Checking candles from " + meta.compareFrom + " UTC. Earlier candles are skipped: DE no longer keeps their results, or they were made before the current rules started (" + meta.ruleLiveSince + ").";
+  }
+  function clearView() {
+    view = null; token = null; viewKey = "";
+    [el.verdict, el.proofs, el.exceptions, el.cards, el.frames, el.raw].forEach((node) => node.replaceChildren());
+    el.pair.textContent = ""; el.range.textContent = ""; el.warnings.textContent = "";
+  }
+  async function ensureCatalog(version) {
+    if (catalog && catalog.configVersion === version) return false;
+    const response = await fetch("/api/catalog", { cache: "no-store" });
+    const next = await response.json();
+    if (!response.ok) throw new Error(next.error || ("HTTP " + response.status));
+    const initial = catalog ? currentSelection() : initialQuery;
+    catalog = next;
+    populate(initial);
+    return true;
+  }
+  async function load(force) {
+    const id = ++requestId;
+    loading = true;
+    try {
+      if (!catalog) await ensureCatalog(null);
+      const key = [el.strategy.value, el.symbol.value, el.bars.value].join("|");
+      const params = new URLSearchParams(currentSelection());
+      if (!force && view && token && key === viewKey) params.set("token", token);
+      const response = await fetch("/api/audit?" + params.toString(), { cache: "no-store" });
+      const payload = await response.json();
+      if (id !== requestId) return;
+      if (!response.ok) { clearView(); showError(payload.error || ("HTTP " + response.status)); setDot("bad"); return; }
+      clearError();
+      renderStatus(payload.meta);
+      if (await ensureCatalog(payload.meta.configVersion)) { reload(); return; }
+      if (payload.changed === false) return;
+      view = payload; viewKey = key; token = payload.token;
+      renderMeta(payload.meta); renderVerdict(payload.verdict); renderExceptions(payload.exceptions); renderCards(payload.signals); renderFrames(payload.frames);
+      if (el.rawBox.open) renderRaw();
+      el.warnings.textContent = payload.meta.warnings.join(" · ");
+    } catch (err) {
+      if (id === requestId) { showError("Lost connection to the chart server: " + err); setDot("bad"); }
+    } finally {
+      if (id === requestId) loading = false;
+    }
+  }
+  function reload() { updateUrl(); load(true); }
+  function setAuto() {
+    if (timer) { clearInterval(timer); timer = null; }
+    const ms = parseInt(el.auto.value, 10);
+    if (ms > 0) timer = setInterval(() => { if (!loading) load(false); }, ms);
+  }
+
+  window.addEventListener("error", (event) => showError("JS error: " + event.message));
+  window.addEventListener("resize", renderHistory);
+  el.strategy.addEventListener("change", () => { populateSymbols(el.symbol.value); reload(); });
+  el.symbol.addEventListener("change", reload);
+  el.bars.addEventListener("change", () => { el.bars.value = String(clampBars(parseInt(el.bars.value, 10))); reload(); });
+  el.refresh.addEventListener("click", () => { reload(); loadHistory(); });
+  el.auto.addEventListener("change", setAuto);
+  el.rawBox.addEventListener("toggle", () => { if (el.rawBox.open) renderRaw(); });
+  reload();
+  setAuto();
+  loadHistory();
+  historyTimer = setInterval(loadHistory, 60000);
+})();
+</script>
+</body>
+</html>

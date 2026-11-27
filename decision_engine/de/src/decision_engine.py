@@ -3,7 +3,7 @@
 file này thuần pandas.
 
   1. SỔ ĐĂNG KÝ:   ``Registration`` là một ô quyết định (chiến lược, symbol, khung trigger, các yếu tố trend tham chiếu ``TrendRef``); ``register`` dựng sổ cho một chiến lược: mỗi yếu tố tham chiếu phải có khung KHÔNG nhỏ
-                    hơn khung trigger (khung nhỏ hơn thì nến trend nằm trọn trong nến trigger, bộ lọc vô hiệu) và một chiến lược phải tham chiếu ít nhất một yếu tố;
+                    hơn khung trigger (khung nhỏ hơn thì nến trend nằm trọn trong nến trigger, bộ lọc vô hiệu); việc một chiến lược phải tham chiếu ít nhất một yếu tố do configuration kiểm lúc đọc config;
   2. REALITY EPOCH: nến trigger đóng lúc Ce chỉ được nhìn nến của một yếu tố trend ĐÃ ĐÓNG có giờ đóng không muộn hơn Ce (bằng nhau vẫn tính, vì lúc nến trigger đóng thì nến trend đóng cùng lúc đã biết kết quả).
                     ``merge_closed_reference`` CHỌN và GHÉP nến theo luật đó cho TỪNG yếu tố. ``reference_state`` nói nến trend của một yếu tố lúc Ce đang ở đâu: PRESENT (đã có nến đóng đúng Ce: dùng nó),
                     DUE (chưa có nến đóng đúng Ce nhưng nến trend mới nhất đã về cách Ce ĐÚNG MỘT độ dài khung, tức nến kế tiếp đáng lẽ vừa đóng: đây là ĐIỂM EPOCH của yếu tố đó, phải có nến) hoặc NONE (không phải
@@ -20,9 +20,13 @@ file này thuần pandas.
                     ra trước (đầu tuần, sau nghỉ phiên, nhịp nến đổi) kịp về và được dùng. Hết cửa sổ: yếu tố ở trạng thái DUE mà nến chưa về thì BỎ HẲN tín hiệu thô (nến về sau cũng không phát, không dời nến kế, chỉ ghi một lần ở
                     ``Decision.skipped``); yếu tố ở trạng thái NONE thì dùng nến đã đóng gần nhất, và nếu nến đóng đúng Ce về SAU khi đã quyết thì ghi nhận ở ``Decision.late`` (tín hiệu đã phát không rút lại được). Nến cũ hơn nến mới nhất
                     trong bảng nến coi như đã hết cửa sổ (khi độ dài khung trigger không ngắn hơn cửa sổ), nên khởi động lại không phải chờ lại cả chuỗi nến. Đồng hồ là đồng hồ THẬT đơn điệu do người gọi đưa vào ``TrendWaits(clock)``
-                    (``time.monotonic``), KHÔNG phải ``now`` dùng kiểm hiệu lực tín hiệu: cửa sổ đo độ trễ dữ liệu về tới DE, còn ở DES ``now`` là giờ ảo dfs:clock nhảy 10 phút ảo mỗi mốc. ``due_cells`` cho vòng lặp biết ô nào vừa tới hạn
+                    (``time.monotonic``), KHÔNG phải ``now`` dùng kiểm hiệu lực tín hiệu: cửa sổ đo độ trễ dữ liệu về tới DE. ``due_cells`` cho vòng lặp biết ô nào vừa tới hạn
                     để đánh giá lại (không có sự kiện nào đánh thức ô lúc hết cửa sổ). Sổ chỉ nằm trong bộ nhớ của tiến trình, nên khởi động lại thì sổ mất (cửa sổ đếm lại). ``evaluate`` và ``decide`` vẫn là hàm thuần: nến nào đã hết cửa sổ
-                    và tín hiệu thô nào đã bị bỏ là đầu vào ``settled`` và ``skipped`` của chúng, do ``TrendWaits`` giữ.
+                    và tín hiệu thô nào đã bị bỏ là đầu vào ``settled`` và ``skipped`` của chúng, do ``TrendWaits`` giữ;
+  5. ĐỐI CHIẾU:   (26/11) cạnh luật epoch tự suy ở trên, mỗi nến lần đầu được quyết ghi lại ``Claim`` cho từng yếu tố trend: engine kết luận gì (PRESENT, DUE hay NONE) và đã dùng nến trend nào (``Evaluation.claims``,
+                    ``Decision.claims``, mỗi nến một lần). ``confirm_epoch`` đem kết luận đó so với hai trường Core ghi trên nến (``closing``: các khung đóng cùng lúc; ``closingtime``: giờ đóng) và trả ba phép kiểm: điểm epoch,
+                    giờ đóng nến trigger, giờ đóng nến trend đã dùng (kể cả: Core có nói nến trend KẾ TIẾP đã đóng kịp không; Core ghi giờ khác mà vẫn đúng nến đã dùng thì chỉ là ``TIME_DIFFERS``, vd nến cắt ngắn
+                    lúc nghỉ phiên). CHỈ để xác nhận và cảnh báo: không phép kiểm nào đổi một tín hiệu, một cửa sổ chờ hay một quyết định (``evaluate`` chọn nến, dời, hủy, bỏ y như cũ).
 
 Giới hạn đã biết: điểm epoch suy từ nến trend đã về nên (a) ngày đổi giờ mùa hè/đông của symbol chạy 24/7, nhịp nến khung dài đổi giờ đóng, nến kế tiếp có thể bị coi là đến hạn một lần và bị bỏ oan; (b) nến trend đóng cùng giờ mà DE
 không suy ra trước, về trễ hơn cửa sổ chờ, thì DE đã quyết bằng nến cũ (có cảnh báo, không rút được tín hiệu).
@@ -69,9 +73,7 @@ class Registration(NamedTuple):
 
 
 def register(strategy: str, symbols: Sequence[str], trigger_tf: str, trigger_length: pd.Timedelta, refs: Sequence[TrendRef]) -> tuple[Registration, ...]:
-    """Sổ đăng ký của một chiến lược cho một nhóm symbol (mỗi symbol một ô). Không có yếu tố tham chiếu, hoặc có yếu tố khung nhỏ hơn khung trigger thì ValueError nêu đúng chiến lược và yếu tố."""
-    if not refs:
-        raise ValueError(f"strategy {strategy} references no trend: every strategy needs at least one trend reference")
+    """Sổ đăng ký của một chiến lược cho một nhóm symbol (mỗi symbol một ô). Có yếu tố khung nhỏ hơn khung trigger thì ValueError nêu đúng chiến lược và yếu tố (danh sách yếu tố rỗng đã bị configuration từ chối trước)."""
     for ref in refs:
         if ref.length < trigger_length:
             raise ValueError(f"strategy {strategy}: trend {ref.name} on {ref.timeframe} is smaller than trigger timeframe {trigger_tf}; a trend timeframe must be >= the trigger timeframe")
@@ -143,13 +145,43 @@ def _reference_comment(reason: object, registration: Registration, table: pd.Dat
     return "; ".join(parts)
 
 
+class Claim(NamedTuple):
+    """Engine đã kết luận gì về MỘT yếu tố trend khi quyết MỘT nến trigger (để đối chiếu với Core, ``confirm_epoch``): ``bartime`` là giờ mở nến trigger, ``close_time`` là giờ đóng nó (``Ce``), ``trend`` và ``frame``
+    là tên và khung của yếu tố, ``state`` là ``PRESENT``/``DUE``/``NONE`` lúc quyết, ``used_open`` và ``used_close`` là giờ mở và giờ đóng nến trend đã dùng theo luật epoch (None nếu chưa có nến trend nào),
+    ``next_open`` là giờ mở nến trend KẾ TIẾP đã về (nến sớm nhất có giờ đóng engine tin muộn hơn ``used_close``; None nếu chưa có nến nào như vậy hoặc chưa dùng nến nào)."""
+
+    bartime: pd.Timestamp
+    close_time: pd.Timestamp
+    trend: str
+    frame: str
+    state: str
+    used_open: pd.Timestamp | None
+    used_close: pd.Timestamp | None
+    next_open: pd.Timestamp | None
+
+
 class Evaluation(NamedTuple):
     """Kết quả một lần ``evaluate``: ``fires`` là các tín hiệu cuối đang đến lúc phát (các dòng theo hợp đồng util.build_signal); ``waiting`` là giờ mở những NẾN đang dừng vì chưa hết cửa sổ chờ (mỗi nến tối đa một lần);
-    ``dropped`` là các (giờ mở nến tín hiệu thô, giờ mở nến đã quyết) của tín hiệu thô bị bỏ vì một yếu tố ở trạng thái DUE mà nến đóng đúng giờ đó chưa về."""
+    ``dropped`` là các (giờ mở nến tín hiệu thô, giờ mở nến đã quyết) của tín hiệu thô bị bỏ vì một yếu tố ở trạng thái DUE mà nến đóng đúng giờ đó chưa về. ``claims`` là kết luận của engine về từng yếu tố ở mỗi nến
+    VỪA được quyết (nến thuộc ``claimed`` thì không lặp lại); chỉ để đối chiếu, không ảnh hưởng ba phần trên."""
 
     fires: list[pd.Series]
     waiting: list[pd.Timestamp]
     dropped: list[tuple[pd.Timestamp, pd.Timestamp]]
+    claims: tuple[Claim, ...] = ()
+
+
+def _claim(ref: TrendRef, candle: pd.Timestamp, close_time: pd.Timestamp, state: str, reference: pd.DataFrame, used_close: object) -> Claim:
+    """``Claim`` của một yếu tố ở một nến đã quyết: ``used_close`` là giờ đóng nến trend theo luật epoch (NaT nếu chưa có), giờ MỞ của nó lấy từ chính dòng kết quả đó của yếu tố; nến kế tiếp là dòng
+    sớm nhất có giờ đóng muộn hơn nó."""
+    used = None if pd.isna(used_close) else pd.Timestamp(used_close)
+    opened = following = None
+    if used is not None:
+        rows = reference.loc[reference["close_time"] == used, "bartime"]
+        opened = pd.Timestamp(rows.iloc[-1]) if len(rows) else None
+        later = reference.loc[reference["close_time"] > used, "bartime"]
+        following = pd.Timestamp(later.min()) if len(later) else None
+    return Claim(candle, close_time, ref.name, ref.timeframe, state, opened, used, following)
 
 
 def evaluate(
@@ -164,6 +196,7 @@ def evaluate(
     stop_entry: bool,
     skipped: Collection[pd.Timestamp],
     settled: Collection[pd.Timestamp],
+    claimed: Collection[pd.Timestamp] = frozenset(),
 ) -> Evaluation:
     """Các tín hiệu cuối đang đến lúc phát của một ô, các nến đang chờ hết cửa sổ và các tín hiệu thô bị bỏ.
 
@@ -177,11 +210,10 @@ def evaluate(
       * một yếu tố ở trạng thái DUE (``reference_state``) mà nến đóng đúng giờ đó chưa về: BỎ tín hiệu thô, ghi vào ``dropped``;
       * MỌI yếu tố (theo epoch) cùng chiều tín hiệu: PHÁT ở nến này; nến không có atr thì không phát.
     Giá vào lệnh (``entry_price``) là close của nến phát; ``stop_entry`` đúng thì là giá chờ: High của nến phát với BUY, Low của nến phát với SELL. atr tính từ chính nến phát.
+    ``claimed``: giờ mở những nến trigger đã được ghi ``Claim`` ở các lần gọi trước (``TrendWaits`` giữ), để mỗi nến chỉ có ``claims`` một lần.
     Hàm thuần và xác định: gọi lại với cùng dữ liệu cho cùng kết quả, nên người gọi gọi lại mỗi khi có nến mới về; chống ghi trùng là việc của util.SignalWriter. ``fires`` là các dòng (bartime, signal, entry_price, atr,
     signal_reason) theo hợp đồng util.build_signal; ``signal_reason`` là lý do của chiến lược cộng phần tham chiếu do ``_reference_comment`` dựng.
     """
-    if lookback_bars < max_shift_bars:
-        raise ValueError(f"lookback_bars ({lookback_bars}) must be >= max_shift_bars ({max_shift_bars})")
     if signals is None or signals.empty or candles.empty:
         return Evaluation([], [], [])
     bars = candles.reset_index(drop=True)
@@ -198,6 +230,7 @@ def evaluate(
     fires: list[pd.Series] = []
     waiting: list[pd.Timestamp] = []
     dropped: list[tuple[pd.Timestamp, pd.Timestamp]] = []
+    claims: dict[pd.Timestamp, tuple[Claim, ...]] = {}
     for number, signal in ordered.iterrows():
         start = position.get(signal["bartime"])
         if start is None or start < last - lookback_bars:
@@ -217,7 +250,10 @@ def evaluate(
                     waiting.append(candle)  # chưa hết cửa sổ chờ: chưa quyết nến này
                 break
             close_time = table.at[index, "close_time"]
-            if any(reference_state(references[ref.name], close_time, ref.length) == DUE for ref in registration.refs):
+            states = {ref.name: reference_state(references[ref.name], close_time, ref.length) for ref in registration.refs}
+            if candle not in claimed and candle not in claims:
+                claims[candle] = tuple(_claim(ref, candle, close_time, states[ref.name], references[ref.name], table.at[index, f"close_time_{ref.name}"]) for ref in registration.refs)
+            if any(state == DUE for state in states.values()):
                 dropped.append((signal["bartime"], candle))  # điểm epoch của một yếu tố mà nến đóng đúng giờ đó không về kịp cửa sổ: bỏ tín hiệu
                 break
             if all(table.at[index, f"bias_{ref.name}"] == direction for ref in registration.refs):
@@ -237,7 +273,7 @@ def evaluate(
                         )
                     )
                 break
-    return Evaluation(fires, waiting, dropped)
+    return Evaluation(fires, waiting, dropped, tuple(claim for group in claims.values() for claim in group))
 
 
 def decide(
@@ -273,11 +309,13 @@ class Late(NamedTuple):
 
 class Decision(NamedTuple):
     """Kết quả một lần ``TrendWaits.decide``: ``fires`` là các tín hiệu cuối đang đến lúc phát; ``skipped`` là các tín hiệu thô VỪA bị bỏ vì một yếu tố ở trạng thái DUE mà nến chưa về khi hết cửa sổ, mỗi cái là
-    (giờ mở nến tín hiệu thô, số giây đã chờ); mỗi tín hiệu thô chỉ xuất hiện ở ``skipped`` đúng MỘT lần (để người gọi ghi log một lần). ``late`` là các nến trend về sau khi đã quyết (cảnh báo, mỗi nến một lần)."""
+    (giờ mở nến tín hiệu thô, số giây đã chờ); mỗi tín hiệu thô chỉ xuất hiện ở ``skipped`` đúng MỘT lần (để người gọi ghi log một lần). ``late`` là các nến trend về sau khi đã quyết (cảnh báo, mỗi nến một lần).
+    ``claims`` là kết luận của engine về từng yếu tố ở các nến VỪA được quyết lần đầu (mỗi nến đúng một lần), để người gọi đối chiếu với Core bằng ``confirm_epoch``."""
 
     fires: list[pd.Series]
     skipped: list[tuple[pd.Timestamp, float]]
     late: list[Late]
+    claims: tuple[Claim, ...] = ()
 
 
 class _Window(NamedTuple):
@@ -289,7 +327,7 @@ class _Window(NamedTuple):
 
 class TrendWaits:
     """Sổ cửa sổ chờ nến trend của một publisher (mục 4 của docstring file). Với từng ô (chiến lược, symbol, khung trigger) sổ nhớ: nến trigger nào đang chờ và từ lúc nào (``_seen``), tín hiệu thô nào đã bị bỏ (``_skipped``)
-    và nến trend nào cần canh vì nến trigger đã được quyết bằng nến cũ hơn (``_watch``). Chỉ nằm trong bộ nhớ: tiến trình khởi động lại (hoặc nạp lại config) thì sổ mất, cửa sổ đếm lại và một tín hiệu thô đã bị bỏ có thể
+    và nến trend nào cần canh vì nến trigger đã được quyết bằng nến cũ hơn (``_watch``) và nến nào đã ghi ``Claim`` (``_claimed``). Chỉ nằm trong bộ nhớ: tiến trình khởi động lại (hoặc nạp lại config) thì sổ mất, cửa sổ đếm lại và một tín hiệu thô đã bị bỏ có thể
     được xét lại nếu còn hiệu lực. ``clock`` là đồng hồ THẬT đơn điệu tính bằng giây (``time.monotonic``) do người gọi đưa vào, đọc MỘT lần mỗi lần ``decide``; sổ không dùng giờ nến, giờ máy hay giờ ảo của publisher."""
 
     def __init__(self, clock: Callable[[], float]) -> None:
@@ -299,6 +337,7 @@ class TrendWaits:
         self._skipped: dict[Cell, set[pd.Timestamp]] = {}
         self._watch: dict[Cell, dict[tuple[pd.Timestamp, str], pd.Timestamp | None]] = {}
         self._watched: dict[Cell, set[pd.Timestamp]] = {}
+        self._claimed: dict[Cell, set[pd.Timestamp]] = {}
 
     def decide(
         self,
@@ -321,25 +360,27 @@ class TrendWaits:
         cell = (registration.strategy, registration.symbol, registration.trigger_tf)
         seen = self._seen.setdefault(cell, {})
         skipped = self._skipped.setdefault(cell, set())
-        limit = float(wait_limit)
+        claimed = self._claimed.setdefault(cell, set())
         settled = {candle for candle, window in seen.items() if window.deadline <= now}
-        if not candles.empty and registration.trigger_length.total_seconds() >= limit:
+        if registration.trigger_length.total_seconds() >= wait_limit:
             settled.update(candles.loc[candles["bartime"] < candles["bartime"].max(), "bartime"])
         result = evaluate(
-            signals, candles, trends, registration, max_shift_bars=max_shift_bars, lookback_bars=lookback_bars, atr_period=atr_period, stop_entry=stop_entry, skipped=skipped, settled=settled
+            signals, candles, trends, registration, max_shift_bars=max_shift_bars, lookback_bars=lookback_bars, atr_period=atr_period, stop_entry=stop_entry, skipped=skipped, settled=settled,
+            claimed=claimed,
         )
         for candle in result.waiting:
             if candle not in seen:
-                seen[candle] = _Window(now, now + limit)
-                self._deadlines[(cell, candle)] = now + limit
+                seen[candle] = _Window(now, now + wait_limit)
+                self._deadlines[(cell, candle)] = now + wait_limit
         dropped = []
         for stamp, candle in result.dropped:
             skipped.add(stamp)
             window = seen.get(candle)
             dropped.append((stamp, now - window.began if window else 0.0))
         late = self._late(cell, registration, trends, settled, now)
+        claimed.update(claim.bartime for claim in result.claims)
         self._forget(cell, candles)
-        return Decision(result.fires, dropped, late)
+        return Decision(result.fires, dropped, late, result.claims)
 
     def due_cells(self) -> list[Cell]:
         """Các ô có nến vừa hết cửa sổ chờ kể từ lần hỏi trước (mỗi hẹn giờ chỉ báo một lần): vòng lặp đánh giá lại các ô này vì không có sự kiện nào đánh thức ô đúng lúc hết cửa sổ. Đọc đồng hồ MỘT lần."""
@@ -374,14 +415,109 @@ class TrendWaits:
         return found
 
     def _forget(self, cell: Cell, candles: pd.DataFrame) -> None:
-        """Nến ra khỏi bảng nến thì không bao giờ được xét lại: sổ không cần nhớ tín hiệu thô bị bỏ, cửa sổ chờ hay nến trend đang canh của nó."""
-        if candles.empty:
-            return
+        """Nến ra khỏi bảng nến thì không bao giờ được xét lại: sổ không cần nhớ tín hiệu thô bị bỏ, cửa sổ chờ hay nến trend đang canh của nó. Bảng nến không rỗng (rỗng thì data_engine trả None và process_decision dừng trước)."""
         oldest = candles["bartime"].min()
         self._skipped[cell] = {stamp for stamp in self._skipped[cell] if stamp >= oldest}
+        self._claimed[cell] = {stamp for stamp in self._claimed[cell] if stamp >= oldest}
         for candle in [candle for candle in self._seen[cell] if candle < oldest]:
             del self._seen[cell][candle]
             self._deadlines.pop((cell, candle), None)
             self._watched[cell].discard(candle)
         for key in [key for key in self._watch[cell] if key[0] < oldest]:
             del self._watch[cell][key]
+
+
+# -- đối chiếu với Core --------------------------------------------------------------------------------------------------------------------------------
+
+OK = "ok"
+TIME_DIFFERS = "time_differs"  # Core ghi giờ đóng khác giờ engine tin, nhưng nến engine dùng vẫn đúng nến phải dùng (vd nến bị cắt ngắn lúc nghỉ phiên)
+MISMATCH = "mismatch"
+UNKNOWN = "unknown"
+NOT_APPLICABLE = "n/a"
+
+EPOCH_POINT = "epoch_point"
+TRIGGER_CLOSE_TIME = "trigger_close_time"
+TREND_CLOSE_TIME = "trend_close_time"
+
+
+class Check(NamedTuple):
+    """Kết quả MỘT phép đối chiếu: ``name`` (``EPOCH_POINT``, ``TRIGGER_CLOSE_TIME``, ``TREND_CLOSE_TIME``), ``result`` (``OK``, ``TIME_DIFFERS``, ``MISMATCH``, ``UNKNOWN`` khi Core không cho đủ dữ liệu, ``NOT_APPLICABLE``) và ``detail`` ngắn."""
+
+    name: str
+    result: str
+    detail: str = ""
+
+
+def _clock(stamp: pd.Timestamp) -> str:
+    return pd.Timestamp(stamp).strftime("%Y-%m-%d %H:%M:%S")
+
+
+def confirm_epoch(
+    claim: Claim,
+    *,
+    trigger_frame: str,
+    trigger_closing: frozenset[str] | None,
+    trigger_closingtime: pd.Timestamp | None,
+    used_closingtime: pd.Timestamp | None,
+    next_closingtime: pd.Timestamp | None,
+) -> tuple[Check, ...]:
+    """Đối chiếu kết luận của engine (``claim``) với hai trường Core ghi trên nến, ba phép kiểm. Hàm thuần: không đổi ``claim``, không có tác dụng phụ; thiếu dữ liệu của Core thì ``UNKNOWN``, không phải ``MISMATCH``.
+
+    ``EPOCH_POINT``: ``trigger_closing`` là các khung Core nói đóng cùng lúc với nến trigger. Engine coi yếu tố là điểm epoch khi ``PRESENT`` hoặc ``DUE``. Khớp khi hai bên cùng nói có hoặc cùng nói không; lệch có ba kiểu:
+    engine không coi là điểm epoch mà Core nói khung đó đóng (``engine_missed_epoch_point``); engine thấy nến trend đóng đúng giờ mà Core nói khung đó không đóng (``engine_extra_epoch_point``); engine đang chờ một nến mà
+    Core nói sẽ không có (``engine_waits_for_candle_core_denies``). Chuỗi ``closing`` thiếu, hoặc không chứa chính khung trigger (Core luôn ghi khung của nến), thì ``UNKNOWN``.
+    ``TRIGGER_CLOSE_TIME``: ``trigger_closingtime`` (giờ đóng Core ghi trên nến trigger) phải bằng ``claim.close_time`` (giờ DE tự tính: giờ mở cộng độ dài khung).
+    ``TREND_CLOSE_TIME``: ``used_closingtime`` (giờ đóng Core ghi trên nến trend engine đã dùng) không được sau ``claim.close_time`` (không nhìn trước tương lai), và ``next_closingtime`` (giờ đóng Core ghi trên nến trend
+    KẾ TIẾP đã về, ``claim.next_open``) không được trước hoặc bằng ``claim.close_time`` (nếu có thì Core nói nến kế tiếp đã đóng kịp mà engine lại dùng nến cũ hơn: ``newer_candle_closed``). Giờ Core khác giờ engine tin
+    mà hai điều trên đều ổn thì nến engine dùng vẫn là nến phải dùng: ``TIME_DIFFERS`` (``UNKNOWN`` nếu có nến kế tiếp mà Core không ghi giờ đóng của nó). Chưa dùng nến trend nào thì ``NOT_APPLICABLE``."""
+    return (_epoch_point(claim, trigger_frame, trigger_closing), _trigger_close_time(claim, trigger_closingtime), _trend_close_time(claim, used_closingtime, next_closingtime))
+
+
+def _epoch_point(claim: Claim, trigger_frame: str, closing: frozenset[str] | None) -> Check:
+    if closing is None:
+        return Check(EPOCH_POINT, UNKNOWN, "closing_missing")
+    if trigger_frame.upper() not in closing:
+        return Check(EPOCH_POINT, UNKNOWN, "closing_inconsistent")
+    engine_point = claim.state in (PRESENT, DUE)
+    core_closes = claim.frame.upper() in closing
+    if engine_point == core_closes:
+        return Check(EPOCH_POINT, OK)
+    if core_closes:
+        return Check(EPOCH_POINT, MISMATCH, "engine_missed_epoch_point")
+    if claim.state == PRESENT:
+        return Check(EPOCH_POINT, MISMATCH, "engine_extra_epoch_point")
+    return Check(EPOCH_POINT, MISMATCH, "engine_waits_for_candle_core_denies")
+
+
+def _trigger_close_time(claim: Claim, closingtime: pd.Timestamp | None) -> Check:
+    if closingtime is None:
+        return Check(TRIGGER_CLOSE_TIME, UNKNOWN, "closingtime_missing")
+    if pd.Timestamp(closingtime) != claim.close_time:
+        return Check(TRIGGER_CLOSE_TIME, MISMATCH, f"core={_clock(closingtime)} engine={_clock(claim.close_time)}")
+    return Check(TRIGGER_CLOSE_TIME, OK)
+
+
+def _trend_close_time(claim: Claim, closingtime: pd.Timestamp | None, next_closingtime: pd.Timestamp | None) -> Check:
+    if claim.used_close is None:
+        return Check(TREND_CLOSE_TIME, NOT_APPLICABLE, "no_trend_candle_used")
+    if claim.next_open is not None and next_closingtime is not None and next_closingtime <= claim.close_time:
+        return Check(TREND_CLOSE_TIME, MISMATCH, f"newer_candle_closed next_open={_clock(claim.next_open)} core={_clock(next_closingtime)} trigger_close={_clock(claim.close_time)}")
+    if closingtime is None:
+        return Check(TREND_CLOSE_TIME, UNKNOWN, "closingtime_missing")
+    if pd.Timestamp(closingtime) > claim.close_time:
+        return Check(TREND_CLOSE_TIME, MISMATCH, f"look_ahead core={_clock(closingtime)} trigger_close={_clock(claim.close_time)}")
+    if pd.Timestamp(closingtime) != claim.used_close:
+        times = f"core={_clock(closingtime)} engine={_clock(claim.used_close)}"
+        if claim.next_open is not None and next_closingtime is None:
+            return Check(TREND_CLOSE_TIME, UNKNOWN, f"closingtime_missing_next {times}")  # không biết nến kế tiếp đóng lúc nào: chưa nói được là cùng nến
+        return Check(TREND_CLOSE_TIME, TIME_DIFFERS, f"{times} same_candle")
+    return Check(TREND_CLOSE_TIME, OK)
+
+
+def confirmation_result(checks: Sequence[Check]) -> str:
+    """Gộp các phép kiểm của một ``Claim``: ``MISMATCH`` nếu có phép nào lệch, ngược lại ``UNKNOWN`` nếu có phép Core không cho đủ dữ liệu, ngược lại ``TIME_DIFFERS`` nếu Core ghi giờ khác mà vẫn đúng nến, còn lại ``OK``."""
+    results = {check.result for check in checks}
+    for result in (MISMATCH, UNKNOWN, TIME_DIFFERS):
+        if result in results:
+            return result
+    return OK

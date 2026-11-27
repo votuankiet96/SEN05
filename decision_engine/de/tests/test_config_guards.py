@@ -32,19 +32,19 @@ from de.src.de_module import trend as trend_module
 # =============================================================================
 
 
-def test_parse_plan_doc_dung_gia_tri_va_mo_rong_symbols_all_thanh_moi_symbol_cua_cac_nguon() -> None:
-    result = plan(og8=True)
-    assert result.enabled and result.log_level == "INFO" and (result.snapshot_bars, result.process_on_startup) == (500, True)
+def test_parse_plan_doc_dung_gia_tri_va_mo_rong_symbols_all_thanh_moi_symbol_cua_nguon() -> None:
+    result = plan()
+    assert result.log_level == "INFO" and (result.snapshot_bars, result.process_on_startup) == (500, True)
     ma_cross = result.strategies["ma_cross"]
-    (profile,) = ma_cross.profiles  # không khai profiles: một profile tên default là chính khối của chiến lược
-    assert profile.name == "default" and profile.trigger == "M10" and profile.symbols == ("US30", "BTCUSD", "EURUSD", "FR40") and profile.order_type == "MARKET"
+    (profile,) = ma_cross.profiles  # một profile tên default, mọi trường kế thừa phần chung của chiến lược
+    assert profile.name == "default" and profile.trigger == "M10" and profile.symbols == ("US30", "BTCUSD") and profile.order_type == "MARKET"
     assert ma_cross.params == {"fast_ma": 13, "slow_ma": 34, "macd_fast": 5, "macd_slow": 25, "macd_signal": 5} and ma_cross.detect is mac_strategy.detect
     assert (profile.atr_period, profile.max_shift_bars, profile.validity_seconds) == (5, 3, 600) and profile.trends == (("macd", "M30"), ("sma20", "M30"))
     assert set(result.strategies) == {"ma_cross"} and set(result.trends) == {"macd", "sma20"}
     assert result.trends["macd"].function is trend_module.bias_macd and result.trends["macd"].params == {"fast": 5, "slow": 25, "signal": 5}
     assert result.trends["sma20"].function is trend_module.bias_sma and result.trends["sma20"].params == {"period": 20}
     assert result.output["strategy_prefix"] == "L_MODSTR" and result.output["trend_prefix"] == "L_MODTRE" and result.output["signal_prefix"] == "L_DE" and result.output["host"] == "127.0.0.1" and result.output["db"] == 0
-    assert result.price_decimals == {"EURUSD": 5} and result.timeouts == {"socket_timeout": 5.0, "connect_timeout": 5.0, "healthcheck_interval": 30} and result.reconnect_delay == 3.0
+    assert result.price_decimals == {} and result.timeouts == {"socket_timeout": 5.0, "connect_timeout": 5.0, "healthcheck_interval": 30} and result.reconnect_delay == 3.0
 
 
 def test_parse_plan_symbols_la_danh_sach_rieng_thi_dung_danh_sach_do() -> None:
@@ -73,22 +73,22 @@ def test_dang_ky_them_yeu_to_break20_chi_bang_config() -> None:
 @pytest.mark.parametrize(
     ("path", "missing"),
     [
-        (("redis", "enabled"), "redis.enabled"),
         (("redis", "candles", "snapshot_bars"), "redis.candles.snapshot_bars"),
         (("redis", "candles", "process_on_startup"), "redis.candles.process_on_startup"),
         (("redis", "output", "strategy_prefix"), "redis.output.strategy_prefix"),
         (("redis", "output", "trend_prefix"), "redis.output.trend_prefix"),
         (("redis", "output", "retention_seconds"), "redis.output.retention_seconds"),
         (("strategies", "ma_cross", "file"), "strategies.ma_cross.file"),
-        (("strategies", "ma_cross", "trigger"), "strategies.ma_cross.trigger"),
-        (("strategies", "ma_cross", "symbols"), "strategies.ma_cross.symbols"),
+        (("strategies", "ma_cross", "trigger"), "strategies.ma_cross.profiles.default.trigger"),
+        (("strategies", "ma_cross", "symbols"), "strategies.ma_cross.profiles.default.symbols"),
         (("strategies", "ma_cross", "params"), "strategies.ma_cross.params"),
-        (("strategies", "ma_cross", "max_shift_bars"), "strategies.ma_cross.max_shift_bars"),
-        (("strategies", "ma_cross", "atr_period"), "strategies.ma_cross.atr_period"),
-        (("strategies", "ma_cross", "validity_seconds"), "strategies.ma_cross.validity_seconds"),
-        (("strategies", "ma_cross", "trend_wait_seconds"), "strategies.ma_cross.trend_wait_seconds"),
-        (("strategies", "ma_cross", "order_type"), "strategies.ma_cross.order_type"),
-        (("strategies", "ma_cross", "trend"), "strategies.ma_cross.trend"),
+        (("strategies", "ma_cross", "max_shift_bars"), "strategies.ma_cross.profiles.default.max_shift_bars"),
+        (("strategies", "ma_cross", "atr_period"), "strategies.ma_cross.profiles.default.atr_period"),
+        (("strategies", "ma_cross", "validity_seconds"), "strategies.ma_cross.profiles.default.validity_seconds"),
+        (("strategies", "ma_cross", "trend_wait_seconds"), "strategies.ma_cross.profiles.default.trend_wait_seconds"),
+        (("strategies", "ma_cross", "order_type"), "strategies.ma_cross.profiles.default.order_type"),
+        (("strategies", "ma_cross", "trend"), "strategies.ma_cross.profiles.default.trend"),
+        (("strategies", "ma_cross", "profiles"), "strategies.ma_cross.profiles"),  # profiles: là bắt buộc
         (("trends", "macd", "type"), "trends.macd.type"),
         (("live", "log_level"), "live.log_level"),
         (("trends",), "trends"),
@@ -137,7 +137,7 @@ def _edit(config: dict, path: tuple[str, ...], value: object) -> dict:
         (("strategies", "ma_cross", "trend"), {}, "at least one"),
         (("strategies", "ma_cross", "trend"), {"khong_co": "M30"}, "references 'khong_co'.*not declared"),
         (("strategies", "ma_cross", "trend"), {"macd": "M5", "sma20": "M30"}, "M5.*not in redis.candles.timeframes"),
-        (("strategies", "ma_cross", "trend"), {"macd": "X7", "sma20": "M30"}, "Unsupported timeframe"),
+        (("strategies", "ma_cross", "trend"), {"macd": "X7", "sma20": "M30"}, "is X7, which is not in redis.candles.timeframes"),
         (("trends", "macd", "fast"), 25, "fast.*smaller than.*slow"),
         (("trends", "sma20", "period"), 0, "period.*integer >= 1"),
         (("trends", "macd", "extra"), 1, r"does not match bias_macd\(\).*extra"),
@@ -147,9 +147,7 @@ def _edit(config: dict, path: tuple[str, ...], value: object) -> dict:
         (("live", "log_level"), "LOUD", "not a logging level"),
         (("live", "price_decimals"), {"DOGE": 2}, "not an operating symbol"),
         (("live", "price_decimals"), {"BTCUSD": 9}, "between 0 and 8"),
-        (("redis", "enabled"), "yes", "true or false"),
         (("redis", "candles", "process_on_startup"), "yes", "true or false"),
-        (("redis", "candles", "warmup_bars"), 300, "no longer exists"),
         (("redis", "candles", "snapshot_bars"), 0, "snapshot_bars"),
         (("redis", "candles", "timeframes"), ["M10", "Q9"], "Unsupported timeframe"),
         (("redis", "output", "retention_seconds"), 604801, "7-day maximum"),
@@ -216,8 +214,8 @@ def test_tinh_chinh_ky_thuat_cua_redis_dat_trong_code_va_de_duoc_bang_config() -
 
 def test_timeframe_duration_la_noi_duy_nhat_doc_ma_khung() -> None:
     assert configuration.timeframe_duration("m10") == pd.Timedelta(minutes=10)
-    assert configuration.timeframe_duration("H4") == pd.Timedelta(hours=4) and configuration.timeframe_duration("d") == pd.Timedelta(days=1)
-    for bad in ("", None, "X5", "M0", "Mx"):
+    assert configuration.timeframe_duration("H4") == pd.Timedelta(hours=4) and configuration.timeframe_duration("d1") == pd.Timedelta(days=1)
+    for bad in ("", None, "X5", "M0", "Mx", "D"):  # mã khung luôn kèm số
         with pytest.raises(ValueError, match="Unsupported timeframe"):
             configuration.timeframe_duration(bad)
 
@@ -306,7 +304,7 @@ def test_fetch_plan_doc_phien_ban_moi_nhat_va_chua_co_config_thi_bao_chay_load_c
 
 
 def test_build_module_job_chien_luoc_chay_o_khung_trigger_va_do_nguon_nuoi() -> None:
-    job = configuration.build_module_job(plan(og8=True), local_config(), "ma_cross", "default")
+    job = configuration.build_module_job(plan(og8=True), local_config(), "ma_cross")
     assert job.module == "ma_cross" and job.kind == "strategy" and job.function is mac_strategy.detect
     assert job.pairs == (Pair("US30", "M10"), Pair("BTCUSD", "M10"))  # EURUSD, FR40 thuộc nguồn og8
     assert job.source == {
@@ -314,34 +312,27 @@ def test_build_module_job_chien_luoc_chay_o_khung_trigger_va_do_nguon_nuoi() -> 
         "socket_timeout": 5.0, "connect_timeout": 5.0, "healthcheck_interval": 30,
     }
     assert job.sink["key_prefix"] == "L_MODSTR" and job.sink["retention_max_entries"] == 500 and job.sink["db"] == 0 and job.sink["password"] == "mat-khau-de"
-    assert job.retention == {"M10": 600_000}  # 2 x 500 nến x 600 giây: HASH sống lâu hơn cửa sổ giữ
+    assert job.retention == {"M10": 600_000 + 3 * 86400}  # 2 x 500 nến x 600 giây + 3 ngày: HASH sống lâu hơn cửa sổ giữ kể cả khi cửa sổ vắt qua cuối tuần
     assert job.warmup_bars == 150 and job.process_on_startup and job.params["fast_ma"] == 13 and job.store["key_prefix"] == "L_CONFIG"
 
 
 def test_build_module_job_yeu_to_chay_o_khung_cua_cac_chien_luoc_tham_chieu_no() -> None:
-    job = configuration.build_module_job(plan(og8=True), local_config(), "macd", "og8")
+    job = configuration.build_module_job(plan(), local_config(), "macd")
     assert job.kind == "trend" and job.function is trend_module.bias_macd and job.params == {"fast": 5, "slow": 25, "signal": 5} and job.sink["key_prefix"] == "L_MODTRE"
-    assert job.pairs == (Pair("EURUSD", "M30"), Pair("FR40", "M30")) and job.source["host"] == "10.11.12.8" and job.retention == {"M30": 1_800_000}
-    two_frames = configuration.build_module_job(configuration.parse_plan(with_combo(shared_config()), SERVERS), local_config(), "macd", "default")  # macd còn được combo tham chiếu ở khung H1
+    assert job.pairs == (Pair("US30", "M30"), Pair("BTCUSD", "M30")) and job.source["host"] == "127.0.0.1" and job.retention == {"M30": 1_800_000 + 3 * 86400}
+    two_frames = configuration.build_module_job(configuration.parse_plan(with_combo(shared_config()), SERVERS), local_config(), "macd")  # macd còn được combo tham chiếu ở khung H1
     assert two_frames.pairs == (Pair("US30", "M30"), Pair("BTCUSD", "M30"), Pair("US30", "H1"), Pair("BTCUSD", "H1")) and set(two_frames.lengths) == {"M30", "H1"}
-    break20 = configuration.build_module_job(configuration.parse_plan(with_break20(with_combo(shared_config())), SERVERS), local_config(), "break20", "default")
+    break20 = configuration.build_module_job(configuration.parse_plan(with_break20(with_combo(shared_config())), SERVERS), local_config(), "break20")
     assert break20.pairs == (Pair("US30", "M45"), Pair("BTCUSD", "M45")) and break20.function is trend_module.bias_break and break20.params == {"lookback": 20}
 
 
-def test_build_module_job_symbols_gioi_han_chia_viec_va_tu_choi_viec_khong_hop_le() -> None:
-    assert configuration.build_module_job(plan(), local_config(), "sma20", "default", ["btcusd"]).pairs == (Pair("BTCUSD", "M30"),)
+def test_build_module_job_tu_choi_viec_khong_hop_le() -> None:
     with pytest.raises(ValueError, match="not a registered strategy or trend"):
-        configuration.build_module_job(plan(), local_config(), "combo", "default")
-    with pytest.raises(ValueError, match="candle source 'khac' is not declared"):
-        configuration.build_module_job(plan(), local_config(), "macd", "khac")
-    with pytest.raises(ValueError, match="no work for symbols DOGE"):
-        configuration.build_module_job(plan(), local_config(), "macd", "default", ["DOGE"])
-    with pytest.raises(ValueError, match="no pair to run for module macd on source og8"):
-        configuration.build_module_job(plan(og8=True), local_config(), "macd", "og8", ["US30"])  # US30 không thuộc nguồn og8
+        configuration.build_module_job(plan(), local_config(), "combo")
 
 
 def test_build_decision_job_dang_ky_o_tham_chieu_moi_yeu_to_va_dinh_tuyen_cac_su_kien_ve_o() -> None:
-    job = configuration.build_decision_job(plan(og8=True), local_config(), "default")
+    job = configuration.build_decision_job(plan(), local_config())
     assert [(r.strategy, r.symbol, r.trigger_tf) for r in job.registrations] == [("ma_cross", "US30", "M10"), ("ma_cross", "BTCUSD", "M10")]
     registration = job.registrations[1]
     assert [(ref.name, ref.timeframe) for ref in registration.refs] == [("macd", "M30"), ("sma20", "M30")]
@@ -352,13 +343,12 @@ def test_build_decision_job_dang_ky_o_tham_chieu_moi_yeu_to_va_dinh_tuyen_cac_su
     assert job.trend_pairs == (Pair("BTCUSD", "M30", "MACD"), Pair("BTCUSD", "M30", "SMA20"), Pair("US30", "M30", "MACD"), Pair("US30", "M30", "SMA20"))
     assert job.candle_source["snapshot_bars"] == 600 and job.strategy_source["snapshot_bars"] == 500 and job.strategy_source["modules"] is True and job.strategy_source["key_prefix"] == "L_MODSTR"
     assert job.trend_source["snapshot_bars"] == 500 and job.trend_source["modules"] is True and job.trend_source["key_prefix"] == "L_MODTRE"
-    assert job.sink["key_prefix"] == "L_DE" and job.sink["channel_prefix"] == "L_CHANNEL" and job.sink["retention_seconds"] == 604800 and job.sink["price_decimals"] == {"EURUSD": 5}
+    assert job.sink["key_prefix"] == "L_DE" and job.sink["channel_prefix"] == "L_CHANNEL" and job.sink["retention_seconds"] == 604800 and job.sink["price_decimals"] == {}
     assert job.strategies["ma_cross"].profiles[0].max_shift_bars == 3 and job.strategies["ma_cross"].profiles[0].validity_seconds == 600
-    assert [r.symbol for r in configuration.build_decision_job(plan(og8=True), local_config(), "og8").registrations] == ["EURUSD", "FR40"]
 
 
 def test_build_decision_job_nhieu_chien_luoc_moi_chien_luoc_mot_khung_trigger_va_yeu_to_rieng() -> None:
-    job = configuration.build_decision_job(configuration.parse_plan(with_combo(shared_config()), SERVERS), local_config(), "default")
+    job = configuration.build_decision_job(configuration.parse_plan(with_combo(shared_config()), SERVERS), local_config())
     assert [(r.strategy, r.symbol, r.trigger_tf) for r in job.registrations] == [
         ("ma_cross", "US30", "M10"), ("ma_cross", "BTCUSD", "M10"), ("combo", "US30", "M30"), ("combo", "BTCUSD", "M30"),
     ]
@@ -368,17 +358,8 @@ def test_build_decision_job_nhieu_chien_luoc_moi_chien_luoc_mot_khung_trigger_va
     assert job.strategies["combo"].profiles[0].order_type == "STOP" and job.strategies["ma_cross"].profiles[0].order_type == "MARKET"
 
 
-def test_build_decision_job_khong_co_symbol_nao_cua_nguon_thi_loi() -> None:
-    config = shared_config(og8=True)
-    config["strategies"]["ma_cross"]["symbols"] = ["US30"]  # ma_cross không chạy symbol nào của nguồn og8
-    with pytest.raises(ValueError, match="no symbol to decide for source og8"):
-        configuration.build_decision_job(configuration.parse_plan(config, SERVERS), local_config(), "og8")
-
-
 def test_ten_tien_trinh_trong_log() -> None:
-    assert configuration._lane_name("runner", "og8", None, "ma_cross") == "runner_ma_cross_og8"
-    assert configuration._lane_name("runner", "", None, "macd") == "runner_macd"
-    assert configuration._lane_name("publisher", "", ["US30", "btcusd"]) == "publisher_btcusd_us30"
+    assert configuration._lane_name("runner", "ma_cross") == "runner_ma_cross" and configuration._lane_name("publisher") == "publisher"
 
 
 def test_hieu_luc_khai_bang_so_nen_thi_theo_do_dai_khung_trigger_con_khai_bang_giay_thi_giu_nguyen() -> None:
@@ -420,12 +401,11 @@ def _need(**overrides: dict) -> configuration.Warmup:
     return configuration._warmup(config, 500, 1200)
 
 
-def test_need_tinh_theo_he_so_nhan_chu_ky_cong_extra_hoac_theo_cua_so() -> None:
+def test_need_tinh_theo_he_so_nhan_chu_ky_cong_extra() -> None:
     warmup = _need()
     assert warmup.need("sma", 34) == 34 and warmup.need("ema", 34) == 170 and warmup.need("atr", 5) == 100
     assert warmup.need("macd_hist", 25 + 5) == 150 and warmup.need("prior_high", 100) == 101 and warmup.need("prior_low", 100) == 101
     assert warmup.need("last_break") == 150 and warmup.need("alternating") == 150  # khối trạng thái: số nến cố định, không có chu kỳ
-    assert _need(sma={"window": 900}).need("sma", 5) == 400  # window là TỔNG số nến đọc (gồm cả cửa sổ ghi 500): warm-up = 900 - 500
     with pytest.raises(ValueError, match="not an indicator of the warmup cluster"):
         warmup.need("khong_co", 3)
 
@@ -438,8 +418,7 @@ def test_need_tinh_theo_he_so_nhan_chu_ky_cong_extra_hoac_theo_cua_so() -> None:
         ({"sma": {"factor": -1, "extra": 0}}, ValueError, r"warmup\.sma\.factor.*integer >= 0"),
         ({"sma": {"factor": 1.5, "extra": 0}}, ValueError, r"warmup\.sma\.factor.*integer >= 0"),
         ({"sma": {"factor": True, "extra": 0}}, ValueError, r"warmup\.sma\.factor.*integer >= 0"),
-        ({"sma": {"window": 500}}, ValueError, r"warmup\.sma\.window.*integer >= 501"),  # không lớn hơn cửa sổ ghi thì không còn warm-up nào
-        ({"sma": {"window": 1201}}, ValueError, "exceeds the candles a source keeps"),
+        ({"sma": {"window": 900}}, ValueError, "exactly the keys factor and extra"),  # dạng window đã bỏ (26/11)
         ({"sma": 5}, TypeError, "must be a mapping"),
     ],
 )
@@ -496,9 +475,9 @@ def test_plan_gan_muc_can_vao_tung_yeu_to_chien_luoc_va_atr_roi_ra_cua_so_doc_ne
     assert {name: strategy.warmup_bars for name, strategy in result.strategies.items()} == {"ma_cross": 150, "combo": 300}
     assert all(profile.atr_warmup_bars == 100 for strategy in result.strategies.values() for profile in strategy.profiles)  # ATR(5): 20 x 5, vì atr được làm tròn rồi OE dùng tính volume
     local = local_config()
-    windows = {name: configuration.build_module_job(result, local, name, "default").source["snapshot_bars"] for name in ("ma_cross", "combo", "macd", "sma20", "break20")}
+    windows = {name: configuration.build_module_job(result, local, name).source["snapshot_bars"] for name in ("ma_cross", "combo", "macd", "sma20", "break20")}
     assert windows == {"ma_cross": 650, "combo": 800, "macd": 650, "sma20": 520, "break20": 671}  # mỗi runner đọc đúng cửa sổ ghi 500 cộng warm-up của CHÍNH module
-    assert configuration.build_decision_job(result, local, "default").candle_source["snapshot_bars"] == 600  # publisher: nến khung trigger cho ATR
+    assert configuration.build_decision_job(result, local).candle_source["snapshot_bars"] == 600  # publisher: nến khung trigger cho ATR
 
 
 def test_module_can_nhieu_nen_hon_nguon_giu_thi_config_bi_tu_choi_va_chi_ra_module_do() -> None:
@@ -508,7 +487,7 @@ def test_module_can_nhieu_nen_hon_nguon_giu_thi_config_bi_tu_choi_va_chi_ra_modu
         configuration.parse_plan(config, SERVERS)
     config = shared_config()
     config["warmup"]["atr"] = {"factor": 200, "extra": 0}  # ATR(5): 1000 nến warm-up
-    with pytest.raises(ValueError, match=r"strategies\.ma_cross\.atr_period' needs 1000 warm-up candles"):
+    with pytest.raises(ValueError, match=r"strategies\.ma_cross\.profiles\.default\.atr_period' needs 1000 warm-up candles"):
         configuration.parse_plan(config, SERVERS)
     config = with_combo(shared_config())
     config["warmup"]["alternating"] = {"factor": 0, "extra": 800}  # combo: 150 + 800 nến warm-up
@@ -615,7 +594,7 @@ def test_yeu_to_chi_duoc_mot_profile_tham_chieu_van_la_yeu_to_dang_dung() -> Non
     config["trends"]["break20"] = {"type": "break", "lookback": 20}
     config["strategies"]["ma_cross"]["profiles"]["m20"]["trend"] = {"macd": "M45", "break20": "M45"}  # sma20 vẫn còn m10 dùng; break20 chỉ m20 dùng
     result = configuration.parse_plan(config, SERVERS)
-    assert {pair.timeframe for pair in configuration.build_module_job(result, local_config(), "break20", "default").pairs} == {"M45"}
+    assert {pair.timeframe for pair in configuration.build_module_job(result, local_config(), "break20").pairs} == {"M45"}
     config["strategies"]["ma_cross"]["profiles"]["m20"]["trend"] = {"macd": "M45"}
     config["strategies"]["ma_cross"]["profiles"]["m10"]["trend"] = {"macd": "M30"}  # không profile nào còn dùng sma20
     with pytest.raises(ValueError, match="trends declared but referenced by no strategy: sma20, break20"):
@@ -625,19 +604,17 @@ def test_yeu_to_chi_duoc_mot_profile_tham_chieu_van_la_yeu_to_dang_dung() -> Non
 def test_runner_cua_chien_luoc_chay_moi_khung_trigger_cua_cac_profile_va_runner_trend_chay_moi_khung_duoc_tham_chieu() -> None:
     result = configuration.parse_plan(_profiles_config(), SERVERS)
     local = local_config()
-    job = configuration.build_module_job(result, local, "ma_cross", "default")
+    job = configuration.build_module_job(result, local, "ma_cross")
     assert set(job.pairs) == {Pair(symbol, frame) for symbol in ("US30", "BTCUSD") for frame in ("M10", "M20")}
-    assert job.lengths == {"M10": pd.Timedelta(minutes=10), "M20": pd.Timedelta(minutes=20)} and job.retention == {"M10": 2 * 500 * 600, "M20": 2 * 500 * 1200}
+    assert job.lengths == {"M10": pd.Timedelta(minutes=10), "M20": pd.Timedelta(minutes=20)} and job.retention == {"M10": 2 * 500 * 600 + 3 * 86400, "M20": 2 * 500 * 1200 + 3 * 86400}
     assert job.warmup_bars == 150 and job.source["snapshot_bars"] == 650  # một cửa sổ đọc nến cho mọi khung của runner
     for module in ("macd", "sma20"):
-        trend_job = configuration.build_module_job(result, local, module, "default")
+        trend_job = configuration.build_module_job(result, local, module)
         assert set(trend_job.pairs) == {Pair(symbol, frame) for symbol in ("US30", "BTCUSD") for frame in ("M30", "M45")}
-    only_btc = configuration.build_module_job(result, local, "ma_cross", "default", ["btcusd"])
-    assert set(only_btc.pairs) == {Pair("BTCUSD", "M10"), Pair("BTCUSD", "M20")}
 
 
 def test_publisher_dang_ky_mot_o_cho_moi_symbol_moi_profile_va_cung_ten_ket_qua_cho_ca_hai_khung() -> None:
-    job = configuration.build_decision_job(configuration.parse_plan(_profiles_config(), SERVERS), local_config(), "default")
+    job = configuration.build_decision_job(configuration.parse_plan(_profiles_config(), SERVERS), local_config())
     assert [(r.strategy, r.symbol, r.trigger_tf, tuple((ref.name, ref.timeframe) for ref in r.refs)) for r in job.registrations] == [
         ("ma_cross", "US30", "M10", (("macd", "M30"), ("sma20", "M30"))), ("ma_cross", "BTCUSD", "M10", (("macd", "M30"), ("sma20", "M30"))),
         ("ma_cross", "US30", "M20", (("macd", "M45"), ("sma20", "M45"))), ("ma_cross", "BTCUSD", "M20", (("macd", "M45"), ("sma20", "M45"))),
@@ -675,7 +652,7 @@ def test_trend_wait_seconds_vao_profile_va_profile_ghi_de_duoc_phan_chung() -> N
 @pytest.mark.parametrize(
     ("value", "message"),
     [
-        (0, r"strategies\.ma_cross\.trend_wait_seconds' must be an integer >= 1"),
+        (0, r"strategies\.ma_cross\.profiles\.default\.trend_wait_seconds' must be an integer >= 1"),
         (-30, r"must be an integer >= 1"),
         (True, r"must be an integer >= 1"),
         (30.5, r"must be an integer >= 1"),
@@ -696,7 +673,7 @@ def test_trend_wait_seconds_sai_thi_tu_choi(value: object, message: str) -> None
 def test_trend_wait_seconds_so_voi_hieu_luc_cua_chinh_profile_do_ke_ca_khi_hieu_luc_khai_bang_so_nen() -> None:
     config = with_combo(shared_config())
     config["strategies"]["combo"]["trend_wait_seconds"] = 5400  # đúng bằng 3 nến M30
-    with pytest.raises(ValueError, match=r"strategies\.combo\.trend_wait_seconds' \(5400\) must be shorter than the signal validity \(5400 s\)"):
+    with pytest.raises(ValueError, match=r"strategies\.combo\.profiles\.default\.trend_wait_seconds' \(5400\) must be shorter than the signal validity \(5400 s\)"):
         configuration.parse_plan(config, SERVERS)
     config = _profiles_config()
     config["strategies"]["ma_cross"]["profiles"]["m20"]["validity_seconds"] = 20  # hiệu lực riêng của m20 ngắn hơn hạn chờ chung 30 giây

@@ -1,5 +1,5 @@
 [Unit]
-Description=de runner lane %i (<ten>.<nguon nen>, ten = chiến lược hoặc yếu tố trend khai ở de_config.yaml) - candles (Core AEN / OG8) -> module results in Redis DB0 (L_MODSTR_* cho chiến lược, L_MODTRE_* cho yếu tố trend) for every registered symbol and timeframe of the source - user service
+Description=de runner %i (ten chien luoc hoac yeu to trend khai o de_config.yaml) - Core AEN candles -> module results in Redis DB0 (L_MODSTR_* for a strategy, L_MODTRE_* for a trend factor) for every registered symbol and timeframe - user service
 After=default.target
 StartLimitIntervalSec=300
 StartLimitBurst=20

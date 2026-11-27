@@ -114,7 +114,7 @@ class KeyspaceListener(Link):
         if self._pubsub is None:
             raise RuntimeError("poll before subscribe")
         messages: list[dict[str, Any]] = []
-        message = self._pubsub.get_message(ignore_subscribe_messages=True, timeout=max(0.0, timeout))
+        message = self._pubsub.get_message(ignore_subscribe_messages=True, timeout=timeout)
         while message is not None:
             messages.append(message)
             message = self._pubsub.get_message(ignore_subscribe_messages=True, timeout=0)
@@ -229,23 +229,19 @@ def trim_lists_before(client: redis.Redis, cutoffs: Iterable[tuple[str, str]]) -
     """Với mỗi ``(list_key, mốc)``: bỏ khỏi LIST (và xoá HASH) mọi mốc CŨ HƠN ``mốc``, trong MỘT lượt gửi lên Redis. Trả về tổng số mốc đã bỏ. Dùng cho danh sách chỉ có mốc ở một số nến (kết quả chiến lược: chỉ nến có tín hiệu):
     LIST không có mốc nào cho từng nến nên đếm số mốc (LTRIM) không giữ được đúng "chỉ trong cửa sổ nến gần nhất"; phải bỏ theo giờ nến."""
     pipe = client.pipeline(transaction=False)
-    queued = 0
     for list_key, cutoff in cutoffs:
         pipe.eval(_TRIM_LIST_BEFORE_SCRIPT, 1, list_key, cutoff)
-        queued += 1
-    return sum(int(removed) for removed in pipe.execute()) if queued else 0
+    return sum(int(removed) for removed in pipe.execute())  # pipeline rỗng: redis-py trả [] mà không gửi gì
 
 
 def write_list_hash_many(client: redis.Redis, rows: Iterable[dict[str, Any]]) -> int:
     """Ghi nhiều mốc (mỗi phần tử là các tham số của ``write_list_hash`` trừ ``client``) trong MỘT lượt gửi lên Redis, theo đúng thứ tự. Trả về số mốc thật sự được ghi mới."""
     pipe = client.pipeline(transaction=False)
-    queued = 0
     for row in rows:
         pipe.eval(*_eval_args(
             row["list_key"], row["stamp"], row["fields"], row["retention_seconds"], row["max_entries"], row.get("channel", ""), row.get("message", ""),
         ))
-        queued += 1
-    return sum(int(created) for created in pipe.execute()) if queued else 0
+    return sum(int(created) for created in pipe.execute())
 
 
 # -- config có phiên bản -------------------------------------------------------------------------------------------------------------------------------

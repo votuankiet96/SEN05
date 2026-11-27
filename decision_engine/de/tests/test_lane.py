@@ -29,7 +29,7 @@ from engine_support import (
 from test_signal_publisher import _candles, _signals, _trend
 
 from de.src import configuration, main
-from de.src.data_engine import Pair
+from de.src.data_engine import CandleClose, Pair
 from de.src.de_module import combo_strategy
 from de.src.de_module import trend as trend_module
 from de.src.decision_engine import TrendWaits
@@ -44,7 +44,7 @@ T = pd.Timestamp
 
 
 def _module_job(module: str):
-    return configuration.build_module_job(plan(), local_config(), module, "default")
+    return configuration.build_module_job(plan(), local_config(), module)
 
 
 def _writer(job) -> tuple[ModuleWriter, RecordingRedis]:
@@ -72,7 +72,7 @@ def test_process_module_ma_cross_chi_ghi_nen_co_tin_hieu_trong_cua_so_sau_warm_u
     first = client.hashes[f"L_MODSTR_MACROSS_BTCUSD_M10:{expected[0]}"]
     assert first["close_time"] == stamp_of(T(expected[0]) + pd.Timedelta(minutes=10)) and first["signal"] in ("1", "-1") and first["reason"].startswith("fast SMA crossed")
     assert client.trims[-1] == ("L_MODSTR_MACROSS_BTCUSD_M10", stamp_of(window["bartime"].iloc[0]))  # bỏ các mốc cũ hơn đầu cửa sổ ghi
-    assert client.calls[0][3] == "600000"  # hạn lưu HASH = 2 x 500 nến x 600 giây
+    assert client.calls[0][3] == "859200"  # hạn lưu HASH = 2 x 500 nến x 600 giây + 3 ngày
 
 
 def _ema(series: pd.Series, period: int) -> pd.Series:
@@ -101,14 +101,14 @@ def test_process_module_yeu_to_trend_ghi_moi_nen_cua_cua_so_voi_huong_dung_va_ch
 
 def test_process_module_break20_va_combo_chay_o_khung_rieng_cua_chung_theo_dang_ky_trong_config() -> None:
     combo_plan = configuration.parse_plan(with_break20(with_combo(shared_config())), configuration_servers())
-    break_job = configuration.build_module_job(combo_plan, local_config(), "break20", "default")
+    break_job = configuration.build_module_job(combo_plan, local_config(), "break20")
     writer, client = _writer(break_job)
-    assert (break_job.warmup_bars, configuration.build_module_job(combo_plan, local_config(), "combo", "default").warmup_bars) == (171, 300)  # break: đỉnh/đáy 21 + bộ nhớ 150; combo: MACD 150 + xen kẽ 150
+    assert (break_job.warmup_bars, configuration.build_module_job(combo_plan, local_config(), "combo").warmup_bars) == (171, 300)  # break: đỉnh/đáy 21 + bộ nhớ 150; combo: MACD 150 + xen kẽ 150
     bars = make_bars(500 + break_job.warmup_bars, freq="45min")
     assert configuration.process_module(break_job, FakeSnapshots({Pair("BTCUSD", "M45"): bars}), writer, Pair("BTCUSD", "M45")) == 500
     key = "L_MODTRE_BREAK20_BTCUSD_M45"
     assert [int(client.hashes[f"{key}:{stamp}"]["trend_bias"]) for stamp in client.lists[key]] == trend_module.bias_break(bars, lookback=20)[break_job.warmup_bars :].tolist()
-    combo_job = configuration.build_module_job(combo_plan, local_config(), "combo", "default")
+    combo_job = configuration.build_module_job(combo_plan, local_config(), "combo")
     combo_writer, combo_client = _writer(combo_job)
     combo_bars = make_bars(500 + combo_job.warmup_bars, freq="30min")
     written = configuration.process_module(combo_job, FakeSnapshots({Pair("BTCUSD", "M30"): combo_bars}), combo_writer, Pair("BTCUSD", "M30"))
@@ -134,7 +134,7 @@ def test_process_module_chua_co_nen_hoac_chua_du_warm_up_thi_khong_ghi_gi(caplog
 
 
 def _decision(*, signals=True, trend=True, candles=True):
-    job = configuration.build_decision_job(plan(), local_config(), "default")
+    job = configuration.build_decision_job(plan(), local_config())
     registration = next(r for r in job.registrations if r.symbol == "BTCUSD")
     strategies = FakeSnapshots({Pair("BTCUSD", "M10", "MACROSS"): _signals(("10:20", 1))} if signals else {})
     trends = FakeSnapshots(
@@ -188,7 +188,7 @@ def test_hai_chien_luoc_chay_chung_symbol_va_khung_trigger_ghi_vao_hai_key_va_ha
     config = with_combo(shared_config())
     config["strategies"]["combo"]["trigger"] = "M10"  # MA Cross và Combo cùng chạy BTCUSD trên M10
     config["strategies"]["combo"]["trend"] = {"macd": "M30"}
-    job = configuration.build_decision_job(configuration.parse_plan(config, configuration_servers()), local_config(), "default")
+    job = configuration.build_decision_job(configuration.parse_plan(config, configuration_servers()), local_config())
     registrations = {r.strategy: r for r in job.registrations if r.symbol == "BTCUSD"}
     assert set(registrations) == {"ma_cross", "combo"} and set(job.routes[Pair("BTCUSD", "M10")]) >= set(registrations.values())  # một nến M10 đánh thức cả hai ô
     strategies = FakeSnapshots({Pair("BTCUSD", "M10", "MACROSS"): _signals(("10:20", 1)), Pair("BTCUSD", "M10", "COMBO"): _signals(("10:20", 1))})
@@ -206,7 +206,7 @@ def test_hai_chien_luoc_chay_chung_symbol_va_khung_trigger_ghi_vao_hai_key_va_ha
 
 
 def test_process_decision_combo_bo_lo_luc_nen_dong_van_phat_khi_con_hieu_luc_dung_mot_lan_va_het_han_thi_bo(caplog: pytest.LogCaptureFixture) -> None:
-    job = configuration.build_decision_job(configuration.parse_plan(with_combo(shared_config()), configuration_servers()), local_config(), "default")
+    job = configuration.build_decision_job(configuration.parse_plan(with_combo(shared_config()), configuration_servers()), local_config())
     registration = next(r for r in job.registrations if r.strategy == "combo" and r.symbol == "BTCUSD")
     opens = pd.to_datetime(["2026-11-16 10:00"]).astype("datetime64[us]")
     signals = pd.DataFrame({"bartime": opens, "close_time": opens + pd.Timedelta(minutes=30), "signal": [1.0], "reason": ["bullish candle crossing above MA, MACD histogram > 0"]})
@@ -308,7 +308,7 @@ def test_process_decision_dung_cua_so_cua_chinh_profile_cua_o() -> None:
         "trigger": "M10", "atr_period": 5, "max_shift_bars": 3, "validity_seconds": 600, "order_type": "MARKET", "trend": {"macd": "M30", "sma20": "M30"}, "trend_wait_seconds": 30,
         "profiles": {"us": {"symbols": ["US30"], "trend_wait_seconds": 45}, "btc": {"symbols": ["BTCUSD"]}},  # us chờ 45 giây, btc kế thừa 30 giây
     }
-    job = configuration.build_decision_job(configuration.parse_plan(config, configuration_servers()), local_config(), "default")
+    job = configuration.build_decision_job(configuration.parse_plan(config, configuration_servers()), local_config())
     published = {}
     for symbol in ("US30", "BTCUSD"):
         registration = next(r for r in job.registrations if r.symbol == symbol)
@@ -324,7 +324,7 @@ def test_process_decision_dung_cua_so_cua_chinh_profile_cua_o() -> None:
 
 
 def test_process_decision_cua_so_do_bang_dong_ho_that_cua_so_khong_theo_now_nen_gio_ao_cua_des_nhay_600_giay_khong_rut_ngan_cua_so() -> None:
-    job = configuration.build_decision_job(configuration.parse_plan(with_combo(shared_config()), configuration_servers()), local_config(), "default")
+    job = configuration.build_decision_job(configuration.parse_plan(with_combo(shared_config()), configuration_servers()), local_config())
     registration = next(r for r in job.registrations if r.strategy == "combo" and r.symbol == "BTCUSD")
     opens = pd.to_datetime(["2026-11-16 10:30"]).astype("datetime64[us]")  # nến M30 mở 10:30 đóng 11:00 = giờ đóng nến H1 mở 10:00
     signals = pd.DataFrame({"bartime": opens, "close_time": opens + pd.Timedelta(minutes=30), "signal": [1.0], "reason": ["bullish candle crossing above MA, MACD histogram > 0"]})
@@ -454,7 +454,7 @@ def _module_job_two_frames(*, on_startup: bool):
     config = with_combo(shared_config())
     # macd chạy ở hai khung: M30 (ma_cross) và H1 (combo)
     config["redis"]["candles"]["process_on_startup"] = on_startup
-    return configuration.build_module_job(configuration.parse_plan(config, configuration_servers()), local_config(), "macd", "default")
+    return configuration.build_module_job(configuration.parse_plan(config, configuration_servers()), local_config(), "macd")
 
 
 def test_run_module_lane_quet_khoi_dong_khung_lon_truoc_roi_nap_lai_khi_co_config_moi(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -487,7 +487,7 @@ def configuration_servers() -> dict:
 
 
 def test_run_decision_lane_quet_khoi_dong_theo_thu_tu_dang_ky(monkeypatch: pytest.MonkeyPatch) -> None:
-    job = configuration.build_decision_job(plan(), local_config(), "default")
+    job = configuration.build_decision_job(plan(), local_config())
     seen: list[str] = []
     monkeypatch.setattr(configuration, "process_decision", lambda job, strategies, trends, candles, writer, registration, now, waits: seen.append(registration.symbol) or 1)
     clock = FakeClock()
@@ -502,7 +502,7 @@ def test_run_decision_lane_quet_khoi_dong_theo_thu_tu_dang_ky(monkeypatch: pytes
 def test_run_decision_lane_ba_loai_su_kien_deu_danh_dau_o_quyet_dinh_cua_symbol_do(monkeypatch: pytest.MonkeyPatch) -> None:
     config = shared_config()
     config["redis"]["candles"]["process_on_startup"] = False
-    job = configuration.build_decision_job(configuration.parse_plan(config, configuration_servers()), local_config(), "default")
+    job = configuration.build_decision_job(configuration.parse_plan(config, configuration_servers()), local_config())
     seen: list[str] = []
     monkeypatch.setattr(configuration, "process_decision", lambda job, strategies, trends, candles, writer, registration, now, waits: seen.append(registration.symbol) or 1)
     clock = FakeClock()
@@ -518,7 +518,7 @@ def test_run_decision_lane_ba_loai_su_kien_deu_danh_dau_o_quyet_dinh_cua_symbol_
 def test_run_decision_lane_danh_gia_lai_o_vua_het_cua_so_cho_du_khong_co_su_kien(monkeypatch: pytest.MonkeyPatch) -> None:
     config = shared_config()
     config["redis"]["candles"]["process_on_startup"] = False
-    job = configuration.build_decision_job(configuration.parse_plan(config, configuration_servers()), local_config(), "default")
+    job = configuration.build_decision_job(configuration.parse_plan(config, configuration_servers()), local_config())
     seen: list[str] = []
     monkeypatch.setattr(configuration, "process_decision", lambda job, strategies, trends, candles, writer, registration, now, waits: seen.append(registration.symbol) or 1)
     clock = FakeClock()
@@ -532,7 +532,7 @@ def test_run_decision_lane_danh_gia_lai_o_vua_het_cua_so_cho_du_khong_co_su_kien
 
 
 def test_run_decision_forever_tao_so_han_cho_mot_lan_va_dung_lai_sau_moi_lan_noi_lai_redis(monkeypatch: pytest.MonkeyPatch) -> None:
-    job = configuration.build_decision_job(plan(), local_config(), "default")
+    job = configuration.build_decision_job(plan(), local_config())
     seen: list[TrendWaits] = []
     parts = ("strategies", "trends", "candles", "writer", "watcher")
     monkeypatch.setattr(configuration, "keep_connected", lambda connect, run, retry_delay_seconds: (run(parts), run(parts)))  # hai lần chạy = một lần nối lại
@@ -571,15 +571,6 @@ def test_serve_nap_config_mot_lan_roi_chay_va_co_phien_ban_moi_thi_dung_lai_viec
     assert configuration._serve("runner_test", lambda plan, local: ("job", plan.strategies["ma_cross"].params["fast_ma"]), forever) == 0
     assert len(serve["upload"]) == 1 and len(serve["fetch"]) == 2 and runs == [("job", 13), ("job", 13)]  # nạp một lần, đọc lại và dựng lại việc sau khi có phiên bản mới
     assert serve["log"] == ["runner_test"]
-
-
-def test_serve_redis_tat_trong_config_thi_thoat_em_khong_dung_viec(serve) -> None:
-    def make_job(*_: object) -> object:
-        raise AssertionError("không được dựng việc khi redis.enabled=false")
-
-    serve_plan = configuration.parse_plan(shared_config(redis={**shared_config()["redis"], "enabled": False}), configuration_servers())
-    configuration.fetch_plan = lambda local: (1, serve_plan)
-    assert configuration._serve("x", make_job, lambda job: None) == 0
 
 
 def test_serve_config_sai_thi_ma_thoat_1_va_ghi_config_error(serve, caplog: pytest.LogCaptureFixture) -> None:
@@ -632,22 +623,17 @@ def test_run_load_config_ma_thoat_theo_ket_qua(monkeypatch: pytest.MonkeyPatch, 
 # =============================================================================
 
 
-def test_runner_lane_la_module_cham_nguon_va_nguon_default_thanh_rong() -> None:
-    args = main.parse_args(["--runner", "--lane", "ma_cross.og8", "--symbols", "us30,btcusd"])
-    assert (args.runner, args.lane, args.source, args.symbols) == (True, "ma_cross", "og8", ("US30", "BTCUSD"))
-    assert main.parse_args(["--runner", "--lane", "Trend.default"]).source == "" and main.parse_args(["--runner", "--lane", "trend.default"]).lane == "trend"
-
-
-def test_publisher_lane_la_nguon_va_bo_di_thi_la_nguon_default() -> None:
-    assert main.parse_args(["--publisher", "--lane", "og8"]).source == "og8"
-    assert main.parse_args(["--publisher"]).source == "" and main.parse_args(["--publisher", "--lane", "default"]).source == ""
+def test_runner_lane_la_ten_module_va_publisher_khong_nhan_lane() -> None:
+    args = main.parse_args(["--runner", "--lane", " Ma_Cross "])
+    assert (args.runner, args.lane) == (True, "ma_cross")
+    assert main.parse_args(["--publisher"]).publisher and main.parse_args(["--publisher"]).lane == ""
 
 
 @pytest.mark.parametrize(
     "argv",
     [
-        [], ["--runner"], ["--runner", "--lane", "ma_cross"], ["--runner", "--lane", "ma_cross.og-8"], ["--publisher", "--lane", "ma_cross.og8"],
-        ["--load-config", "--lane", "og8"], ["--load-config", "--symbols", "US30"], ["--runner", "--publisher"], ["--runner", "--lane", "trend.default", "--symbols", "US30,US30"],
+        [], ["--runner"], ["--runner", "--lane", "ma_cross.default"], ["--runner", "--lane", "ma-cross"], ["--publisher", "--lane", "default"],  # bỏ nguồn nến (26/11): lane chỉ là tên module
+        ["--load-config", "--lane", "macd"], ["--runner", "--publisher"], ["--publisher", "--symbols", "US30"],  # --symbols đã bỏ (26/11)
     ],
 )
 def test_tham_so_sai_thi_argparse_thoat_ma_2(argv: list[str]) -> None:
@@ -663,7 +649,7 @@ def test_main_giao_dung_viec_cho_configuration(monkeypatch: pytest.MonkeyPatch) 
     monkeypatch.setattr(configuration, "run_runner", lambda **kwargs: ("runner", kwargs) and 11)
     monkeypatch.setattr(configuration, "run_publisher", lambda **kwargs: 12)
     monkeypatch.setattr(configuration, "run_load_config", lambda: 13)
-    assert main.main(["--runner", "--lane", "trend.og8"]) == 11 and main.main(["--publisher", "--lane", "og8"]) == 12 and main.main(["--load-config"]) == 13
+    assert main.main(["--runner", "--lane", "trend"]) == 11 and main.main(["--publisher"]) == 12 and main.main(["--load-config"]) == 13
 
 
 def test_process_decision_dung_profile_cua_o_quyet_dinh_hieu_luc_rieng_theo_profile() -> None:
@@ -673,7 +659,7 @@ def test_process_decision_dung_profile_cua_o_quyet_dinh_hieu_luc_rieng_theo_prof
         "trigger": "M10", "atr_period": 5, "max_shift_bars": 3, "trend_wait_seconds": 30, "order_type": "MARKET", "trend": {"macd": "M30", "sma20": "M30"},
         "profiles": {"us": {"symbols": ["US30"], "validity_seconds": 300}, "btc": {"symbols": ["BTCUSD"], "validity_seconds": 1800}},  # cùng khung M10, symbol tách đôi
     }
-    job = configuration.build_decision_job(configuration.parse_plan(config, configuration_servers()), local_config(), "default")
+    job = configuration.build_decision_job(configuration.parse_plan(config, configuration_servers()), local_config())
     late = T("2026-11-16 10:40:00", tz="UTC")  # 10 phút sau giờ đóng nến tín hiệu 10:30: quá hạn 300 giây của us, còn trong 1800 giây của btc
     published, clients = {}, {}
     for symbol in ("US30", "BTCUSD"):
@@ -685,3 +671,113 @@ def test_process_decision_dung_profile_cua_o_quyet_dinh_hieu_luc_rieng_theo_prof
     assert published == {"US30": 0, "BTCUSD": 1} and clients["US30"].calls == []
     fields = clients["BTCUSD"].hashes["L_DE_MACROSS_BTCUSD_M10:2026-11-16 10:20:00"]
     assert int(fields["expirationTimestamp"]) - int(T(fields["valid_from"], tz="UTC").timestamp()) == 1800  # hiệu lực của profile btc, không phải của profile us
+
+
+# =============================================================================
+# 3. Đối chiếu epoch với Core trong luồng quyết định: ``closing`` / ``closingtime`` của Core, ghi log, KHÔNG đổi và KHÔNG chặn tín hiệu.
+# =============================================================================
+
+TRIGGER_STAMP = "2026-11-16 10:20:00"
+TREND_STAMP = "2026-11-16 10:00:00"  # nến M30 mở 10:00 đóng 10:30 = giờ đóng nến M10 mở 10:20 (điểm epoch của cả hai yếu tố)
+
+
+def _core_closes(*, closing=frozenset({"M10", "M30"}), trigger_time="2026-11-16 10:30:00", trend_time="2026-11-16 10:30:00") -> dict:
+    """Những gì Core ghi trên nến trigger M10 mở 10:20 và trên nến trend M30 mở 10:00 (cả hai yếu tố dùng chung nến này)."""
+    return {
+        ("BTCUSD", "M10", TRIGGER_STAMP): CandleClose(closing, None if trigger_time is None else T(trigger_time)),
+        ("BTCUSD", "M30", TREND_STAMP): CandleClose(None, None if trend_time is None else T(trend_time)),
+    }
+
+
+def _confirm_run(caplog: pytest.LogCaptureFixture, **options):
+    """Chạy ``process_decision`` (như ``_process``) với Core giả đã nạp ``closes`` / ``close_error``; trả (số tín hiệu ghi, client db0, các dòng log ``epoch_*``, engine nến giả)."""
+    closes, close_error = options.get("closes"), options.get("close_error")
+    job, registration, strategies, trends, candles, writer, client = _decision()
+    candles = FakeSnapshots(candles.frames, closes=closes, close_error=close_error)
+    with caplog.at_level(logging.INFO):
+        published = _process(job, strategies, trends, candles, writer, registration, NOW)
+    return published, client, [record for record in caplog.records if "event=epoch_" in record.getMessage()], candles
+
+
+def test_process_decision_doi_chieu_epoch_voi_core_khop_thi_ghi_epoch_confirmed_cho_tung_yeu_to_va_doc_core_dung_mot_lan(caplog: pytest.LogCaptureFixture) -> None:
+    published, client, records, candles = _confirm_run(caplog, closes=_core_closes())
+    assert published == 1 and client.lists["L_DE_MACROSS_BTCUSD_M10"] == [TRIGGER_STAMP]
+    lines = [record.getMessage() for record in records]
+    assert len(lines) == 2 and all(line.startswith("event=epoch_confirmed ") for line in lines) and all(record.levelno == logging.INFO for record in records)
+    for name in ("macd", "sma20"):
+        line = next(line for line in lines if f"trend={name}@M30" in line)
+        assert "strategy=ma_cross symbol=BTCUSD timeframe=M10 bartime=2026-11-16 10:20:00" in line and "engine=present core_closes=yes" in line
+        assert line.endswith("checks=epoch_point:ok,trigger_close_time:ok,trend_close_time:ok details=-")
+    assert candles.close_asked == [("BTCUSD", "M10", [TRIGGER_STAMP]), ("BTCUSD", "M30", [TREND_STAMP])]  # một lần đọc nến trigger và MỘT lần cho nến M30 dù hai yếu tố cùng dùng nó
+
+
+def test_process_decision_moi_nen_chi_doi_chieu_mot_lan_du_danh_gia_lai_nhieu_lan(caplog: pytest.LogCaptureFixture) -> None:
+    job, registration, strategies, trends, candles, writer, _ = _decision()
+    candles = FakeSnapshots(candles.frames, closes=_core_closes())
+    clock = FakeClock()
+    waits = TrendWaits(clock)
+    with caplog.at_level(logging.INFO):
+        _process(job, strategies, trends, candles, writer, registration, NOW, waits, settle=False)  # lần đầu: bắt đầu chờ, chưa quyết nên chưa đối chiếu
+        assert candles.close_asked == []
+        clock.now += 3600.0
+        for _ in range(4):  # hết cửa sổ: quyết ở lần đầu, các lần sau chỉ đánh giá lại
+            _process(job, strategies, trends, candles, writer, registration, NOW, waits, settle=False)
+    assert sum("event=epoch_confirmed" in record.getMessage() for record in caplog.records) == 2 and len(candles.close_asked) == 2  # hai yếu tố, một lần đọc Core cho nến trigger và nến trend
+
+
+def test_process_decision_core_noi_khung_trend_khong_dong_thi_epoch_mismatch_canh_bao_nhung_tin_hieu_van_phat_nhu_cu(caplog: pytest.LogCaptureFixture) -> None:
+    published, client, records, _ = _confirm_run(caplog, closes=_core_closes(closing=frozenset({"M10"})))
+    assert published == 1 and client.lists["L_DE_MACROSS_BTCUSD_M10"] == [TRIGGER_STAMP]  # đối chiếu lệch không chặn tín hiệu
+    assert len(records) == 2 and all(record.levelno == logging.WARNING and "event=epoch_mismatch" in record.getMessage() for record in records)
+    assert "engine=present core_closes=no" in records[0].getMessage() and "epoch_point engine_extra_epoch_point" in records[0].getMessage()
+    assert "checks=epoch_point:mismatch,trigger_close_time:ok,trend_close_time:ok" in records[0].getMessage()
+
+
+def test_process_decision_nen_trend_dong_sau_nen_trigger_la_nhin_truoc_tuong_lai_va_bi_canh_bao(caplog: pytest.LogCaptureFixture) -> None:
+    published, _, records, _ = _confirm_run(caplog, closes=_core_closes(trend_time="2026-11-16 10:40:00"))
+    assert published == 1 and len(records) == 2 and all("trend_close_time look_ahead core=2026-11-16 10:40:00" in record.getMessage() for record in records)
+
+
+def test_process_decision_core_ghi_gio_dong_nen_trend_khac_ma_van_dung_nen_thi_epoch_confirmed_time_differs_info(caplog: pytest.LogCaptureFixture) -> None:
+    published, _, records, _ = _confirm_run(caplog, closes=_core_closes(trend_time="2026-11-16 10:25:00"))  # nến M30 mở 10:00 bị cắt ngắn: Core nói đóng 10:25, engine tin 10:30
+    assert published == 1 and len(records) == 2 and all(record.levelno == logging.INFO and record.getMessage().startswith("event=epoch_confirmed_time_differs ") for record in records)
+    assert "checks=epoch_point:ok,trigger_close_time:ok,trend_close_time:time_differs details=trend_close_time core=2026-11-16 10:25:00 engine=2026-11-16 10:30:00 same_candle" in records[0].getMessage()
+
+
+def test_process_decision_core_noi_nen_trend_ke_tiep_da_dong_kip_ma_engine_dung_nen_cu_thi_epoch_mismatch(caplog: pytest.LogCaptureFixture) -> None:
+    job, registration, strategies, _, candles, writer, client = _decision()
+    trends = _trend_pair(("09:30", 1), ("10:15", 1))  # nến M30 mở 10:15 đã về, engine tin nó đóng 10:45 (sau Ce 10:30) nên dùng nến mở 09:30 (đóng 10:00)
+    closes = {
+        ("BTCUSD", "M10", TRIGGER_STAMP): CandleClose(None, T("2026-11-16 10:30:00")),  # Core không ghi closing (như quanh giờ nghỉ phiên)
+        ("BTCUSD", "M30", "2026-11-16 09:30:00"): CandleClose(None, T("2026-11-16 10:00:00")),
+        ("BTCUSD", "M30", "2026-11-16 10:15:00"): CandleClose(None, T("2026-11-16 10:30:00")),  # Core: nến kế tiếp bị cắt ngắn, đóng đúng Ce
+    }
+    candles = FakeSnapshots(candles.frames, closes=closes)
+    with caplog.at_level(logging.INFO):
+        published = _process(job, strategies, trends, candles, writer, registration, NOW)
+    records = [record for record in caplog.records if "event=epoch_" in record.getMessage()]
+    assert published == 1 and client.lists["L_DE_MACROSS_BTCUSD_M10"] == [TRIGGER_STAMP]  # tín hiệu vẫn phát như cũ: đối chiếu chỉ cảnh báo
+    assert len(records) == 2 and all(record.levelno == logging.WARNING and record.getMessage().startswith("event=epoch_mismatch ") for record in records)
+    assert "engine=none core_closes=unknown" in records[0].getMessage() and "trend_close_time newer_candle_closed next_open=2026-11-16 10:15:00 core=2026-11-16 10:30:00" in records[0].getMessage()
+    assert candles.close_asked == [("BTCUSD", "M10", [TRIGGER_STAMP]), ("BTCUSD", "M30", ["2026-11-16 09:30:00", "2026-11-16 10:15:00"])]  # nến đã dùng và nến kế tiếp, cùng một lần đọc
+
+
+def test_process_decision_core_thieu_truong_thi_epoch_unconfirmed_info_khong_phai_canh_bao(caplog: pytest.LogCaptureFixture) -> None:
+    published, _, records, _ = _confirm_run(caplog, closes={})  # nến Core không có closing / closingtime
+    assert published == 1 and len(records) == 2 and all(record.levelno == logging.INFO and "event=epoch_unconfirmed" in record.getMessage() for record in records)
+    assert "checks=epoch_point:unknown,trigger_close_time:unknown,trend_close_time:unknown details=epoch_point closing_missing; trigger_close_time closingtime_missing; trend_close_time closingtime_missing" in records[0].getMessage()
+
+
+@pytest.mark.parametrize("error", [RuntimeError("boom"), redis.ConnectionError("down")])
+def test_process_decision_loi_khi_doi_chieu_chi_ghi_canh_bao_va_khong_lam_mat_tin_hieu(caplog: pytest.LogCaptureFixture, error: Exception) -> None:
+    published, client, _, _ = _confirm_run(caplog, close_error=error)
+    assert published == 1 and client.lists["L_DE_MACROSS_BTCUSD_M10"] == [TRIGGER_STAMP]
+    assert caplog.text.count("event=epoch_confirmation_failed strategy=ma_cross symbol=BTCUSD timeframe=M10") == 1 and f"error={type(error).__name__}" in caplog.text
+
+
+def test_process_decision_tin_hieu_phat_ra_giong_het_du_core_khop_lech_thieu_hay_loi(caplog: pytest.LogCaptureFixture) -> None:
+    stored = []
+    for options in ({}, {"closes": _core_closes()}, {"closes": _core_closes(closing=frozenset({"M10"}), trigger_time="2026-11-16 09:00:00")}, {"close_error": RuntimeError("boom")}):
+        _, client, _, _ = _confirm_run(caplog, **options)
+        stored.append((client.lists, client.hashes))
+    assert all(item == stored[0] for item in stored)  # cùng danh sách, cùng HASH (kể cả comment): lớp đối chiếu chỉ ghi log

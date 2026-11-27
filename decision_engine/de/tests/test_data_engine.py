@@ -23,10 +23,12 @@ from engine_support import (
 from de.src import data_engine, redis_connector
 from de.src.data_engine import (
     HEAD_WINDOW,
+    CandleClose,
     DataEngine,
     Pair,
     pair_list_key,
     parse_pair_key,
+    read_candle_close,
     read_candles,
     read_module,
 )
@@ -281,7 +283,6 @@ def test_poll_events_chi_nhan_cap_da_dang_ky_hset_va_gop_trung_giu_thu_tu() -> N
     core.emit_hset("HK50", "M10", "2026-01-01 10:10:00")  # trùng cặp: gộp
     core.emit_hset("US30", "H1", "2026-01-01 11:00:00", data="del")  # không phải hset: bỏ
     pubsub.queue.append({"type": "pmessage", "pattern": "", "channel": "__keyspace@0__:L_CANDLE_EURUSD_H4:2026-01-01 10:00:00", "data": "hset"})  # cặp ngoài danh sách
-    pubsub.queue.append({"type": "pmessage", "pattern": "", "channel": "__keyspace@5__:L_CANDLE_US30_H1:2026-01-01 10:00:00", "data": "hset"})  # db khác
     assert engine.poll_events(0.0) == [Pair("HK50", "M10"), Pair("US30", "H1")]
     assert engine.poll_events(0.0) == []
 
@@ -346,11 +347,6 @@ def test_close_dong_ca_hai_ket_noi_va_pubsub() -> None:
 def test_cap_duoc_chuan_hoa_chu_hoa_sap_xep_va_khong_trung() -> None:
     engine = _engine(FakeCore(), pairs=(("us30", "h1"), ("HK50", "M10"), ("US30", "H1")))
     assert engine.pairs == (Pair("HK50", "M10"), Pair("US30", "H1"))
-
-
-def test_snapshot_bars_phai_duong() -> None:
-    with pytest.raises(ValueError, match="snapshot_bars must be positive"):
-        _engine(FakeCore(), bars=0)
 
 
 def test_ket_noi_db0_dung_tham_so_va_hai_ket_noi_rieng_cho_doc_va_nghe_event(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -545,3 +541,61 @@ def test_event_module_ghi_bu_mot_moc_cu_buoc_doc_lai_day_du() -> None:
     client.reads.clear()
     engine.snapshot(BTC_TREND)
     assert client.reads[0] == ("lrange", "L_MODULE_TREND_BTCUSD_H1", -500, -1)  # đọc đầy đủ, không đi đường gia tăng
+
+
+# =============================================================================
+# 7. ``closing`` và ``closingtime`` của Core trên những nến cụ thể (đối chiếu epoch): không vào bảng nến.
+# =============================================================================
+
+
+def _core_close(core: FakeCore, stamp: str, **fields: str) -> None:
+    core.hashes[f"{FakeCore.list_key('US30', 'M10')}:{stamp}"] = dict(fields)
+
+
+def test_read_candle_close_doc_dung_hai_truong_va_chuan_hoa_chuoi_khung() -> None:
+    core = FakeCore()
+    _core_close(core, "2026-11-26 10:00:00", open="1", closing="M5, m10 ,M15", closingtime="2026-11-26 10:10:00")
+    result = read_candle_close(core, symbol="US30", timeframe="M10", key_prefix=PREFIX, stamps=["2026-11-26 10:00:00"])
+    assert result == {"2026-11-26 10:00:00": CandleClose(frozenset({"M5", "M10", "M15"}), pd.Timestamp("2026-11-26 10:10:00"))}  # chữ hoa, bỏ khoảng trắng, đúng mốc UTC
+    assert core.calls == [("hmget", f"{PREFIX}_US30_M10:2026-11-26 10:00:00")]  # một HMGET, không đụng LIST hay trường khác
+
+
+def test_read_candle_close_thieu_rong_hong_hoac_khong_con_hash_thi_none_khong_phai_loi() -> None:
+    core = FakeCore()
+    _core_close(core, "2026-11-26 10:10:00", closing="", closingtime="not a time")  # trường rỗng và sai khuôn
+    _core_close(core, "2026-11-26 10:20:00", open="1")  # nến cũ chưa có hai trường
+    _core_close(core, "2026-11-26 10:30:00", closing="M10")  # có closing, thiếu closingtime
+    stamps = ["2026-11-26 10:10:00", "2026-11-26 10:20:00", "2026-11-26 10:30:00", "2026-11-26 10:40:00"]  # mốc cuối: HASH không còn
+    result = read_candle_close(core, symbol="US30", timeframe="M10", key_prefix=PREFIX, stamps=stamps)
+    assert result["2026-11-26 10:10:00"] == CandleClose(None, None)
+    assert result["2026-11-26 10:20:00"] == CandleClose(None, None)
+    assert result["2026-11-26 10:30:00"] == CandleClose(frozenset({"M10"}), None)
+    assert result["2026-11-26 10:40:00"] == CandleClose(None, None)
+
+
+def test_read_candle_close_bo_mot_trung_va_khong_goi_gi_khi_khong_co_mot() -> None:
+    core = FakeCore()
+    _core_close(core, "2026-11-26 10:00:00", closing="M10", closingtime="2026-11-26 10:10:00")
+    stamp = "2026-11-26 10:00:00"
+    assert list(read_candle_close(core, symbol="US30", timeframe="M10", key_prefix=PREFIX, stamps=[stamp, stamp])) == [stamp] and len(core.calls) == 1
+    core.calls.clear()
+    assert read_candle_close(core, symbol="US30", timeframe="M10", key_prefix=PREFIX, stamps=[]) == {} and core.calls == []
+
+
+def test_candle_close_cua_engine_doc_truc_tiep_khong_can_cap_da_dang_ky_va_khong_doi_bang_nen() -> None:
+    core, _ = _core_with(20)
+    for stamp in core.lists[FakeCore.list_key("US30", "H1")]:
+        core.hashes[f"{FakeCore.list_key('US30', 'H1')}:{stamp}"].update(closing="H1", closingtime=stamp)  # Core ghi thêm hai trường trên mỗi nến
+    engine = _engine(core)
+    frame = engine.snapshot(US30_H1)
+    assert list(frame.columns) == data_engine.OHLCV_COLUMNS  # hai trường mới KHÔNG vào bảng nến: runner và bộ đệm giữ nguyên cột
+    pd.testing.assert_frame_equal(frame, _full(core))
+    _core_close(core, "2026-11-26 10:00:00", closing="M10,M30", closingtime="2026-11-26 10:10:00")
+    other = engine.candle_close("US30", "M10", ["2026-11-26 10:00:00"])  # M10 không phải cặp engine này đăng ký: vẫn đọc được
+    assert other == {"2026-11-26 10:00:00": CandleClose(frozenset({"M10", "M30"}), pd.Timestamp("2026-11-26 10:10:00"))}
+
+
+def test_candle_close_chi_cho_engine_nen_khong_cho_engine_module() -> None:
+    engine = DataEngine(host="127.0.0.1", port=6379, password="", db=0, key_prefix="L_MODSTR", snapshot_bars=10, pairs=[("US30", "H1", "MACROSS")], modules=True, client=RecordingRedis(), events_client=RecordingRedis())
+    with pytest.raises(ValueError, match="candle_close reads candles"):
+        engine.candle_close("US30", "H1", ["2026-11-26 10:00:00"])

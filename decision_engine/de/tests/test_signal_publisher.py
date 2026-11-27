@@ -13,10 +13,25 @@ import pytest
 from engine_support import FakeClock, RecordingRedis, decode_eval, make_bars
 
 from de.src.decision_engine import (
+    DUE,
+    EPOCH_POINT,
+    MISMATCH,
+    NONE,
+    NOT_APPLICABLE,
+    OK,
+    PRESENT,
+    TIME_DIFFERS,
+    TREND_CLOSE_TIME,
+    TRIGGER_CLOSE_TIME,
+    UNKNOWN,
+    Check,
+    Claim,
     Late,
     Registration,
     TrendRef,
     TrendWaits,
+    confirm_epoch,
+    confirmation_result,
     decide,
     evaluate,
     register,
@@ -56,11 +71,6 @@ def test_yeu_to_bang_khung_trigger_van_duoc_nhung_nho_hon_thi_loi_neu_dung_yeu_t
     assert len(register("combo", ("US30",), "M30", M30, [TrendRef("sma20", "M30", M30)])) == 1
     with pytest.raises(ValueError, match="strategy combo: trend sma20 on M20 is smaller than trigger timeframe M30"):
         register("combo", ("US30",), "M30", M30, [TrendRef("sma20", "M20", 2 * M10)])
-
-
-def test_chien_luoc_khong_tham_chieu_yeu_to_nao_thi_loi() -> None:
-    with pytest.raises(ValueError, match="strategy combo references no trend"):
-        register("combo", ("US30",), "M30", M30, [])
 
 
 # =============================================================================
@@ -460,11 +470,6 @@ def test_xet_lai_khong_phai_la_doi_tin_hieu_trend_nguoc_chieu_o_nen_tin_hieu_va_
     assert _fires(signals, against, "10:50", shift=3, lookback=3) == [("10:50", 1)]  # dời 3 nến: phát ở nến đầu tiên trend ủng hộ (nến M30 mở 10:30 đóng 11:00 = đóng nến 10:50), như trước
 
 
-def test_lookback_nho_hon_so_nen_doi_la_loi_cua_nguoi_goi() -> None:
-    with pytest.raises(ValueError, match="lookback_bars .* must be >= max_shift_bars"):
-        decide_one(_signals(("10:20", 1)), _candles("10:20"), _trend(("09:30", 1), ("10:00", 1)), REG, max_shift_bars=3, lookback_bars=2, atr_period=5)
-
-
 # =============================================================================
 # 5. Cửa sổ chờ nến trend: ``evaluate`` (nến đang chờ, tín hiệu thô bị bỏ) và ``TrendWaits`` (nhớ mốc bắt đầu chờ theo đồng hồ THẬT, chờ đủ cửa sổ rồi mới quyết).
 # =============================================================================
@@ -683,13 +688,22 @@ def test_tin_hieu_tho_va_cua_so_ra_khoi_bang_nen_thi_so_quen() -> None:
     assert all(cell != CELL for cell, _ in ledger.waits._deadlines)
 
 
+def test_nen_trend_dang_canh_ma_nen_trigger_ra_khoi_bang_nen_thi_so_thoi_canh() -> None:
+    signals = _signals(("10:20", 1))
+    ledger = Ledger()
+    ledger.step(signals, GAP, seconds=0)
+    assert ledger.step(signals, GAP, seconds=30).late == []  # quyết bằng nến SELL cũ (không phải điểm epoch): sổ canh nến M30 đóng đúng 10:30
+    assert ledger.waits._watch[CELL] == {(T("2026-11-16 10:20"), "trend"): T("2026-11-16 07:30")}
+    ledger.clock.now = ledger.base + 31
+    ledger.waits.decide(signals, _candles("12:00", start="2026-11-16 11:00"), {"trend": GAP}, REG, wait_limit=30.0, max_shift_bars=3, lookback_bars=3, atr_period=5, stop_entry=False)
+    assert ledger.waits._watch[CELL] == {}  # nến 10:20 ra khỏi bảng nến mà nến M30 đó vẫn chưa về: thôi canh, sổ không phình mãi
+
+
 def test_lan_danh_gia_khong_co_tin_hieu_tho_khong_dang_ky_cua_so_nao() -> None:
     ledger = Ledger()
     ledger.clock.now = ledger.base
     result = ledger.waits.decide(None, _candles("10:20"), {"trend": PENDING}, REG, wait_limit=30.0, max_shift_bars=3, lookback_bars=3, atr_period=5, stop_entry=False)
     assert (result.fires, result.skipped, result.late) == ([], [], []) and ledger.waits._seen[CELL] == {} and ledger.waits._deadlines == {}
-    with pytest.raises(ValueError, match="lookback_bars .* must be >= max_shift_bars"):
-        ledger.step(_signals(("10:20", 1)), PENDING, seconds=0, shift=3, lookback=2)
 
 
 def test_so_doc_dong_ho_dung_mot_lan_moi_lan_decide_va_chi_dung_dong_ho_do() -> None:
@@ -708,3 +722,159 @@ def test_so_doc_dong_ho_dung_mot_lan_moi_lan_decide_va_chi_dung_dong_ho_do() -> 
     assert [result.skipped for result in results[:2]] == [[], []]  # đọc 1000 (bắt đầu chờ) rồi 1007 (chờ 7 giây < 10)
     assert results[2].skipped == [(T("2026-11-16 10:20"), 14.0)]  # đọc 1014: hết cửa sổ (1010) nên quyết, nến đến hạn vẫn chưa về: bỏ; số giây đã chờ lấy từ chính đồng hồ đó
     assert waits.due_cells() == [CELL] and len(reads) == 4  # due_cells đọc đồng hồ một lần của riêng nó (1021 >= hẹn giờ 1010 chưa ai hỏi tới)
+
+
+# =============================================================================
+# 6. Đối chiếu với Core: ``claims`` (engine kết luận gì lúc quyết) và ``confirm_epoch`` (so với ``closing`` / ``closingtime`` của Core). Chỉ để xác nhận: không đổi quyết định nào.
+# =============================================================================
+
+TRIGGER_OPEN, CE = T("2026-11-16 10:20"), T("2026-11-16 10:30")
+
+
+def _claim_of(state: str, used: tuple[str, str] | None = ("10:00", "10:30"), following: str | None = None) -> Claim:
+    """``Claim`` của nến M10 mở 10:20 (đóng 10:30) với yếu tố "trend" M30; ``used`` là (giờ mở, giờ đóng) nến trend đã dùng, ``following`` là giờ mở nến trend kế tiếp đã về."""
+    return Claim(
+        TRIGGER_OPEN, CE, "trend", "M30", state, None if used is None else T(f"2026-11-16 {used[0]}"), None if used is None else T(f"2026-11-16 {used[1]}"),
+        None if following is None else T(f"2026-11-16 {following}"),
+    )
+
+
+def test_claims_ghi_ket_luan_cua_engine_cho_tung_trang_thai_va_nen_trend_da_dung() -> None:
+    signals = _signals(("10:20", 1))
+    assert _evaluate(signals, ARRIVED).claims == (_claim_of(PRESENT),)  # nến M30 mở 10:00 đóng đúng 10:30 đã về: dùng đúng nó
+    assert _evaluate(signals, PENDING).claims == (_claim_of(DUE, ("09:30", "10:00")),)  # chưa về: engine chờ, và nến đã dùng (nếu quyết bây giờ) là nến đóng 10:00; tín hiệu bị bỏ mà vẫn có claim để đối chiếu
+    assert _evaluate(signals, GAP).claims == (_claim_of(NONE, ("07:00", "07:30")),)  # không phải điểm epoch: nến đã đóng gần nhất
+    assert _evaluate(signals, None).claims == (_claim_of(DUE, None),)  # chưa có nến trend nào: DUE và chưa dùng nến nào
+    off_grid = _trend(("09:30", 1), ("10:15", 1))  # nến kế tiếp mở 10:15: engine tin nó đóng 10:45, sau Ce
+    assert _evaluate(signals, off_grid).claims == (_claim_of(NONE, ("09:30", "10:00"), "10:15"),)  # claim ghi cả nến kế tiếp đã về để đối chiếu với Core
+
+
+def test_claims_chi_co_cho_nen_da_het_cua_so_va_moi_nen_mot_lan() -> None:
+    signals = _signals(("10:20", 1))
+    assert _evaluate(signals, ARRIVED, settled=()).claims == ()  # chưa hết cửa sổ chờ: chưa quyết nên chưa có gì để đối chiếu
+    first = _evaluate(signals, ARRIVED)
+    again = evaluate(signals, _candles("10:20"), {"trend": ARRIVED}, REG, max_shift_bars=3, lookback_bars=3, atr_period=5, stop_entry=False, skipped=frozenset(), settled=frozenset(_candles("10:20")["bartime"]), claimed={TRIGGER_OPEN})
+    assert first.claims and again.claims == ()  # nến đã được ghi claim ở lần trước: không lặp lại
+    assert ([row.to_dict() for row in first.fires], first.waiting, first.dropped) == ([row.to_dict() for row in again.fires], again.waiting, again.dropped)  # claimed không đổi quyết định nào
+
+
+def test_claims_theo_tung_nen_khi_tin_hieu_bi_doi_moi_nen_da_quyet_mot_claim_dung_trang_thai_cua_no() -> None:
+    signals = _signals(("10:20", 1))
+    trend = _trend(("09:30", 1), ("10:00", -1), ("10:30", 1))  # nến M30 mở 10:00 ngược chiều: dời tới nến đóng đúng 11:00
+    result = _evaluate(signals, trend, "10:50")
+    assert [(claim.bartime.strftime("%H:%M"), claim.state, claim.used_close.strftime("%H:%M")) for claim in result.claims] == [("10:20", PRESENT, "10:30"), ("10:30", NONE, "10:30"), ("10:40", NONE, "10:30"), ("10:50", PRESENT, "11:00")]
+    assert [(row["bartime"].strftime("%H:%M"), int(row["signal"])) for row in result.fires] == [("10:50", 1)]
+
+
+def test_claims_khong_doi_ket_qua_quyet_dinh_o_moi_kich_ban() -> None:
+    signals = _signals(("10:20", 1))
+    for trend in (ARRIVED, PENDING, GAP, ARRIVED_AFTER_GAP, None, _trend(("09:30", 1), ("10:00", -1), ("10:30", 1))):
+        everything = frozenset(_candles("10:50")["bartime"])
+        plain = _evaluate(signals, trend, "10:50")
+        skipping = evaluate(signals, _candles("10:50"), {"trend": trend}, REG, max_shift_bars=3, lookback_bars=3, atr_period=5, stop_entry=False, skipped=frozenset(), settled=everything, claimed=everything)
+        assert skipping.claims == () and [row.to_dict() for row in skipping.fires] == [row.to_dict() for row in plain.fires]
+        assert (skipping.waiting, skipping.dropped) == (plain.waiting, plain.dropped)
+
+
+def test_trend_waits_giao_claims_dung_mot_lan_moi_nen_va_quen_khi_nen_ra_khoi_bang() -> None:
+    signals = _signals(("10:20", 1))
+    ledger = Ledger()
+    assert ledger.step(signals, ARRIVED, seconds=0).claims == ()  # đang chờ cửa sổ: chưa quyết
+    decided = ledger.step(signals, ARRIVED, seconds=30)
+    assert decided.claims == (_claim_of(PRESENT),) and [row["bartime"] for row in decided.fires] == [TRIGGER_OPEN]
+    assert ledger.step(signals, ARRIVED, seconds=31).claims == () and ledger.step(signals, ARRIVED, seconds=500).claims == ()  # đánh giá lại nhiều lần: claim chỉ một lần
+    assert ledger.waits._claimed[CELL] == {TRIGGER_OPEN}
+    ledger.clock.now = ledger.base + 600
+    ledger.waits.decide(signals, _candles("12:00", start="2026-11-16 11:00"), {"trend": ARRIVED}, REG, wait_limit=30.0, max_shift_bars=3, lookback_bars=3, atr_period=5, stop_entry=False)
+    assert ledger.waits._claimed[CELL] == set()  # nến 10:20 ra khỏi bảng nến: sổ quên
+
+
+def test_trend_waits_van_ghi_claim_cho_tin_hieu_bi_bo_vi_nen_trend_khong_ve() -> None:
+    ledger = Ledger()
+    signals = _signals(("10:20", 1))
+    assert ledger.step(signals, PENDING, seconds=0).claims == ()  # đang chờ
+    result = ledger.step(signals, PENDING, seconds=30)
+    assert result.skipped and result.fires == [] and result.claims == (_claim_of(DUE, ("09:30", "10:00")),)  # engine đã chờ một nến sẽ không về: đó là chỗ Core có thể nói "khung này không đóng"
+
+
+CORE_FRAMES = frozenset({"M10", "M30"})  # Core nói: lúc nến M10 đóng 10:30, khung M10 và M30 đóng
+
+
+_SAME_AS_CE = object()  # mặc định của used_time: Core ghi giờ đóng nến trend đúng bằng Ce
+
+
+def _confirm(claim: Claim, *, closing=CORE_FRAMES, trigger_time=CE, used_time=_SAME_AS_CE, next_time=None):
+    return confirm_epoch(
+        claim, trigger_frame="M10", trigger_closing=closing, trigger_closingtime=trigger_time, used_closingtime=CE if used_time is _SAME_AS_CE else used_time, next_closingtime=next_time
+    )
+
+
+def _by_name(checks: tuple[Check, ...]) -> dict[str, Check]:
+    return {check.name: check for check in checks}
+
+
+@pytest.mark.parametrize(
+    ("state", "closing", "result", "detail"),
+    [
+        (PRESENT, CORE_FRAMES, OK, ""),
+        (DUE, CORE_FRAMES, OK, ""),
+        (NONE, frozenset({"M10"}), OK, ""),
+        (NONE, CORE_FRAMES, MISMATCH, "engine_missed_epoch_point"),
+        (PRESENT, frozenset({"M10"}), MISMATCH, "engine_extra_epoch_point"),
+        (DUE, frozenset({"M10"}), MISMATCH, "engine_waits_for_candle_core_denies"),
+        (PRESENT, None, UNKNOWN, "closing_missing"),
+        (NONE, frozenset({"M30"}), UNKNOWN, "closing_inconsistent"),  # Core luôn ghi khung của chính nến: thiếu nó thì chuỗi không đáng tin
+    ],
+)
+def test_confirm_epoch_diem_epoch_so_ket_luan_engine_voi_closing_cua_core(state, closing, result, detail) -> None:
+    check = _by_name(_confirm(_claim_of(state), closing=closing))[EPOCH_POINT]
+    assert (check.result, check.detail) == (result, detail)
+
+
+def test_confirm_epoch_gio_dong_nen_trigger_phai_bang_gio_de_tu_tinh() -> None:
+    assert _by_name(_confirm(_claim_of(PRESENT)))[TRIGGER_CLOSE_TIME] == Check(TRIGGER_CLOSE_TIME, OK)
+    assert _by_name(_confirm(_claim_of(PRESENT), trigger_time=None))[TRIGGER_CLOSE_TIME] == Check(TRIGGER_CLOSE_TIME, UNKNOWN, "closingtime_missing")
+    off = _by_name(_confirm(_claim_of(PRESENT), trigger_time=T("2026-11-16 11:30")))[TRIGGER_CLOSE_TIME]
+    assert off.result == MISMATCH and "core=2026-11-16 11:30:00" in off.detail and "engine=2026-11-16 10:30:00" in off.detail
+
+
+def test_confirm_epoch_gio_dong_nen_trend_da_dung_khop_gio_engine_tin_va_khong_sau_nen_trigger() -> None:
+    present, none = _claim_of(PRESENT), _claim_of(NONE, ("09:30", "10:00"))
+    assert _by_name(_confirm(present))[TREND_CLOSE_TIME] == Check(TREND_CLOSE_TIME, OK)
+    assert _by_name(_confirm(none, used_time=T("2026-11-16 10:00")))[TREND_CLOSE_TIME] == Check(TREND_CLOSE_TIME, OK)  # nến cũ hơn Ce, Core xác nhận đúng giờ đó
+    assert _by_name(_confirm(none, used_time=None))[TREND_CLOSE_TIME] == Check(TREND_CLOSE_TIME, UNKNOWN, "closingtime_missing")
+    ahead = _by_name(_confirm(present, used_time=T("2026-11-16 10:40")))[TREND_CLOSE_TIME]
+    assert ahead.result == MISMATCH and ahead.detail.startswith("look_ahead")  # nến trend đóng SAU nến trigger: nhìn trước tương lai
+    assert _by_name(_confirm(_claim_of(DUE, None), used_time=None))[TREND_CLOSE_TIME] == Check(TREND_CLOSE_TIME, NOT_APPLICABLE, "no_trend_candle_used")
+
+
+def test_confirm_epoch_core_ghi_gio_dong_khac_ma_van_dung_nen_da_dung_thi_chi_la_time_differs() -> None:
+    none = _claim_of(NONE, ("09:30", "10:00"))
+    shorter = _by_name(_confirm(none, used_time=T("2026-11-16 09:45")))[TREND_CLOSE_TIME]  # nến bị cắt ngắn (vd nghỉ phiên): Core nói đóng 09:45, engine tin 10:00; cả hai trước Ce, chưa có nến kế tiếp
+    assert shorter == Check(TREND_CLOSE_TIME, TIME_DIFFERS, "core=2026-11-16 09:45:00 engine=2026-11-16 10:00:00 same_candle")
+    longer = _by_name(_confirm(none, used_time=T("2026-11-16 10:15")))[TREND_CLOSE_TIME]  # Core nói đóng muộn hơn engine tin nhưng vẫn trước Ce
+    assert longer.result == TIME_DIFFERS and longer.detail == "core=2026-11-16 10:15:00 engine=2026-11-16 10:00:00 same_candle"
+    later = _claim_of(NONE, ("09:30", "10:00"), "10:15")  # có nến kế tiếp đã về (engine tin đóng 10:45)
+    assert _by_name(_confirm(later, used_time=T("2026-11-16 09:45"), next_time=T("2026-11-16 10:45")))[TREND_CLOSE_TIME].result == TIME_DIFFERS  # Core cũng nói nó đóng sau Ce: đúng nến
+    missing = _by_name(_confirm(later, used_time=T("2026-11-16 09:45"), next_time=None))[TREND_CLOSE_TIME]
+    assert missing.result == UNKNOWN and missing.detail.startswith("closingtime_missing_next")  # không biết nến kế tiếp đóng lúc nào: chưa nói được là cùng nến
+    assert _by_name(_confirm(later, used_time=T("2026-11-16 10:00"), next_time=None))[TREND_CLOSE_TIME] == Check(TREND_CLOSE_TIME, OK)  # giờ khớp: như trước, không cần nến kế tiếp
+
+
+def test_confirm_epoch_core_noi_nen_trend_ke_tiep_da_dong_kip_ma_engine_dung_nen_cu_thi_lech() -> None:
+    later = _claim_of(NONE, ("09:30", "10:00"), "10:15")  # nến M30 mở 10:15 engine tin đóng 10:45 (sau Ce) nên dùng nến đóng 10:00
+    for core_next in ("10:30", "10:20"):  # Core nói nến kế tiếp đóng đúng Ce, hoặc trước Ce: lẽ ra phải dùng nó
+        check = _by_name(_confirm(later, closing=None, used_time=T("2026-11-16 10:00"), next_time=T(f"2026-11-16 {core_next}")))[TREND_CLOSE_TIME]
+        assert check.result == MISMATCH and check.detail == f"newer_candle_closed next_open=2026-11-16 10:15:00 core=2026-11-16 {core_next}:00 trigger_close=2026-11-16 10:30:00"
+    assert confirmation_result(_confirm(later, closing=None, used_time=None, next_time=T("2026-11-16 10:30"))) == MISMATCH  # vẫn bắt được khi Core không ghi closing hay giờ đóng của nến đã dùng
+
+
+def test_confirmation_result_lech_nang_hon_thieu_du_lieu_nang_hon_khac_gio_nang_hon_khop() -> None:
+    ok, na, unknown, mismatch, differs = Check("a", OK), Check("b", NOT_APPLICABLE), Check("c", UNKNOWN, "x"), Check("d", MISMATCH, "y"), Check("e", TIME_DIFFERS, "z")
+    assert confirmation_result((ok, na)) == OK
+    assert confirmation_result((ok, differs, na)) == TIME_DIFFERS
+    assert confirmation_result((ok, unknown, differs)) == UNKNOWN
+    assert confirmation_result((ok, unknown, na)) == UNKNOWN
+    assert confirmation_result((unknown, mismatch, ok, differs)) == MISMATCH
+    assert confirmation_result(_confirm(_claim_of(PRESENT))) == OK
+    assert confirmation_result(_confirm(_claim_of(PRESENT), closing=frozenset({"M10"}))) == MISMATCH

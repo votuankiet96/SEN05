@@ -8,6 +8,9 @@ Hai việc:
   2. ĐỌC:         N mốc mới nhất của một cặp thành bảng tăng dần (OHLCV với nến; các cột của module với kết quả module), có bộ đệm gia tăng (``DataEngine.snapshot``): sự kiện mới chỉ đọc mốc mới
                   thay vì đọc lại cả cửa sổ; gặp bất thường thì đọc lại đầy đủ đúng như cách đọc cũ (``read_candles`` / ``read_module``).
 
+Ngoài ra (26/11) đọc ĐÚNG những nến cần đối chiếu epoch với Core (``read_candle_close`` / ``DataEngine.candle_close``): hai trường Core ghi thêm trên mỗi nến, ``closing`` (các khung đóng cùng lúc, vd ``M5,M10,M15``) và
+``closingtime`` (giờ đóng nến; chỉ có trên nến Core ghi từ 26/11 04:10 UTC). Hai trường này KHÔNG vào bảng nến: runner và bộ đệm giữ nguyên cột OHLCV.
+
 Không biết chiến lược hay đầu ra nào: nhận mọi tham số (host, db, tiền tố, số mốc, danh sách cặp) từ configuration.py, không tự đọc config.
 
 Hợp đồng nến (Core ghi): LIST ``{key_prefix}_{SYMBOL}_{TF}`` giữ các mốc, MỚI NHẤT ĐỨNG ĐẦU; HASH ``<key LIST>:{mốc}`` giữ open/high/low/close/volume (chuỗi thập phân). Mốc ``YYYY-MM-DD HH:MM:SS`` (UTC, rộng cố định
@@ -221,6 +224,42 @@ def read_candles(client: redis.Redis, *, symbol: str, timeframe: str, key_prefix
     return _frame_from_rows(rows, symbol=symbol, timeframe=timeframe)
 
 
+class CandleClose(NamedTuple):
+    """Hai trường Core ghi trên một nến: ``closing`` là tập các khung đóng cùng lúc (chữ hoa; None nếu trường thiếu, rỗng hoặc HASH không còn) và ``closingtime`` là giờ đóng nến (None nếu thiếu hoặc không đọc được)."""
+
+    closing: frozenset[str] | None
+    closingtime: pd.Timestamp | None
+
+
+_CLOSE_FIELDS = ("closing", "closingtime")
+
+
+def _parse_closing(value: Any) -> frozenset[str] | None:
+    """``M5,M10,M15`` thành tập khung chữ hoa; thiếu hoặc rỗng thì None (không biết: Core luôn ghi ít nhất khung của chính nến)."""
+    if value is None:
+        return None
+    frames = frozenset(part.strip().upper() for part in str(value).split(",") if part.strip())
+    return frames or None
+
+
+def _parse_closingtime(value: Any) -> pd.Timestamp | None:
+    """``YYYY-MM-DD HH:MM:SS`` (UTC) thành mốc; thiếu hoặc sai khuôn thì None."""
+    if value is None:
+        return None
+    stamp = pd.to_datetime(str(value), format=STAMP_FORMAT, errors="coerce")
+    return None if pd.isna(stamp) else pd.Timestamp(stamp)
+
+
+def read_candle_close(client: redis.Redis, *, symbol: str, timeframe: str, key_prefix: str, stamps: Iterable[str]) -> dict[str, CandleClose]:
+    """``closing`` và ``closingtime`` của các nến ``stamps`` (giờ MỞ, đúng dạng mốc của LIST) của một cặp: MỘT pipeline HMGET. Mốc nào HASH không còn hoặc thiếu trường thì trả ``CandleClose(None, None)`` ở phần thiếu."""
+    wanted = list(dict.fromkeys(stamps))
+    list_key = pair_list_key(key_prefix, symbol, timeframe)
+    pipe = client.pipeline(transaction=False)
+    for stamp in wanted:
+        pipe.hmget(candle_key(list_key, stamp), *_CLOSE_FIELDS)
+    return {stamp: CandleClose(_parse_closing(values[0]), _parse_closingtime(values[1])) for stamp, values in zip(wanted, pipe.execute(), strict=True)}
+
+
 class _Entry:
     """Bộ đệm một cặp: bảng hiện giữ và mốc của dòng MỚI NHẤT trong bảng (chuỗi, đúng dạng mốc trong LIST)."""
 
@@ -265,9 +304,7 @@ class DataEngine:
         self._db = int(db)
         self._prefix = key_prefix
         self._modules = bool(modules)
-        self._bars = int(snapshot_bars)
-        if self._bars <= 0:
-            raise ValueError("snapshot_bars must be positive")
+        self._bars = int(snapshot_bars)  # config đã buộc >= 1 (configuration.parse_plan)
         self._pairs: tuple[Pair, ...] = tuple(sorted({_normalized_pair(item) for item in pairs}))
         self._pair_set = frozenset(self._pairs)
         self._link = Link(**self._conn, client=client)
@@ -321,20 +358,15 @@ class DataEngine:
 
         Event báo ghi một mốc KHÔNG mới hơn mốc mới nhất đang giữ (ghi bù, ghi lại) thì cặp đó bị đánh dấu đọc lại đầy đủ ở ``snapshot`` kế tiếp.
         """
-        if self._listener is None or not self._listener.subscribed:
-            raise RuntimeError("poll_events before subscribe")
         seen: dict[Pair, None] = {}
-        for message in self._listener.poll(timeout):
+        for message in self._events().poll(timeout):  # chưa subscribe thì KeyspaceListener.poll raise RuntimeError
             self._handle_message(message, seen)
         return list(seen)
 
     def _handle_message(self, message: dict[str, Any], seen: dict[Pair, None]) -> None:
-        if message.get("type") != "pmessage" or _text(message.get("data", "")) != _HSET_PAYLOAD:
+        if message.get("type") != "pmessage" or message.get("data") != _HSET_PAYLOAD:
             return
-        channel = _text(message.get("channel", ""))
-        head, _, rest = channel.partition("__:")
-        if not head.startswith("__keyspace@") or head[len("__keyspace@"):] != str(self._db):
-            return
+        _, _, rest = str(message.get("channel", "")).partition("__:")  # mẫu PSUBSCRIBE đã ghim đúng db của engine này
         list_key, _, stamp = rest.partition(":")
         pair = parse_pair_key(list_key, self._prefix, modules=self._modules)
         if pair is None or pair not in self._pair_set:
@@ -374,6 +406,12 @@ class DataEngine:
         entry.head = frame["bartime"].iloc[-1].strftime(STAMP_FORMAT)
         return frame
 
+    def candle_close(self, symbol: str, timeframe: str, stamps: Iterable[str]) -> dict[str, CandleClose]:
+        """``closing`` và ``closingtime`` của Core trên các nến ``stamps`` của (symbol, khung) (``read_candle_close``): đọc trực tiếp, không qua bộ đệm, không cần cặp đã đăng ký nghe. Chỉ cho nến (``modules=False``)."""
+        if self._modules:
+            raise ValueError("candle_close reads candles, not module results")
+        return read_candle_close(self._reader, symbol=symbol, timeframe=timeframe, key_prefix=self._prefix, stamps=stamps)
+
     def _frame_of(self, rows: list[dict[str, Any]], pair: Pair) -> pd.DataFrame:
         if self._modules:
             return _module_frame(rows, symbol=pair.symbol, timeframe=pair.timeframe, module=pair.module)
@@ -396,6 +434,3 @@ def _normalized_pair(item: tuple[str, ...]) -> Pair:
     """(symbol, khung) hoặc (symbol, khung, module) thành ``Pair`` chữ hoa."""
     return Pair(*(str(part).upper() for part in item))
 
-
-def _text(value: object) -> str:
-    return value.decode() if isinstance(value, bytes) else str(value)

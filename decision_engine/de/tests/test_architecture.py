@@ -35,6 +35,12 @@ ALLOWED_IMPORTS = {
     "de_module/trend": {"indicator"},
     "configuration": {"data_engine", "de_module", "decision_engine", "indicator", "redis_connector", "util", "log"},
     "main": {"configuration"},
+    # Chart HIỂN THỊ của DE (chỉ xem, chạy khi người dùng mở, không phải tiến trình của DE): đọc Redis bằng lệnh đọc trên kết nối do chart_server mở qua make_client, không tự nối, không ghi, không nghe;
+    # chỉ gọi hàm đọc/tính có sẵn của engine. Khoá chi tiết (lệnh Redis cấm, import cho phép) nằm ở test_chart.py.
+    "chart/chart_data": {"configuration", "data_engine", "decision_engine", "indicator", "util"},
+    "chart/audit_rules": {"decision_engine"},
+    "chart/audit_data": {"chart", "configuration", "data_engine", "decision_engine", "util"},
+    "chart/chart_server": {"chart", "configuration", "redis_connector"},
 }
 
 

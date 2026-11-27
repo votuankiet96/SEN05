@@ -1,16 +1,18 @@
 #!/usr/bin/env bash
 
-# DE launcher for Ubuntu/Linux: operates DE the way the operator really works with it, grouped by how risky each action is.
-#   VIEW (changes nothing):                  1 Status, 2 View logs
-#   CHANGE (asks first, states consequences): 3 Load config, 4 Restart, 5 Start / Stop
-#   ADVANCED:                                6 Run one process by hand, view the journal
-# DE is 5 systemd user processes (de-runner@<module>.<source>, de-publisher@<source>).
-# The process list is derived from de/src/de_config.yaml (every candle source that has symbols: one runner per name under strategies: and trends:, and one publisher)
-# and is re-read every time an item is chosen, so you can edit the config and use it straight away. The config on Redis is versioned: item 3 loads it and the
-# running processes switch to the new version by themselves, no restart. Python code, Redis addresses and BRAND-NEW strategies/trends need a restart or an extra
-# process (items 4, 5).
+# DE launcher for Ubuntu/Linux. It does a few things and nothing else:
+#   1 Start DE   2 Stop DE   3 Restart DE (always the whole of DE)   4 Open Chart & Audit   5 Stop Chart & Audit
+# Everything else you want to know about DE (is it healthy, are the signals right, what happened) is on the Audit page and the Chart page, which item 4 opens in the browser.
+# DE is 5 systemd user processes (de-runner@<module>, de-publisher). The process list is derived from de/src/de_config.yaml (one runner per name under strategies: and trends:,
+# and one publisher) and is re-read every time an item is chosen, so you can edit the config and use it straight away.
+# Start, Stop and Restart keep their safety rules: Start warns about the catch-up scan and refuses while an OLD-version process runs; Stop says that OE gets no new signals; Restart goes in the
+# right order (publisher stops first and starts last), waits for a quiet moment between two candle closes and checks afterwards that every process runs, on the right config version, with no errors.
+# Restart also loads the current de_config.yaml: every process uploads it to Redis when it starts (a new version only if the content differs). To apply a config change WITHOUT stopping DE:
+#   ./.venv/bin/python -m de.src.main --load-config
+# The chart (python -m de.src.chart.chart_server) is NOT a DE process: item 4 starts it as a transient systemd unit "de-chart" (systemd-run: no unit file, gone at logout) and opens the
+# browser. It only reads Redis and runs only while you want it; item 5 stops it. Its log is the journal (journalctl --user -u de-chart).
 # Environment: DE_LAUNCH_MODE=current (do not open new terminal windows, run in the current terminal), DE_SAFE_WAIT=off (restart without waiting for a quiet moment),
-# DE_VERIFY_WAIT=<seconds> (longest wait for the check after a change, default 40).
+# DE_VERIFY_WAIT=<seconds> (longest wait for the check after a change, default 40), DE_CHART_PORT=<port> (port of the chart, default 8518).
 # Application logs go ONLY to files de/logs/de_run_*.log.
 
 set -u
@@ -22,8 +24,14 @@ PY_CMD="./.venv/bin/python"
 UNIT_SRC_DIR="$APP_DIR/de/deploy"
 UNIT_DEST_DIR="$HOME/.config/systemd/user"
 RUNNER_TEMPLATE="de-runner@.service"
-PUBLISHER_TEMPLATE="de-publisher@.service"
+PUBLISHER_UNIT="de-publisher.service"
 CONFIG_FILE="de/src/de_config.yaml"
+CHART_UNIT_NAME="de-chart"
+CHART_UNIT="${CHART_UNIT_NAME}.service"
+CHART_HOST="127.0.0.1"
+CHART_PORT="${DE_CHART_PORT:-8518}"
+CHART_URL="http://${CHART_HOST}:${CHART_PORT}/"
+BROWSER_PROFILE="$HOME/.cache/de-chart-chrome"
 
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 
@@ -112,40 +120,11 @@ launch_terminal() {
   return 1
 }
 
-# Run a long command (following a log...) in a new terminal window when there is a screen, otherwise right here in the current terminal.
-run_task() {
-  local title="$1"
-  local cmd="$2"
-
-  if [[ "${DE_LAUNCH_MODE:-auto}" != "current" ]] && launch_terminal "$title" "$cmd"; then
-    echo "Opened the window \"$title\" on the screen."
-    return 0
-  fi
-
-  clear 2>/dev/null || printf "\033c"
-  echo "==================== $title ===================="
-  echo "(Ctrl+C to stop watching)"
-  echo
-  bash -lc "cd $(quote "$APP_DIR") && $cmd"
-}
-
 # =============================================================================
 # The process list: derived from de_config.yaml, re-read every time an item is chosen
 # =============================================================================
 
-# Names (one per line) of the candle sources that HAVE symbols in redis.candles.sources ('default' is the default source).
-de_sources() {
-  "$PY_CMD" -c '
-import yaml
-cfg = yaml.safe_load(open("de/src/de_config.yaml", encoding="utf-8"))
-redis = cfg.get("redis") or {}
-for name, block in ((redis.get("candles") or {}).get("sources") or {}).items():
-    if (block or {}).get("symbols"):
-        print(str(name).strip().lower())
-' 2>/dev/null | sed '/^$/d'
-}
-
-# Names (one per line) of the strategies and trend factors (sections strategies: and trends:): one runner per name per source.
+# Names (one per line) of the strategies and trend factors (sections strategies: and trends:): one runner per name.
 de_modules() {
   "$PY_CMD" -c '
 import yaml
@@ -156,15 +135,9 @@ for section in ("strategies", "trends"):
 ' 2>/dev/null | sed '/^$/d'
 }
 
-SOURCES=()
 MODULES=()
 refresh_lists() {
-  mapfile -t SOURCES < <(de_sources)
   mapfile -t MODULES < <(de_modules)
-  if [[ ${#SOURCES[@]} -eq 0 ]]; then
-    echo "No candle source with symbols found in redis.candles.sources of $CONFIG_FILE." >&2
-    return 1
-  fi
   if [[ ${#MODULES[@]} -eq 0 ]]; then
     echo "No strategy or trend found in the strategies: and trends: sections of $CONFIG_FILE." >&2
     return 1
@@ -172,19 +145,17 @@ refresh_lists() {
   return 0
 }
 
-# Every process label in START ORDER: runners first (per source: each module), publishers after. Runner label = <module>.<source>, publisher label = publisher.<source>.
+# Every process label in START ORDER: runners first (one per module), the publisher last. Runner label = <module>, publisher label = publisher.
 all_labels() {
-  local source module
-  for source in "${SOURCES[@]}"; do
-    for module in "${MODULES[@]}"; do echo "${module}.${source}"; done
-  done
-  for source in "${SOURCES[@]}"; do echo "publisher.${source}"; done
+  local module
+  for module in "${MODULES[@]}"; do echo "$module"; done
+  echo "publisher"
 }
 
 unit_of_label() {
   local label="$1"
-  if [[ "$label" == publisher.* ]]; then
-    echo "de-publisher@${label#publisher.}.service"
+  if [[ "$label" == publisher ]]; then
+    echo "$PUBLISHER_UNIT"
   else
     echo "de-runner@${label}.service"
   fi
@@ -195,50 +166,13 @@ all_units() {
   while IFS= read -r label; do unit_of_label "$label"; done < <(all_labels)
 }
 
-# Label -> application log file: runner de_run_runner_<module>[_<source>].log, publisher de_run_publisher[_<source>].log (the default source is left out of the name).
+# Label -> application log file: runner de_run_runner_<module>.log, publisher de_run_publisher.log.
 log_of_label() {
-  local label="$1" module source
-  if [[ "$label" == publisher.* ]]; then
-    source="${label#publisher.}"
-    if [[ "$source" == "default" ]]; then
-      echo "$APP_DIR/de/logs/de_run_publisher.log"
-    else
-      echo "$APP_DIR/de/logs/de_run_publisher_${source}.log"
-    fi
-    return
-  fi
-  module="${label%%.*}"
-  source="${label#*.}"
-  if [[ "$source" == "default" ]]; then
-    echo "$APP_DIR/de/logs/de_run_runner_${module}.log"
+  if [[ "$1" == publisher ]]; then
+    echo "$APP_DIR/de/logs/de_run_publisher.log"
   else
-    echo "$APP_DIR/de/logs/de_run_runner_${module}_${source}.log"
+    echo "$APP_DIR/de/logs/de_run_runner_$1.log"
   fi
-}
-
-# Name typed by the user -> matching labels (one per line, in start order). Blank = all; runner | publisher = a whole kind; a module name = its runners; or exactly one label.
-labels_matching() {
-  local answer="$1" label found=1
-  while IFS= read -r label; do
-    if [[ -z "$answer" || "$label" == "$answer" || "$label" == "$answer".* \
-          || ( "$answer" == runner && "$label" != publisher.* ) || ( "$answer" == publisher && "$label" == publisher.* ) ]]; then
-      echo "$label"
-      found=0
-    fi
-  done < <(all_labels)
-  return $found
-}
-
-# Ask for a DE process name, then print the matching labels. $1 = extra prompt text (optional).
-choose_labels() {
-  local answer
-  read -r -p "DE process (blank = all | runner | publisher | ${MODULES[*]} | <module>.<source>) ${1:-}: " answer >&2 || return 1
-  answer="${answer,,}"
-  if labels_matching "$answer"; then
-    return 0
-  fi
-  echo "There is no process '$answer'." >&2
-  return 1
 }
 
 # Every DE process that is running but is NOT in the current list: old-version processes (de-signal@*, de-trend@*...) write to the same db and use the same channel names
@@ -252,157 +186,20 @@ unit_active() {
   [[ "$(systemctl --user is-active "$1" 2>/dev/null)" == "active" ]]
 }
 
-# =============================================================================
-# Reading config / Redis (Python in the venv, READ-ONLY unless stated)
-# =============================================================================
-
-# de_py <action>: header | version | status | diff. Runs from the repo root so de.src.* can be imported.
-# diff: exit code 0 = same as the running version, 2 = different (prints the differences; lines starting with '@@' are for the machine), 1 = invalid config or error.
-de_py() {
-  DE_CONFIG_FILE="${DE_CONFIG_FILE:-$CONFIG_FILE}" "$PY_CMD" - "$1" <<'PYEOF'
-import collections, datetime as dt, json, os, sys
-import yaml
-
-action = sys.argv[1]
-CONFIG_FILE = os.environ["DE_CONFIG_FILE"]
-TIMEOUT = {"socket_timeout": 4.0, "connect_timeout": 4.0}
-
-
-def ago(seconds):
-    seconds = max(0, int(seconds))
-    if seconds < 90:
-        return f"{seconds} s ago"
-    if seconds < 5400:
-        return f"{seconds // 60} min ago"
-    return f"{seconds // 3600} h {seconds % 3600 // 60} min ago"
-
+# The version of the config now on Redis (empty when there is none or Redis does not answer). Python in the venv, READ-ONLY; runs from the repo root so de.src.* can be imported.
+config_version() {
+  "$PY_CMD" - <<'PYEOF'
+import sys
 
 try:
     from de.src import configuration
     from de.src.redis_connector import make_client, read_config
-    from de.src.util import channel_name
 
-    local = configuration.load_bootstrap()
-    store = local["store"]
-    store_client = make_client(host=store["host"], port=store["port"], password=store["password"], db=store["db"], **TIMEOUT)
-    latest = read_config(store_client, key_prefix=store["key_prefix"])
-
-    if action == "version":
-        print("" if latest is None else latest[0])
-        sys.exit(0)
-
-    if latest is None:
-        print("Redis has no config yet: use item 3 to load de_config.yaml.")
-        sys.exit(1 if action == "diff" else 0)
-    version, plan = configuration.fetch_plan(local)
-    out = plan.output
-    client = make_client(host=out["host"], port=out["port"], password=out["password"], db=out["db"], **TIMEOUT)
-    channels = [channel_name(out["channel_prefix"], name, symbol, profile.trigger) for name, strategy in plan.strategies.items() for profile in strategy.profiles for symbol in profile.symbols]
-
-    if action == "header":
-        numsub = dict(client.pubsub_numsub(*channels))
-        heard = sum(1 for channel in channels if numsub.get(channel, 0) > 0)
-        print(f"config v{version} | channels with listeners {heard}/{len(channels)}")
-        sys.exit(0)
-
-    file_config = yaml.safe_load(open(CONFIG_FILE, encoding="utf-8")) or {}
-    shared = json.loads(json.dumps(configuration.shared_config(file_config)))
-    running = json.loads(latest[1])
-
-    if action == "diff":
-        try:
-            configuration.parse_plan(shared, configuration.load_bootstrap()["servers"])
-        except Exception as exc:  # noqa: BLE001 -- invalid config: say why, load nothing
-            print(f"The config in the file is INVALID, it cannot be loaded: {exc}")
-            sys.exit(1)
-
-        def diff(old, new, path=""):
-            if isinstance(old, dict) and isinstance(new, dict):
-                for key in sorted(set(old) | set(new), key=str):
-                    sub = f"{path}.{key}" if path else str(key)
-                    if key not in old:
-                        yield "+", sub, None, new[key]
-                    elif key not in new:
-                        yield "-", sub, old[key], None
-                    else:
-                        yield from diff(old[key], new[key], sub)
-            elif old != new:
-                yield "~", path, old, new
-
-        def short(value):
-            text = json.dumps(value, ensure_ascii=False)
-            return text if len(text) <= 90 else text[:87] + "..."
-
-        changes = list(diff(running, shared))
-        if not changes:
-            print(f"Identical to the running version (v{latest[0]}).")
-            sys.exit(0)
-        print(f"Differs from the running version v{latest[0]}: {len(changes)} change(s)")
-        for mark, path, old, new in changes[:40]:
-            if mark == "+":
-                print(f"  + {path} = {short(new)}")
-            elif mark == "-":
-                print(f"  - {path}  (removed; it was {short(old)})")
-            else:
-                print(f"  ~ {path}: {short(old)} -> {short(new)}")
-        if len(changes) > 40:
-            print(f"  ... and {len(changes) - 40} more change(s)")
-        for kind in ("strategies", "trends"):
-            old_names, new_names = set(running.get(kind) or {}), set(shared.get(kind) or {})
-            for name in sorted(new_names - old_names):
-                print(f"@@ADD {kind} {str(name).lower()}")
-            for name in sorted(old_names - new_names):
-                print(f"@@DEL {kind} {str(name).lower()}")
-        if (shared.get("redis") or {}).get("enabled") is False:
-            print("@@WARN redis.enabled=false: the processes will exit quietly and will NOT start again by themselves")
-        sys.exit(2)
-
-    if action == "status":
-        print("[Config]")
-        same = running == shared
-        print(f"  de_config.yaml {'MATCHES' if same else 'DIFFERS from'} the running version v{latest[0]}" + ("" if same else ": not loaded yet, use item 3 to see the difference and load it"))
-
-        print("[Latest final signals (db0)]")
-        prefix = out["signal_prefix"]
-        newest = []
-        for key in client.scan_iter(match=prefix + "_*", count=5000):
-            if ":" in key or len(key[len(prefix) + 1:].split("_")) != 3:
-                continue  # only keys that carry the strategy name; the old keys (without it) are expiring by themselves
-            stamp = client.lindex(key, -1)
-            if stamp:
-                newest.append((stamp, key))
-        now = dt.datetime.now(dt.UTC)
-        for stamp, key in sorted(newest, reverse=True)[:3]:
-            fields = client.hgetall(f"{key}:{stamp}")
-            closed = dt.datetime.fromisoformat(fields["valid_from"].replace("Z", "+00:00")) if fields.get("valid_from") else None
-            print(f"  {stamp} UTC  {key[len(prefix) + 1:]}  {fields.get('tradeSide', '?')} {fields.get('orderType', '?')}" + (f"  ({ago((now - closed).total_seconds())})" if closed else ""))
-        if not newest:
-            print("  (no signal yet)")
-
-        print("[Who listens to the channels]")
-        numsub = dict(client.pubsub_numsub(*channels))
-        silent = [channel for channel in channels if numsub.get(channel, 0) == 0]
-        print(f"  {len(channels) - len(silent)}/{len(channels)} channels have a listener" + ("" if not silent else "; NO listener on: " + ", ".join(silent[:8]) + (" ..." if len(silent) > 8 else "")))
-        remote = collections.defaultdict(lambda: {"listen": [], "other": 0})
-        for connection in client.client_list():
-            ip = connection["addr"].rsplit(":", 1)[0]
-            if ip.startswith("127."):
-                continue
-            if int(connection["sub"]) + int(connection["psub"]) > 0:
-                remote[ip]["listen"].append(int(connection["sub"]) + int(connection["psub"]))
-            else:
-                remote[ip]["other"] += 1
-        for ip, info in sorted(remote.items()):
-            kinds = f"{len(info['listen'])} connection(s) listening (channels per connection: {sorted(set(info['listen']))})" if info["listen"] else "no channel listened to"
-            print(f"  host {ip}: {kinds}; {info['other']} other connection(s) (reads/ledger)")
-        if not remote:
-            print("  no host outside localhost is connected")
-
-        sys.exit(0)
-except SystemExit:
-    raise
-except Exception as exc:  # noqa: BLE001 -- launcher: a short error instead of a long traceback
-    print(f"Cannot read Redis/config: {type(exc).__name__}: {str(exc)[:160]}")
+    store = configuration.load_bootstrap()["store"]
+    client = make_client(host=store["host"], port=store["port"], password=store["password"], db=store["db"], socket_timeout=4.0, connect_timeout=4.0)
+    latest = read_config(client, key_prefix=store["key_prefix"])
+    print("" if latest is None else latest[0])
+except Exception:  # noqa: BLE001 -- the launcher only needs "unknown": it must never crash because of Redis
     sys.exit(1)
 PYEOF
 }
@@ -434,8 +231,71 @@ utc_now() {
   date -u '+%F %T'
 }
 
-utc_ago() {  # $1 = minutes
-  date -u -d "$1 minutes ago" '+%F %T'
+# =============================================================================
+# The chart (read-only viewer; NOT a DE process): a transient systemd unit started with systemd-run, only while you want it
+# =============================================================================
+
+chart_active() {
+  unit_active "$CHART_UNIT"
+}
+
+chart_up() {
+  curl -fsS --max-time 2 "${CHART_URL}health" >/dev/null 2>&1
+}
+
+chart_start() {
+  if chart_active; then
+    echo "The chart is already running."
+    return 0
+  fi
+  if ss -ltn 2>/dev/null | awk '{print $4}' | grep -q ":${CHART_PORT}\$"; then
+    echo "Port $CHART_PORT is already used by another program (not the DE chart). Stop that program, or use another port: DE_CHART_PORT=<port> ./run_de.sh"
+    return 1
+  fi
+  systemctl --user reset-failed "$CHART_UNIT" >/dev/null 2>&1
+  if ! systemd-run --user --unit="$CHART_UNIT_NAME" --description="DE chart (read-only viewer)" --working-directory="$APP_DIR" \
+      --setenv=PYTHONDONTWRITEBYTECODE=1 "$APP_DIR/.venv/bin/python" -m de.src.chart.chart_server --host "$CHART_HOST" --port "$CHART_PORT" >/dev/null 2>&1; then
+    echo "Cannot start the chart (systemd-run failed). See: journalctl --user -u $CHART_UNIT_NAME"
+    return 1
+  fi
+  local attempt
+  for attempt in $(seq 1 40); do
+    chart_up && { echo "The chart is running: $CHART_URL"; return 0; }
+    sleep 0.25
+  done
+  echo "The chart was started but is not answering yet. See: journalctl --user -u $CHART_UNIT_NAME -n 30"
+  return 1
+}
+
+chart_stop() {
+  if chart_active; then
+    systemctl --user stop "$CHART_UNIT" && echo "The chart is stopped."
+  else
+    echo "The chart is not running."
+  fi
+}
+
+# Chrome with its own profile: without --user-data-dir, Chrome hands the URL to a Chrome that is already running on ANOTHER display and nothing appears here.
+# --disable-gpu: the xrdp session has no GPU.
+chart_open_browser() {
+  local browser
+  if ! has_desktop; then
+    echo "No desktop session found, so no browser was opened. Open it by hand: $CHART_URL"
+    return 0
+  fi
+  for browser in google-chrome-stable google-chrome chromium chromium-browser; do
+    if command -v "$browser" >/dev/null 2>&1; then
+      setsid nohup "$browser" --user-data-dir="$BROWSER_PROFILE" --no-first-run --no-default-browser-check --disable-gpu --new-window "$CHART_URL" >/dev/null 2>&1 &
+      echo "Opened the chart in the browser: $CHART_URL"
+      return 0
+    fi
+  done
+  if command -v xdg-open >/dev/null 2>&1; then
+    setsid nohup xdg-open "$CHART_URL" >/dev/null 2>&1 &
+    echo "Opened the chart: $CHART_URL"
+    return 0
+  fi
+  echo "No browser found (Chrome, Chromium, xdg-open). Open it by hand: $CHART_URL"
 }
 
 # =============================================================================
@@ -455,103 +315,11 @@ de_status_word() {
 }
 
 status_line() {
-  local redis_part
-  redis_part="$(de_py header 2>/dev/null)" || redis_part="Redis unreadable"
-  [[ -n "$redis_part" ]] || redis_part="Redis unreadable"
-  echo "$(de_status_word) | $redis_part"
-}
-
-# =============================================================================
-# 1. Status
-# =============================================================================
-
-mode_status() {
-  local label unit info state since restarts mem version expected cut warn total_warn=0 published expired failed lost base lines
-  clear 2>/dev/null || printf "\033c"
-  echo "=============== DE status — $(utc_now) UTC ==============="
-  expected="$(de_py version 2>/dev/null)" || expected=""
-  [[ "$expected" =~ ^[0-9]+$ ]] || expected=""
-  echo
-  echo "[Processes]"
-  while IFS= read -r label; do
-    unit="$(unit_of_label "$label")"
-    info="$(systemctl --user show "$unit" -p ActiveState -p NRestarts -p MemoryCurrent -p ActiveEnterTimestamp 2>/dev/null)"
-    state="$(sed -n 's/^ActiveState=//p' <<<"$info")"
-    restarts="$(sed -n 's/^NRestarts=//p' <<<"$info")"
-    mem="$(sed -n 's/^MemoryCurrent=//p' <<<"$info")"
-    since="$(sed -n 's/^ActiveEnterTimestamp=//p' <<<"$info")"
-    [[ "$mem" =~ ^[0-9]+$ ]] && mem="$((mem / 1048576)) MB" || mem="-"
-    version="$(proc_version "$label")"
-    printf "  %-24s %-9s auto-restarts %-2s | %-7s | uses config v%-3s%s\n" "$label" "${state:-?}" "${restarts:-?}" "$mem" "${version:-?}" \
-      "$([[ -n "$expected" && -n "$version" && "$version" != "$expected" ]] && echo "  <-- DIFFERENT from the latest v$expected")"
-    [[ -n "$since" ]] && printf "  %-24s running since %s\n" "" "$since"
-  done < <(all_labels)
-  if [[ -n "$(legacy_active_units)" ]]; then
-    echo "  (!) OLD-version processes are running: $(legacy_active_units | tr '\n' ' ')"
-  fi
-
-  echo
-  echo "[Last 30 minutes in the DE logs]"
-  cut="$(utc_ago 30)"
-  published=0; expired=0; skipped=0; failed=0; lost=0
-  while IFS= read -r label; do
-    base="$(log_of_label "$label")"
-    lines="$(log_since "$cut" "$base")"
-    published=$((published + $(grep -c "event=signal_published" <<<"$lines")))
-    expired=$((expired + $(grep -c "event=signal_expired" <<<"$lines")))
-    skipped=$((skipped + $(grep -c "event=signal_skipped" <<<"$lines")))
-    failed=$((failed + $(grep -c "event=process_failed" <<<"$lines")))
-    lost=$((lost + $(grep -c "event=redis_connection_lost" <<<"$lines")))
-    warn="$(grep -E "^[^ ]+ [^ ]+ +(WARNING|ERROR|CRITICAL) " <<<"$lines")"
-    if [[ -n "$warn" ]]; then
-      total_warn=$((total_warn + $(wc -l <<<"$warn")))
-      echo "  $label:"
-      head -3 <<<"$warn" | cut -c1-200 | sed 's/^/    /'
-    fi
-  done < <(all_labels)
-  echo "  warnings/errors: $total_warn | signals published: $published | signals expired (dropped): $expired | signals skipped (trend candle too late, dropped): $skipped | failed jobs (process_failed): $failed | Redis connection lost: $lost"
-
-  echo
-  de_py status
-  pause
-}
-
-# =============================================================================
-# 2. View logs
-# =============================================================================
-
-mode_logs() {
-  local answer how label base cut lines files="" total=0 warn
-  read -r -p "View the log of (blank = all DE | ${MODULES[*]} | publisher): " answer || return
-  answer="${answer,,}"
-  echo "  1. Errors and warnings in the last 2 hours"
-  echo "  2. Follow live (opens a new window)"
-  read -r -p "Choose [1]: " how || return
-  how="${how:-1}"
-
-  local labels
-  labels="$(labels_matching "$answer")" || { echo "There is no process '$answer'."; pause; return; }
-  if [[ "$how" == "2" ]]; then
-    while IFS= read -r label; do files+=" $(quote "$(log_of_label "$label")")"; done <<<"$labels"
-    run_task "DE log" "tail -n 100 -f${files}"
-    return
-  fi
-  cut="$(date -u -d '2 hours ago' '+%F %T')"
-  while IFS= read -r label; do
-    base="$(log_of_label "$label")"
-    lines="$(log_since "$cut" "$base")"
-    warn="$(grep -E "^[^ ]+ [^ ]+ +(WARNING|ERROR|CRITICAL) " <<<"$lines")"
-    if [[ -n "$warn" ]]; then
-      echo "--- $label: $(wc -l <<<"$warn") warning/error line(s) (showing at most the latest 15)"
-      tail -15 <<<"$warn" | cut -c1-230
-      total=$((total + $(wc -l <<<"$warn")))
-    fi
-    printf "    %-24s published %s | already there %s | expired %s | skipped (trend late) %s | failed jobs %s | Redis lost %s\n" "$label" \
-      "$(grep -c 'event=signal_published' <<<"$lines")" "$(grep -c 'event=signal_already_published' <<<"$lines")" "$(grep -c 'event=signal_expired' <<<"$lines")" \
-      "$(grep -c 'event=signal_skipped' <<<"$lines")" "$(grep -c 'event=process_failed' <<<"$lines")" "$(grep -c 'event=redis_connection_lost' <<<"$lines")"
-  done <<<"$labels"
-  [[ "$total" -eq 0 ]] && echo "No warnings or errors in the last 2 hours."
-  pause
+  local version config_part chart_part="chart stopped"
+  version="$(config_version 2>/dev/null)" || version=""
+  if [[ "$version" =~ ^[0-9]+$ ]]; then config_part="config v$version"; else config_part="config unknown (Redis unreadable)"; fi
+  chart_active && chart_part="chart running"
+  echo "$(de_status_word) | $config_part | $chart_part"
 }
 
 # =============================================================================
@@ -562,7 +330,7 @@ verify_labels() {  # $1 = UTC time when the action started; the rest = the label
   local since="$1" label unit expected waited=0 ready all restarts version warn problems=0
   shift
   local labels=("$@")
-  expected="$(de_py version 2>/dev/null)" || expected=""
+  expected="$(config_version 2>/dev/null)" || expected=""
   [[ "$expected" =~ ^[0-9]+$ ]] || expected=""
   local max_wait="${DE_VERIFY_WAIT:-40}"
   echo "Checking afterwards (waiting up to ${max_wait} seconds for the processes to rebuild their work)..."
@@ -593,89 +361,12 @@ verify_labels() {  # $1 = UTC time when the action started; the rest = the label
   if [[ "$problems" -eq 0 ]]; then
     echo "RESULT: OK. Every process is running again, uses config v${expected:-?}, no warnings or errors."
   else
-    echo "RESULT: $problems PROBLEM(S) above. See the details with item 2 (View logs)."
+    echo "RESULT: $problems PROBLEM(S) above. See the logs in de/logs/ (de_run_*.log) and the Audit page (item 4)."
   fi
 }
 
 # =============================================================================
-# 3. Load config
-# =============================================================================
-
-mode_load_config() {
-  local out rc human machine name kind units unit since labels
-  refresh_lists || { pause; return; }
-  echo "Validating de_config.yaml and comparing it with the running version on Redis..."
-  out="$(de_py diff 2>&1)"; rc=$?
-  machine="$(grep '^@@' <<<"$out")"
-  human="$(grep -v '^@@' <<<"$out")"
-  echo "$human"
-  case "$rc" in
-    0) echo "Nothing to load."; pause; return ;;
-    2) ;;
-    *) pause; return ;;
-  esac
-
-  local added=() removed=() warns=()
-  while read -r mark kind name; do
-    case "$mark" in
-      @@ADD) added+=("$kind:$name") ;;
-      @@DEL) removed+=("$kind:$name") ;;
-      @@WARN) warns+=("$kind $name") ;;
-    esac
-  done <<<"$machine"
-
-  echo
-  echo "What can be loaded live (no restart): strategies/profiles, symbols, timeframes, parameters, validity, order type, log level."
-  echo "What can NOT be loaded live: Python code, the Redis address/password (redis.servers, redis.store), and BRAND-NEW strategies/trends (they need an extra runner)."
-  for item in "${warns[@]}"; do echo "(!) ${item}"; done
-  if [[ ${#removed[@]} -gt 0 ]]; then
-    echo
-    echo "(!) The config removes: ${removed[*]}. Their runners will report a config error, exit and be restarted by systemd again and again if they keep running."
-    units="$(for item in "${removed[@]}"; do name="${item#*:}"; systemctl --user list-units "de-runner@${name}.*" --state=active --no-legend --plain 2>/dev/null | awk '{print $1}'; done)"
-    if [[ -n "$units" ]]; then
-      echo "    Running runners that must be stopped BEFORE loading: $(echo $units)"
-      if confirm "    Stop and disable these runners now?"; then
-        for unit in $units; do systemctl --user disable --now "$unit" 2>&1; done
-      else
-        echo "Cancelled: stop those runners first, then load again."; pause; return
-      fi
-    fi
-  fi
-  echo
-  confirm "Load this version to Redis (running processes use it immediately, no restart)?" || { echo "Cancelled."; pause; return; }
-
-  since="$(utc_now)"
-  "$PY_CMD" -m de.src.main --load-config
-  rc=$?
-  if [[ "$rc" -ne 0 ]]; then
-    echo "LOAD FAILED (code $rc): nothing went to Redis. See de/logs/de_run_load_config.log"
-    tail -n 3 "$APP_DIR/de/logs/de_run_load_config.log" 2>/dev/null | cut -c1-220
-    pause; return
-  fi
-  tail -n 1 "$APP_DIR/de/logs/de_run_load_config.log" 2>/dev/null | cut -c1-200
-  refresh_lists
-  labels="$(all_labels)"
-  mapfile -t label_array <<<"$labels"
-  local missing=()
-  for label in "${label_array[@]}"; do
-    unit_active "$(unit_of_label "$label")" || missing+=("$label")
-  done
-  echo
-  verify_labels "$since" "${label_array[@]}"
-  if [[ ${#missing[@]} -gt 0 ]]; then
-    echo
-    echo "(!) No process is running for: ${missing[*]}"
-    if [[ ${#added[@]} -gt 0 ]]; then
-      if confirm "Start these missing processes now?"; then
-        for label in "${missing[@]}"; do systemctl --user enable --now "$(unit_of_label "$label")" 2>&1; done
-      fi
-    fi
-  fi
-  pause
-}
-
-# =============================================================================
-# 4. Restart
+# Restart ALL of DE
 # =============================================================================
 
 # Wait until we are clear of a candle close (the first 45 seconds of every 10-minute mark, when DE is publishing signals): press Enter to skip; DE_SAFE_WAIT=off disables the wait.
@@ -707,48 +398,25 @@ restart_all_de() {
   for (( i=${#units[@]}-1; i>=0; i-- )); do systemctl --user stop "${units[$i]}" 2>&1; done
   echo "Stopped ${#units[@]} process(es)."
   for label in "${labels_array[@]}"; do
-    [[ "$label" == publisher.* ]] && continue
+    [[ "$label" == publisher ]] && continue
     systemctl --user start "$(unit_of_label "$label")" 2>&1
   done
   echo "Runners started, waiting 5 seconds for the runners to write their first results..."
   sleep 5
   for label in "${labels_array[@]}"; do
-    [[ "$label" == publisher.* ]] && systemctl --user start "$(unit_of_label "$label")" 2>&1
+    [[ "$label" == publisher ]] && systemctl --user start "$(unit_of_label "$label")" 2>&1
   done
   verify_labels "$since" "${labels_array[@]}"
 }
 
-mode_restart() {
-  local choice labels since label_array
-  refresh_lists || { pause; return; }
-  echo "  1. All of DE (right order, waits for a quiet moment, checks afterwards) - use it after a code change"
-  echo "  2. One DE process"
-  echo "  0. Back"
-  read -r -p "Choose: " choice || return
-  case "$choice" in
-    1) restart_all_de ;;
-    2)
-      labels="$(choose_labels)" || { pause; return; }
-      mapfile -t label_array <<<"$labels"
-      confirm "Restart: ${label_array[*]}?" || { echo "Cancelled."; pause; return; }
-      since="$(utc_now)"
-      local label
-      for label in "${label_array[@]}"; do systemctl --user restart "$(unit_of_label "$label")" 2>&1; done
-      verify_labels "$since" "${label_array[@]}"
-      ;;
-    *) return ;;
-  esac
-  pause
-}
-
 # =============================================================================
-# 5. Start / Stop
+# Start and Stop DE
 # =============================================================================
 
 de_sync_units() {
   # Idempotent: always copy again + daemon-reload so Start never runs a stale unit if de/deploy/*.service was edited after the last install.
   local unit
-  for unit in "$RUNNER_TEMPLATE" "$PUBLISHER_TEMPLATE"; do
+  for unit in "$RUNNER_TEMPLATE" "$PUBLISHER_UNIT"; do
     install -D -m 0644 "$UNIT_SRC_DIR/$unit" "$UNIT_DEST_DIR/$unit"
   done
   systemctl --user daemon-reload
@@ -773,12 +441,12 @@ de_start() {
   de_sync_units
   mapfile -t labels_array < <(all_labels)
   for label in "${labels_array[@]}"; do
-    [[ "$label" == publisher.* ]] && continue
+    [[ "$label" == publisher ]] && continue
     systemctl --user enable --now "$(unit_of_label "$label")" 2>&1
   done
   sleep 5   # so the runners can write their first module results
   for label in "${labels_array[@]}"; do
-    [[ "$label" == publisher.* ]] && systemctl --user enable --now "$(unit_of_label "$label")" 2>&1
+    [[ "$label" == publisher ]] && systemctl --user enable --now "$(unit_of_label "$label")" 2>&1
   done
   verify_labels "$since" "${labels_array[@]}"
 }
@@ -794,95 +462,37 @@ de_stop() {
   echo "DE is stopped."
 }
 
-mode_onoff() {
-  local choice
-  echo "  1. Start DE"
-  echo "  2. Stop DE            (OE receives no new signals while it is off)"
-  echo "  0. Back"
-  read -r -p "Choose: " choice || return
-  case "$choice" in
-    1) de_start ;;
-    2) de_stop ;;
-    *) return ;;
-  esac
-  pause
-}
-
 # =============================================================================
-# 6. Advanced
-# =============================================================================
-
-mode_advanced() {
-  local choice labels label
-  refresh_lists || { pause; return; }
-  echo "  1. Run ONE DE process by hand (outside systemd, for debugging)"
-  echo "  2. View the systemd journal (DE; start-up errors, tracebacks)"
-  echo "  0. Back"
-  read -r -p "Choose: " choice || return
-  case "$choice" in
-    1)
-      labels="$(choose_labels)" || { pause; return; }
-      if [[ "$(wc -l <<<"$labels")" -gt 1 ]]; then
-        echo "Only ONE process can run: enter exactly one label (e.g. ${MODULES[0]}.${SOURCES[0]} or publisher.${SOURCES[0]})."
-        pause; return
-      fi
-      label="$labels"
-      if unit_active "$(unit_of_label "$label")"; then
-        echo "(!) $label is running under systemd. A second copy by hand would DUPLICATE its writes into the same db (runner) or its publishing (publisher)."
-        confirm "Run it anyway?" || { echo "Cancelled."; pause; return; }
-      fi
-      if [[ "$label" == publisher.* ]]; then
-        run_task "Publisher by hand (${label#publisher.})" "$PY_CMD -m de.src.main --publisher --lane ${label#publisher.}"
-      else
-        run_task "Runner by hand ($label)" "$PY_CMD -m de.src.main --runner --lane $label"
-      fi
-      ;;
-    2) run_task "systemd journal (DE)" "journalctl --user -u 'de-runner@*' -u 'de-publisher@*' -n 200 -f" ;;
-    *) return ;;
-  esac
-  pause
-}
-
-# =============================================================================
-# Main menu
+# Menu
 # =============================================================================
 
 main_menu() {
   local choice
   while true; do
     clear 2>/dev/null || printf "\033c"
-    refresh_lists || echo "(!) Fix de_config.yaml, then use item 3 (Load config)."
-    cat <<MENU
-============================================================
-$APP_TITLE — Decision Engine ($APP_DIR)
-Status: $(status_line)
-============================================================
-
-VIEW (changes nothing)
-  1. Status          processes, config version, errors, latest signals, who listens to the channels
-  2. View logs       errors in the last 2 hours, or follow live
-
-CHANGE (asks for confirmation, states the consequences)
-  3. Load config     validate, show what changes, load, confirm the processes switched to it
-  4. Restart         all of DE (right order, waits for a quiet moment, checks afterwards) or one process
-  5. Start / Stop    DE
-
-ADVANCED
-  6. Run one process by hand, view the journal
-
-  0. Exit
-
-MENU
+    refresh_lists || echo "(!) Fix de/src/de_config.yaml first."
+    echo "============================================================"
+    echo "$APP_TITLE — Decision Engine ($APP_DIR)"
+    echo "Status: $(status_line)"
+    echo "============================================================"
+    echo
+    echo "  1. Start DE"
+    echo "  2. Stop DE              (OE receives no new signals while DE is off)"
+    echo "  3. Restart DE           (use it after a code change)"
+    echo "  4. Open Chart & Audit   (starts the viewer if needed, opens the browser)"
+    chart_active && echo "  5. Stop Chart & Audit"
+    echo
+    echo "  0. Exit"
+    echo
     if ! read -r -p "Choose: " choice; then
       exit 0
     fi
     case "$choice" in
-      1) mode_status ;;
-      2) mode_logs ;;
-      3) mode_load_config ;;
-      4) mode_restart ;;
-      5) mode_onoff ;;
-      6) mode_advanced ;;
+      1) de_start; pause ;;
+      2) de_stop; pause ;;
+      3) restart_all_de; pause ;;
+      4) chart_start && chart_open_browser; pause ;;
+      5) chart_stop; pause ;;
       0) exit 0 ;;
     esac
   done

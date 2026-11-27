@@ -91,6 +91,7 @@ def model(
     factors: list[tuple[int, dict[int, int]]],
     skipped: frozenset[int] = frozenset(),
     settled: frozenset[int] | None = None,
+    decided: list[int] | None = None,
 ) -> tuple[list[tuple[int, int]], list[int], list[tuple[int, int]]]:
     """(các (vị trí nến phát, chiều), các vị trí NẾN đang chờ hết cửa sổ, các (vị trí tín hiệu thô, vị trí nến) bị bỏ) theo luật chủ hệ, tính bằng số nguyên. ``signals``: (vị trí nến tín hiệu thô, chiều) tăng dần;
     ``factors``: (độ dài khung phút, {giờ đóng: chiều} của nến trend đã về); ``skipped``: vị trí các tín hiệu thô đã bị bỏ; ``settled``: vị trí các nến đã hết cửa sổ chờ (None = mọi nến). Nến k đóng lúc k + 1."""
@@ -105,6 +106,8 @@ def model(
                 if bar not in waiting:
                     waiting.append(bar)  # chưa hết cửa sổ chờ: chưa quyết
                 break
+            if decided is not None:
+                decided.append(bar)  # nến này được quyết (đã hết cửa sổ chờ): engine phải ghi claim cho nó
             ce = bar + 1
             if any(model_state(arrived, ce, length) == DUE for length, arrived in factors):
                 dropped.append((start, bar))  # điểm epoch của một yếu tố mà nến đóng đúng giờ đó chưa về: bỏ tín hiệu
@@ -125,6 +128,7 @@ def run(
     settled: frozenset[int] | None = None,
     *,
     wrapper: bool = False,
+    claims: list | None = None,
 ) -> tuple[list[tuple[int, int]], list[int] | None, list[tuple[int, int]] | None]:
     """Cùng đầu vào cho ``evaluate`` thật (hoặc ``decide`` nếu ``wrapper``, khi đó phần chờ và bỏ là None); trả (các (vị trí nến phát, chiều), các vị trí nến đang chờ, các (vị trí tín hiệu thô, vị trí nến) bị bỏ) đã sắp."""
     bars = pd.DataFrame(
@@ -163,6 +167,8 @@ def run(
         return sorted((position(row["bartime"]), int(row["signal"])) for row in decide(rows, bars, trends, registration, **kwargs)), None, None
     ready = frozenset(range(n)) if settled is None else settled
     result = evaluate(rows, bars, trends, registration, skipped=frozenset(at(start) for start in skipped), settled=frozenset(at(bar) for bar in ready), **kwargs)
+    if claims is not None:
+        claims.extend(result.claims)
     return (
         sorted((position(row["bartime"]), int(row["signal"])) for row in result.fires),
         sorted(position(stamp) for stamp in result.waiting),
@@ -236,3 +242,56 @@ def test_evaluate_hai_yeu_to_khung_khac_nhau_mau_ngau_nhien_co_hat_giong_so_voi_
         factors = [(length, {close: rng.choice((-1, 1)) for close in range(n + 1) if rng.random() < 0.5}) for length in (2, 4)]
         shift = rng.randrange(0, 4)
         assert run(n, pattern, shift, factors, skipped, settled) == model(n, pattern, shift, factors, skipped, settled), (pattern, skipped, shift, sorted(settled), factors)
+
+
+# =============================================================================
+# 3. ``claims`` (kết luận của engine về từng yếu tố ở mỗi nến đã quyết, dùng để đối chiếu với Core) so với cùng mô hình luật.
+# =============================================================================
+
+
+def check_claims(n: int, pattern, shift: int, factors, skipped: frozenset[int] = frozenset(), settled: frozenset[int] | None = None) -> int:
+    """Chạy ``evaluate`` thật và mô hình trên cùng đầu vào; ``claims`` phải có đúng MỘT claim cho mỗi (nến đã quyết, yếu tố) với trạng thái, giờ đóng, nến trend đã dùng đúng mô hình. Trả số claim đã kiểm."""
+    got: list = []
+    run(n, pattern, shift, factors, skipped, settled, claims=got)
+    decided: list[int] = []
+    model(n, pattern, shift, factors, skipped, settled, decided=decided)
+    wanted = sorted({at(bar) for bar in decided})
+    assert sorted({claim.bartime for claim in got}) == wanted and len(got) == len(wanted) * len(factors), (pattern, shift, factors, skipped, settled)  # mỗi nến đã quyết một claim cho từng yếu tố, nến chưa quyết thì không
+    for claim in got:
+        ce = int((claim.bartime - ORIGIN) / MINUTE) + 1
+        length, arrived = factors[int(claim.trend.removeprefix("f"))]
+        assert claim.close_time == at(ce) and claim.state == model_state(arrived, ce, length), (claim, factors)
+        usable = [close for close in arrived if close <= ce]
+        if usable:
+            assert claim.used_close == at(max(usable)) and claim.used_open == at(max(usable) - length), (claim, factors)  # đúng nến đóng gần nhất không muộn hơn Ce
+            later = [close for close in arrived if close > max(usable)]
+            assert claim.next_open == (at(min(later) - length) if later else None), (claim, factors)  # nến kế tiếp đã về: nến sớm nhất đóng sau nến đã dùng
+        else:
+            assert claim.used_close is None and claim.used_open is None and claim.next_open is None, (claim, factors)
+    return len(got)
+
+
+def test_claims_dung_mo_hinh_luat_o_moi_nen_da_quyet_va_moi_trang_thai_nen_trend() -> None:
+    n, length = 3, 2
+    patterns = [[(start, 1) for start in range(3)], [(0, 1), (1, 1), (2, -1)], [(0, 1), (1, -1), (2, 1)]]
+    total = 0
+    for pattern in patterns:
+        for shift in (0, 2):
+            for state in states(n):
+                total += check_claims(n, pattern, shift, [(length, state)])
+    every_settled = [frozenset(subset) for size in range(n + 1) for subset in itertools.combinations(range(n), size)]
+    for state in list(states(n))[::4]:
+        for settled in every_settled:
+            total += check_claims(n, [(0, 1), (1, 1), (2, -1)], 2, [(length, state)], settled=settled)
+    assert total > 1500  # miền không rỗng: đủ claim ở cả ba trạng thái và cả lúc nến chưa hết cửa sổ
+
+
+def test_claims_hai_yeu_to_khung_khac_nhau_va_tin_hieu_tho_bi_bo_mau_ngau_nhien_co_hat_giong_so_voi_mo_hinh_luat() -> None:
+    n, rng, total = 7, random.Random(2611), 0
+    for _ in range(160):
+        pattern = [(start, rng.choice((-1, 1))) for start in sorted(rng.sample(range(n - 1), rng.randrange(1, 5)))]
+        skipped = frozenset(start for start, _ in pattern if rng.random() < 0.2)
+        settled = frozenset(bar for bar in range(n) if rng.random() < 0.8)
+        factors = [(length, {close: rng.choice((-1, 1)) for close in range(n + 1) if rng.random() < 0.5}) for length in (2, 4)]
+        total += check_claims(n, pattern, rng.randrange(0, 4), factors, skipped, settled)
+    assert total > 200
