@@ -608,10 +608,10 @@ nội dung khác phiên bản mới nhất), rồi **đọc config từ Redis** 
   (chỉ tạo phiên bản mới khi nội dung khác), nhưng phải dừng cả DE.
 
 File config mẫu: `de/src/de_config.example.yaml` (bản cũ đã xoá 2026-11-18, ở `~/de_backups/*.example.yaml.deleted_20261118`; tạo lại
-2026-11-25). Không có bí mật nào, mật khẩu để `""`; `.gitignore` chỉ chặn `de_config.yaml` thật nên file mẫu đẩy lên GitHub được. Dựng config cho một
+2026-11-25; xoá khỏi bản đẩy 2026-11-26 rồi tạo lại 2026-11-27 theo lệnh chủ hệ, chỉnh theo cấu trúc config v22: nguồn nến khai thẳng ở `redis.candles`, không còn `redis.enabled` và `sources:`). Không có bí mật nào, mật khẩu để `""`; `.gitignore` chỉ chặn `de_config.yaml` thật nên file mẫu đẩy lên GitHub được. Dựng config cho một
 máy mới: `cp de/src/de_config.example.yaml de/src/de_config.yaml`, thay địa chỉ và mật khẩu Redis, rồi `--load-config`. Bản mẫu chỉ có 4 profile tiêu biểu
 (`ma_cross` m5, m30, h1 và `combo` m30), bản đang chạy có đủ 10 (mục 1); các tham số, `trends`, `warmup` và `output` giống bản đang chạy. Mẫu đã qua
-`parse_plan` ngày 2026-11-25 nhưng CHƯA có test tự động giữ nó khớp với mã: đổi cấu trúc config thì phải sửa cả file mẫu.
+`parse_plan` ngày 2026-11-27 (phần chung giống hệt config thật, trừ máy chủ Redis và số profile) nhưng CHƯA có test tự động giữ nó khớp với mã: đổi cấu trúc config thì phải sửa cả file mẫu (bản 25/11 đã lỗi thời sau các đợt đổi 26/11 mà không ai hay).
 
 ### 7.2 Cấu trúc config
 
