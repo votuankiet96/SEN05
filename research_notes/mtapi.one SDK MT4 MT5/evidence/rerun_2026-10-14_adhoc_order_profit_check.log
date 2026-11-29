@@ -1,0 +1,13 @@
+--- order_profit() (client-computed) vs profit in server deal (ground truth), closing deals with magic 424247
+EURUSD      BUY  lots=0.01 entry=1.11874 exit=1.11871 server_profit=-0.0300 order_profit=-0.0300
+GOLD        BUY  lots=0.01 entry=4184.12 exit=4184.27 server_profit=+0.1500 order_profit=+0.1500
+BITCOIN     BUY  lots=0.01 entry=83170.88 exit=83175.89 server_profit=+0.0500 order_profit=+0.0500
+#US30       BUY  lots=0.01 entry=52075.95 exit=52076.95 server_profit=+0.0100 order_profit=+0.0100
+#Germany40  BUY  lots=0.01 entry=25363.9 exit=25361.9 server_profit=-0.0200 order_profit=-0.0200
+GOLD        BUY  lots=0.01 entry=4184.67 exit=4184.42 server_profit=-0.2500 order_profit=-0.2500
+GOLD        BUY  lots=0.01 entry=4184.36 exit=4184.11 server_profit=-0.2500 order_profit=-0.2500
+--- D1 bars with a longer timeout
+GOLD D1 count=30: 30 bars in 2.7s first=2026-09-03 00:00:00 last=2026-10-14 00:00:00
+GOLD D1 count=100: 100 bars in 10.1s first=2026-05-28 00:00:00 last=2026-10-14 00:00:00
+EURUSD D1 count=100: 100 bars in 10.6s first=2026-05-28 00:00:00 last=2026-10-14 00:00:00
+#US30 D1 count=100: 100 bars in 10.1s first=2026-05-28 00:00:00 last=2026-10-14 00:00:00

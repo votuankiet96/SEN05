@@ -1,0 +1,15 @@
+# Runtime state, credentials, and generated files
+**/src/config.yaml
+**/src/oe_config.yaml
+**/src/state/
+**/src/logs/
+**/__pycache__/
+**/.pytest_cache/
+**/*.pyc
+**/*.sqlite
+**/*.sqlite-shm
+**/*.sqlite-wal
+**/*.log
+**/*.lock
+.claude/
+graphify-out/

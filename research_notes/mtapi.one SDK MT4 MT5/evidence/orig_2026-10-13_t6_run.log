@@ -1,0 +1,44 @@
+[  0.04m] client0.connect=ok 1.7s
+[  0.09m] client1.connect=ok 0.8s
+[  0.13m] client2.connect=ok 0.8s
+[  0.18m] client3.connect=ok 0.8s
+[  0.21m] baseline=rss_mb=216 threads=37 clients_connected=[True, True, True, True]
+[  1.21m] minute=1 rss_mb=230 threads=32 cpu%=10.9 ticks/min=[6443, 6125, 5879, 5574] connected=[1, 1, 1, 1] dropped=[0, 0, 0, 0] reconnect_events=[0, 0, 0, 0]
+[  2.21m] minute=2 rss_mb=231 threads=33 cpu%=8.5 ticks/min=[4686, 4686, 4686, 4686] connected=[1, 1, 1, 1] dropped=[0, 0, 0, 0] reconnect_events=[0, 0, 0, 0]
+[  3.21m] minute=3 rss_mb=230 threads=31 cpu%=9.7 ticks/min=[4870, 4870, 4870, 4869] connected=[1, 1, 1, 1] dropped=[0, 0, 0, 0] reconnect_events=[0, 0, 0, 0]
+[  4.21m] minute=4 rss_mb=230 threads=30 cpu%=8.2 ticks/min=[4773, 4773, 4773, 4774] connected=[1, 1, 1, 1] dropped=[0, 0, 0, 0] reconnect_events=[0, 0, 0, 0]
+[  5.21m] minute=5 rss_mb=231 threads=34 cpu%=9.1 ticks/min=[4947, 4947, 4947, 4947] connected=[1, 1, 1, 1] dropped=[0, 0, 0, 0] reconnect_events=[0, 0, 0, 0]
+[  6.27m] minute=6 rss_mb=231 threads=37 cpu%=10.8 ticks/min=[5177, 5177, 5177, 5177] connected=[1, 1, 1, 1] dropped=[0, 0, 0, 0] reconnect_events=[0, 0, 0, 0]
+[  7.27m] minute=7 rss_mb=231 threads=35 cpu%=9.9 ticks/min=[4312, 4312, 4312, 4312] connected=[1, 1, 1, 1] dropped=[0, 0, 0, 0] reconnect_events=[0, 0, 0, 0]
+[  8.27m] minute=8 rss_mb=231 threads=28 cpu%=7.8 ticks/min=[4231, 4231, 4231, 4231] connected=[1, 1, 1, 1] dropped=[0, 0, 0, 0] reconnect_events=[0, 0, 0, 0]
+[  9.27m] minute=9 rss_mb=231 threads=31 cpu%=10.2 ticks/min=[4675, 4675, 4675, 4675] connected=[1, 1, 1, 1] dropped=[0, 0, 0, 0] reconnect_events=[0, 0, 0, 0]
+[ 10.27m] minute=10 rss_mb=231 threads=29 cpu%=9.9 ticks/min=[4445, 4445, 4445, 4445] connected=[1, 1, 1, 1] dropped=[0, 0, 0, 0] reconnect_events=[0, 0, 0, 0]
+[ 11.35m] minute=11 rss_mb=232 threads=31 cpu%=9.6 ticks/min=[4965, 4965, 4965, 4965] connected=[1, 1, 1, 1] dropped=[0, 0, 0, 0] reconnect_events=[0, 0, 0, 0]
+[ 12.35m] minute=12 rss_mb=232 threads=31 cpu%=9.1 ticks/min=[4224, 4221, 4225, 4191] connected=[1, 1, 1, 1] dropped=[0, 0, 0, 0] reconnect_events=[0, 0, 0, 0]
+[ 13.35m] minute=13 rss_mb=232 threads=30 cpu%=9.0 ticks/min=[4392, 4395, 4391, 4425] connected=[1, 1, 1, 1] dropped=[0, 0, 0, 0] reconnect_events=[0, 0, 0, 0]
+[ 14.35m] minute=14 rss_mb=231 threads=29 cpu%=7.9 ticks/min=[3773, 3773, 3773, 3773] connected=[1, 1, 1, 1] dropped=[0, 0, 0, 0] reconnect_events=[0, 0, 0, 0]
+[ 15.35m] minute=15 rss_mb=231 threads=32 cpu%=9.4 ticks/min=[4386, 4386, 4386, 4386] connected=[1, 1, 1, 1] dropped=[0, 0, 0, 0] reconnect_events=[0, 0, 0, 0]
+[ 16.35m] minute=16 rss_mb=231 threads=32 cpu%=11.6 ticks/min=[4784, 4784, 4784, 4784] connected=[1, 1, 1, 1] dropped=[0, 0, 0, 0] reconnect_events=[0, 0, 0, 0]
+[ 17.35m] minute=17 rss_mb=231 threads=29 cpu%=9.7 ticks/min=[4271, 4271, 4271, 4271] connected=[1, 1, 1, 1] dropped=[0, 0, 0, 0] reconnect_events=[0, 0, 0, 0]
+[ 18.35m] minute=18 rss_mb=231 threads=31 cpu%=9.9 ticks/min=[4130, 4130, 4130, 4129] connected=[1, 1, 1, 1] dropped=[0, 0, 0, 0] reconnect_events=[0, 0, 0, 0]
+[ 19.35m] minute=19 rss_mb=231 threads=29 cpu%=8.6 ticks/min=[3921, 3921, 3921, 3922] connected=[1, 1, 1, 1] dropped=[0, 0, 0, 0] reconnect_events=[0, 0, 0, 0]
+[ 20.35m] minute=20 rss_mb=231 threads=28 cpu%=7.6 ticks/min=[3668, 3668, 3668, 3668] connected=[1, 1, 1, 1] dropped=[0, 0, 0, 0] reconnect_events=[0, 0, 0, 0]
+[ 21.35m] minute=21 rss_mb=231 threads=28 cpu%=9.2 ticks/min=[4038, 4038, 4038, 4038] connected=[1, 1, 1, 1] dropped=[0, 0, 0, 0] reconnect_events=[0, 0, 0, 0]
+[ 22.35m] minute=22 rss_mb=231 threads=28 cpu%=8.8 ticks/min=[4352, 4352, 4352, 4352] connected=[1, 1, 1, 1] dropped=[0, 0, 0, 0] reconnect_events=[0, 0, 0, 0]
+[ 23.35m] minute=23 rss_mb=231 threads=28 cpu%=7.6 ticks/min=[4218, 4218, 4218, 4218] connected=[1, 1, 1, 1] dropped=[0, 0, 0, 0] reconnect_events=[0, 0, 0, 0]
+[ 24.35m] minute=24 rss_mb=231 threads=30 cpu%=9.8 ticks/min=[4213, 4213, 4213, 4213] connected=[1, 1, 1, 1] dropped=[0, 0, 0, 0] reconnect_events=[0, 0, 0, 0]
+[ 25.35m] minute=25 rss_mb=231 threads=28 cpu%=10.5 ticks/min=[4601, 4601, 4601, 4601] connected=[1, 1, 1, 1] dropped=[0, 0, 0, 0] reconnect_events=[0, 0, 0, 0]
+[ 26.35m] minute=26 rss_mb=231 threads=28 cpu%=10.1 ticks/min=[4480, 4480, 4480, 4480] connected=[1, 1, 1, 1] dropped=[0, 0, 0, 0] reconnect_events=[0, 0, 0, 0]
+[ 27.35m] minute=27 rss_mb=231 threads=28 cpu%=9.6 ticks/min=[4380, 4380, 4380, 4380] connected=[1, 1, 1, 1] dropped=[0, 0, 0, 0] reconnect_events=[0, 0, 0, 0]
+[ 28.35m] minute=28 rss_mb=231 threads=29 cpu%=9.1 ticks/min=[4256, 4256, 4256, 4256] connected=[1, 1, 1, 1] dropped=[0, 0, 0, 0] reconnect_events=[0, 0, 0, 0]
+[ 29.35m] minute=29 rss_mb=231 threads=32 cpu%=9.0 ticks/min=[4384, 4384, 4384, 4384] connected=[1, 1, 1, 1] dropped=[0, 0, 0, 0] reconnect_events=[0, 0, 0, 0]
+[ 30.35m] minute=30 rss_mb=231 threads=31 cpu%=8.3 ticks/min=[4309, 4309, 4309, 4309] connected=[1, 1, 1, 1] dropped=[0, 0, 0, 0] reconnect_events=[0, 0, 0, 0]
+[ 30.35m] fanout.pending={'client0': ['PendingClose', 'PendingOpen'], 'client1': ['PendingClose', 'PendingOpen'], 'client2': ['PendingClose', 'PendingOpen'], 'client3': ['PendingClose', 'PendingOpen']}
+[ 30.35m] fanout.market={'client0': ['MarketClose', 'MarketOpen'], 'client1': ['MarketClose', 'MarketOpen'], 'client2': ['MarketClose', 'MarketOpen'], 'client3': ['MarketClose', 'MarketOpen']}
+[ 30.35m] client0.summary=ticks_total=134304 events=6 connect_events=['AcceptAuthorized', 'Connected', 'RequestTradeInfo', 'SendAccountPassword', 'SendLogin'] dropped=0
+[ 30.35m] client1.summary=ticks_total=133986 events=6 connect_events=['AcceptAuthorized', 'Connected', 'RequestTradeInfo', 'SendAccountPassword', 'SendLogin'] dropped=0
+[ 30.35m] client2.summary=ticks_total=133740 events=6 connect_events=['AcceptAuthorized', 'Connected', 'RequestTradeInfo', 'SendAccountPassword', 'SendLogin'] dropped=0
+[ 30.35m] client3.summary=ticks_total=133435 events=6 connect_events=['AcceptAuthorized', 'Connected', 'RequestTradeInfo', 'SendAccountPassword', 'SendLogin'] dropped=0
+[ 30.35m] cleanup.leftover=0
+[ 30.35m] end=rss_mb 216->231 threads 37->28
+exit=0

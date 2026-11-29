@@ -1,0 +1,25 @@
+[   2.3s] === S1: positions hit SL/TP while the SDK is OFFLINE=
+[   5.8s] S1.opened=buy #358488806 sell #358488868
+[   5.9s] S1.offline_connected_flag_after_cut=True
+[  75.9s] S1.events_received_while_offline=0
+[  84.9s] S1.seconds_until_connected=9.0
+[  90.9s] S1.events_after_reconnect=[]
+[  90.9s] S1.positions_after_reconnect=[]
+[  90.9s] S1.closed_orders_cache=[(358488806, '')]
+[  91.3s] S1.history.order=#358488806 Buy close=4183.84 close_comment='[sl 4183.94]' profit=-0.48
+[  91.3s] S1.history.order=#358488868 Sell close=4183.93 close_comment='[tp 4183.94]' profit=-0.09
+[  91.3s] S1.history.deal=#330640161 pos=#358488806 exit=4183.84 profit=-0.48 comment='[sl 4183.94]'
+[  91.3s] S1.history.deal=#330640266 pos=#358488868 exit=4183.93 profit=-0.09 comment='[tp 4183.94]'
+[  91.3s] === S2: the order request never reaches the broker (SDK->broker swallowed)=
+[  99.3s] S2.place_order.ERR=RequestTimeout: Trade timeout after 8.0s
+[ 104.8s] S2.orders_with_comment_after_reconnect=[]
+[ 104.8s] === S3: the order IS placed but the confirmation never reaches the SDK (broker->SDK swallowed)=
+[ 112.8s] S3.place_order.ERR=RequestTimeout: Trade timeout after 8.0s
+[ 119.8s] S3.orders_with_comment_after_reconnect=[(358490146, 'Placed', 't5b-lost-reply')]
+[ 119.8s] === S4: sending an order while offline=
+[ 119.8s] S4.buy.ERR=NotConnectedError: not connected; call connect() first after 0.00s
+[ 119.8s] S4.quote.ERR=NotConnectedError: not connected; call connect() first after 0.00s
+[ 119.8s] S4.orders.ERR=NotConnectedError: not connected; call connect() first after 0.00s
+[ 126.2s] cleanup=#358490146 BuyStop
+[ 128.2s] cleanup.leftover=0
+exit=0

@@ -1,0 +1,18 @@
+[   2.0s] pending_orders_present_ignored=[(358498502, 'SellStop', 0.01), (358498472, 'BuyStop', 0.01)]
+[   2.0s] account=equity=91368.73 free_margin(mtapi)=91368.73 leverage=30
+[   2.1s] --- #US30=ask=51718.7 contract=1.0 notional_per_lot=51718.70 calc_mode=CFD mtapi_required_margin_1lot=0.0517 equity=91368.73
+[   2.4s] #US30.try=64.0 lots -> ServerError NO_MONEY
+[   5.6s] #US30.try=48.0 lots -> accepted #359115115
+[  11.1s] #US30.try=56.0 lots -> ServerError NO_MONEY
+[  14.3s] #US30.try=52.0 lots -> accepted #359115146
+[  19.8s] #US30.try=54.0 lots -> ServerError NO_MONEY
+[  22.8s] #US30.result=L* in [52.0, 54.0) lots => REAL margin per lot ~= 1692.0 .. 1757.1 | notional/lot=51718.7 => implied leverage 29.4 .. 30.6
+[  22.9s] --- BITCOIN=ask=83481.47 contract=1.0 notional_per_lot=83481.47 calc_mode=CFD mtapi_required_margin_1lot=0.0835 equity=90673.61
+[  23.1s] BITCOIN.try=40.0 lots -> ServerError NO_MONEY
+[  26.3s] BITCOIN.try=36.0 lots -> ServerError NO_MONEY
+[  29.5s] BITCOIN.try=34.0 lots -> ServerError NO_MONEY
+[  32.8s] BITCOIN.try=33.0 lots -> ServerError NO_MONEY
+[  35.8s] BITCOIN.result=L* in [32.0, 33.0) lots => REAL margin per lot ~= 2747.7 .. 2833.6 | notional/lot=83481.5 => implied leverage 29.5 .. 30.4
+[  35.8s] cleanup.leftover=0
+[  35.8s] account_final=balance=90673.60999999999 equity=90673.60999999999
+exit=0

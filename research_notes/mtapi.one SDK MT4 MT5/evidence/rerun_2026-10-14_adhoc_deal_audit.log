@@ -1,0 +1,16 @@
+ticket      dir  type      lots  price      open_price  profit  position(open->close)
+330623021 In   DealBuy   0.02  0.0        4180.42     0.0     Buy 4180.42->4180.43
+330623046 Out  DealSell  0.01  4180.42    4180.36     -0.06   Buy 4180.42->4180.43
+330623090 Out  DealSell  0.01  4180.42    4180.5      0.08    Buy 4180.42->4180.43
+330623092 In   DealBuy   0.01  0.0        4180.65     0.0     Buy 4180.65->4180.72
+330624431 Out  DealSell  0.01  4180.65    4180.72     0.07    Buy 4180.65->4180.72
+330624945 In   DealBuy   0.01  0.0        4180.34     0.0     Buy 4180.34->4180.74
+330624976 In   DealSell  0.01  0.0        4180.31     0.0     Sell 4180.31->4180.89
+330625148 Out  DealSell  0.01  4180.34    4180.74     0.4     Buy 4180.34->4180.74
+330625147 Out  DealBuy   0.01  4180.31    4180.89     -0.58   Sell 4180.31->4180.89
+--- arithmetic check on Out deals (contract=100)
+deal 330623046 Buy: profit=-0.06 | if open_price=exit: -0.06 | if price=exit: +0.06
+deal 330623090 Buy: profit=+0.08 | if open_price=exit: +0.08 | if price=exit: -0.08
+deal 330624431 Buy: profit=+0.07 | if open_price=exit: +0.07 | if price=exit: -0.07
+deal 330625148 Buy: profit=+0.40 | if open_price=exit: +0.40 | if price=exit: -0.40
+deal 330625147 Sell: profit=-0.58 | if open_price=exit: -0.58 | if price=exit: +0.58

@@ -1,0 +1,77 @@
+[   4.8s] === A: margin reported after opening 0.01 lot, per symbol=
+[   5.2s] A.EURUSD.buy.ok=#358491043 Buy Started lots=0.01
+[   7.2s] A.EURUSD=margin_delta=37.2913 required_margin()=37.2913 notional_usd_like=1118.74 notional/leverage=37.2913 calc_mode=Forex initial_margin_field=0.0 maint_field=0.0 profit_ccy=USD
+[   8.4s] A.EURUSD.close.ok=#0 Buy Started lots=0.0
+[  11.7s] A.GOLD.buy.ok=#358491091 Buy Started lots=0.01
+[  13.7s] A.GOLD=margin_delta=0.0042 required_margin()=0.0042 notional_usd_like=4184.12 notional/leverage=139.4707 calc_mode=CFD initial_margin_field=0.0 maint_field=0.0 profit_ccy=USD
+[  15.1s] A.GOLD.close.ok=#0 Buy Started lots=0.0
+[  18.3s] A.BITCOIN.buy.ok=#358491142 Buy Started lots=0.01
+[  20.3s] A.BITCOIN=margin_delta=0.0008 required_margin()=0.0008 notional_usd_like=831.71 notional/leverage=27.7236 calc_mode=CFD initial_margin_field=0.0 maint_field=0.0 profit_ccy=USD
+[  21.5s] A.BITCOIN.close.ok=#0 Buy Started lots=0.0
+[  25.1s] A.#US30.buy.ok=#358491305 Buy Started lots=0.01
+[  27.1s] A.#US30=margin_delta=0.0005 required_margin()=0.0005 notional_usd_like=520.74 notional/leverage=17.3580 calc_mode=CFD initial_margin_field=0.0 maint_field=0.0 profit_ccy=USD
+[  28.4s] A.#US30.close.ok=#0 Buy Started lots=0.0
+[  31.6s] A.#Germany40.buy.ok=#358491372 Buy Started lots=0.01
+[  33.6s] A.#Germany40=margin_delta=0.5675 required_margin()=0.5675 notional_usd_like=253.64 notional/leverage=8.4546 calc_mode=CFD initial_margin_field=0.0 maint_field=0.0 profit_ccy=EUR
+[  34.8s] A.#Germany40.close.ok=#0 Buy Started lots=0.0
+[  37.8s] === B: async trading with request ids and progress events=
+[  37.8s] B.buy_async.request_id=11
+[  41.8s] B.position_after_async_buy=[(358491434, 'Buy')]
+[  41.8s] B.close_async.request_id=12
+[  55.8s] B.progress=+  38.1s req=11 status=REQUEST_ACCEPTED ticket=#358491434 price=0.0 comment='' type=Buy
+[  55.8s] B.progress=+  38.1s req=11 status=REQUEST_EXECUTED ticket=#358491434 price=4184.67 comment='' type=Buy
+[  55.8s] B.progress=+  42.1s req=12 status=REQUEST_ACCEPTED ticket=#358491478 price=0.0 comment='' type=Sell
+[  55.8s] B.progress=+  42.1s req=12 status=REQUEST_EXECUTED ticket=#358491478 price=4184.42 comment='' type=Sell
+[  55.8s] B.progress=+  46.1s req=13 status=REQUEST_ACCEPTED ticket=#358491519 price=0.0 comment='' type=BuyStop
+[  55.8s] B.progress=+  46.1s req=13 status=REQUEST_EXECUTED ticket=#358491519 price=0.0 comment='' type=BuyStop
+[  55.8s] B.progress=+  50.1s req=14 status=REQUEST_ACCEPTED ticket=#358491519 price=0.0 comment='' type=BuyStop
+[  55.8s] B.progress=+  50.1s req=14 status=REQUEST_EXECUTED ticket=#358491519 price=0.0 comment='' type=BuyStop
+[  55.8s] B.progress=+  53.1s req=15 status=REQUEST_ACCEPTED ticket=#358491519 price=0.0 comment='' type=BuyStop
+[  55.8s] B.progress=+  53.1s req=15 status=REQUEST_EXECUTED ticket=#358491519 price=0.0 comment='' type=BuyStop
+[  55.8s] === C: asyncio wrappers=
+[  56.1s] C.abuy=#358491579
+[  59.7s] C.aclose=returned #0
+[  59.7s] C.aquote=bid=4184.11 ask=4184.26
+[  61.8s] C.aquotes_ticks=20
+[  64.8s] === D: close-by (hedging)=
+[  65.0s] D.buy.ok=#358491639 Buy Started lots=0.01
+[  68.2s] D.sell.ok=#358491665 Sell Started lots=0.01
+[  71.5s] D.close_by.ok=#0 Buy Started lots=0.0
+[  75.5s] D.positions_after=[]
+[  75.5s] D.events=[(71.5, 'Started', '#358491703', 0), (71.5, 'Filled', '#358491703', 0), (71.5, 'MarketCloseBy', '#358491639', 358491665)]
+[  75.5s] === E: account, history, sizing helpers=
+[  75.9s] E.summary.ok=AccountSummary(balance=99997.77000000002, credit=0.0, realized_profit=-2.2300000000000004, deposit=100000.0, withdrawal=0.0)
+[  75.9s] E.summary.fields=balance=99997.77000000002 credit=0.0 realized=-2.2300000000000004 deposit=100000.0 withdrawal=0.0 (0.4s)
+[  76.9s] E.equity_history.ok=3
+[  76.9s] E.equity_history.seconds=1.0
+[  77.2s] E.deal_history.ok=31
+[  77.6s] E.calibrate_money_scale=False
+[  77.6s] E.money_scale_evidence=no symbol qualified as a ruler. 1 deal(s); skipped 0 carrying swap/commission, 1 of the wrong shape. 
+[  77.6s] E.lots_for_risk[GOLD,entry-5,risk10]=ok=False lots=0.0 loss_at_stop=0.0 reason='not calibrated ? call CalibrateMoneyScale first; sizing without it can be wrong by a factor of a hundred' warnings=[]
+[  77.6s] E.hand_calc[GOLD]=10 / (5.0 * contract 100) = 0.0200 lots
+[  77.6s] E.lots_for_risk[BITCOIN]=ok=False lots=0.0 reason='not calibrated ? call CalibrateMoneyScale first; sizing without it can be wrong by a factor of a hundred'
+[  77.6s] E.lots_for_risk[#US30]=ok=False lots=0.0 reason='not calibrated ? call CalibrateMoneyScale first; sizing without it can be wrong by a factor of a hundred'
+[  77.6s] E.lots_for_risk[#Germany40]=ok=False lots=0.0 reason='not calibrated ? call CalibrateMoneyScale first; sizing without it can be wrong by a factor of a hundred'
+[  77.6s] === F: 60 s quote stream, 12 symbols=
+C:\Users\Administrator\Desktop\order_engine\metatrader\tools\mtapi_t7_surface.py:199: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+  lat.append((datetime.utcnow() + timedelta(seconds=off_s) - q.time).total_seconds())
+[ 137.6s] F.ticks_per_symbol={'GOLD': 676, 'BITCOIN': 844, '#US30': 392, '#USNDAQ100': 717, '#USSPX500': 308, '#Germany40': 300, '#UK100': 253, '#Japan225': 190, '#France40': 271, '#Spain35': 174, '#HongKong50': 199, 'EURUSD': 304}
+[ 137.6s] F.ticks_total=4628
+[ 137.6s] F.latency_s_vs_local_clock=median=-0.77 p95=-0.47 max=-0.14 (includes any clock skew of this machine)
+[ 137.6s] F.process=cpu%=2.6 rss_mb 144->137 threads 23->24 events_dropped=0
+[ 137.6s] === G: bars=
+[ 152.8s] G.GOLD=M1:200 0.3s ok | M5:200 0.4s ok | H1:200 1.2s ok | H4:200 3.1s ok | D1:ERR RequestTimeout | spread=0.15 trade_session_now=True
+[ 167.5s] G.BITCOIN=M1:200 0.3s ok | M5:200 0.5s ok | H1:200 0.8s ok | H4:200 2.8s ok | D1:ERR RequestTimeout | spread=0.0 trade_session_now=True
+[ 182.9s] G.#US30=M1:200 0.2s ok | M5:200 0.4s ok | H1:200 0.9s ok | H4:200 3.2s ok | D1:ERR RequestTimeout | spread=0.0 trade_session_now=True
+[ 197.4s] G.#USNDAQ100=M1:200 0.2s ok | M5:200 0.3s ok | H1:200 0.8s ok | H4:200 2.6s ok | D1:ERR RequestTimeout | spread=0.0 trade_session_now=True
+[ 221.5s] G.#USSPX500=M1:ERR RequestTimeout | M5:200 0.4s ok | H1:200 0.8s ok | H4:200 2.2s ok | D1:ERR RequestTimeout | spread=0.6 trade_session_now=True
+[ 235.1s] G.#Germany40=M1:200 0.2s ok | M5:200 0.3s ok | H1:200 0.7s ok | H4:200 2.0s ok | D1:ERR RequestTimeout | spread=2.0 trade_session_now=True
+[ 249.5s] G.#UK100=M1:200 0.3s ok | M5:200 0.3s ok | H1:200 0.7s ok | H4:200 2.4s ok | D1:ERR RequestTimeout | spread=1.25 trade_session_now=True
+[ 263.7s] G.#Japan225=M1:200 0.3s ok | M5:200 0.3s ok | H1:200 0.6s ok | H4:200 3.0s ok | D1:ERR RequestTimeout | spread=8.0 trade_session_now=True
+[ 278.0s] G.#France40=M1:200 0.2s ok | M5:200 0.3s ok | H1:200 0.6s ok | H4:200 2.6s ok | D1:ERR RequestTimeout | spread=1.5 trade_session_now=True
+[ 291.8s] G.#Spain35=M1:200 0.2s ok | M5:200 0.3s ok | H1:200 0.7s ok | H4:200 2.0s ok | D1:ERR RequestTimeout | spread=6.5 trade_session_now=True
+[ 305.9s] G.#HongKong50=M1:200 0.4s ok | M5:200 0.3s ok | H1:200 0.6s ok | H4:200 2.5s ok | D1:ERR RequestTimeout | spread=12.2 trade_session_now=True
+[ 320.3s] G.EURUSD=M1:200 0.2s ok | M5:200 0.3s ok | H1:200 0.7s ok | H4:200 2.6s ok | D1:ERR RequestTimeout | spread=2e-05 trade_session_now=True
+[ 320.3s] cleanup.leftover=0
+[ 320.3s] account_final=balance=99997.77 equity=99997.77
+exit=0

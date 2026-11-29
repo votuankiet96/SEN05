@@ -1,0 +1,21 @@
+[   3.8s] connected via 195.189.123.161:443 core=3.1.2.0 connected=True can_trade=True
+[   3.8s] account_method='Hedging' server_time=2026-10-15 12:51:19.138000 offset=3:00:00
+[   3.8s] account login=592096639 balance=90668.44 equity=90668.44 currency=USD leverage=30
+[   3.8s] symbol(NOPE_SYMBOL) raised InvalidRequestError (mro=['InvalidRequestError', 'WmtError', 'ValueError', 'Exception']): Symbol not found: NOPE_SYMBOL (Parameter 'symbol')
+[   3.8s] has_symbol(GOLD)=True has_symbol(NOPE)=False
+[   4.0s] quote GOLD bid=4157.69 ask=4157.84 time=2026-10-15 12:51:20
+[   4.6s] history before: orders=83 deals=140
+[   4.9s] bought -> #360689979 Buy state=Started lots=0.01 open=4157.87 close=0.0 sl=4142.84 tp=4172.84 magic=424299 comment='probe-open-hist' close_comment='' open_time=2026-10-15 12:51:21.081000 close_time=None
+[   7.5s] history open+2s: orders_total=83 deals_total=141 | order_listed_for_open_position=False deals_for_position=1
+[   7.5s]    hist.deal #332699269 order=#360689979 pos=#360689979 DealBuy In lots=0.01 price=4157.87 open_price=4157.87 profit=0.0 comm=-0.04 magic=424299 comment='probe-open-hist' time=2026-10-15 12:51:21
+[  10.1s] history open+4s: orders_total=83 deals_total=141 | order_listed_for_open_position=False deals_for_position=1
+[  10.1s]    hist.deal #332699269 order=#360689979 pos=#360689979 DealBuy In lots=0.01 price=4157.87 open_price=4157.87 profit=0.0 comm=-0.04 magic=424299 comment='probe-open-hist' time=2026-10-15 12:51:21
+[  12.1s] orders() has it: ["#360689979 Buy state=Started lots=0.01 open=4157.87 close=4157.99 sl=4142.84 tp=4172.84 magic=424299 comment='probe-open-hist' close_comment='' open_time=2026-10-15 12:51:21.081000 close_time=None"]
+[  12.1s] positions() has it: ["#360689979 Buy state=Started lots=0.01 open=4157.87 close=4157.99 sl=4142.84 tp=4172.84 magic=424299 comment='probe-open-hist' close_comment='' open_time=2026-10-15 12:51:21.081000 close_time=None"]
+[  12.3s] cleanup closed #360689979 -> closing order 360689979
+[  15.5s] final hist.order #360689979 Buy state=Started lots=0.01 open=4157.87 close=4157.99 sl=4142.84 tp=4172.84 magic=424299 comment='probe-open-hist' close_comment='probe-cleanup' open_time=2026-10-15 12:51:21.081000 close_time=2026-10-15 12:51:28.543000
+[  15.5s] final hist.deal #332699269 order=#360689979 pos=#360689979 DealBuy In lots=0.01 price=4157.87 open_price=4157.87 profit=0.0 comm=-0.04 magic=424299 comment='probe-open-hist' time=2026-10-15 12:51:21
+[  15.5s] final hist.deal #332699387 order=#360690108 pos=#360689979 DealSell Out lots=0.01 price=4157.99 open_price=4157.87 profit=0.12 comm=-0.04 magic=424299 comment='probe-cleanup' time=2026-10-15 12:51:28
+[  15.5s] cleanup.leftover=[]
+[  15.5s] after disconnect: connected=False
+[  15.5s] account() after disconnect raised NotConnectedError: not connected; call connect() first

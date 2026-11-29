@@ -1,0 +1,3 @@
+host=192.0.2.1:443              budget=30s took= 19.17s  UNDER the deadline  -> ok=False error=(-1, 'ConnectError: could not connect to 192.0.2.1:443 within 18000 ms (the handshake had reached: ConnectThread started, timeout)')
+host=127.0.0.1:1                budget=30s took=  2.02s  UNDER the deadline  -> ok=False error=(-1, 'ConnectError: cannot connect to 127.0.0.1:1 (No connection could be made because the target machine actively refused it. 127.0.0.1:1)')
+host=no-such-host.invalid:443   budget=30s took=  0.05s  UNDER the deadline  -> ok=False error=(-1, 'ConnectError: cannot connect to no-such-host.invalid:443 (No such host is known.)')

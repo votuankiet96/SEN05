@@ -1,0 +1,43 @@
+[   2.9s] pending_orders_present_ignored=[(358498502, 'SellStop', 0.01), (358498472, 'BuyStop', 0.01)]
+[   2.9s] account=equity=99940.08 free_margin(mtapi)=99940.08 leverage=30
+[   2.9s] --- EURUSD=ask=1.12065 contract=100000.0 notional_per_lot=112065.00 calc_mode=Forex mtapi_required_margin_1lot=3735.5000 equity=99940.08
+[   3.2s] EURUSD.try=1.0 lots -> accepted #359109491
+[   8.7s] EURUSD.try=2.0 lots -> accepted #359109515
+[  14.1s] EURUSD.try=4.0 lots -> accepted #359109549
+[  19.6s] EURUSD.try=8.0 lots -> accepted #359109572
+[  25.0s] EURUSD.try=16.0 lots -> accepted #359109616
+[  30.5s] EURUSD.try=32.0 lots -> ServerError NO_MONEY
+[  33.8s] EURUSD.try=24.0 lots -> accepted #359109660
+[  39.2s] EURUSD.try=28.0 lots -> ServerError NO_MONEY
+[  42.5s] EURUSD.try=26.0 lots -> accepted #359109687
+[  47.9s] EURUSD.try=27.0 lots -> ServerError NO_MONEY
+[  50.9s] EURUSD.result=L* in [26.0, 27.0) lots => REAL margin per lot ~= 3701.5 .. 3843.8 | notional/lot=112065.0 => implied leverage 29.2 .. 30.3
+[  50.9s] --- GOLD=ask=4161.44 contract=100.0 notional_per_lot=416144.00 calc_mode=CFD mtapi_required_margin_1lot=0.4161 equity=95899.08
+[  51.2s] GOLD.try=1.0 lots -> accepted #359109741
+[  56.7s] GOLD.try=2.0 lots -> accepted #359109758
+[  62.1s] GOLD.try=4.0 lots -> accepted #359109769
+[  67.6s] GOLD.try=8.0 lots -> ServerError NO_MONEY
+[  70.8s] GOLD.try=6.0 lots -> accepted #359109855
+[  76.3s] GOLD.try=7.0 lots -> ServerError NO_MONEY
+[  79.5s] GOLD.try=6.5 lots -> accepted #359109927
+[  85.0s] GOLD.try=6.75 lots -> accepted #359109953
+[  90.3s] GOLD.result=L* in [6.75, 7.0) lots => REAL margin per lot ~= 13699.9 .. 14207.3 | notional/lot=416144.0 => implied leverage 29.3 .. 30.4
+[  90.4s] --- #US30=ask=51712.7 contract=1.0 notional_per_lot=51712.70 calc_mode=CFD mtapi_required_margin_1lot=0.0517 equity=94260.82
+[  90.6s] #US30.try=1.0 lots -> accepted #359109972
+[  96.1s] #US30.try=2.0 lots -> accepted #359109981
+[ 101.5s] #US30.try=4.0 lots -> accepted #359109999
+[ 107.1s] #US30.try=8.0 lots -> accepted #359110018
+[ 112.6s] #US30.try=16.0 lots -> accepted #359110033
+[ 118.1s] #US30.try=32.0 lots -> accepted #359110072
+[ 123.4s] #US30.result=accepted up to 32.0 lots without rejection (cap 40.0) => margin/lot <= 2945.65
+[ 123.4s] --- BITCOIN=ask=83202.45 contract=1.0 notional_per_lot=83202.45 calc_mode=CFD mtapi_required_margin_1lot=0.0832 equity=93953.82
+[ 123.7s] BITCOIN.try=1.0 lots -> accepted #359110101
+[ 129.2s] BITCOIN.try=2.0 lots -> accepted #359110155
+[ 134.7s] BITCOIN.try=4.0 lots -> accepted #359110180
+[ 140.2s] BITCOIN.try=8.0 lots -> accepted #359110229
+[ 145.8s] BITCOIN.try=16.0 lots -> accepted #359110280
+[ 151.4s] BITCOIN.try=32.0 lots -> accepted #359110303
+[ 156.6s] BITCOIN.result=accepted up to 32.0 lots without rejection (cap 40.0) => margin/lot <= 2936.06
+[ 156.6s] cleanup.leftover=0
+[ 156.6s] account_final=balance=91376.33000000002 equity=91376.33000000002
+exit=0

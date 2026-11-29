@@ -1,0 +1,31 @@
+[   2.5s] server_time=2026-10-15 12:14:06.139000 offset=3:00:00
+[   2.5s] spec[GOLD]=digits=2 point=0.01 raw_tick_size=0.01 raw_tick_value=1.0 contract=100.0 min_stop=0 min_take=0 lots=0.01/0.01/500.0 trade_mode=FullAccess exec=Market gtc=Cancelled calc=CFD spread=0 tick_value(1 unit,1 lot)=100.0
+[   2.6s] spec[BITCOIN]=digits=2 point=0.01 raw_tick_size=0.01 raw_tick_value=0.01 contract=1.0 min_stop=20000 min_take=0 lots=0.01/0.01/500.0 trade_mode=FullAccess exec=Market gtc=Cancelled calc=CFD spread=0 tick_value(1 unit,1 lot)=1.0
+[   2.6s] spec[#US30]=digits=2 point=0.01 raw_tick_size=0.01 raw_tick_value=0.01 contract=1.0 min_stop=100 min_take=0 lots=0.01/0.01/500.0 trade_mode=FullAccess exec=Market gtc=Cancelled calc=CFD spread=0 tick_value(1 unit,1 lot)=1.0
+[   2.7s] spec[#USNDAQ100]=digits=2 point=0.01 raw_tick_size=0.01 raw_tick_value=0.01 contract=1.0 min_stop=75 min_take=0 lots=0.01/0.01/500.0 trade_mode=FullAccess exec=Market gtc=Cancelled calc=CFD spread=0 tick_value(1 unit,1 lot)=1.0
+[   2.7s] spec[#USSPX500]=digits=2 point=0.01 raw_tick_size=0.01 raw_tick_value=0.01 contract=1.0 min_stop=50 min_take=0 lots=0.01/0.01/500.0 trade_mode=FullAccess exec=Market gtc=Cancelled calc=CFD spread=0 tick_value(1 unit,1 lot)=1.0
+[   2.8s] spec[#Germany40]=digits=2 point=0.01 raw_tick_size=0.01 raw_tick_value=0.01 contract=1.0 min_stop=100 min_take=0 lots=0.01/0.01/500.0 trade_mode=FullAccess exec=Market gtc=Cancelled calc=CFD spread=0 tick_value(1 unit,1 lot)=1.12189
+[   2.8s] spec[#UK100]=digits=2 point=0.01 raw_tick_size=0.01 raw_tick_value=0.01 contract=1.0 min_stop=100 min_take=0 lots=0.01/0.01/500.0 trade_mode=FullAccess exec=Market gtc=Cancelled calc=CFD spread=0 tick_value(1 unit,1 lot)=1.32634
+[   2.8s] spec[#Japan225]=digits=2 point=0.01 raw_tick_size=0.01 raw_tick_value=0.01 contract=1.0 min_stop=10 min_take=0 lots=0.01/0.01/500.0 trade_mode=FullAccess exec=Market gtc=Cancelled calc=CFD spread=0 tick_value(1 unit,1 lot)=1.0
+[   2.9s] spec[#France40]=digits=2 point=0.01 raw_tick_size=0.01 raw_tick_value=0.01 contract=1.0 min_stop=100 min_take=0 lots=0.01/0.01/500.0 trade_mode=FullAccess exec=Market gtc=Cancelled calc=CFD spread=0 tick_value(1 unit,1 lot)=1.12189
+[   2.9s] spec[#Spain35]=digits=2 point=0.01 raw_tick_size=0.01 raw_tick_value=0.01 contract=1.0 min_stop=1000 min_take=0 lots=0.01/0.01/500.0 trade_mode=FullAccess exec=Market gtc=Cancelled calc=CFD spread=0 tick_value(1 unit,1 lot)=1.12189
+[   3.0s] spec[#HongKong50]=digits=2 point=0.01 raw_tick_size=0.01 raw_tick_value=0.01 contract=1.0 min_stop=2000 min_take=0 lots=0.01/0.01/500.0 trade_mode=FullAccess exec=Market gtc=Cancelled calc=CFD spread=0 tick_value(1 unit,1 lot)=0.12744438327114047
+[   3.0s] spec[EURUSD]=digits=5 point=1e-05 raw_tick_size=0.0 raw_tick_value=0.0 contract=100000.0 min_stop=0 min_take=0 lots=0.01/0.01/500.0 trade_mode=FullAccess exec=Market gtc=Cancelled calc=Forex spread=0 tick_value(1 unit,1 lot)=100000.0
+[   3.3s] history_1d=0.34s orders=16 deals=33
+[   3.7s] history_7d=0.34s orders=67 deals=136
+[   7.2s] placed=BUY STOP #360659315 @ 4157.77 | SELL STOP #360659417 @ 4157.12 | ask/bid were 4157.52/4157.37
+[ 247.6s] RESULT=no pending order triggered within 240 s
+[ 247.6s] events_since_placement(all)=3
+[ 247.6s]   event=+  64.6s PendingModify #360659417 SellStop/Placed open=4157.12 comment='pf-sell'
+[ 247.6s]   event=+  64.6s MarketOpen #360659417 Sell/Filled open=4157.11 comment='pf-sell'
+[ 247.6s]   event=+  64.6s Filled #360659417 Sell/Filled open=4157.11 comment='pf-sell'
+[ 247.6s] closing_position=#360659315 Buy state=Filled lots=0.01 open=4157.81 close=4156.98 sl=4142.77 tp=4172.77 magic=424255 comment='pf-buy' close_comment='' open_time=2026-10-15 12:14:11.579000 close_time=None exp=GTC/None request_id=1
+[ 250.9s] closing_position=#360659417 Sell state=Filled lots=0.01 open=4157.11 close=4157.13 sl=4172.12 tp=4142.12 magic=424255 comment='pf-sell' close_comment='' open_time=2026-10-15 12:15:09.103000 close_time=None exp=GTC/None request_id=2
+[ 256.4s] FINAL history orders=2
+[ 256.4s]   hist.order=#360659315 Buy state=Started lots=0.01 open=4157.81 close=4156.99 sl=4142.77 tp=4172.77 magic=424255 comment='pf-buy' close_comment='' open_time=2026-10-15 12:14:11.579000 close_time=2026-10-15 12:18:12.392000 exp=GTC/None request_id=0
+[ 256.4s]   hist.order=#360659417 Sell state=Started lots=0.01 open=4157.11 close=4157.06 sl=4172.12 tp=4142.12 magic=424255 comment='pf-sell' close_comment='' open_time=2026-10-15 12:15:09.103000 close_time=2026-10-15 12:18:15.637000 exp=GTC/None request_id=0
+[ 256.4s]   hist.deal=#332670949 order=#360659315 pos=#360659315 DealBuy In lots=0.01 price=0.0 open_price=4157.81 sl=4142.77 tp=4172.77 profit=0.0 comm=-0.04 magic=424255 comment='pf-buy' time=2026-10-15 12:14:11
+[ 256.4s]   hist.deal=#332673887 order=#360662669 pos=#360659315 DealSell Out lots=0.01 price=4157.81 open_price=4156.99 sl=4142.77 tp=4172.77 profit=-0.82 comm=-0.04 magic=424255 comment='' time=2026-10-15 12:18:12
+[ 256.4s]   hist.deal=#332671841 order=#360659417 pos=#360659417 DealSell In lots=0.01 price=0.0 open_price=4157.11 sl=4172.12 tp=4142.12 profit=0.0 comm=-0.04 magic=424255 comment='pf-sell' time=2026-10-15 12:15:09
+[ 256.4s]   hist.deal=#332673921 order=#360662708 pos=#360659417 DealBuy Out lots=0.01 price=4157.11 open_price=4157.06 sl=4172.12 tp=4142.12 profit=0.05 comm=-0.04 magic=424255 comment='' time=2026-10-15 12:18:15
+[ 256.4s] cleanup.leftover=orders=0 positions=0

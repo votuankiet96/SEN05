@@ -1,0 +1,11 @@
+equity=90669.37 leverage=30
+symbol        lots  value/lot SDK margin/lot  if SDK right: need  if 1/30: need  result
+#Japan225       48    67998.5       135.9970              6527.9       108797.6  REJECTED NO_MONEY   (equity then 90669)
+#Spain35       160    21584.4       107.9237             17267.8       115116.5  REJECTED NO_MONEY   (equity then 90669)
+#USSPX500      400     7825.1        15.6501              6260.1       104334.3  REJECTED NO_MONEY   (equity then 90669)
+#Germany40     120    28446.6        56.8942              6827.3       113786.3  REJECTED NO_MONEY   (equity then 90669)
+#UK100         250    14174.4        28.3500              7087.5       118119.9  REJECTED NO_MONEY   (equity then 90669)
+#France40      350     8821.5        17.6432              6175.1       102917.0  REJECTED NO_MONEY   (equity then 90669)
+#USNDAQ100     110    30544.5         0.0305                 3.4       111996.3  REJECTED NO_MONEY   (equity then 90669)
+leftover 0 positions 0
+final equity=90669.37

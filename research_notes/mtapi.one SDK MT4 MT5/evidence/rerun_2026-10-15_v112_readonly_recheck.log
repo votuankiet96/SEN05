@@ -1,0 +1,15 @@
+core_version 3.1.2.0
+history 5 days: orders 83 | by type {'Buy': 65, 'Sell': 4, 'BuyStop': 12, 'SellStop': 2} | by state {'Started': 69, 'Expired': 2, 'Cancelled': 12}
+deals 140 | by (type,direction) {('DealBuy', 'In'): 65, ('DealSell', 'Out'): 66, ('DealSell', 'In'): 4, ('DealBuy', 'Out'): 3, ('DealSell', 'OutBy'): 1, ('DealBuy', 'OutBy'): 1}
+  pending in history: #358471044 BuyStop state=Expired lots=0.01 open=4222.27 comment='expired [2026.10.13 13:49]' close_comment='' open_time=2026-10-13 13:47:07.626000 close_time=2026-10-13 13:49:00
+  pending in history: #358471037 BuyStop state=Cancelled lots=0.01 open=4221.27 comment='mtapi-t4-bs1' close_comment='' open_time=2026-10-13 13:47:06.426000 close_time=2026-10-13 13:49:46
+  pending in history: #358471041 SellStop state=Cancelled lots=0.01 open=4140.12 comment='mtapi-t4-ss1' close_comment='' open_time=2026-10-13 13:47:06.671000 close_time=2026-10-13 13:49:46
+  pending in history: #358472857 BuyStop state=Cancelled lots=0.01 open=4220.99 comment='t4b-life' close_comment='' open_time=2026-10-13 13:50:31.437000 close_time=2026-10-13 13:50:37
+  pending in history: #358472919 BuyStop state=Expired lots=0.01 open=4222.99 comment='expired [2026.10.13 13:52]' close_comment='' open_time=2026-10-13 13:50:41.165000 close_time=2026-10-13 13:52:00
+  pending in history: #358484220 BuyStop state=Cancelled lots=0.01 open=4484.42 comment='chaos-sentinel' close_comment='' open_time=2026-10-13 14:08:30.663000 close_time=2026-10-13 14:12:19
+IN deals: price == order.open_price  -> 69 yes / 0 no
+  OUT deal #330623046 GOLD price=4180.36 open_price=4180.42 profit=-0.06 | position open=4180.42 close=4180.43 | (price-open)*100*lots*sign = -0.06000000000040018
+  OUT deal #330623090 GOLD price=4180.5 open_price=4180.42 profit=0.08 | position open=4180.42 close=4180.43 | (price-open)*100*lots*sign = 0.07999999999992724
+  OUT deal #330624431 GOLD price=4180.72 open_price=4180.65 profit=0.07 | position open=4180.65 close=4180.72 | (price-open)*100*lots*sign = 0.07000000000061846
+  OUT deal #330625148 GOLD price=4180.74 open_price=4180.34 profit=0.4 | position open=4180.34 close=4180.74 | (price-open)*100*lots*sign = 0.3999999999996362
+  OUT deal #330625147 GOLD price=4180.89 open_price=4180.31 profit=-0.58 | position open=4180.31 close=4180.89 | (price-open)*100*lots*sign = -0.5799999999999272

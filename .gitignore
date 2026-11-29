@@ -1,0 +1,34 @@
+# ===== Python =====
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+
+# ===== Config THẬT chứa bí mật — KHÔNG push =====
+# Mỗi file có bản mẫu *.example.yaml (đã push) — copy thành tên thật rồi tự điền giá trị.
+oe_module/src/ctrader/ctrader_config.yaml
+oe_module/src/metatrader/mt5_config.yaml
+
+# Token OAuth cTrader, ledger/journal, cache config, log, khoá tiến trình — dữ liệu chạy thật của máy này
+state/
+logs/
+tokens*.json
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.lock
+
+# Dashboard: bản sao lưu config (chứa bí mật), file tạm, log thao tác
+oe_module/run/dashboard/backups/
+oe_module/run/dashboard/tmp/
+oe_module/run/dashboard/*.log
+oe_module/run/supervisor/*.log
+
+# ===== File sinh ra / chỉ có nghĩa trên máy này =====
+graphify-out/
+.claude/
+.graphify_python
+.graphify_root
+
+# Mã nguồn + tài liệu SDK mtapi.one (wmt5api/pmt5api) là phần mềm thương mại "All rights reserved" — không phân phối lại
+research_notes/mtapi.one SDK MT4 MT5/nguon/

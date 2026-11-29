@@ -1,0 +1,17 @@
+server_time 2026-10-14 14:18:37.735000
+deals_in_30d_history_total 104 with_symbol 103
+with_commission!=0 71 with_commission==0 32 with_swap!=0 0
+out_deals_commission==0_by_symbol ['#France40', '#Germany40', '#HongKong50', '#Japan225', '#Spain35', '#UK100', '#US30', 'BITCOIN']
+calibrate_money_scale(start=30d) -> False
+   evidence: no symbol qualified as a ruler. 48 deal(s); skipped 13 carrying swap/commission, 26 of the wrong shape. BITCOIN n=1 derived=0.998 tickValue=1 scale=0.9980 scatter=1.0000 window=0d [ignored: 1 deal(s), needs 5] · #US30 n=1 derived=1 tickValue=1 scale=1.0000 scatter=1.0000 window=0d [ignored: 1 deal(s), needs 5] · #Germany40 n=1 derived=1 tickValue=1.1193 scale=0.8934 scatter=1.0000 cross=EUR->USD window=0d [ignored: 1 deal(s), needs 5] · GOLD n=1 derived=100 tickValue=100 scale=1.0000 scatter=1.0000 window=0d [ignored: 1 deal(s), needs 5] · #UK100 n=1 derived=1.328 tickValue=1.3264 scale=1.0012 scatter=1.0000 cross=GBP->USD window=0d [ignored: 1 deal(s), needs 5] · #HongKong50 n=1 derived=0.1
+calibrate_money_scale(start=2d) -> False
+   evidence: no symbol qualified as a ruler. 47 deal(s); skipped 13 carrying swap/commission, 25 of the wrong shape. BITCOIN n=1 derived=0.998 tickValue=1 scale=0.9980 scatter=1.0000 window=0d [ignored: 1 deal(s), needs 5] · #US30 n=1 derived=1 tickValue=1 scale=1.0000 scatter=1.0000 window=0d [ignored: 1 deal(s), needs 5] · #Germany40 n=1 derived=1 tickValue=1.1193 scale=0.8934 scatter=1.0000 cross=EUR->USD window=0d [ignored: 1 deal(s), needs 5] · GOLD n=1 derived=100 tickValue=100 scale=1.0000 scatter=1.0000 window=0d [ignored: 1 deal(s), needs 5] · #UK100 n=1 derived=1.328 tickValue=1.3264 scale=1.0012 scatter=1.0000 cross=GBP->USD window=0d [ignored: 1 deal(s), needs 5] · #HongKong50 n=1 derived=0.1
+calibrate_money_scale(start=6h) -> False
+   evidence: the deal history is empty — there is no ledger to measure against
+lots_for_risk ok= False lots= 0.0 reason= not calibrated — call CalibrateMoneyScale first; sizing without it can be wrong by a factor of a hundred
+baseline (nothing before)                                          -> calibrate sees 48 deal(s)
+after summary()                                                    -> calibrate sees 48 deal(s)
+after equity_history(2d,H1)                                        -> calibrate sees 48 deal(s)
+after deal_history(this month)                                     -> calibrate sees 48 deal(s)
+after summary()+equity_history()+deal_history() (the T7 order)     -> calibrate sees 48 deal(s)
+T7-like config (auto_reconnect, all_order_updates, 12 symbols subscribed): calibrate sees 48 deal(s)
