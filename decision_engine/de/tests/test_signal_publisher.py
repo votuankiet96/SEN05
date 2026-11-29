@@ -471,7 +471,7 @@ def test_xet_lai_khong_phai_la_doi_tin_hieu_trend_nguoc_chieu_o_nen_tin_hieu_va_
 
 
 # =============================================================================
-# 5. Cửa sổ chờ nến trend: ``evaluate`` (nến đang chờ, tín hiệu thô bị bỏ) và ``TrendWaits`` (nhớ mốc bắt đầu chờ theo đồng hồ THẬT, chờ đủ cửa sổ rồi mới quyết).
+# 5. Cửa sổ chờ nến trend: ``evaluate`` (nến đang chờ, tín hiệu thô bị bỏ) và ``TrendWaits`` (nhớ mốc bắt đầu chờ theo đồng hồ THẬT, chờ TỐI ĐA một cửa sổ; nến mà mọi yếu tố đã PRESENT quyết sớm).
 # =============================================================================
 
 PENDING = _trend(("09:30", 1))  # nến M30 mở 09:30 (đóng 10:00) là mới nhất: nến M30 đóng 10:30 đến hạn mà chưa về
@@ -503,10 +503,17 @@ class Ledger:
         )
 
 
-def test_evaluate_nen_chua_het_cua_so_thi_cho_khong_quyet_du_nen_trend_da_ve_roi() -> None:
+def test_evaluate_nen_chua_het_cua_so_chi_cho_khi_con_yeu_to_chua_present_con_present_het_thi_quyet_som() -> None:
     signals = _signals(("10:20", 1))
-    waiting = _evaluate(signals, ARRIVED, settled=())
-    assert waiting.fires == [] and waiting.waiting == [T("2026-11-16 10:20")] and waiting.dropped == []  # nến trend đã về nhưng nến chưa hết cửa sổ: chưa quyết
+    early = _evaluate(signals, ARRIVED, settled=())  # nến M30 đóng đúng 10:30 đã về (PRESENT): nến phải dùng đã chắc chắn, quyết sớm dù chưa hết cửa sổ
+    assert [row["bartime"] for row in early.fires] == [T("2026-11-16 10:20")] and early.waiting == [] and early.dropped == []
+    for trend in (PENDING, None):  # DUE: nến đóng đúng 10:30 chưa về (hoặc chưa có nến trend nào): chờ, chưa bỏ
+        waiting = _evaluate(signals, trend, settled=())
+        assert waiting.fires == [] and waiting.waiting == [T("2026-11-16 10:20")] and waiting.dropped == []
+    gap = _evaluate(signals, GAP, settled=())  # NONE: nến đóng đúng giờ mà DE không suy ra trước có thể còn về, nên vẫn chờ
+    assert gap.fires == [] and gap.waiting == [T("2026-11-16 10:20")] and gap.dropped == []
+    both = _evaluate(signals, ARRIVED_AFTER_GAP, settled=())  # nến đóng đúng 10:30 đã về dù DE không suy ra trước: PRESENT, quyết sớm
+    assert [row["bartime"] for row in both.fires] == [T("2026-11-16 10:20")] and both.waiting == []
     decided = _evaluate(signals, ARRIVED)
     assert [row["bartime"] for row in decided.fires] == [T("2026-11-16 10:20")] and decided.waiting == [] and decided.dropped == []
     assert [row["bartime"] for row in decide_one(signals, _candles("10:20"), ARRIVED, REG, max_shift_bars=3, lookback_bars=3, atr_period=5)] == [T("2026-11-16 10:20")]  # decide coi mọi nến đã hết cửa sổ, chỉ trả fires
@@ -562,13 +569,45 @@ def test_tin_hieu_tho_da_bi_bo_van_huy_tin_hieu_nguoc_chieu_dung_truoc_no() -> N
     assert [row["bartime"] for row in _evaluate(signals, _trend(("09:30", 1), ("10:00", 1)), "10:40", skipped=[T("2026-11-16 10:40")]).fires] == [T("2026-11-16 10:20")]  # SELL bị bỏ mà BUY được trend ủng hộ: BUY chỉ bị SELL hủy ở các nến SAU nến SELL, nên vẫn phát ở nến của nó
 
 
-def test_luon_cho_du_cua_so_ke_ca_khi_nen_trend_da_ve_som_va_chi_quyet_dung_luc_het_cua_so() -> None:
+def test_nen_trend_o_diem_epoch_da_ve_ngay_tu_dau_thi_quyet_ngay_khong_ghi_moc_cho() -> None:
     signals = _signals(("10:20", 1))
     ledger = Ledger()
-    assert ledger.step(signals, ARRIVED, seconds=0).fires == []  # nến trend về ngay từ đầu nhưng vẫn phải chờ đủ cửa sổ
-    assert ledger.step(signals, ARRIVED, seconds=29.999).fires == []
-    on_time = ledger.step(signals, ARRIVED, seconds=30)  # đúng 30 giây: hết cửa sổ
-    assert [row["bartime"] for row in on_time.fires] == [T("2026-11-16 10:20")] and on_time.skipped == [] and on_time.late == []
+    first = ledger.step(signals, ARRIVED, seconds=0)  # nến M30 đóng đúng 10:30 về ngay từ đầu: PRESENT nên quyết sớm, không phải chờ đủ cửa sổ
+    assert [row["bartime"] for row in first.fires] == [T("2026-11-16 10:20")] and first.skipped == [] and first.late == []
+    assert ledger.waits._seen[CELL] == {} and ledger.waits._deadlines == {}  # quyết sớm nên không ghi mốc chờ và không hẹn giờ
+
+
+def test_nen_trend_o_diem_epoch_ve_giua_cua_so_thi_quyet_ngay_khi_ve_khong_cho_het_cua_so() -> None:
+    signals = _signals(("10:20", 1))
+    ledger = Ledger()
+    assert ledger.step(signals, PENDING, seconds=0).fires == []  # đến hạn mà chưa về: chờ
+    assert ledger.step(signals, PENDING, seconds=8).fires == []
+    arrived = ledger.step(signals, ARRIVED, seconds=9)  # về lúc giây 9: PRESENT, quyết ngay chứ không đợi tới giây 30
+    assert [row["bartime"] for row in arrived.fires] == [T("2026-11-16 10:20")] and arrived.skipped == [] and arrived.late == []
+
+
+def test_nhieu_yeu_to_chi_quyet_som_khi_tat_ca_da_present_con_yeu_to_none_thi_van_cho_het_cua_so() -> None:
+    signals = _signals(("10:20", 1))
+    present = _factor(M30, ("09:30", 1), ("10:00", 1))  # nến M30 đóng đúng 10:30 đã về
+    stale = _factor(M30, ("06:30", 1), ("07:00", 1))  # nến M30 mới nhất đóng 07:30: không phải điểm epoch (NONE), nến gần nhất cùng chiều BUY
+    due = _factor(M30, ("09:00", 1), ("09:30", 1))  # nến M30 đóng đúng 10:30 chưa về (DUE)
+    candles = _candles("10:20")
+
+    def step(ledger, trends, seconds):
+        ledger.clock.now = ledger.base + seconds
+        return ledger.waits.decide(signals, candles, trends, REG2, wait_limit=30.0, max_shift_bars=3, lookback_bars=3, atr_period=5, stop_entry=False)
+
+    both = Ledger()
+    assert [row["bartime"] for row in step(both, {"macd": present, "sma20": present}, 0).fires] == [T("2026-11-16 10:20")]  # mọi yếu tố PRESENT: quyết ngay
+    mixed = Ledger()
+    assert step(mixed, {"macd": present, "sma20": stale}, 0).fires == [] and step(mixed, {"macd": present, "sma20": stale}, 29.9).fires == []  # một yếu tố NONE: DE không biết thế nào là đủ, chờ
+    assert [row["bartime"] for row in step(mixed, {"macd": present, "sma20": stale}, 30).fires] == [T("2026-11-16 10:20")]  # hết cửa sổ rồi mới quyết
+    late = Ledger()
+    assert step(late, {"macd": present, "sma20": due}, 0).fires == []  # một yếu tố DUE chưa về: chờ
+    assert [row["bartime"] for row in step(late, {"macd": present, "sma20": present}, 5).fires] == [T("2026-11-16 10:20")]  # về lúc giây 5: giờ mọi yếu tố PRESENT, quyết ngay
+    unfound = Ledger()
+    step(unfound, {"macd": present, "sma20": due}, 0)
+    assert step(unfound, {"macd": present, "sma20": due}, 30).fires == []  # hết cửa sổ mà nến DUE vẫn chưa về: bỏ tín hiệu
 
 
 def test_het_cua_so_ma_nen_trend_o_diem_epoch_chua_ve_thi_bo_tin_hieu_tho_mot_lan_va_nen_ve_sau_khong_cuu_duoc() -> None:
@@ -602,8 +641,9 @@ def test_khong_phai_diem_epoch_van_cho_du_cua_so_roi_dung_nen_gan_nhat() -> None
 def test_nen_trend_dong_dung_gio_ma_de_khong_suy_ra_truoc_ve_trong_cua_so_thi_duoc_dung_thay_nen_cu() -> None:
     signals = _signals(("10:20", 1))
     ledger = Ledger()
-    ledger.step(signals, GAP, seconds=0)  # nến gần nhất là SELL cách 3 giờ: không phải điểm epoch
-    ledger.step(signals, ARRIVED_AFTER_GAP, seconds=10)  # nến M30 đóng 10:30 (BUY) về trong cửa sổ
+    assert ledger.step(signals, GAP, seconds=0).fires == []  # nến gần nhất là SELL cách 3 giờ: không phải điểm epoch, DE không biết có nến sắp về nên chờ
+    early = ledger.step(signals, ARRIVED_AFTER_GAP, seconds=10)  # nến M30 đóng 10:30 (BUY) về trong cửa sổ: giờ là PRESENT, quyết ngay (không đợi tới giây 30)
+    assert [row["bartime"] for row in early.fires] == [T("2026-11-16 10:20")] and early.late == [] and early.skipped == []
     decided = ledger.step(signals, ARRIVED_AFTER_GAP, seconds=30)
     assert [row["bartime"] for row in decided.fires] == [T("2026-11-16 10:20")] and decided.late == [] and decided.skipped == []
 
@@ -647,7 +687,7 @@ def test_nen_cu_hon_nen_moi_nhat_coi_nhu_het_cua_so_khi_khung_trigger_khong_ngan
     ledger = Ledger()
     immediate = ledger.step(signals, ARRIVED, "10:30", seconds=0)  # có nến mới hơn (10:30) trong bảng: nến 10:20 đã hết cửa sổ từ lâu (vd khởi động lại)
     assert [row["bartime"] for row in immediate.fires] == [T("2026-11-16 10:20")]
-    assert Ledger().step(signals, ARRIVED, "10:30", seconds=0, limit=700.0).fires == []  # cửa sổ 700 giây dài hơn một nến M10: không suy ra được, phải chờ
+    assert Ledger().step(signals, PENDING, "10:30", seconds=0, limit=700.0).skipped == []  # cửa sổ 700 giây dài hơn một nến M10: không suy ra được, phải chờ (nến DUE chưa về nên chưa quyết, chưa bỏ)
     dropped = Ledger().step(signals, PENDING, "10:30", seconds=0)
     assert dropped.skipped == [(T("2026-11-16 10:20"), 0.0)]  # nến đó đáng lẽ về từ lâu mà vẫn chưa có: bỏ ngay
 
@@ -664,14 +704,14 @@ def test_cua_so_tach_rieng_tung_o_hai_o_cung_gio_nen_khong_ghi_de_nhau() -> None
 
 
 def test_cua_so_do_tu_lan_thay_dau_tien_va_khong_bi_day_lui_qua_cac_lan_danh_gia_lai() -> None:
-    signals = _signals(("10:20", 1))
+    signals, trend = _signals(("10:10", 1)), _trend(("09:00", 1), ("09:30", 1))  # đóng 10:20 không trùng giờ đóng M30 (NONE): nến này phải chờ đủ cửa sổ, quyết sớm không áp dụng
     ledger = Ledger()
     for seconds in (0, 10, 20, 29):
-        assert ledger.step(signals, ARRIVED, seconds=seconds, limit=30.0).fires == []  # đánh giá lại nhiều lần: mốc vẫn là giây 0
-    assert [row["bartime"] for row in ledger.step(signals, ARRIVED, seconds=30, limit=30.0).fires] == [T("2026-11-16 10:20")]  # nếu mốc bị đẩy lùi theo lần đánh giá thì chưa quyết ở giây 30
+        assert ledger.step(signals, trend, "10:10", seconds=seconds, limit=30.0).fires == []  # đánh giá lại nhiều lần: mốc vẫn là giây 0
+    assert [row["bartime"] for row in ledger.step(signals, trend, "10:10", seconds=30, limit=30.0).fires] == [T("2026-11-16 10:10")]  # nếu mốc bị đẩy lùi theo lần đánh giá thì chưa quyết ở giây 30
     longer = Ledger()
-    longer.step(signals, ARRIVED, seconds=0, limit=120.0)
-    assert longer.step(signals, ARRIVED, seconds=100, limit=120.0).fires == [] and longer.step(signals, ARRIVED, seconds=120, limit=120.0).fires  # cửa sổ 120 giây của lần thấy đầu tiên
+    longer.step(signals, trend, "10:10", seconds=0, limit=120.0)
+    assert longer.step(signals, trend, "10:10", seconds=100, limit=120.0).fires == [] and longer.step(signals, trend, "10:10", seconds=120, limit=120.0).fires  # cửa sổ 120 giây của lần thấy đầu tiên
 
 
 def test_tin_hieu_tho_va_cua_so_ra_khoi_bang_nen_thi_so_quen() -> None:
@@ -749,9 +789,11 @@ def test_claims_ghi_ket_luan_cua_engine_cho_tung_trang_thai_va_nen_trend_da_dung
     assert _evaluate(signals, off_grid).claims == (_claim_of(NONE, ("09:30", "10:00"), "10:15"),)  # claim ghi cả nến kế tiếp đã về để đối chiếu với Core
 
 
-def test_claims_chi_co_cho_nen_da_het_cua_so_va_moi_nen_mot_lan() -> None:
+def test_claims_chi_co_cho_nen_da_quyet_va_moi_nen_mot_lan() -> None:
     signals = _signals(("10:20", 1))
-    assert _evaluate(signals, ARRIVED, settled=()).claims == ()  # chưa hết cửa sổ chờ: chưa quyết nên chưa có gì để đối chiếu
+    assert _evaluate(signals, PENDING, settled=()).claims == ()  # chưa hết cửa sổ chờ và còn yếu tố DUE: chưa quyết nên chưa có gì để đối chiếu
+    assert _evaluate(signals, GAP, settled=()).claims == ()  # NONE cũng chưa quyết
+    assert _evaluate(signals, ARRIVED, settled=()).claims == (_claim_of(PRESENT),)  # PRESENT: quyết sớm nên có claim ngay
     first = _evaluate(signals, ARRIVED)
     again = evaluate(signals, _candles("10:20"), {"trend": ARRIVED}, REG, max_shift_bars=3, lookback_bars=3, atr_period=5, stop_entry=False, skipped=frozenset(), settled=frozenset(_candles("10:20")["bartime"]), claimed={TRIGGER_OPEN})
     assert first.claims and again.claims == ()  # nến đã được ghi claim ở lần trước: không lặp lại
@@ -779,8 +821,9 @@ def test_claims_khong_doi_ket_qua_quyet_dinh_o_moi_kich_ban() -> None:
 def test_trend_waits_giao_claims_dung_mot_lan_moi_nen_va_quen_khi_nen_ra_khoi_bang() -> None:
     signals = _signals(("10:20", 1))
     ledger = Ledger()
-    assert ledger.step(signals, ARRIVED, seconds=0).claims == ()  # đang chờ cửa sổ: chưa quyết
-    decided = ledger.step(signals, ARRIVED, seconds=30)
+    waiting = Ledger()
+    assert waiting.step(signals, PENDING, seconds=0).claims == ()  # đang chờ cửa sổ (DUE chưa về): chưa quyết
+    decided = ledger.step(signals, ARRIVED, seconds=0)  # PRESENT: quyết sớm, claim ngay
     assert decided.claims == (_claim_of(PRESENT),) and [row["bartime"] for row in decided.fires] == [TRIGGER_OPEN]
     assert ledger.step(signals, ARRIVED, seconds=31).claims == () and ledger.step(signals, ARRIVED, seconds=500).claims == ()  # đánh giá lại nhiều lần: claim chỉ một lần
     assert ledger.waits._claimed[CELL] == {TRIGGER_OPEN}

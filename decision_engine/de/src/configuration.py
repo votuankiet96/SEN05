@@ -287,7 +287,7 @@ class Profile:
     atr_period: int
     max_shift_bars: int
     validity_seconds: int  # hiệu lực tính bằng GIÂY; config khai ``validity_seconds`` hoặc ``validity_bars`` (số nến của khung trigger, đổi ra giây ở ``_validity_seconds``)
-    trend_wait_seconds: int  # cửa sổ chờ (timeout) sau mỗi tín hiệu thô, GIÂY: chờ đủ cửa sổ rồi mới quyết; điểm epoch mà nến trend chưa về khi hết cửa sổ thì bỏ hẳn tín hiệu thô (decision_engine.TrendWaits); luôn ngắn hơn ``validity_seconds``
+    trend_wait_seconds: int  # cửa sổ chờ TỐI ĐA (timeout) sau mỗi tín hiệu thô, GIÂY: nến mà mọi yếu tố đã có nến đóng đúng giờ (PRESENT) quyết ngay, nến còn lại chờ tối đa cửa sổ rồi mới quyết; điểm epoch mà nến trend chưa về khi hết cửa sổ thì bỏ hẳn tín hiệu thô (decision_engine.TrendWaits); luôn ngắn hơn ``validity_seconds``
     order_type: str
     trends: tuple[tuple[str, str], ...]
     atr_warmup_bars: int  # số nến warm-up của ATR gắn vào tín hiệu cuối (publisher đọc nến khung trigger với chừng này nến thêm); ATR được làm tròn và dùng tính volume nên cần chính xác tới số lẻ cuối
@@ -883,7 +883,7 @@ def process_decision(
 ) -> int:
     """Một ô quyết định cần đánh giá lại (kết quả chiến lược, một yếu tố trend hoặc nến khung trigger của nó vừa đổi): đọc kết quả chiến lược, nến khung trigger và kết quả của từng yếu tố tham chiếu, để
     decision_engine.TrendWaits.decide ra các tín hiệu cuối đang đến lúc phát, rồi ghi từng tín hiệu (``now`` chỉ để kiểm hạn hiệu lực; ``waits`` là sổ cửa sổ chờ của tiến trình publisher, có đồng hồ thật riêng). Mỗi tín hiệu
-    thô chờ đủ ``trend_wait_seconds`` của profile rồi mới được quyết; hết cửa sổ mà nến trend ở điểm epoch chưa về thì tín hiệu thô bị bỏ hẳn và ghi ``event=signal_skipped reason=trend_late`` đúng một lần; nến trend đóng
+    thô chờ TỐI ĐA ``trend_wait_seconds`` của profile rồi mới được quyết (nến mà mọi yếu tố đã PRESENT được quyết ngay); hết cửa sổ mà nến trend ở điểm epoch chưa về thì tín hiệu thô bị bỏ hẳn và ghi ``event=signal_skipped reason=trend_late`` đúng một lần; nến trend đóng
     cùng giờ về SAU khi đã quyết bằng nến cũ hơn thì ghi ``event=trend_arrived_after_decision`` (cảnh báo, một lần). Sau khi ghi tín hiệu, mỗi nến VỪA được quyết lần đầu được đối chiếu với ``closing`` và ``closingtime`` của
     Core (``_confirm_epoch``: ``epoch_confirmed`` / ``epoch_confirmed_time_differs`` / ``epoch_unconfirmed`` / ``epoch_mismatch``); chỉ để xác nhận, không đổi tín hiệu nào. Thiếu kết quả chiến lược hoặc nến thì chưa có gì để quyết. Trả về số tín hiệu ghi mới."""
     profile = job.strategies[registration.strategy].profile_for(registration.symbol, registration.trigger_tf)

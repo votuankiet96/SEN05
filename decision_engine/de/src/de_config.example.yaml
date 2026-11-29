@@ -79,7 +79,7 @@ trends:
 #   atr_period          chu kỳ ATR (Wilder) tính từ nến phát, gắn vào tín hiệu cuối để hệ đặt lệnh tự tính khối lượng
 #   max_shift_bars      tín hiệu bị trend chặn được dời tối đa chừng này nến kể từ nến có tín hiệu thô, phát ở nến đầu tiên mọi yếu tố cùng chiều; 0 = không dời
 #   validity_seconds    HOẶC validity_bars (khai ĐÚNG MỘT): hạn hiệu lực = giờ đóng nến phát + chừng này giây (hoặc chừng này nến của khung trigger). Quá hạn thì bỏ, không phát
-#   trend_wait_seconds  cửa sổ chờ sau mỗi tín hiệu thô: DE chờ đủ chừng này giây rồi mới quyết, để nến trend đóng cùng giờ kịp về. Số nguyên >= 1, PHẢI nhỏ hơn hiệu lực
+#   trend_wait_seconds  cửa sổ chờ TỐI ĐA sau mỗi tín hiệu thô: nến mà mọi yếu tố trend đã có nến đóng đúng giờ thì DE quyết ngay, nến còn lại chờ tối đa chừng này giây rồi mới quyết, để nến trend đóng cùng giờ kịp về. Số nguyên >= 1, PHẢI nhỏ hơn hiệu lực
 #   order_type          MARKET (khớp ngay, không có giá) hoặc STOP (lệnh chờ ở đỉnh nến phát cho BUY, đáy nến phát cho SELL)
 # Mỗi (chiến lược, symbol, khung trigger) chỉ có một profile; hai chiến lược khác nhau chạy chung một khung trigger được (mỗi chiến lược một key và một kênh riêng).
 strategies:

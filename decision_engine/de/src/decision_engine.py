@@ -11,13 +11,15 @@ file này thuần pandas.
                     khung thì không suy, chỉ quan sát trong cửa sổ chờ). Nến trend có thể về trước, cùng lúc hay sau nến trigger; luật không phụ thuộc thứ tự về;
   3. QUYẾT ĐỊNH:   ``evaluate`` (``decide`` là vỏ bọc chỉ trả tín hiệu cuối): tín hiệu của chiến lược chỉ phát ở nến mà MỌI yếu tố trend tham chiếu (theo epoch) cùng chiều. Có yếu tố ngược chiều thì tín hiệu được DỜI sang nến kế tiếp,
                     tối đa ``max_shift_bars`` nến kể từ nến có tín hiệu; nến đầu tiên mọi yếu tố cùng chiều thì phát, hết số nến dời mà vẫn lệch thì bỏ. Có tín hiệu NGƯỢC chiều xuất hiện giữa chừng thì tín hiệu đang chờ bị hủy
-                    (tín hiệu ngược là tín hiệu mới, tự chạy theo cùng quy tắc). Một nến chỉ được quyết khi đã HẾT CỬA SỔ CHỜ (mục 4); lúc quyết, yếu tố nào ở trạng thái DUE mà nến đóng đúng Ce chưa về thì tín hiệu thô đó bị BỎ
+                    (tín hiệu ngược là tín hiệu mới, tự chạy theo cùng quy tắc). Một nến chỉ được quyết khi đã HẾT CỬA SỔ CHỜ hoặc khi MỌI yếu tố của nó đã PRESENT (mục 4); lúc quyết, yếu tố nào ở trạng thái DUE mà nến đóng đúng Ce chưa về thì tín hiệu thô đó bị BỎ
                     (không phát, không dời). Giá vào lệnh là close của nến phát (lệnh MARKET), hoặc giá chờ ở đỉnh (BUY) / đáy (SELL) của nến phát (lệnh STOP); atr tính từ chính nến phát. ``signal_reason`` (thành field ``comment``
                     của tín hiệu cuối, dành cho NGƯỜI đọc, OE không đọc) là lý do của chiến lược cộng phần tham chiếu: yếu tố trend nào, ở khung nào, nến nào đã dùng và chiều của nó, và (nếu có dời) nến tín hiệu thô. Tín hiệu còn
                     được XÉT LẠI tới ``lookback_bars`` nến sau nến tín hiệu (số nến dời cộng số nến còn hiệu lực sau nến phát) để tín hiệu mà publisher bỏ lỡ lúc đáng phát (tắt, tồn đọng) vẫn được phát nếu còn hiệu lực; việc DỜI vẫn chỉ
                     tối đa ``max_shift_bars`` nến, nên xét lại không làm tín hiệu nào phát ở nến khác nến đáng phát;
-  4. CỬA SỔ CHỜ:   (``TrendWaits``) mọi nến cần quyết đều chờ ``trend_wait_seconds`` của profile kể từ LẦN ĐẦU DE đánh giá nó, kể cả khi không phải điểm epoch: chờ đủ cửa sổ rồi mới quyết, để nến trend đóng cùng giờ mà DE không suy
-                    ra trước (đầu tuần, sau nghỉ phiên, nhịp nến đổi) kịp về và được dùng. Hết cửa sổ: yếu tố ở trạng thái DUE mà nến chưa về thì BỎ HẲN tín hiệu thô (nến về sau cũng không phát, không dời nến kế, chỉ ghi một lần ở
+  4. CỬA SỔ CHỜ:   (``TrendWaits``) epoch được xác định TRƯỚC (``reference_state`` lúc nến trigger vừa được đánh giá), rồi mới tính chuyện chờ: mọi nến cần quyết chờ TỐI ĐA ``trend_wait_seconds`` của profile kể từ LẦN ĐẦU DE đánh
+                    giá nó, kể cả khi không phải điểm epoch. Nến được quyết SỚM ngay khi MỌI yếu tố của nó đã PRESENT (nến trend đóng đúng Ce đã về: nến phải dùng đã chắc chắn, chờ thêm không đổi kết quả). Nến còn yếu tố DUE (nến
+                    đáng lẽ đóng đúng Ce chưa về) hoặc NONE (nến trend đóng cùng giờ mà DE không suy ra trước, vd đầu tuần, sau nghỉ phiên, nhịp nến đổi, có thể còn về: DE không biết thế nào là đủ) thì chờ tới hết cửa sổ rồi mới quyết,
+                    nên nến trend về trong cửa sổ vẫn được dùng. Hết cửa sổ: yếu tố ở trạng thái DUE mà nến chưa về thì BỎ HẲN tín hiệu thô (nến về sau cũng không phát, không dời nến kế, chỉ ghi một lần ở
                     ``Decision.skipped``); yếu tố ở trạng thái NONE thì dùng nến đã đóng gần nhất, và nếu nến đóng đúng Ce về SAU khi đã quyết thì ghi nhận ở ``Decision.late`` (tín hiệu đã phát không rút lại được). Nến cũ hơn nến mới nhất
                     trong bảng nến coi như đã hết cửa sổ (khi độ dài khung trigger không ngắn hơn cửa sổ), nên khởi động lại không phải chờ lại cả chuỗi nến. Đồng hồ là đồng hồ THẬT đơn điệu do người gọi đưa vào ``TrendWaits(clock)``
                     (``time.monotonic``), KHÔNG phải ``now`` dùng kiểm hiệu lực tín hiệu: cửa sổ đo độ trễ dữ liệu về tới DE. ``due_cells`` cho vòng lặp biết ô nào vừa tới hạn
@@ -206,7 +208,8 @@ def evaluate(
     được xét (nến tín hiệu cách nến mới nhất không quá ``lookback_bars`` nến, ``lookback_bars`` >= ``max_shift_bars``: người gọi đặt bằng số nến dời cộng số nến còn hiệu lực sau nến phát), xét lần lượt nến tín hiệu rồi
     tối đa ``max_shift_bars`` nến kế tiếp, dừng khi:
       * nến chưa về, hoặc nến đó đã là nến của một tín hiệu NGƯỢC chiều (tín hiệu đang xét bị hủy): chưa/không phát;
-      * nến chưa hết cửa sổ chờ (không thuộc ``settled``): chưa quyết, nến được ghi vào ``waiting``, người gọi đánh giá lại khi hết cửa sổ;
+      * nến chưa hết cửa sổ chờ (không thuộc ``settled``) mà còn một yếu tố chưa ở trạng thái PRESENT: chưa quyết, nến được ghi vào ``waiting``, người gọi đánh giá lại khi có nến trend mới về hoặc hết cửa sổ. Nến mà MỌI
+        yếu tố đều đã PRESENT (nến trend đóng đúng Ce đã về nên nến phải dùng đã chắc chắn, chờ thêm không đổi kết quả) được quyết NGAY, không cần hết cửa sổ;
       * một yếu tố ở trạng thái DUE (``reference_state``) mà nến đóng đúng giờ đó chưa về: BỎ tín hiệu thô, ghi vào ``dropped``;
       * MỌI yếu tố (theo epoch) cùng chiều tín hiệu: PHÁT ở nến này; nến không có atr thì không phát.
     Giá vào lệnh (``entry_price``) là close của nến phát; ``stop_entry`` đúng thì là giá chờ: High của nến phát với BUY, Low của nến phát với SELL. atr tính từ chính nến phát.
@@ -245,12 +248,12 @@ def evaluate(
                 break
         for index in range(start, min(start + max_shift_bars, last, stop - 1) + 1):
             candle = bars.at[index, "bartime"]
-            if candle not in settled:
-                if candle not in waiting:
-                    waiting.append(candle)  # chưa hết cửa sổ chờ: chưa quyết nến này
-                break
             close_time = table.at[index, "close_time"]
-            states = {ref.name: reference_state(references[ref.name], close_time, ref.length) for ref in registration.refs}
+            states = {ref.name: reference_state(references[ref.name], close_time, ref.length) for ref in registration.refs}  # xác định epoch TRƯỚC, rồi mới tính chuyện chờ
+            if candle not in settled and any(state != PRESENT for state in states.values()):
+                if candle not in waiting:
+                    waiting.append(candle)  # chưa hết cửa sổ chờ và còn yếu tố chưa PRESENT (DUE chưa về, hoặc NONE có thể còn nến đóng đúng giờ về): chưa quyết nến này
+                break
             if candle not in claimed and candle not in claims:
                 claims[candle] = tuple(_claim(ref, candle, close_time, states[ref.name], references[ref.name], table.at[index, f"close_time_{ref.name}"]) for ref in registration.refs)
             if any(state == DUE for state in states.values()):
@@ -353,7 +356,7 @@ class TrendWaits:
         stop_entry: bool,
     ) -> Decision:
         """``evaluate`` có cửa sổ chờ ``wait_limit`` (giây). Các bước theo thứ tự: (1) nến đã hết cửa sổ là nến mà DE đã đánh giá từ lúc cách đây ít nhất ``wait_limit`` giây (đúng bằng ``wait_limit`` là đã hết), hoặc nến cũ hơn
-        nến mới nhất trong bảng (khi độ dài khung trigger không ngắn hơn ``wait_limit``); (2) ``evaluate`` quyết các nến đã hết cửa sổ và dừng ở nến chưa hết; (3) nến mới dừng chờ thì ghi mốc bắt đầu (một lần cho mỗi nến, không
+        nến mới nhất trong bảng (khi độ dài khung trigger không ngắn hơn ``wait_limit``); (2) ``evaluate`` quyết các nến đã hết cửa sổ hoặc mà MỌI yếu tố đã PRESENT (quyết sớm, không ghi mốc chờ), và dừng ở nến chưa hết cửa sổ mà còn yếu tố chưa PRESENT; (3) nến mới dừng chờ thì ghi mốc bắt đầu (một lần cho mỗi nến, không
         bị đẩy lùi qua các lần đánh giá lại) và hẹn giờ cho ``due_cells``; (4) tín hiệu thô bị bỏ thì nhớ để nến trend về sau không cứu được; (5) nến vừa được quyết bằng nến trend cũ hơn thì canh xem nến trend đóng đúng
         giờ đó về sau không (``Late``). Nến ra khỏi bảng nến thì sổ quên."""
         now = self.clock()

@@ -29,7 +29,7 @@ và `~/de_backups/des_logs_20261125.tar.gz` (log của `des/`). Cùng ngày (the
 `trade_chart:` khỏi `de_config.yaml` và nạp config v20 lúc 04:31:11 UTC (so với v19 chỉ bỏ mục đó; 5 tiến trình tự nạp lại, không restart;
 bản sao lưu config: `~/de_backups/de_config.yaml.pre_trade_chart_removal_20261125`). Cũng ngày đó (theo lệnh chủ hệ): tạo lại file config mẫu
 `de/src/de_config.example.yaml` để đẩy lên GitHub (mục 7.1). Cập nhật 2026-11-26 (theo lệnh chủ hệ): launcher `run_de.sh` đơn giản hoá còn Start / Stop / Restart cả DE và mở / tắt Chart & Audit (mục 7.4). Cập nhật tiếp 2026-11-26 (theo lệnh chủ hệ): thêm lớp ĐỐI CHIẾU epoch với hai trường `closing` và `closingtime` mà Core ghi trên mỗi nến,
-chạy cạnh luật epoch tự suy, chỉ để xác nhận và cảnh báo (mục 4.3, 7.5, 7.6); `de/tests` còn 514 test; cùng ngày audit vòng 1 bỏ 16 dòng phòng thủ thừa ở `data_engine.py` và `redis_connector.py` (còn 513 test), rồi audit vòng 2 bỏ 5 dòng thừa ở `configuration.py` (khoá cũ `warmup_bars` không còn bị từ chối riêng, `live.price_decimals` thành khoá bắt buộc, mã khung phải kèm số; còn 512 test). Cùng ngày audit vòng 2 (`configuration.py`): hạn lưu HASH kết quả module cộng thêm 3 ngày (mục 4.5); bỏ hẳn `--symbols`, `redis.enabled`, cách khai chiến lược không có `profiles:` và warm-up dạng `{window}` (config v21 lúc 13:52 UTC chỉ bỏ dòng `enabled`); ghi rõ các giá trị kỹ thuật ngầm còn giữ (mục 2); còn 508 test. Cuối ngày (theo lệnh chủ hệ) bỏ luôn NHIỀU NGUỒN NẾN: nguồn khai thẳng ở `redis.candles` (config v22 lúc 15:26 UTC), unit thành `de-runner@<module>` và `de-publisher` (file mới `de/deploy/de-publisher.service` thay `de-publisher@.service`), launcher theo đó; còn 502 test; sửa Audit đọc đúng hạn lưu mới và cũ của kết quả module (còn 504 test). Ngày 2026-11-27 (theo lệnh chủ hệ) audit vòng 3 bỏ 7 dòng thừa ở `decision_engine.py` (guard danh sách yếu tố rỗng trong `register` vì configuration đã chặn, guard `lookback_bars < max_shift_bars`, guard bảng nến rỗng của `TrendWaits`, `float()` lặp) và câu docstring còn nhắc DES; thêm test cho bước `_forget` thôi canh nến trend khi nến trigger ra khỏi bảng (trước đó không test nào chạy tới); replay chỉ-đọc trên dữ liệu thật 80 ô cho kết quả giống hệt bản cũ; còn 503 test. Cũng ngày 2026-11-27 (theo lệnh chủ hệ) tinh lại lớp đối chiếu epoch: giờ đóng Core ghi khác giờ engine tin mà nến engine dùng vẫn đúng nến phải dùng (vd nến XAUUSD H4 mở 19:00 đóng 22:00 vì nghỉ phiên) chỉ còn là INFO `epoch_confirmed_time_differs`; `epoch_mismatch` WARNING dành cho ca có hại (Core nói nến trend KẾ TIẾP đã đóng kịp mà engine dùng nến cũ hơn: `newer_candle_closed`); mục 4.3, 7.5, 8, 10; còn 507 test.
+chạy cạnh luật epoch tự suy, chỉ để xác nhận và cảnh báo (mục 4.3, 7.5, 7.6); `de/tests` còn 514 test; cùng ngày audit vòng 1 bỏ 16 dòng phòng thủ thừa ở `data_engine.py` và `redis_connector.py` (còn 513 test), rồi audit vòng 2 bỏ 5 dòng thừa ở `configuration.py` (khoá cũ `warmup_bars` không còn bị từ chối riêng, `live.price_decimals` thành khoá bắt buộc, mã khung phải kèm số; còn 512 test). Cùng ngày audit vòng 2 (`configuration.py`): hạn lưu HASH kết quả module cộng thêm 3 ngày (mục 4.5); bỏ hẳn `--symbols`, `redis.enabled`, cách khai chiến lược không có `profiles:` và warm-up dạng `{window}` (config v21 lúc 13:52 UTC chỉ bỏ dòng `enabled`); ghi rõ các giá trị kỹ thuật ngầm còn giữ (mục 2); còn 508 test. Cuối ngày (theo lệnh chủ hệ) bỏ luôn NHIỀU NGUỒN NẾN: nguồn khai thẳng ở `redis.candles` (config v22 lúc 15:26 UTC), unit thành `de-runner@<module>` và `de-publisher` (file mới `de/deploy/de-publisher.service` thay `de-publisher@.service`), launcher theo đó; còn 502 test; sửa Audit đọc đúng hạn lưu mới và cũ của kết quả module (còn 504 test). Ngày 2026-11-27 (theo lệnh chủ hệ) audit vòng 3 bỏ 7 dòng thừa ở `decision_engine.py` (guard danh sách yếu tố rỗng trong `register` vì configuration đã chặn, guard `lookback_bars < max_shift_bars`, guard bảng nến rỗng của `TrendWaits`, `float()` lặp) và câu docstring còn nhắc DES; thêm test cho bước `_forget` thôi canh nến trend khi nến trigger ra khỏi bảng (trước đó không test nào chạy tới); replay chỉ-đọc trên dữ liệu thật 80 ô cho kết quả giống hệt bản cũ; còn 503 test. Cũng ngày 2026-11-27 (theo lệnh chủ hệ) tinh lại lớp đối chiếu epoch: giờ đóng Core ghi khác giờ engine tin mà nến engine dùng vẫn đúng nến phải dùng (vd nến XAUUSD H4 mở 19:00 đóng 22:00 vì nghỉ phiên) chỉ còn là INFO `epoch_confirmed_time_differs`; `epoch_mismatch` WARNING dành cho ca có hại (Core nói nến trend KẾ TIẾP đã đóng kịp mà engine dùng nến cũ hơn: `newer_candle_closed`); mục 4.3, 7.5, 8, 10; còn 507 test. Ngày 2026-11-29 (theo lệnh chủ hệ) đổi luật cửa sổ chờ từ "mọi nến chờ ĐỦ 30 giây" thành "chờ TỐI ĐA 30 giây, epoch xác định TRƯỚC, nến mà MỌI yếu tố đã `PRESENT` quyết SỚM" (luật B; mục 4.3 luật 5, 7.2, 7.6, 8, 10): chỉ `decision_engine.py` đổi, chỉ restart publisher lúc 14:56:12 UTC, config vẫn v22; `de/tests` còn 510 test; tài liệu `docs/DE_Logic.html` (thêm 2026-11-28) và `docs/DE_Workflow.html` (viết lại 2026-11-27) được cập nhật theo luật mới (mục 3).
 
 > Bản trước của file này mô tả `core_python` / `og_signal` / `order_gateway` /
 > `strategy_lab` (đọc nến từ SQL Server, xuất CSV, dashboard). Các thư mục đó **không
@@ -206,8 +206,9 @@ de/
   tests/                   Hermetic (mục 8).
   logs/                    Log thật (gitignored).
 
-docs/DE_Workflow.html      Trang giải thích DE theo Input / Processing / Output, kèm
-                           ví dụ tín hiệu thật.
+docs/DE_Workflow.html      Trang giải thích luồng DE từ nến vào tới tín hiệu ra (viết lại 2026-11-27:
+                           16 hình, ví dụ tín hiệu thật).
+docs/DE_Logic.html         Trang cơ chế quyết định, cách kiểm định và bằng chứng chạy 7 ngày (2026-11-28).
 run_de.sh                  Launcher Linux cho DE: Start / Stop / Restart cả DE, mở Chart & Audit (mục 7.4).
 .claude/settings.local.json  Cấu hình Claude Code cục bộ (không phải mã hệ thống).
 graphify-out/              Đồ thị tri thức do /graphify sinh ra; không sửa tay.
@@ -331,10 +332,15 @@ khung trigger mới; từ 13:51 UTC vẫn không có COMBO). (5) Từ 2026-11-26
    Giá vào lệnh và `atr` lấy từ **nến phát**, không phải nến tín hiệu thô.
 3. **Tín hiệu thô ngược chiều xuất hiện giữa chừng thì hủy** tín hiệu đang chờ.
 4. **Hết số nến dời mà vẫn lệch thì bỏ.** Nến không có `atr` thì không phát.
-5. **Cửa sổ chờ (2026-11-23, thay luật chờ có điều kiện của 2026-11-22).** Mọi nến cần quyết
-   (nến tín hiệu thô và các nến dời của nó) chờ **đủ** `trend_wait_seconds` của profile (30
-   giây; timeout chỉnh trong config) kể từ LẦN ĐẦU DE đánh giá nến đó, kể cả khi không phải
-   điểm epoch, rồi mới được quyết MỘT lần (`TrendWaits`; đã chờ đúng bằng hạn là hết cửa sổ).
+5. **Cửa sổ chờ TỐI ĐA (2026-11-23; sửa 2026-11-29: luật B, chủ hệ chọn).** Epoch được xác định
+   TRƯỚC: lúc đánh giá một nến cần quyết (nến tín hiệu thô và các nến dời của nó), `reference_state`
+   cho từng yếu tố `PRESENT` / `DUE` / `NONE`. Nến mà MỌI yếu tố đã `PRESENT` được quyết NGAY (nến
+   trend đóng đúng giờ đã về nên nến phải dùng đã chắc chắn, chờ thêm không đổi kết quả; không ghi
+   mốc chờ). Mọi nến còn lại (còn yếu tố `DUE` chưa về, hoặc `NONE`: DE không biết thế nào là đủ
+   vì nến đóng đúng giờ mà DE không suy ra trước vẫn có thể về) chờ TỐI ĐA `trend_wait_seconds` của
+   profile (30 giây; timeout chỉnh trong config) kể từ LẦN ĐẦU DE đánh giá nến đó, kể cả khi không
+   phải điểm epoch, rồi mới được quyết MỘT lần (`TrendWaits`; đã chờ đúng bằng hạn là hết cửa sổ);
+   trong lúc chờ, nến trend về làm mọi yếu tố thành `PRESENT` thì quyết ngay lúc đó.
    Nến trend đóng đúng giờ đóng nến trigger mà DE không suy ra trước (đầu tuần, sau nghỉ phiên,
    nhịp nến đổi) vẫn kịp về trong cửa sổ và được dùng: DE quan sát chứ không đoán. Lúc quyết:
    yếu tố `PRESENT` dùng nến đó; yếu tố `NONE` dùng nến đã đóng gần nhất; **yếu tố `DUE` mà nến
@@ -346,9 +352,13 @@ khung trigger mới; từ 13:51 UTC vẫn không có COMBO). (5) Từ 2026-11-26
    được; nếu lần quyết trước chưa phát thì lần đánh giá sau theo nến đúng epoch có thể phát
    muộn trong hiệu lực. Nến cũ hơn nến mới nhất trong bảng nến coi như đã hết cửa sổ (khi độ
    dài khung trigger không ngắn hơn cửa sổ), nên restart không phải chờ lại cả chuỗi nến.
-   Hệ quả: mọi tín hiệu phát muộn thêm cửa sổ chờ, khoảng 40-45 giây sau giờ đóng nến thay vì
-   khoảng 13 giây (mô phỏng 2026-11-23 trên tín hiệu thật: trung vị 39,2 giây, từ 34,5 tới
-   46,6). Đồng hồ là đồng hồ THẬT (`time.monotonic`, do `_run_decision_forever` đưa vào
+   Hệ quả: tín hiệu của nến còn yếu tố `DUE` / `NONE` phát muộn thêm cửa sổ chờ, khoảng 40-45 giây
+   sau giờ đóng nến thay vì khoảng 13 giây (mô phỏng 2026-11-23 trên tín hiệu thật, khi luật còn chờ
+   ĐỦ cho mọi nến: trung vị 39,2 giây, từ 34,5 tới 46,6); tín hiệu của nến mà mọi yếu tố đã `PRESENT`
+   phát ngay khi nến trend cuối về (replay chỉ-đọc 2026-11-23 15:40 → 2026-11-29 14:41 UTC: nến trend
+   cuối về sau nến trigger trung vị 2,1 giây, p95 4,9, lớn nhất 6,9; chỉ 212/1.040 nến đã quyết
+   (20,4%) và 140/571 tín hiệu (24,5%) thuộc nhóm này; 571/571 tín hiệu phát lại khớp tín hiệu đã
+   lưu; quyết sớm không phát hay bỏ thêm tín hiệu nào so với quyết sau cửa sổ). Đồng hồ là đồng hồ THẬT (`time.monotonic`, do `_run_decision_forever` đưa vào
    `TrendWaits`), không phải giờ nến hay giờ ảo: ở DES (bản chạy thử, đã chuyển khỏi repo, mục 6) giờ ảo nhảy 10 phút ảo mỗi mốc (khoảng 2
    giây thật) nên đo bằng giờ ảo thì một lần chờ vài trăm mili giây thật bị tính thành 600 giây
    (đã xảy ra 2026-11-22). Sổ (`decision_engine.TrendWaits`: mỗi ô một mốc "lần đầu thấy" cho
@@ -387,8 +397,8 @@ không làm gì (`signal_already_published`); chưa có và đã quá hạn → 
 đổi giờ mùa hè/đông của symbol chạy 24/7, nhịp nến khung dài đổi giờ đóng và nến kế tiếp có thể bị
 coi là đến hạn một lần rồi bị bỏ oan (đã thấy 2 lần trong 3 tuần: nến D1 của BTCUSD ngày
 2026-11-02, D1 đóng 21:00 chuyển sang 22:00); (b) nến trend đóng cùng giờ mà DE không suy ra trước
-về trễ hơn cửa sổ chờ thì DE đã quyết bằng nến cũ (có cảnh báo, không rút được tín hiệu); (c) mọi
-tín hiệu phát muộn thêm cửa sổ chờ; (d) Core từng ghi nến ĐẦU TIÊN của nhịp mới sau 22:00 thứ Hai
+về trễ hơn cửa sổ chờ thì DE đã quyết bằng nến cũ (có cảnh báo, không rút được tín hiệu); (c) tín
+hiệu của nến còn yếu tố DUE/NONE phát muộn thêm cửa sổ chờ (nến mà mọi yếu tố đã PRESENT quyết sớm); (d) Core từng ghi nến ĐẦU TIÊN của nhịp mới sau 22:00 thứ Hai
 trễ (02/11 và 09/11: khoảng 15 phút với M45, 1 giờ với H2, H3, H4, ở 6 chỉ số; 16/11 đúng giờ, 11-19 giây):
 với cặp H1->H3 và H2->H4 DE khi đó quyết bằng nến trend cũ và ghi cảnh báo `trend_arrived_after_decision`
 (đo trên nến Core 3 tuần từ 02/11: 13 ca mỗi cặp, 0 bỏ oan, 0 tín hiệu bị bỏ vì trễ); cặp M45->H2 không bị
@@ -656,7 +666,7 @@ strategies:                      # tên -> file trong de_module/ có hàm detect
     atr_period: 5
     max_shift_bars: 3
     validity_seconds: 300        # khai ĐÚNG MỘT trong validity_seconds / validity_bars
-    trend_wait_seconds: 30       # cửa sổ chờ (timeout, giây) sau MỖI tín hiệu thô: chờ đủ rồi mới quyết; điểm epoch mà nến trend chưa về thì BỎ HẲN tín hiệu thô; khai bắt buộc, phải NHỎ HƠN hiệu lực
+    trend_wait_seconds: 30       # cửa sổ chờ TỐI ĐA (timeout, giây) sau MỖI tín hiệu thô: nến mà mọi yếu tố đã có nến đóng đúng giờ (PRESENT) quyết ngay, nến còn lại chờ tối đa chừng này giây rồi mới quyết; điểm epoch mà nến trend chưa về khi hết hạn thì BỎ HẲN tín hiệu thô; khai bắt buộc, phải NHỎ HƠN hiệu lực
     order_type: MARKET
     profiles:                    # các trường trên là giá trị CHUNG; mỗi profile ghi đè từng trường theo ý
       m5:  {trigger: M5,  trend: {macd: M10, sma20: M15}}   # trend: yếu tố -> khung của yếu tố; mỗi yếu tố một khung RIÊNG (đa khung)
@@ -788,18 +798,19 @@ hiệu lực. Nếu OE đang nghe thì nó nhận ngay. Kiểm payload hợp lý
 - **Ví dụ 2026-11-26 (lớp đối chiếu epoch với Core, mục 4.3; đổi mã, không có khoá config mới):** sao lưu `~/de_backups/de_pre_core_confirm_20261126.tar.gz` (quyền 600); test, ruff, vulture sạch; thử đột biến trên bản sao;
   replay chỉ-đọc trên dữ liệu thật; chỉ restart `de-publisher@default` lúc 12:46:12 UTC (phút chia 5 dư 1, giây 12); runner không động tới (`data_engine.py` đổi nhưng hành vi runner không đổi). Kiểm sau: `active`, `NRestarts=0`,
   `config_version=20` (`new_version=False`), `reconcile_end written=0` (không phát lại tín hiệu nào), 0 dòng WARNING/ERROR, các dòng `epoch_confirmed` đầu tiên xuất hiện ngay lúc quét khởi động.
+- **Ví dụ 2026-11-29 (luật B: quyết sớm khi mọi yếu tố `PRESENT`, mục 4.3 luật 5; đổi mã, không có khoá config mới):** sao lưu `~/de_backups/de_pre_epoch_early_exit_20261129.tar.gz` (+ `de_config.yaml.pre_epoch_early_exit_20261129`, quyền 600); 510 test, ruff, vulture sạch; thử đột biến 6/6 bị bắt trên bản sao; replay chỉ-đọc trên dữ liệu thật (571/571); chỉ restart `de-publisher` lúc 14:56:12 UTC (phút chia 5 dư 1, giây 12); runner không động tới. Kiểm sau: các unit `active`, `NRestarts=0`, `config_version=22`, `reconcile_end written=0`, 0 ERROR; cảnh báo `module_stamp_missing` của XAUUSD M5 (2 mốc cũ 26/11 hết hạn HASH trong cuối tuần, ghi trước bản cộng 3 ngày) có từ trước, không liên quan. Ca thật mà MỌI yếu tố `PRESENT` (kỳ vọng quyết sau 2-7 giây) chưa gặp tính tới 15:07 UTC.
 - **Quay lui**: giải nén bản sao lưu mã, khôi phục file config, rồi `--load-config` (khi đó mọi tiến
   trình phải đang dừng nếu bản cũ không biết khoá mới).
 
 ## 8. Test và công cụ kiểm
 
 ```bash
-./.venv/bin/python -m pytest de/tests -q        # 507 test (kiểm 2026-11-27)
+./.venv/bin/python -m pytest de/tests -q        # 510 test (kiểm 2026-11-29)
 ./.venv/bin/python -m ruff check de
 ./.venv/bin/python -m vulture de --min-confidence 80
 ```
 
-- Hiện trạng kiểm 2026-11-27: `pytest` qua hết (507 test); `vulture` và `ruff` sạch (thư mục
+- Hiện trạng kiểm 2026-11-29: `pytest` qua hết (510 test); `vulture` và `ruff` sạch (thư mục
   `archived/` đã xoá 2026-11-23; mã cũ của nó chỉ còn ở bản nén ngoài repo
   `~/de_backups/core_engine_src_archived_20261117.tar.gz`, vì thư mục này chưa từng nằm trong git).
   Mục tiêu là cả 3 lệnh luôn sạch.
@@ -816,11 +827,11 @@ hiệu lực. Nếu OE đang nghe thì nó nhận ngay. Kiểm payload hợp lý
 | `test_core_engine.py` | `indicator` (ATR seed SMA khớp TradingView), MA Cross, Combo |
 | `test_trend_methods.py` | `bias_macd`, `bias_sma`, `bias_break` |
 | `test_epoch_rule.py` | `merge_closed_reference`, `reference_state` (`PRESENT`, `DUE`, `NONE`) |
-| `test_signal_publisher.py` | `decision_engine` (đăng ký, dời, hủy, `evaluate`, sổ cửa sổ chờ `TrendWaits` với đồng hồ giả: chờ đủ cửa sổ, bỏ khi điểm epoch thiếu nến, nến về sau, hẹn giờ; `Claim`, `Decision.claims` và `confirm_epoch` đối chiếu với Core: mọi trạng thái x `closing` có/không/thiếu, giờ đóng, nhìn trước) và `util` (tên key, nội dung, hạn, ghi db) |
-| `test_epoch_exhaustive.py` | Luật epoch và cửa sổ chờ so với một MÔ HÌNH LUẬT số nguyên độc lập (không dùng pandas): `reference_state` + `merge_closed_reference` trên mọi tập nến trend đã về (không giả định lưới đều), `evaluate` trên miền thu nhỏ nhiều tín hiệu mỗi lần gọi (kể cả nến chưa hết cửa sổ và tín hiệu thô bị bỏ), cộng mẫu ngẫu nhiên hạt 2311; kiểm cả `claims` (một claim cho mỗi nến đã quyết x yếu tố, trạng thái và nến trend đã dùng đúng mô hình, hạt 2611); khoảng 30 giây |
+| `test_signal_publisher.py` | `decision_engine` (đăng ký, dời, hủy, `evaluate`, sổ cửa sổ chờ `TrendWaits` với đồng hồ giả: chờ tối đa một cửa sổ, quyết sớm khi mọi yếu tố `PRESENT`, bỏ khi điểm epoch thiếu nến, nến về sau, hẹn giờ; `Claim`, `Decision.claims` và `confirm_epoch` đối chiếu với Core: mọi trạng thái x `closing` có/không/thiếu, giờ đóng, nhìn trước) và `util` (tên key, nội dung, hạn, ghi db) |
+| `test_epoch_exhaustive.py` | Luật epoch và cửa sổ chờ so với một MÔ HÌNH LUẬT số nguyên độc lập (không dùng pandas): `reference_state` + `merge_closed_reference` trên mọi tập nến trend đã về (không giả định lưới đều), `evaluate` trên miền thu nhỏ nhiều tín hiệu mỗi lần gọi (kể cả nến chưa hết cửa sổ, quyết sớm khi mọi yếu tố `PRESENT`, và tín hiệu thô bị bỏ), cộng mẫu ngẫu nhiên hạt 2311; quyết sớm luôn là tập con của quyết sau cửa sổ và không bỏ tín hiệu nào; kiểm cả `claims` (một claim cho mỗi nến đã quyết x yếu tố, trạng thái và nến trend đã dùng đúng mô hình, hạt 2611); khoảng 30 giây |
 | `test_data_engine.py` | Đọc nến/kết quả module, bộ đệm gia tăng phải giống hệt đọc đầy đủ, nghe keyspace; `read_candle_close` / `DataEngine.candle_close` (chuẩn hoá `closing`, thiếu/rỗng/sai khuôn thì không biết, bảng nến không đổi cột) |
 | `test_redis_connector.py` | Nối, nghe, nối lại, ghi List–Hash nguyên tử |
-| `test_lane.py` | Xử lý một việc (kể cả cửa sổ chờ nến trend qua `process_decision`: đồng hồ giả, log `signal_skipped` và `trend_arrived_after_decision`, giờ ảo nhảy mà đồng hồ thật không; đối chiếu epoch với Core qua `process_decision`: `epoch_confirmed` / `epoch_unconfirmed` / `epoch_mismatch` / `epoch_confirmation_failed`, mỗi nến một lần, tín hiệu giống hệt), vòng lặp sự kiện, nạp lại config không restart, `main.py` |
+| `test_lane.py` | Xử lý một việc (kể cả cửa sổ chờ nến trend qua `process_decision`: đồng hồ giả, log `signal_skipped` và `trend_arrived_after_decision`, giờ ảo nhảy mà đồng hồ thật không, quyết sớm; đối chiếu epoch với Core qua `process_decision`: `epoch_confirmed` / `epoch_unconfirmed` / `epoch_mismatch` / `epoch_confirmation_failed`, mỗi nến một lần, tín hiệu giống hệt), vòng lặp sự kiện, nạp lại config không restart, `main.py` |
 | `test_log.py` | File log riêng mỗi tiến trình, quy ước logger |
 
 ## 9. Thêm chiến lược / yếu tố trend
@@ -865,8 +876,9 @@ trên. Không phải sửa file nào khác.
 
 - Luật epoch của DE suy từ nến trend đã về (mục 4.3): ngày đổi giờ mùa hè/đông của symbol chạy 24/7
   có thể bỏ oan một nến khung dài; nến cùng giờ mà DE không suy ra trước, về trễ hơn cửa sổ chờ, thì DE
-  dùng nến cũ (có cảnh báo `trend_arrived_after_decision`, không rút được tín hiệu); mọi tín hiệu phát
-  muộn thêm cửa sổ chờ (khoảng 40-45 giây sau giờ đóng nến).
+  dùng nến cũ (có cảnh báo `trend_arrived_after_decision`, không rút được tín hiệu); tín hiệu của nến còn
+  yếu tố `DUE` / `NONE` phát muộn thêm cửa sổ chờ (khoảng 40-45 giây sau giờ đóng nến), nến mà mọi yếu tố đã
+  `PRESENT` quyết sớm (khoảng 1/4 số tín hiệu trong replay 6 ngày).
 - Core ghi nến ĐẦU TIÊN của nhịp mới sau 22:00 thứ Hai trễ ở hai tuần 02/11 và 09/11 (khoảng 15 phút với
   M45, 1 giờ với H2, H3, H4, ở 6 chỉ số; BTCUSD luôn đúng giờ, XAUUSD không có nến 22:00), tuần 16/11 đúng
   giờ; chưa biết các tuần sau. Các profile có yếu tố trend ở M45, H2, H3 hoặc H4 (m20, m30, m45, h1, h2; `h1` và `h2` cả hai yếu tố)
@@ -901,8 +913,8 @@ trên. Không phải sửa file nào khác.
 - Trong một chiến lược nhiều profile, `file` và `params` dùng chung: runner chạy một hàm
   với một bộ tham số cho mọi profile, nên chưa có profile nào đổi được chu kỳ SMA/MACD
   riêng (muốn vậy phải thêm tham số theo cặp ở `ModuleJob`).
-- `docs/DE_Workflow.html` là tài liệu viết tay: khi đổi hành vi (luật chốt, tên key, hạn
-  hiệu lực) phải cập nhật nó cùng lúc.
+- `docs/DE_Workflow.html` và `docs/DE_Logic.html` là tài liệu viết tay: khi đổi hành vi (luật chốt, tên key, hạn
+  hiệu lực, cửa sổ chờ) phải cập nhật chúng cùng lúc.
 
 ## 11. Dọn dẹp sau khi chạy thật/test
 

@@ -1,6 +1,6 @@
 """Test VÉT CẠN luật reality epoch + cửa sổ chờ của decision_engine.py bằng một MÔ HÌNH LUẬT độc lập: viết bằng số nguyên, không dùng pandas và không dùng chung mã với decision_engine.
 
-Mô hình chỉ nói lại luật chủ hệ đã chốt (23/11/2026): nến trigger đóng lúc Ce chỉ nhìn nến của một yếu tố trend ĐÃ ĐÓNG không muộn hơn Ce, lấy nến gần nhất; nến chỉ được quyết khi đã hết cửa sổ chờ; lúc quyết, yếu tố
+Mô hình chỉ nói lại luật chủ hệ đã chốt (23/11/2026, sửa 29/11/2026: cửa sổ chờ là TỐI ĐA, epoch xác định trước): nến trigger đóng lúc Ce chỉ nhìn nến của một yếu tố trend ĐÃ ĐÓNG không muộn hơn Ce, lấy nến gần nhất; nến chỉ được quyết khi đã hết cửa sổ chờ HOẶC khi MỌI yếu tố đã PRESENT (nến đóng đúng Ce đã về: quyết sớm); lúc quyết, yếu tố
 nào ở điểm epoch (chưa có nến đóng đúng Ce mà nến trend mới nhất đã về cách Ce ĐÚNG MỘT độ dài khung, hoặc chưa có nến trend nào) mà nến chưa về thì BỎ tín hiệu thô; mọi yếu tố cùng chiều thì phát, lệch thì dời tối đa N
 nến; có tín hiệu NGƯỢC chiều đứng sau thì tín hiệu đang xét bị hủy; tín hiệu thô đã bị bỏ thì không phát (nhưng vẫn hủy được tín hiệu ngược chiều đứng trước nó). Giờ tính bằng phút kể từ một mốc 0: nến trigger số k đóng lúc
 k + 1; nến trend đã về là một tập giờ đóng BẤT KỲ (không giả định lưới đều), mỗi nến có một chiều.
@@ -9,6 +9,7 @@ k + 1; nến trend đã về là một tập giờ đóng BẤT KỲ (không gi�
      muộn hơn Ce (an toàn vô điều kiện: không bao giờ nhìn nến trend đóng sau Ce).
   2. ``evaluate`` và ``decide`` so với mô hình trên mọi (số nến dời, vị trí tín hiệu thô, tín hiệu ngược chiều, trạng thái nến trend) của một miền thu nhỏ, mỗi lần gọi gồm NHIỀU tín hiệu thô (xen kẽ, cùng chiều liên tiếp) nên
      một lần gọi kiểm nhiều tín hiệu; mọi tập nến đã hết cửa sổ; cộng thêm một mẫu ngẫu nhiên có hạt giống cố định với hai yếu tố trend khung khác nhau.
+  3. Quyết SỚM (mọi yếu tố PRESENT) cho đúng kết quả như quyết sau khi hết cửa sổ: tập tín hiệu phát sớm luôn nằm trong tập phát sau cửa sổ và không bao giờ bỏ tín hiệu nào.
 
 Hai chỗ bộ test khác từng bỏ sót và test này bắt: dời THỪA một nến, và BỎ luật hủy khi có tín hiệu ngược chiều.
 """
@@ -94,7 +95,7 @@ def model(
     decided: list[int] | None = None,
 ) -> tuple[list[tuple[int, int]], list[int], list[tuple[int, int]]]:
     """(các (vị trí nến phát, chiều), các vị trí NẾN đang chờ hết cửa sổ, các (vị trí tín hiệu thô, vị trí nến) bị bỏ) theo luật chủ hệ, tính bằng số nguyên. ``signals``: (vị trí nến tín hiệu thô, chiều) tăng dần;
-    ``factors``: (độ dài khung phút, {giờ đóng: chiều} của nến trend đã về); ``skipped``: vị trí các tín hiệu thô đã bị bỏ; ``settled``: vị trí các nến đã hết cửa sổ chờ (None = mọi nến). Nến k đóng lúc k + 1."""
+    ``factors``: (độ dài khung phút, {giờ đóng: chiều} của nến trend đã về); ``skipped``: vị trí các tín hiệu thô đã bị bỏ; ``settled``: vị trí các nến đã hết cửa sổ chờ (None = mọi nến); nến chưa hết cửa sổ mà mọi yếu tố đã PRESENT vẫn được quyết. Nến k đóng lúc k + 1."""
     ready = frozenset(range(n)) if settled is None else settled
     last, fires, waiting, dropped = n - 1, [], [], []
     for index, (start, direction) in enumerate(signals):
@@ -102,13 +103,13 @@ def model(
             continue  # bỏ hẳn: không phát, không dời, không chờ (nhưng nó vẫn nằm trong ``signals`` nên vẫn hủy được tín hiệu ngược chiều đứng trước nó)
         stop = next((later for later, other in signals[index + 1 :] if other != direction), n)
         for bar in range(start, min(start + shift, last, stop - 1) + 1):
-            if bar not in ready:
+            ce = bar + 1
+            if bar not in ready and any(model_state(arrived, ce, length) != PRESENT for length, arrived in factors):
                 if bar not in waiting:
-                    waiting.append(bar)  # chưa hết cửa sổ chờ: chưa quyết
+                    waiting.append(bar)  # chưa hết cửa sổ chờ và còn yếu tố chưa PRESENT (DUE chưa về, hoặc NONE có thể còn nến về): chưa quyết
                 break
             if decided is not None:
-                decided.append(bar)  # nến này được quyết (đã hết cửa sổ chờ): engine phải ghi claim cho nó
-            ce = bar + 1
+                decided.append(bar)  # nến này được quyết (hết cửa sổ chờ, hoặc mọi yếu tố đã PRESENT nên quyết sớm): engine phải ghi claim cho nó
             if any(model_state(arrived, ce, length) == DUE for length, arrived in factors):
                 dropped.append((start, bar))  # điểm epoch của một yếu tố mà nến đóng đúng giờ đó chưa về: bỏ tín hiệu
                 break
@@ -204,19 +205,37 @@ def test_evaluate_giong_mo_hinh_luat_tren_mien_thu_nho_nhieu_tin_hieu_moi_lan_go
     assert checked == len(patterns) * 2 * 3**4 and fired > 100 and dropped > 50  # miền không rỗng: đủ tín hiệu được phát và đủ tín hiệu bị bỏ để phép so sánh có nghĩa
 
 
-def test_evaluate_nen_chua_het_cua_so_thi_chi_cho_khong_quyet_o_moi_tap_nen_da_het_cua_so() -> None:
+def test_evaluate_nen_chua_het_cua_so_thi_chi_cho_khi_con_yeu_to_chua_present_o_moi_tap_nen_da_het_cua_so() -> None:
     n, length = 3, 2
     pattern = [(0, 1), (1, 1), (2, -1)]
     every_settled = [frozenset(subset) for size in range(n + 1) for subset in itertools.combinations(range(n), size)]
-    waited = 0
+    waited = early = 0
     for state in list(states(n))[::4]:
         for settled in every_settled:
             for shift in (1, 2):
                 factors = [(length, state)]
-                want = model(n, pattern, shift, factors, settled=settled)
+                decided: list[int] = []
+                want = model(n, pattern, shift, factors, settled=settled, decided=decided)
                 assert run(n, pattern, shift, factors, settled=settled) == want, (shift, state, sorted(settled))
                 waited += len(want[1])
-    assert waited > 100  # đủ ca có nến đang chờ
+                early += sum(1 for bar in decided if bar not in settled)  # nến chưa hết cửa sổ mà vẫn được quyết vì yếu tố đã PRESENT
+    assert waited > 100 and early > 50  # đủ ca có nến đang chờ và đủ ca quyết sớm
+
+
+def test_quyet_som_cho_cung_ket_qua_nhu_quyet_sau_khi_het_cua_so_va_khong_bao_gio_bo_tin_hieu() -> None:
+    n, length = 3, 2
+    patterns = [[(start, 1) for start in range(3)], [(0, 1), (1, 1), (2, -1)], [(0, 1), (1, -1), (2, 1)]]
+    early_fires = 0
+    for pattern in patterns:
+        for shift in (0, 2):
+            for state in states(n):
+                factors = [(length, state)]
+                early = run(n, pattern, shift, factors, settled=frozenset())  # chưa nến nào hết cửa sổ: chỉ nến mà mọi yếu tố đã PRESENT được quyết
+                after = run(n, pattern, shift, factors)  # mọi nến đã hết cửa sổ
+                assert set(early[0]) <= set(after[0]), (pattern, shift, state)  # tín hiệu phát sớm luôn là tín hiệu sẽ phát sau cửa sổ (PRESENT là kết luận cuối: nến đóng đúng Ce không thể bị nến nào khác thay)
+                assert early[2] == [], (pattern, shift, state)  # bỏ tín hiệu cần DUE (nến chưa về), mà DUE không phải PRESENT: không bao giờ bỏ sớm
+                early_fires += len(early[0])
+    assert early_fires > 50  # đủ tín hiệu được phát sớm để phép so sánh có nghĩa
 
 
 def test_evaluate_tin_hieu_tho_da_bi_bo_khong_phat_khong_doi_khong_cho_nhung_van_huy_tin_hieu_nguoc_chieu_dung_truoc_no() -> None:

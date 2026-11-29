@@ -200,7 +200,7 @@ def test_hai_chien_luoc_chay_chung_symbol_va_khung_trigger_ghi_vao_hai_key_va_ha
         assert _process(job, strategies, trends, candles, writer, registrations[name], NOW) == 1
     assert client.lists["L_DE_MACROSS_BTCUSD_M10"] == ["2026-11-16 10:20:00"] and client.lists["L_DE_COMBO_BTCUSD_M10"] == ["2026-11-16 10:20:00"]
     assert (client.hashes["L_DE_MACROSS_BTCUSD_M10:2026-11-16 10:20:00"]["orderType"], client.hashes["L_DE_COMBO_BTCUSD_M10:2026-11-16 10:20:00"]["orderType"]) == ("MARKET", "STOP")
-    assert [decode_eval(call)["channel"] for call in client.calls] == ["L_CHANNEL_MACROSS_BTCUSD_M10", "L_CHANNEL_COMBO_BTCUSD_M10"]  # mỗi chiến lược báo kênh của nó, không đè nhau
+    assert list(dict.fromkeys(decode_eval(call)["channel"] for call in client.calls)) == ["L_CHANNEL_MACROSS_BTCUSD_M10", "L_CHANNEL_COMBO_BTCUSD_M10"]  # mỗi chiến lược báo kênh của nó, không đè nhau (lần gọi thứ hai của _process chỉ thử ghi trùng: cùng kênh, Lua không báo lại)
     for name in ("ma_cross", "combo"):
         assert _process(job, strategies, trends, candles, writer, registrations[name], NOW) == 0  # chạy lại: mỗi bên chỉ chặn bản trùng của chính nó
 
@@ -236,6 +236,7 @@ def _trend_pair(*items: tuple[str, int]) -> FakeSnapshots:
 WAIT_START = T("2026-11-16 10:30:12", tz="UTC")  # nến tín hiệu mở 10:20 đóng 10:30, nến về Redis lúc này: ô bắt đầu chờ nến trend M30 mở 10:00 (đóng 10:30, hạn hiệu lực tới 10:40)
 PENDING = (("09:30", 1),)  # nến trend đóng 10:30 chưa về
 ARRIVED = (("09:30", 1), ("10:00", 1))  # đã về, cùng chiều BUY
+FAR = (("07:00", 1),)  # nến M30 mới nhất đóng 07:30, cách giờ đóng nến tín hiệu (10:30) ba giờ: KHÔNG phải điểm epoch (NONE), nến gần nhất cùng chiều BUY: DE chờ đủ cửa sổ rồi dùng nó
 
 
 class Stopwatch:
@@ -265,22 +266,26 @@ def test_process_decision_het_cua_so_ma_nen_trend_o_diem_epoch_chua_ve_thi_bo_ha
     assert _process(job, strategies, _trend_pair(*ARRIVED), candles, writer, registration, WAIT_START + pd.Timedelta(seconds=40)) == 1  # sổ chỉ ở bộ nhớ: tiến trình mới (sổ trống) xét lại tín hiệu còn hiệu lực
 
 
-def test_process_decision_chi_quyet_khi_het_cua_so_30_giay_du_nen_trend_da_ve_tu_dau() -> None:
+def test_process_decision_nen_trend_o_diem_epoch_da_ve_thi_quyet_ngay_con_khong_phai_diem_epoch_thi_cho_du_30_giay() -> None:
+    job, registration, strategies, _, candles, writer, client = _decision()
+    watch = Stopwatch()
+    assert _process(job, strategies, _trend_pair(*ARRIVED), candles, writer, registration, watch.at(0), watch.waits, settle=False) == 1  # nến M30 đóng đúng 10:30 đã về (PRESENT): quyết ngay, không đợi cửa sổ
+    assert client.lists["L_DE_MACROSS_BTCUSD_M10"] == ["2026-11-16 10:20:00"]
     for seconds, expected in ((29.999, 0), (30.0, 1)):
         job, registration, strategies, _, candles, writer, client = _decision()
         watch = Stopwatch()
-        assert _process(job, strategies, _trend_pair(*ARRIVED), candles, writer, registration, watch.at(0), watch.waits, settle=False) == 0  # nến trend về ngay nhưng vẫn phải chờ đủ cửa sổ
-        assert _process(job, strategies, _trend_pair(*ARRIVED), candles, writer, registration, watch.at(seconds), watch.waits, settle=False) == expected
+        assert _process(job, strategies, _trend_pair(*FAR), candles, writer, registration, watch.at(0), watch.waits, settle=False) == 0  # không phải điểm epoch: DE không biết thế nào là đủ, chờ đủ cửa sổ
+        assert _process(job, strategies, _trend_pair(*FAR), candles, writer, registration, watch.at(seconds), watch.waits, settle=False) == expected
         assert bool(client.lists) is bool(expected)
 
 
-def test_process_decision_nen_trend_ve_trong_cua_so_thi_phat_o_cuoi_cua_so_va_khong_ghi_skipped(caplog: pytest.LogCaptureFixture) -> None:
+def test_process_decision_nen_trend_ve_trong_cua_so_thi_phat_ngay_khi_ve_va_khong_ghi_skipped(caplog: pytest.LogCaptureFixture) -> None:
     job, registration, strategies, _, candles, writer, client = _decision()
     watch = Stopwatch()
     with caplog.at_level(logging.INFO):
         assert _process(job, strategies, _trend_pair(*PENDING), candles, writer, registration, watch.at(0), watch.waits, settle=False) == 0
-        assert _process(job, strategies, _trend_pair(*ARRIVED), candles, writer, registration, watch.at(5), watch.waits, settle=False) == 0  # về trong cửa sổ nhưng chưa tới lúc quyết
-        assert _process(job, strategies, _trend_pair(*ARRIVED), candles, writer, registration, watch.at(30), watch.waits, settle=False) == 1
+        assert _process(job, strategies, _trend_pair(*ARRIVED), candles, writer, registration, watch.at(5), watch.waits, settle=False) == 1  # về lúc giây 5: mọi yếu tố PRESENT nên quyết và phát ngay, không đợi tới giây 30
+        assert _process(job, strategies, _trend_pair(*ARRIVED), candles, writer, registration, watch.at(30), watch.waits, settle=False) == 0  # hết cửa sổ: đã phát, bản trùng
         assert _process(job, strategies, _trend_pair(*ARRIVED), candles, writer, registration, watch.at(200), watch.waits, settle=False) == 0  # đã phát: bản trùng, không phải bỏ vì chờ
     assert client.lists["L_DE_MACROSS_BTCUSD_M10"] == ["2026-11-16 10:20:00"] and "event=signal_skipped" not in caplog.text
 
@@ -315,7 +320,7 @@ def test_process_decision_dung_cua_so_cua_chinh_profile_cua_o() -> None:
         strategies = FakeSnapshots({Pair(symbol, "M10", "MACROSS"): _signals(("10:20", 1))})
         candles = FakeSnapshots({Pair(symbol, "M10"): _candles("10:20")})
         watch, writer = Stopwatch(), SignalWriter(**job.sink, client=RecordingRedis(emulate=True))
-        trends = FakeSnapshots({Pair(symbol, "M30", "MACD"): _trend(*ARRIVED), Pair(symbol, "M30", "SMA20"): _trend(*ARRIVED)})
+        trends = FakeSnapshots({Pair(symbol, "M30", "MACD"): _trend(*FAR), Pair(symbol, "M30", "SMA20"): _trend(*FAR)})  # không phải điểm epoch: nến phải chờ đủ cửa sổ của profile (nến PRESENT thì quyết ngay, cửa sổ không có nghĩa)
         _process(job, strategies, trends, candles, writer, registration, watch.at(0), watch.waits, settle=False)
         published[symbol] = _process(job, strategies, trends, candles, writer, registration, watch.at(35), watch.waits, settle=False)  # giây 35: hết cửa sổ 30 của btc, chưa hết 45 của us
         if symbol == "US30":
@@ -340,13 +345,13 @@ def test_process_decision_cua_so_do_bang_dong_ho_that_cua_so_khong_theo_now_nen_
     strategies, candle_engine = FakeSnapshots({Pair("BTCUSD", "M30", "COMBO"): signals}), FakeSnapshots({Pair("BTCUSD", "M30"): candles})
     watch = Stopwatch()
     start = T("2026-11-16 11:00:12", tz="UTC")
-    arrived = FakeSnapshots({Pair("BTCUSD", "H1", "MACD"): h1("08:00", "09:00", "10:00")})
-    assert _process(job, strategies, FakeSnapshots({Pair("BTCUSD", "H1", "MACD"): h1("08:00", "09:00")}), candle_engine, writer, registration, start, watch.waits, settle=False) == 0  # nến H1 mở 10:00 chưa về: bắt đầu chờ
+    far = FakeSnapshots({Pair("BTCUSD", "H1", "MACD"): h1("03:00", "04:00")})  # nến H1 mới nhất đóng 05:00, cách giờ đóng nến tín hiệu (11:00) sáu giờ: không phải điểm epoch (NONE), nến gần nhất BUY: chờ đủ cửa sổ
+    assert _process(job, strategies, far, candle_engine, writer, registration, start, watch.waits, settle=False) == 0  # bắt đầu chờ
     watch.at(0.3)  # đồng hồ THẬT chỉ đi 0,3 giây...
     virtual_later = start + pd.Timedelta(seconds=600)  # ...nhưng giờ ảo của DES nhảy một mốc 10 phút: nếu cửa sổ đo bằng ``now`` thì đã hết (600 > 30) và quyết quá sớm
-    assert _process(job, strategies, arrived, candle_engine, writer, registration, virtual_later, watch.waits, settle=False) == 0  # cửa sổ đo bằng đồng hồ thật: chưa hết
+    assert _process(job, strategies, far, candle_engine, writer, registration, virtual_later, watch.waits, settle=False) == 0  # cửa sổ đo bằng đồng hồ thật: chưa hết
     watch.at(30)
-    assert _process(job, strategies, arrived, candle_engine, writer, registration, virtual_later, watch.waits, settle=False) == 1  # hết 30 giây thật: quyết, nến H1 đã về nên phát
+    assert _process(job, strategies, far, candle_engine, writer, registration, virtual_later, watch.waits, settle=False) == 1  # hết 30 giây thật: quyết bằng nến H1 gần nhất (BUY) nên phát
     assert client.lists["L_DE_COMBO_BTCUSD_M30"] == ["2026-11-16 10:30:00"]
 
 
@@ -716,11 +721,14 @@ def test_process_decision_moi_nen_chi_doi_chieu_mot_lan_du_danh_gia_lai_nhieu_la
     candles = FakeSnapshots(candles.frames, closes=_core_closes())
     clock = FakeClock()
     waits = TrendWaits(clock)
+    pending = FakeSnapshots(candles.frames, closes=_core_closes())
+    _process(job, strategies, _trend_pair(*PENDING), pending, writer, registration, NOW, TrendWaits(FakeClock()), settle=False)  # nến trend đóng đúng giờ chưa về: đang chờ, chưa quyết nên chưa đối chiếu
+    assert pending.close_asked == []
     with caplog.at_level(logging.INFO):
-        _process(job, strategies, trends, candles, writer, registration, NOW, waits, settle=False)  # lần đầu: bắt đầu chờ, chưa quyết nên chưa đối chiếu
-        assert candles.close_asked == []
+        _process(job, strategies, trends, candles, writer, registration, NOW, waits, settle=False)  # mọi yếu tố PRESENT: quyết sớm ngay lần đầu và đối chiếu ngay
+        assert len(candles.close_asked) == 2
         clock.now += 3600.0
-        for _ in range(4):  # hết cửa sổ: quyết ở lần đầu, các lần sau chỉ đánh giá lại
+        for _ in range(4):  # hết cửa sổ rồi các lần sau chỉ đánh giá lại: không đối chiếu thêm
             _process(job, strategies, trends, candles, writer, registration, NOW, waits, settle=False)
     assert sum("event=epoch_confirmed" in record.getMessage() for record in caplog.records) == 2 and len(candles.close_asked) == 2  # hai yếu tố, một lần đọc Core cho nến trigger và nến trend
 
