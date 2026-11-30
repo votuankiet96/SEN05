@@ -2,7 +2,8 @@
 Máy chủ chart của DE: trang web CHỈ ĐỌC, chạy khi người dùng mở nó (không phải một tiến trình của DE, không có unit systemd).
 
 Vẽ nến mà Core ghi (Redis nguồn), tín hiệu thô của chiến lược (``L_MODSTR_*``), tín hiệu cuối đã lọc trend (``L_DE_*``) và các yếu tố trend (``L_MODTRE_*``) của DE đang chạy; việc dựng dữ liệu là của ``chart_data.py``.
-Hai trang riêng, nhớ cùng lựa chọn qua địa chỉ: ``/`` (``chart_page.html``: biểu đồ) và ``/audit`` (``audit_page.html``: kiểm DE có chạy đúng cơ chế keyspace và luật epoch không, dữ liệu ở ``audit_data.py``). Chọn một khung nhìn (chiến lược hoặc chiến lược.profile) rồi symbol; khung trigger và các yếu tố trend (mỗi yếu tố một khung) do config quy định nên không chọn tự do.
+Ba trang riêng: ``/`` (``chart_page.html``: biểu đồ) và ``/audit`` (``audit_page.html``: kiểm DE có chạy đúng cơ chế keyspace và luật epoch không, dữ liệu ở ``audit_data.py``) nhớ cùng lựa chọn qua địa chỉ: chọn một khung nhìn (chiến lược hoặc chiến lược.profile) rồi symbol; khung trigger và các yếu tố trend (mỗi yếu tố một khung) do config quy định nên không chọn tự do.
+``/stats`` (``stats_page.html``, dữ liệu ở ``stats_data.py``) đếm tín hiệu của CẢ HỆ THỐNG từ lần nạp config mới nhất: thô, được phát, tại điểm epoch, OE đặt lệnh đúng lúc; không chọn khung nhìn và không tự làm mới (tính khi mở trang và khi bấm Refresh).
 
 Config lấy từ Redis (phiên bản MỚI NHẤT, ``configuration.fetch_plan``) và nạp lại mỗi ``CONFIG_REFRESH_SECONDS`` giây, nên ``--load-config`` rồi thì chart tự theo. Địa chỉ và mật khẩu Redis lấy từ ``de_config.yaml``
 (``configuration.load_bootstrap``), chỉ giữ trong bộ nhớ. Trình duyệt hỏi ``/api/view`` mỗi vài giây kèm "dấu vân tay" của khung nhìn đang giữ; không đổi thì server chỉ trả ``changed: false``.
@@ -28,7 +29,7 @@ import redis
 from flask import Flask, Response, jsonify, request
 
 from de.src import configuration
-from de.src.chart import audit_data, chart_data
+from de.src.chart import audit_data, chart_data, stats_data
 from de.src.redis_connector import make_client
 
 DEFAULT_HOST = "127.0.0.1"
@@ -79,7 +80,7 @@ class Provider:
 
 @lru_cache(maxsize=8)
 def _read_page(name: str) -> str:
-    """Nội dung một trang HTML nằm cạnh file này (``chart_page.html``, ``audit_page.html``); đọc một lần, nhớ lại."""
+    """Nội dung một trang HTML nằm cạnh file này (``chart_page.html``, ``audit_page.html``, ``stats_page.html``); đọc một lần, nhớ lại."""
     return (_HERE / name).read_text(encoding="utf-8")
 
 
@@ -127,6 +128,10 @@ def create_app(provider: Provider | None = None) -> Flask:
     def audit_page() -> Response:
         return page("audit_page.html")
 
+    @app.get("/stats")
+    def stats_page() -> Response:
+        return page("stats_page.html")
+
     @app.get("/vendor/lightweight-charts.js")
     def vendor_js() -> Response:
         return Response(_read_vendor_js(), mimetype="text/javascript")
@@ -150,6 +155,10 @@ def create_app(provider: Provider | None = None) -> Flask:
     @app.get("/api/audit/history")
     def api_audit_history() -> Response:
         return respond(audit_data.build_history)
+
+    @app.get("/api/stats")
+    def api_stats() -> Response:
+        return respond(stats_data.build_stats)
 
     @app.get("/health")
     def health() -> Response:

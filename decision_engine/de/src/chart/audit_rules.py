@@ -12,7 +12,8 @@ Năm phép kiểm (mỗi cái trả ``ok`` / ``warn`` / ``bad`` / ``na``):
   C. QUYẾT ĐỊNH: chạy lại ``decision_engine.evaluate`` trên dữ liệu đã tính lại (``replay_decisions``) rồi so với tín hiệu cuối DE đã phát;
   D. EPOCH: nến trend DE đã dùng (đọc từ comment, ``used_trend_bars``) so với nến đáng lẽ dùng (tính từ danh sách nến trend của Core, ``trend_reference``), đối chiếu độc lập thứ hai bằng ``closing`` của Core, và nến trend
      ở điểm epoch về lúc nào so với lúc DE quyết (``epoch_factor``);
-  E. CỬA SỔ CHỜ: từ lúc DE bắt đầu chờ tới lúc DE ghi tín hiệu cuối đúng bằng ``trend_wait_seconds`` của profile (``window_check``).
+  E. CỬA SỔ CHỜ: từ lúc DE bắt đầu chờ tới lúc DE ghi tín hiệu cuối không sớm hơn ``trend_wait_seconds`` của profile, TRỪ khi mọi yếu tố trend đều đã có nến đóng đúng giờ đóng nến trigger (luật B, từ 2026-11-29: khi đó
+     DE quyết ngay, ``decided_at_epoch``, ``window_check``).
 
 File này KHÔNG làm các việc sau: không đọc hay ghi Redis, không giữ tham số vận hành nào (số giây chờ, khung, chu kỳ do người gọi truyền từ config), không sửa engine: chỉ GỌI ``evaluate``/``register`` có sẵn.
 """
@@ -43,6 +44,11 @@ RULE_LIVE_SINCE = pd.Timestamp("2026-11-23 15:34:00")
 PENDING_GRACE_SECONDS = 5.0  # nến vừa ghi dưới mức này chưa bị tính là thiếu kết quả
 WRITE_FUTURE_TOLERANCE_SECONDS = 2.0  # một giờ ghi suy ra muộn hơn ``now`` quá mức này là không thể (hạn lưu sai), không phải do làm tròn
 BACKFILL_SECONDS = 60.0  # hàng được ghi muộn hơn mức này sau khi Core ghi nến là GHI BÙ (DE restart, hoặc profile mới thêm), không phải phản ứng chậm
+# Hạn lưu HASH kết quả module đổi (cộng thêm 3 ngày) lúc khoảng 2026-11-26 13:51 UTC. Đo ngày 2026-11-30 trên 33.164 hàng kết quả yếu tố trend (so với ``tmu`` của nến): hàng hạn CŨ ghi muộn nhất lúc 13:50:10, hàng hạn MỚI
+# ghi sớm nhất lúc 14:00:05 (nến 14:00, nến đầu tiên sau lần triển khai). Hàng hạn cũ sống tới ``2 x snapshot_bars x độ dài khung`` (H2: 83 ngày), nên mốc này còn cần tới khoảng giữa tháng 2/2027. Hàng ghi trước mốc mang hạn
+# CŨ, sau mốc mang hạn MỚI: chỉ nhờ đó mới biết hạn nào áp cho một hàng đã quá 3 ngày tuổi (``written_at_any``).
+RESULT_TTL_CHANGED_AT = pd.Timestamp("2026-11-26 13:51:00")
+RESULT_TTL_SLACK_SECONDS = 600.0  # dung sai quanh mốc đổi hạn (giờ triển khai thật không chính xác tới giây)
 
 _TREND_USED = re.compile(r"(\w+)@(\w+) bar (\d{4}-\d{2}-\d{2} \d{2}:\d{2}) (?:UP|DOWN)")
 
@@ -68,10 +74,23 @@ def written_at(now: float, total_seconds: float, pttl_ms: int | None) -> float |
     return now - (total_seconds * 1000 - pttl_ms) / 1000
 
 
-def written_at_any(now: float, totals: Sequence[float], pttl_ms: int | None) -> float | None:
-    """Như ``written_at`` khi hạn lưu lúc ghi có thể là MỘT TRONG ``totals`` (hàng ghi trước và sau khi hạn đổi). Mỗi hạn cho một giờ ghi; hàng không thể được ghi trong tương lai nên lấy giờ MUỘN NHẤT không quá
-    ``now`` (cộng ``WRITE_FUTURE_TOLERANCE_SECONDS`` cho độ phân giải PTTL). Với hạn mới = hạn cũ + 3 ngày: hàng ghi theo hạn mới mà tính theo hạn cũ ra giờ ghi ở TƯƠNG LAI (bị loại), hàng ghi theo hạn cũ mà tính theo
-    hạn mới ra giờ sớm hơn thật đúng 3 ngày (có hạn cũ ở ``totals`` thì giờ muộn hơn, đúng, thắng). Không hạn nào hợp lệ, hoặc hàng không còn / không có hạn, thì None."""
+def written_at_any(now: float, totals: Sequence[float], pttl_ms: int | None, changed_at: float | None = None) -> float | None:
+    """Như ``written_at`` khi hạn lưu lúc ghi có thể là MỘT TRONG ``totals`` (hàng ghi trước và sau khi hạn đổi). Mỗi hạn cho một giờ ghi.
+
+    Không có ``changed_at``: hàng không thể được ghi trong tương lai nên lấy giờ MUỘN NHẤT không quá ``now`` (cộng ``WRITE_FUTURE_TOLERANCE_SECONDS`` cho độ phân giải PTTL). Với hạn mới = hạn cũ + 3 ngày: hàng ghi theo hạn mới
+    mà tính theo hạn cũ ra giờ ghi ở TƯƠNG LAI (bị loại), hàng ghi theo hạn cũ mà tính theo hạn mới ra giờ sớm hơn thật đúng 3 ngày (có hạn cũ ở ``totals`` thì giờ muộn hơn, đúng, thắng). Cách này SAI với hàng ghi theo hạn mới
+    mà đã quá 3 ngày tuổi: tính theo hạn cũ cũng ra một giờ ở quá khứ (muộn hơn thật đúng 3 ngày) và thắng nhầm.
+
+    Có ``changed_at`` (Unix giây lúc hạn đổi) và đúng hai hạn ``(mới, cũ)``: hàng ghi TRƯỚC ``changed_at`` mang hạn cũ, SAU nó mang hạn mới, nên chỉ giả thiết nào cho giờ ghi nằm đúng phía đó mới hợp lệ (cộng
+    ``RESULT_TTL_SLACK_SECONDS``); hai giả thiết cách nhau 3 ngày nên không bao giờ cùng hợp lệ. Không giả thiết nào hợp lệ thì None. Hàng không còn / không có hạn thì None."""
+    if changed_at is not None and len(totals) == 2:
+        new_total, old_total = totals
+        old, new = written_at(now, old_total, pttl_ms), written_at(now, new_total, pttl_ms)
+        if old is not None and old <= now + WRITE_FUTURE_TOLERANCE_SECONDS and old < changed_at + RESULT_TTL_SLACK_SECONDS:
+            return old
+        if new is not None and new <= now + WRITE_FUTURE_TOLERANCE_SECONDS and new >= changed_at - RESULT_TTL_SLACK_SECONDS:
+            return new
+        return None
     candidates = [wrote for total in totals if (wrote := written_at(now, total, pttl_ms)) is not None and wrote <= now + WRITE_FUTURE_TOLERANCE_SECONDS]
     return max(candidates, default=None)
 
@@ -158,17 +177,28 @@ def epoch_factor(
     }
 
 
-def window_check(decision: float | None, baseline: float | None, wait: float) -> dict[str, Any]:
-    """Phép kiểm E: DE ghi tín hiệu cuối (``decision``, Unix giây) sau lúc bắt đầu chờ (``baseline``) đúng ``wait`` giây. Sớm hơn ``wait`` quá ``WINDOW_EARLY_SLACK_SECONDS`` là ``bad`` (quyết trước khi hết cửa sổ);
-    muộn hơn ``wait`` quá ``WINDOW_TOLERANCE_SECONDS`` là ``warn`` (chậm: sau restart, dồn việc...)."""
+def decided_at_epoch(used: Mapping[str, tuple[str, pd.Timestamp]], lengths: Mapping[str, pd.Timedelta], close: pd.Timestamp) -> bool:
+    """DE đã dùng, cho MỌI yếu tố trend, nến trend đóng ĐÚNG giờ đóng nến trigger ``close`` (nến đó ở trạng thái PRESENT lúc quyết)? ``used`` là nến DE ghi ở comment (``used_trend_bars``), ``lengths`` là độ dài khung của từng
+    yếu tố của profile. Luật B (CLAUDE.md mục 4.3 luật 5): khi đúng như vậy thì mọi nến epoch đã về nên DE quyết NGAY, không chờ hết cửa sổ. Không có yếu tố nào, hoặc comment thiếu một yếu tố (kiểu cũ), thì không."""
+    return bool(lengths) and all(name in used and used[name][1] + length == close for name, length in lengths.items())
+
+
+def window_check(decision: float | None, baseline: float | None, wait: float, early_allowed: bool = False) -> dict[str, Any]:
+    """Phép kiểm E: DE ghi tín hiệu cuối (``decision``, Unix giây) sau lúc bắt đầu chờ (``baseline``) không sớm hơn ``wait`` giây. Sớm hơn ``wait`` quá ``WINDOW_EARLY_SLACK_SECONDS`` là ``bad`` (quyết trước khi hết cửa sổ);
+    muộn hơn ``wait`` quá ``WINDOW_TOLERANCE_SECONDS`` là ``warn`` (chậm: sau restart, dồn việc...). ``early_allowed`` (luật B, ``decided_at_epoch``): mọi yếu tố đã có nến đóng đúng giờ nên DE được quyết ngay, không có mức
+    sớm nhất ngoài việc không quyết TRƯỚC lúc nó thấy tín hiệu thô; quyết sau ``wait`` hay trước ``wait`` đều đúng. ``early`` trong kết quả đúng khi DE quyết sớm hơn ``wait`` một cách hợp lệ."""
     if decision is None or baseline is None:
-        return {"status": NA, "deltaSeconds": None, "note": "missing time data"}
+        return {"status": NA, "deltaSeconds": None, "early": False, "note": "missing time data"}
     delta = decision - baseline
-    if delta < wait - WINDOW_EARLY_SLACK_SECONDS:
-        return {"status": BAD, "deltaSeconds": delta, "note": f"DE decided after {delta:.3f} s: too early, it must wait {wait:g} s"}
+    floor = 0.0 if early_allowed else wait
+    if delta < floor - WINDOW_EARLY_SLACK_SECONDS:
+        reason = f"it saw the raw signal only {-delta:.3f} s later" if early_allowed else f"not every trend series had a candle that closes at the same moment, so it must wait {wait:g} s"
+        return {"status": BAD, "deltaSeconds": delta, "early": False, "note": f"DE decided after {delta:.3f} s: too early, {reason}"}
     if delta > wait + WINDOW_TOLERANCE_SECONDS:
-        return {"status": WARN, "deltaSeconds": delta, "note": f"DE decided after {delta:.3f} s: later than the {wait:g} s wait (restart or heavy load?)"}
-    return {"status": OK, "deltaSeconds": delta, "note": f"waited {delta:.3f} s (the rule says {wait:g} s)"}
+        return {"status": WARN, "deltaSeconds": delta, "early": False, "note": f"DE decided after {delta:.3f} s: later than the {wait:g} s wait (restart or heavy load?)"}
+    if early_allowed and delta < wait - WINDOW_EARLY_SLACK_SECONDS:
+        return {"status": OK, "deltaSeconds": delta, "early": True, "note": f"decided after {delta:.3f} s: every trend series already had its epoch candle, so DE decides at once (allowed)"}
+    return {"status": OK, "deltaSeconds": delta, "early": False, "note": f"waited {delta:.3f} s (the rule says up to {wait:g} s)" if early_allowed else f"waited {delta:.3f} s (the rule says {wait:g} s)"}
 
 
 def reaction_stats(values: Sequence[float]) -> dict[str, Any]:

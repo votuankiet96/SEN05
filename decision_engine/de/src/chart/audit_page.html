@@ -85,7 +85,7 @@
 </head>
 <body>
 <div id="controls">
-  <span id="nav"><a id="nav-chart" href="/">&larr; Chart</a> &middot; <b>Audit</b></span>
+  <span id="nav"><a id="nav-chart" href="/">&larr; Chart</a> &middot; <b>Audit</b> &middot; <a id="nav-stats" href="/stats">Stats &rarr;</a></span>
   <label>Strategy <select id="strategy"></select></label>
   <label>Symbol <select id="symbol"></select></label>
   <label>Bars <input id="bars" type="number" step="50"></label>
@@ -113,8 +113,8 @@
 
 <section>
   <h2>How long DE takes to publish each signal</h2>
-  <p class="why">DE waits a set time (the wait window, now 30 seconds) before it decides on a signal, so a final signal can never appear sooner than that after its candle closed. Each dot is one published signal: how many seconds passed between its candle closing and DE saving it. A dot on or above the dashed line is normal. A dot below it means DE decided too early. The jump on the left is the day this rule started.</p>
-  <div class="legend"><span><i style="background:#22c55e"></i>on time</span><span><i style="background:#ef4444"></i>decided too early</span><span><i style="background:#64748b"></i>made under the old rules (not checked)</span><span id="history-note"></span></div>
+  <p class="why">DE waits for the trend candles before it decides (the wait window, now 30 seconds). It decides at once only when every trend series already has the candle that closes at the same moment as the trigger candle. Each dot is one published signal: how many seconds passed between its candle closing and DE saving it. A dot on or above the dashed line is normal. A blue dot below the line is also normal: DE decided at once, because every epoch candle was already there. A red dot below the line means DE decided too early. The jump on the left is the day the wait started.</p>
+  <div class="legend"><span><i style="background:#22c55e"></i>waited the full time</span><span><i style="background:#60a5fa"></i>decided at once (allowed)</span><span><i style="background:#ef4444"></i>decided too early</span><span><i style="background:#64748b"></i>made under the old rules (not checked)</span><span id="history-note"></span></div>
   <div id="history-wrap"><svg id="history" height="220"></svg></div>
 </section>
 
@@ -287,17 +287,20 @@
       svg.append(svgEl("line", { x1: x(since), x2: x(since), y1: top, y2: height - bottom, stroke: "#eab308", "stroke-dasharray": "2 3" }));
       const label = svgEl("text", { x: x(since) + 4, y: top + 10, "font-size": 10, fill: "#eab308" }); label.textContent = "current rules start"; svg.append(label);
     }
-    let bad = 0, judged = 0;
+    let bad = 0, judged = 0, atOnce = 0;
     points.forEach((p) => {
       const old = p.t < since;
-      const violation = !old && p.v < p.w - 0.05;
+      const below = !old && p.v < p.w - 0.05;
+      const violation = below && !p.e;
+      const allowed = below && p.e;
       if (!old) judged += 1;
       if (violation) bad += 1;
-      const circle = svgEl("circle", { cx: x(p.t), cy: y(p.v), r: 2.2, fill: old ? "#64748b" : violation ? "#ef4444" : "#22c55e", opacity: old ? 0.6 : 0.85 });
+      if (allowed) atOnce += 1;
+      const circle = svgEl("circle", { cx: x(p.t), cy: y(p.v), r: 2.2, fill: old ? "#64748b" : violation ? "#ef4444" : allowed ? "#60a5fa" : "#22c55e", opacity: old ? 0.6 : 0.85 });
       const tip = svgEl("title", {}); tip.textContent = p.k + " · closed " + new Date(p.t * 1000).toISOString().slice(0, 19).replace("T", " ") + " · published " + p.v.toFixed(1) + " s after"; circle.append(tip);
       svg.append(circle);
     });
-    el.historyNote.textContent = judged + " signals checked since the current rules started · " + bad + " decided too early";
+    el.historyNote.textContent = judged + " signals checked since the wait started · " + atOnce + " decided at once (allowed) · " + bad + " decided too early";
   }
   async function loadHistory() {
     try {
@@ -358,7 +361,7 @@
       head.append(make("span", "origin", c.shift ? "decided " + c.shift + " candle" + (c.shift > 1 ? "s" : "") + " after the raw signal (" + c.origin + ")" : c.origin ? "decided on the same candle as the raw signal" : "raw signal not known"), badge(c.status));
       const pills = make("div", "pills");
       c.factors.forEach((f) => pills.append(factorPill(f)));
-      const wp = make("span", "pill " + c.window.status, c.window.deltaSeconds === null ? "the wait: no data" : "waited " + c.window.deltaSeconds.toFixed(3) + " s"); wp.title = c.window.note; pills.append(wp);
+      const wp = make("span", "pill " + c.window.status, c.window.deltaSeconds === null ? "the wait: no data" : (c.window.early ? "decided at once, after " : "waited ") + c.window.deltaSeconds.toFixed(3) + " s"); wp.title = c.window.note; pills.append(wp);
       const more = make("details");
       more.append(make("summary", "", "What happened, second by second"));
       more.append(timeline(c));
@@ -408,7 +411,7 @@
   }
   function renderMeta(meta) {
     if (!meta.lastCandle) { el.pair.textContent = ""; el.range.textContent = ""; return; }
-    el.pair.textContent = meta.strategyLabel + " " + meta.symbol + " " + meta.trigger + " · waits " + meta.waitSeconds + " s before deciding · last candle " + meta.lastCandle;
+    el.pair.textContent = meta.strategyLabel + " " + meta.symbol + " " + meta.trigger + " · waits up to " + meta.waitSeconds + " s before deciding · last candle " + meta.lastCandle;
     el.range.textContent = "Checking candles from " + meta.compareFrom + " UTC. Earlier candles are skipped: DE no longer keeps their results, or they were made before the current rules started (" + meta.ruleLiveSince + ").";
   }
   function clearView() {

@@ -29,7 +29,7 @@ và `~/de_backups/des_logs_20261125.tar.gz` (log của `des/`). Cùng ngày (the
 `trade_chart:` khỏi `de_config.yaml` và nạp config v20 lúc 04:31:11 UTC (so với v19 chỉ bỏ mục đó; 5 tiến trình tự nạp lại, không restart;
 bản sao lưu config: `~/de_backups/de_config.yaml.pre_trade_chart_removal_20261125`). Cũng ngày đó (theo lệnh chủ hệ): tạo lại file config mẫu
 `de/src/de_config.example.yaml` để đẩy lên GitHub (mục 7.1). Cập nhật 2026-11-26 (theo lệnh chủ hệ): launcher `run_de.sh` đơn giản hoá còn Start / Stop / Restart cả DE và mở / tắt Chart & Audit (mục 7.4). Cập nhật tiếp 2026-11-26 (theo lệnh chủ hệ): thêm lớp ĐỐI CHIẾU epoch với hai trường `closing` và `closingtime` mà Core ghi trên mỗi nến,
-chạy cạnh luật epoch tự suy, chỉ để xác nhận và cảnh báo (mục 4.3, 7.5, 7.6); `de/tests` còn 514 test; cùng ngày audit vòng 1 bỏ 16 dòng phòng thủ thừa ở `data_engine.py` và `redis_connector.py` (còn 513 test), rồi audit vòng 2 bỏ 5 dòng thừa ở `configuration.py` (khoá cũ `warmup_bars` không còn bị từ chối riêng, `live.price_decimals` thành khoá bắt buộc, mã khung phải kèm số; còn 512 test). Cùng ngày audit vòng 2 (`configuration.py`): hạn lưu HASH kết quả module cộng thêm 3 ngày (mục 4.5); bỏ hẳn `--symbols`, `redis.enabled`, cách khai chiến lược không có `profiles:` và warm-up dạng `{window}` (config v21 lúc 13:52 UTC chỉ bỏ dòng `enabled`); ghi rõ các giá trị kỹ thuật ngầm còn giữ (mục 2); còn 508 test. Cuối ngày (theo lệnh chủ hệ) bỏ luôn NHIỀU NGUỒN NẾN: nguồn khai thẳng ở `redis.candles` (config v22 lúc 15:26 UTC), unit thành `de-runner@<module>` và `de-publisher` (file mới `de/deploy/de-publisher.service` thay `de-publisher@.service`), launcher theo đó; còn 502 test; sửa Audit đọc đúng hạn lưu mới và cũ của kết quả module (còn 504 test). Ngày 2026-11-27 (theo lệnh chủ hệ) audit vòng 3 bỏ 7 dòng thừa ở `decision_engine.py` (guard danh sách yếu tố rỗng trong `register` vì configuration đã chặn, guard `lookback_bars < max_shift_bars`, guard bảng nến rỗng của `TrendWaits`, `float()` lặp) và câu docstring còn nhắc DES; thêm test cho bước `_forget` thôi canh nến trend khi nến trigger ra khỏi bảng (trước đó không test nào chạy tới); replay chỉ-đọc trên dữ liệu thật 80 ô cho kết quả giống hệt bản cũ; còn 503 test. Cũng ngày 2026-11-27 (theo lệnh chủ hệ) tinh lại lớp đối chiếu epoch: giờ đóng Core ghi khác giờ engine tin mà nến engine dùng vẫn đúng nến phải dùng (vd nến XAUUSD H4 mở 19:00 đóng 22:00 vì nghỉ phiên) chỉ còn là INFO `epoch_confirmed_time_differs`; `epoch_mismatch` WARNING dành cho ca có hại (Core nói nến trend KẾ TIẾP đã đóng kịp mà engine dùng nến cũ hơn: `newer_candle_closed`); mục 4.3, 7.5, 8, 10; còn 507 test. Ngày 2026-11-29 (theo lệnh chủ hệ) đổi luật cửa sổ chờ từ "mọi nến chờ ĐỦ 30 giây" thành "chờ TỐI ĐA 30 giây, epoch xác định TRƯỚC, nến mà MỌI yếu tố đã `PRESENT` quyết SỚM" (luật B; mục 4.3 luật 5, 7.2, 7.6, 8, 10): chỉ `decision_engine.py` đổi, chỉ restart publisher lúc 14:56:12 UTC, config vẫn v22; `de/tests` còn 510 test; tài liệu `docs/DE_Logic.html` (thêm 2026-11-28) và `docs/DE_Workflow.html` (viết lại 2026-11-27) được cập nhật theo luật mới (mục 3).
+chạy cạnh luật epoch tự suy, chỉ để xác nhận và cảnh báo (mục 4.3, 7.5, 7.6); `de/tests` còn 514 test; cùng ngày audit vòng 1 bỏ 16 dòng phòng thủ thừa ở `data_engine.py` và `redis_connector.py` (còn 513 test), rồi audit vòng 2 bỏ 5 dòng thừa ở `configuration.py` (khoá cũ `warmup_bars` không còn bị từ chối riêng, `live.price_decimals` thành khoá bắt buộc, mã khung phải kèm số; còn 512 test). Cùng ngày audit vòng 2 (`configuration.py`): hạn lưu HASH kết quả module cộng thêm 3 ngày (mục 4.5); bỏ hẳn `--symbols`, `redis.enabled`, cách khai chiến lược không có `profiles:` và warm-up dạng `{window}` (config v21 lúc 13:52 UTC chỉ bỏ dòng `enabled`); ghi rõ các giá trị kỹ thuật ngầm còn giữ (mục 2); còn 508 test. Cuối ngày (theo lệnh chủ hệ) bỏ luôn NHIỀU NGUỒN NẾN: nguồn khai thẳng ở `redis.candles` (config v22 lúc 15:26 UTC), unit thành `de-runner@<module>` và `de-publisher` (file mới `de/deploy/de-publisher.service` thay `de-publisher@.service`), launcher theo đó; còn 502 test; sửa Audit đọc đúng hạn lưu mới và cũ của kết quả module (còn 504 test). Ngày 2026-11-27 (theo lệnh chủ hệ) audit vòng 3 bỏ 7 dòng thừa ở `decision_engine.py` (guard danh sách yếu tố rỗng trong `register` vì configuration đã chặn, guard `lookback_bars < max_shift_bars`, guard bảng nến rỗng của `TrendWaits`, `float()` lặp) và câu docstring còn nhắc DES; thêm test cho bước `_forget` thôi canh nến trend khi nến trigger ra khỏi bảng (trước đó không test nào chạy tới); replay chỉ-đọc trên dữ liệu thật 80 ô cho kết quả giống hệt bản cũ; còn 503 test. Cũng ngày 2026-11-27 (theo lệnh chủ hệ) tinh lại lớp đối chiếu epoch: giờ đóng Core ghi khác giờ engine tin mà nến engine dùng vẫn đúng nến phải dùng (vd nến XAUUSD H4 mở 19:00 đóng 22:00 vì nghỉ phiên) chỉ còn là INFO `epoch_confirmed_time_differs`; `epoch_mismatch` WARNING dành cho ca có hại (Core nói nến trend KẾ TIẾP đã đóng kịp mà engine dùng nến cũ hơn: `newer_candle_closed`); mục 4.3, 7.5, 8, 10; còn 507 test. Ngày 2026-11-29 (theo lệnh chủ hệ) đổi luật cửa sổ chờ từ "mọi nến chờ ĐỦ 30 giây" thành "chờ TỐI ĐA 30 giây, epoch xác định TRƯỚC, nến mà MỌI yếu tố đã `PRESENT` quyết SỚM" (luật B; mục 4.3 luật 5, 7.2, 7.6, 8, 10): chỉ `decision_engine.py` đổi, chỉ restart publisher lúc 14:56:12 UTC, config vẫn v22; `de/tests` còn 510 test; tài liệu `docs/DE_Logic.html` (thêm 2026-11-28) và `docs/DE_Workflow.html` (viết lại 2026-11-27) được cập nhật theo luật mới (mục 3). Ngày 2026-11-30 (theo lệnh chủ hệ) ba thay đổi, tất cả chỉ ở `de/src/chart/` (mã engine 0 byte đổi, DE không restart, chỉ dừng rồi bật lại unit `de-chart`): (a) thêm trang THỐNG KÊ `/stats` (mục 3, 7.4, 7.7): đếm tín hiệu từ lần nạp config mới nhất qua bốn bước thô, được phát, tại điểm epoch, OE đặt lệnh đúng lúc (sổ lệnh OE ở db3), kèm bảng chi tiết mỗi tín hiệu thô một dòng với giờ UTC tới mili giây; (b) sửa phép E của trang Audit: hạn lưu HASH kết quả module đổi lúc 2026-11-26 13:51 UTC làm giờ ghi của hàng cũ hơn 3 ngày bị suy sai đúng 3 ngày (64 FAIL oan, hằng `RESULT_TTL_CHANGED_AT`), và quyết sớm theo luật B nay đúng khi mọi yếu tố ở điểm epoch (mục 7.7); (c) `de/tests` còn 569 test; sao lưu `~/de_backups/chart_pre_stats_20261130/` và `~/de_backups/audit_pre_e_fix_20261130/`.
 
 > Bản trước của file này mô tả `core_python` / `og_signal` / `order_gateway` /
 > `strategy_lab` (đọc nến từ SQL Server, xuất CSV, dashboard). Các thư mục đó **không
@@ -203,6 +203,14 @@ de/
       mac_strategy.py      detect() của MA Cross.
       combo_strategy.py    detect() của Combo (kèm điều kiện xen kẽ).
       trend.py             Các yếu tố trend: bias_macd, bias_sma, bias_break.
+    chart/                 Trình xem CHỈ ĐỌC, không phải tiến trình của DE (mục 7.4, 7.7): bật bằng `run_de.sh` mục 4
+                           (unit tạm `de-chart`, cổng 8518). Không ghi, không nghe Redis, chỉ GỌI hàm đọc/tính của engine.
+      chart_server.py      Flask: /, /audit, /stats và các /api/*; nạp config từ Redis mỗi 10 giây.
+      chart_data.py        Trang Chart: nến, tín hiệu thô và cuối, các yếu tố trend; phần đọc tín hiệu dùng chung.
+      audit_rules.py       Luật THUẦN của trang Audit: năm phép kiểm A-E, giờ ghi suy từ hạn lưu còn lại (PTTL).
+      audit_data.py        Đọc Redis và dựng JSON cho trang Audit.
+      stats_data.py        Đọc Redis và dựng JSON cho trang Thống kê: phễu thô, phát, epoch, OE (db3) và bảng chi tiết.
+      chart_page.html, audit_page.html, stats_page.html   Ba trang; vendor/ giữ lightweight-charts.js v4.2.1.
   tests/                   Hermetic (mục 8).
   logs/                    Log thật (gitignored).
 
@@ -224,6 +232,10 @@ graphify-out/              Đồ thị tri thức do /graphify sinh ra; không s
 | `decision_engine`, `de_module/*` | `indicator` |
 | `configuration` | `data_engine`, `de_module`, `decision_engine`, `indicator`, `redis_connector`, `util`, `log` |
 | `main` | `configuration` |
+| `chart/chart_data` | `configuration`, `data_engine`, `decision_engine`, `indicator`, `util` |
+| `chart/audit_rules` | `decision_engine` |
+| `chart/audit_data`, `chart/stats_data` | `chart`, `configuration`, `data_engine`, `decision_engine`, `util` |
+| `chart/chart_server` | `chart`, `configuration`, `redis_connector` |
 
 ## 4. Luồng dữ liệu và quy tắc quyết định
 
@@ -735,7 +747,7 @@ và trang Chart mà mục 4 mở.
 | 1 Start DE | cảnh báo `process_on_startup` (quét lại và có thể phát ngay tín hiệu còn hiệu lực), từ chối nếu còn tiến trình BẢN CŨ, cài lại 2 unit mẫu, hỏi `y/N`, bật runner trước rồi publisher, kiểm sau |
 | 2 Stop DE | hỏi `y/N`, nói rõ OE không nhận tín hiệu mới khi DE tắt, dừng và tắt tự khởi động (publisher trước rồi runner) |
 | 3 Restart DE | luôn là CẢ DE: dừng publisher trước rồi runner; bật runner, chờ 5 giây, bật publisher; chờ ra khỏi 45 giây đầu của mỗi mốc 10 phút (`DE_SAFE_WAIT=off` để bỏ chờ); kiểm sau: chạy, đã dựng việc lại, đúng bản config, không cảnh báo/lỗi |
-| 4 Open Chart & Audit | bật trình xem `python -m de.src.chart.chart_server` (unit tạm `de-chart` bằng `systemd-run`, không có file unit, mất khi đăng xuất, chỉ ĐỌC Redis, mặc định 127.0.0.1:8518) nếu chưa chạy, rồi mở Chrome (profile riêng, đúng màn hình xrdp) vào trang chart; trang chart có liên kết sang trang Audit và ngược lại; cổng bị chương trình khác chiếm thì báo và dừng (`DE_CHART_PORT` để đổi) |
+| 4 Open Chart & Audit | bật trình xem `python -m de.src.chart.chart_server` (unit tạm `de-chart` bằng `systemd-run`, không có file unit, mất khi đăng xuất, chỉ ĐỌC Redis, mặc định 127.0.0.1:8518) nếu chưa chạy, rồi mở Chrome (profile riêng, đúng màn hình xrdp) vào trang chart; ba trang Chart, Audit và Thống kê có liên kết sang nhau; cổng bị chương trình khác chiếm thì báo và dừng (`DE_CHART_PORT` để đổi) |
 | 5 Stop Chart & Audit | chỉ hiện khi chart đang chạy; dừng unit `de-chart` |
 
 Danh sách tiến trình suy từ config thật và **đọc lại mỗi lần chọn mục** (`de_modules` đọc
@@ -802,15 +814,30 @@ hiệu lực. Nếu OE đang nghe thì nó nhận ngay. Kiểm payload hợp lý
 - **Quay lui**: giải nén bản sao lưu mã, khôi phục file config, rồi `--load-config` (khi đó mọi tiến
   trình phải đang dừng nếu bản cũ không biết khoá mới).
 
+### 7.7 Chart, Audit và Thống kê (trình xem chỉ đọc)
+
+Ba trang của `de/src/chart/`, mở bằng mục 4 của `run_de.sh`. Đổi mã chart thì chỉ cần dừng rồi bật lại unit `de-chart` (mục 5 rồi mục 4, hoặc `systemctl --user stop de-chart` rồi `systemd-run` như launcher); DE không bị đụng.
+
+- **Chart** (`/`): nến, tín hiệu thô và cuối, các yếu tố trend của một khung nhìn (chiến lược.profile x symbol).
+- **Audit** (`/audit`): năm phép kiểm cho một khung nhìn, đọc Redis rồi tính lại bằng chính hàm của engine: A keyspace (nến Core nào cũng có kết quả, runner ghi trong 0,5 s), B tính lại ra cùng kết quả, C quyết định giống, D nến trend đúng luật epoch, E cửa sổ chờ. **Phép E (sửa 2026-11-30):** DE không được ghi tín hiệu cuối sớm hơn `trend_wait_seconds` sau lúc thấy tín hiệu thô, TRỪ khi mọi yếu tố trend đều đã dùng nến đóng đúng giờ đóng nến trigger (đọc từ comment, `decided_at_epoch`): luật B cho quyết ngay, và khi đó quyết sau 0 tới 30 s đều đúng. Giờ DE ghi một hàng suy từ hạn lưu còn lại: tín hiệu cuối một hạn duy nhất (`retention_seconds`); kết quả module hai hạn (cũ `2 x snapshot_bars x khung`, mới cộng thêm 3 ngày), hàng ghi TRƯỚC 2026-11-26 13:51 UTC mang hạn cũ, SAU mang hạn mới (`RESULT_TTL_CHANGED_AT`; đo trên 33.164 hàng trend: hạn cũ ghi muộn nhất 13:50:10, hạn mới sớm nhất 14:00:05). Không có mốc này thì hàng hạn mới quá 3 ngày tuổi bị hiểu muộn hơn thật 3 ngày. Hàng hạn cũ của khung H2 sống 83 ngày nên mốc còn cần tới khoảng giữa tháng 2/2027. `RULE_LIVE_SINCE` (2026-11-23 15:34 UTC, tín hiệu quyết trước đó không bị phán xét) hết tác dụng từ 2026-11-30 vì tín hiệu cuối chỉ lưu 7 ngày.
+- **Thống kê** (`/stats`, `stats_data.py`): đếm CẢ HỆ THỐNG từ lần nạp config mới nhất (không chọn khung nhìn), không tự làm mới: tính khi mở trang và khi bấm Refresh, mỗi lần khoảng 8 giây. Bốn bước: (1) tín hiệu thô, (2) được phát (có tín hiệu cuối nêu nó làm gốc, đọc từ comment), (3) tại điểm epoch (nến trigger của tín hiệu cuối có nến trend nào đóng đúng giờ đóng: mọi yếu tố / một phần / không), (4) OE đặt lệnh đúng lúc. Số liệu 2026-11-30 04:42 UTC (config v22 nạp 26/11 15:26:21, 3,55 ngày): thô 287, phát 226 (210 MA Cross, 16 Combo mà OE không nghe), epoch mọi yếu tố 49 / một phần 96 / không 81, OE đúng lúc 182 trên 196 tín hiệu OE phải đặt (trung vị 0,0 s, chậm nhất 5,8 s; tài khoản chậm nhất 8,6 s).
+  - **Mốc đếm:** Redis không lưu giờ nạp config (`L_CONFIG:{phiên bản}` chỉ có văn bản), nên đọc từ dòng log `event=config_uploaded version=N new_version=True` (cách A, chủ hệ chốt; giờ log là giờ máy, đổi sang UTC). Cửa sổ không quá `retention_seconds` (7 ngày: chủ hệ chốt 7 ngày gần nhất là đủ); không thấy dòng log thì đếm 7 ngày và trang ghi rõ.
+  - **Tín hiệu thô được TÍNH LẠI từ nến Core** (`detect` của engine, như phép B của Audit), không đọc `L_MODSTR_*`: Redis chỉ giữ kết quả thô của 500 nến cuối mỗi khung (M5 chỉ khoảng 1,7 ngày). Chỉ đếm từ nến đã ấm (sau warm-up của chiến lược và của yếu tố trend); ô nào nến Core (1200 nến) chưa đủ thì đếm từ muộn hơn mốc config (`window.laterStarts`). Cửa sổ vượt khoảng 3,6 ngày thì các profile M5 bị cắt.
+  - **Số phận của tín hiệu thô không được phát** (chạy `evaluate` trên đoạn nến ngắn quanh nó, mọi nến trend đã về): trend không đồng thuận, bị hủy bởi tín hiệu ngược chiều, nến epoch không về, nến epoch về trễ hơn cửa sổ chờ (theo thiết kế, đọc `tmu` của Core), hoặc luật nói phát mà DE không phát (cần xem). Ngày 2026-11-30: 60 không đồng thuận, 1 còn đang chờ, 0 ca khác.
+  - **Sổ lệnh OE** (Redis `de` db3, schema "3"): key `L_OE_{TÀI KHOẢN}_{CHIẾN LƯỢC}_{SYMBOL}_{KHUNG}:{mốc nến phát}`, `group_id` = `clientOrderId`. Vị trí (db 3, tiền tố `L_OE`) viết cứng trong `stats_data.py`, KHÔNG ở `de_config.yaml`, vì sửa config tạo phiên bản mới và làm dịch mốc đếm. "Đúng lúc" (chủ hệ chốt): lệnh tạo trong [giờ đóng nến, hạn hiệu lực] và trong 10 s sau khi DE ghi tín hiệu; nhiều tài khoản thì tài khoản CHẬM nhất quyết định; đồng hồ OE là máy khác nên cho lệch 2 s. Kết quả: đúng lúc, chậm, quá hạn, sớm bất thường, không có lệnh, chờ (tín hiệu vừa phát), OE bỏ qua, không nghe.
+  - **OE bỏ qua (`held`):** tín hiệu không có lệnh nào mà OE đã có vị thế MỞ cùng chiều ở kênh (chiến lược, symbol, khung) ở MỌI tài khoản đang giao dịch kênh. Luật của OE (đọc mã OE 22/11): đã có chân cùng chiều thì bỏ, không ghi gì ở sổ lệnh. Kiểm lại trên dữ liệu 30/11: 14 trong 28 tín hiệu không lệnh khớp luật này. Chiến lược mà OE không có lệnh nào trong cửa sổ (Combo) là "không nghe", không tính là thiếu. Vị thế mở từ tín hiệu cũ hơn cửa sổ đếm vẫn được xét.
+  - **Còn lại 14 tín hiệu MA Cross không lệnh mà không có vị thế nào giải thích** (26/11 18:00-19:30 UTC, 7 ca SELL khi còn vị thế BUY mở; 27/11 18:10-19:15 UTC, 5 ca BUY khi không có vị thế mở; 2 ca khác mà vị thế cùng chiều chỉ còn mở ở một phần tài khoản): trùng giờ đóng cửa sớm của chỉ số Mỹ hai ngày lễ 26/11 và 27/11, có thể thị trường đóng, NHƯNG chưa xác nhận (cần log của máy OE, cần mật khẩu SSH). Trang liệt kê chúng ở "Things to look at".
+  - **Bảng chi tiết** ("Every signal, with timestamps"): mỗi tín hiệu thô một dòng, mới nhất trước, mọi giờ UTC: nến thô, chiều, kết cục, nến phát (kèm số nến dời), giờ DE ghi tới mili giây, epoch từng yếu tố, kết quả OE, giờ lệnh đầu tiên, độ trễ lệnh đầu và tài khoản chậm nhất, số tài khoản, trạng thái các chân; lọc theo chiến lược, symbol, kết cục, kết quả OE; tối đa 3000 dòng. Số dòng theo từng kết cục bằng đúng các bảng phía trên.
+
 ## 8. Test và công cụ kiểm
 
 ```bash
-./.venv/bin/python -m pytest de/tests -q        # 510 test (kiểm 2026-11-29)
+./.venv/bin/python -m pytest de/tests -q        # 569 test (kiểm 2026-11-30)
 ./.venv/bin/python -m ruff check de
 ./.venv/bin/python -m vulture de --min-confidence 80
 ```
 
-- Hiện trạng kiểm 2026-11-29: `pytest` qua hết (510 test); `vulture` và `ruff` sạch (thư mục
+- Hiện trạng kiểm 2026-11-30: `pytest` qua hết (569 test); `vulture` và `ruff` sạch (thư mục
   `archived/` đã xoá 2026-11-23; mã cũ của nó chỉ còn ở bản nén ngoài repo
   `~/de_backups/core_engine_src_archived_20261117.tar.gz`, vì thư mục này chưa từng nằm trong git).
   Mục tiêu là cả 3 lệnh luôn sạch.
@@ -833,6 +860,9 @@ hiệu lực. Nếu OE đang nghe thì nó nhận ngay. Kiểm payload hợp lý
 | `test_redis_connector.py` | Nối, nghe, nối lại, ghi List–Hash nguyên tử |
 | `test_lane.py` | Xử lý một việc (kể cả cửa sổ chờ nến trend qua `process_decision`: đồng hồ giả, log `signal_skipped` và `trend_arrived_after_decision`, giờ ảo nhảy mà đồng hồ thật không, quyết sớm; đối chiếu epoch với Core qua `process_decision`: `epoch_confirmed` / `epoch_unconfirmed` / `epoch_mismatch` / `epoch_confirmation_failed`, mỗi nến một lần, tín hiệu giống hệt), vòng lặp sự kiện, nạp lại config không restart, `main.py` |
 | `test_log.py` | File log riêng mỗi tiến trình, quy ước logger |
+| `test_chart.py` | Trang Chart và máy chủ: dựng khung nhìn từ Redis giả, gốc của tín hiệu cuối đọc từ comment, chỉ GET, chart không ghi/nghe Redis và chỉ import phần đọc/tính của engine |
+| `test_audit.py` | Trang Audit: kịch bản một DE đúng thì cả năm phép xanh; mỗi test cố ý làm sai MỘT thứ và đòi đúng ô, đúng mức, đúng lý do; phép E (quyết ngay khi mọi yếu tố ở điểm epoch, hạn lưu hai chế độ và mốc đổi hạn, hàng cũ hơn 3 ngày) |
+| `test_stats.py` | Trang Thống kê: kịch bản một DE đúng cộng sổ lệnh OE giả (hai tài khoản); mốc nạp config đọc từ log (kể cả múi giờ), cửa sổ 7 ngày, tín hiệu thô tính lại, số phận từng tín hiệu thô, epoch, OE đúng lúc/chậm/thiếu/bỏ qua/không nghe, bảng chi tiết, chỉ đọc, câu chữ; đột biến 23/23 bị bắt |
 
 ## 9. Thêm chiến lược / yếu tố trend
 
@@ -913,6 +943,7 @@ trên. Không phải sửa file nào khác.
 - Trong một chiến lược nhiều profile, `file` và `params` dùng chung: runner chạy một hàm
   với một bộ tham số cho mọi profile, nên chưa có profile nào đổi được chu kỳ SMA/MACD
   riêng (muốn vậy phải thêm tham số theo cặp ở `ModuleJob`).
+- Trang Thống kê và Audit (mục 7.7): kết quả thô và kết quả trend ở Redis chỉ giữ 500 nến cuối mỗi khung nên phải tính lại từ nến Core (1200 nến); `RESULT_TTL_CHANGED_AT` là hằng viết cứng, còn cần tới khoảng giữa 2/2027; vị trí sổ lệnh OE (db 3, tiền tố `L_OE`, schema "3") viết cứng ở `stats_data.py`, OE đổi khuôn thì phải sửa; "OE bỏ qua" suy ra từ luật của OE đọc ngày 22/11 và dữ liệu sổ lệnh, không phải từ log của OE.
 - `docs/DE_Workflow.html` và `docs/DE_Logic.html` là tài liệu viết tay: khi đổi hành vi (luật chốt, tên key, hạn
   hiệu lực, cửa sổ chờ) phải cập nhật chúng cùng lúc.
 

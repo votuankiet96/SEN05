@@ -72,8 +72,9 @@ def _result_totals(snapshot_bars: int, length: pd.Timedelta) -> tuple[float, flo
     return float(current), float(2 * snapshot_bars * length.total_seconds())
 
 
-def read_written(client: redis.Redis, list_key: str, stamps: list[str], totals: Sequence[float], clock: Clock) -> dict[str, float | None]:
-    """Giờ ghi (Unix giây) của các hàng ``stamps`` của một LIST, suy từ hạn lưu còn lại (``PTTL``) và tổng hạn đặt lúc ghi, là một trong ``totals`` (``audit_rules.written_at_any``); hàng không còn thì None."""
+def read_written(client: redis.Redis, list_key: str, stamps: list[str], totals: Sequence[float], clock: Clock, changed_at: float | None = None) -> dict[str, float | None]:
+    """Giờ ghi (Unix giây) của các hàng ``stamps`` của một LIST, suy từ hạn lưu còn lại (``PTTL``) và tổng hạn đặt lúc ghi, là một trong ``totals`` (``audit_rules.written_at_any``; ``changed_at`` là lúc hạn đổi, để hàng
+    quá 3 ngày tuổi cũng ra đúng giờ); hàng không còn thì None."""
     if not stamps:
         return {}
     pipe = client.pipeline(transaction=False)
@@ -81,7 +82,7 @@ def read_written(client: redis.Redis, list_key: str, stamps: list[str], totals: 
         pipe.pttl(f"{list_key}:{stamp}")
     values = pipe.execute()
     now = clock()
-    return {stamp: rules.written_at_any(now, totals, pttl) for stamp, pttl in zip(stamps, values, strict=True)}
+    return {stamp: rules.written_at_any(now, totals, pttl, changed_at) for stamp, pttl in zip(stamps, values, strict=True)}
 
 
 def _stamp(value: Any) -> str:
@@ -139,7 +140,10 @@ CHECKS = {
     "B": ("Replay gives the same results", "When we replay the Core candles through the same code, we must get the same results that DE stored."),
     "C": ("The right signals are published", "The decision rule, run again on the replayed data, must give the same final signals that DE published."),
     "D": ("The right trend candle is used (epoch rule)", "Each final signal must use the latest trend candle that was already closed when its trigger candle closed. A trend candle that closes at that very moment (an epoch point) must be used."),
-    "E": ("Waits {wait:g} seconds before deciding", "DE must wait the full {wait:g} seconds after it first sees a raw signal, so the trend candles have time to arrive."),
+    "E": (
+        "Waits up to {wait:g} seconds before deciding",
+        "After DE first sees a raw signal, it waits for the trend candles. It decides at once if every trend series already has the candle that closes at the same moment as the trigger candle (the epoch point). Otherwise it must wait the full {wait:g} seconds.",
+    ),
 }
 TIMES_NOTE = "How we know when DE saved something: Redis puts a countdown timer on every result when it is saved, so the time left tells us exactly when it was saved."
 EVIDENCE_ROWS = 8  # số dòng bằng chứng tối đa trong một bảng
@@ -356,7 +360,8 @@ def _cards(run: _Run, finals: list[dict[str, Any]]) -> tuple[list[dict[str, Any]
             if arrival is not None:
                 arrivals.append((f"{factor.ref.name}@{factor.ref.timeframe} epoch candle arrived (it closes at the same moment)", arrival - ce_unix, "arrive"))
         baseline = _baseline(run, row["bar"], row["origin"])
-        window = rules.window_check(decision, baseline, run.wait)
+        at_epoch = rules.decided_at_epoch(used, {factor.ref.name: factor.ref.length for factor in run.factors}, ce)   # luật B: mọi yếu tố đã có nến đóng đúng giờ thì DE quyết ngay
+        window = {**rules.window_check(decision, baseline, run.wait, at_epoch), "atEpoch": at_epoch}
         events = [("Core saved the trigger candle", None if trig_tmu is None else trig_tmu - ce_unix, "core"), *arrivals]
         raw_wrote = None if row["origin"] is None else run.written_raw.get(row["origin"])
         if raw_wrote is not None and raw_wrote - ce_unix >= -1:
@@ -405,13 +410,17 @@ def _epoch_proof(cards: list[dict[str, Any]]) -> dict[str, Any]:
 
 def _wait_proof(cards: list[dict[str, Any]], wait: float) -> dict[str, Any]:
     rows = [
-        [f"{_hm(card['bar'])} {card['side']}", _clock(card["startedAt"]), _clock(card["decidedAt"]), "-" if card["window"]["deltaSeconds"] is None else f"{card['window']['deltaSeconds']:.3f} s", f"{wait:g} s", _result_word(card["window"]["status"])]
+        [
+            f"{_hm(card['bar'])} {card['side']}", _clock(card["startedAt"]), _clock(card["decidedAt"]), "-" if card["window"]["deltaSeconds"] is None else f"{card['window']['deltaSeconds']:.3f} s",
+            f"up to {wait:g} s" if card["window"]["atEpoch"] else f"{wait:g} s", _result_word(card["window"]["status"]),
+        ]
         for card in cards[:EVIDENCE_ROWS]
     ]
     steps = [
         "For each final signal, found the moment DE first saw the raw signal: the later of (a) Core saving the trigger candle and (b) the runner saving the raw signal.",
         "Found the moment DE saved the final signal.",
         f"Subtracted the two: that is how long DE waited. The rule says {wait:g} seconds.",
+        "Looked at the trend candles DE used. If every trend series used the candle that closes at the same moment as the trigger candle, DE could decide at once. Then a shorter wait is correct, and the rule says up to the wait.",
     ]
     return _proof(steps, [_table("Examples: the latest signals", ["Final signal", "DE first saw the raw signal", "DE saved the final signal", "Waited", "Rule", "Result"], rows)], TIMES_NOTE)
 
@@ -544,11 +553,12 @@ def build_audit(ctx: chart_data.Context, req: chart_data.ViewRequest, token: str
     final_key = pair_list_key(plan.output["signal_prefix"], req.symbol, profile.trigger, module_token(name))
     raw_key = pair_list_key(plan.output["strategy_prefix"], req.symbol, profile.trigger, module_token(name))
     written_final = read_written(output, final_key, [row["bar"] for row in finals], (plan.output["retention_seconds"],), clock)
-    written_raw = read_written(output, raw_key, sorted({row["bar"] for row in raws} | origins), _result_totals(plan.snapshot_bars, length), clock)
+    ttl_changed_at = rules.epoch_seconds(rules.RESULT_TTL_CHANGED_AT)
+    written_raw = read_written(output, raw_key, sorted({row["bar"] for row in raws} | origins), _result_totals(plan.snapshot_bars, length), clock, ttl_changed_at)
     written_trend = {
         f.ref.name: read_written(
             output, pair_list_key(plan.output["trend_prefix"], req.symbol, f.ref.timeframe, module_token(f.ref.name)), [_stamp(bar) for bar in f.results["bartime"] if bar >= start],
-            _result_totals(plan.snapshot_bars, f.ref.length), clock,
+            _result_totals(plan.snapshot_bars, f.ref.length), clock, ttl_changed_at,
         )
         for f in factors
     }
@@ -566,11 +576,19 @@ def build_audit(ctx: chart_data.Context, req: chart_data.ViewRequest, token: str
     explained = sum(1 for card in cards for check in card["factors"] if check["status"] == rules.WARN)
     judged = [card for card in cards if not any(check["otherConfig"] for check in card["factors"])]
     right = sum(1 for card in judged if not any(check["status"] == rules.BAD for check in card["factors"]))
-    waits = sorted(card["window"]["deltaSeconds"] for card in cards if card["window"]["deltaSeconds"] is not None)
-    waited = sum(1 for card in cards if card["window"]["status"] == rules.OK)
+    at_once = sum(1 for card in cards if card["window"]["early"])
+    waited = sum(1 for card in cards if card["window"]["status"] == rules.OK and not card["window"]["early"])
+    too_early = sum(1 for card in cards if card["window"]["status"] == rules.BAD)
+    slow = sum(1 for card in cards if card["window"]["status"] == rules.WARN)
     text_d = f"{right} of {len(judged)} signals used the right trend candle" + (f". {explained} to look at" if explained else "") + (f". {wrong} wrong" if wrong else "") + (f". {len(cards) - len(judged)} made under an older config (not judged)" if len(cards) != len(judged) else "")
     chip_d = _chip("D", rules.worst(*(c["status"] for card in cards for c in card["factors"])), text_d if cards else "No final signal in this range", _epoch_proof(cards))
-    text_e = f"{waited} of {len(cards)} waited the full {wait:g} s (median {waits[len(waits) // 2]:.3f} s)" if waits else "No final signal in this range"
+    text_e = (
+        f"{at_once + waited} of {len(cards)} decided on time: {at_once} at once (every epoch candle was already there), {waited} after the full {wait:g} s"
+        + (f". {too_early} too early" if too_early else "")
+        + (f". {slow} later than the wait" if slow else "")
+        if any(card["window"]["deltaSeconds"] is not None for card in cards)
+        else "No final signal in this range"
+    )
     chip_e = _chip("E", rules.worst(*(card["window"]["status"] for card in cards)), text_e, _wait_proof(cards, wait), wait)
     meta["counts"] = {"finals": len(finals), "expected": len(expected), "raw": len(raws)}
     order = {rules.BAD: 0, rules.WARN: 1, rules.INFO: 2}
@@ -583,7 +601,8 @@ def build_audit(ctx: chart_data.Context, req: chart_data.ViewRequest, token: str
 
 def build_history(ctx: chart_data.Context, *, clock: Clock = time.time) -> dict[str, Any]:
     """Độ trễ công bố của MỌI tín hiệu cuối còn lưu ở Redis (mọi chiến lược, profile, symbol; tối đa ``retention_seconds``): mỗi điểm là giờ đóng nến (Unix giây), số giây từ lúc nến đóng tới lúc DE ghi tín hiệu cuối
-    (suy từ hạn lưu) và cửa sổ chờ của profile. Để thấy cửa sổ chờ có hoạt động và có lệch dần không (ví dụ ngày đổi luật). Chỉ đọc Redis."""
+    (suy từ hạn lưu), cửa sổ chờ của profile và ``e`` (đúng khi mọi yếu tố trend đã có nến đóng đúng giờ đóng nến trigger nên DE được quyết sớm hơn cửa sổ, đọc từ comment). Để thấy cửa sổ chờ có hoạt động và có
+    lệch dần không (ví dụ ngày đổi luật). Chỉ đọc Redis."""
     plan = ctx.plan
     output = ctx.connect(plan.output, plan.output["db"])
     entries = []
@@ -598,13 +617,17 @@ def build_history(ctx: chart_data.Context, *, clock: Clock = time.time) -> dict[
     pipe = output.pipeline(transaction=False)
     for (*_, key), stamp in rows:
         pipe.pttl(f"{key}:{stamp}")
-    values = pipe.execute()
+        pipe.hmget(f"{key}:{stamp}", "comment")
+    answers = pipe.execute()
     now = clock()
     points = []
-    for ((label, profile, length, _), stamp), pttl in zip(rows, values, strict=True):
+    for index, ((label, profile, length, _), stamp) in enumerate(rows):
+        pttl, (comment,) = answers[2 * index], answers[2 * index + 1]
         wrote = rules.written_at_any(now, (plan.output["retention_seconds"],), pttl)
         if wrote is not None:
-            close = rules.epoch_seconds(pd.Timestamp(stamp) + length)
-            points.append({"t": close, "v": round(wrote - close, 3), "k": label, "w": float(profile.trend_wait_seconds)})
+            opened = pd.Timestamp(stamp)
+            lengths = {factor: configuration.timeframe_duration(frame) for factor, frame in profile.trends}
+            at_epoch = rules.decided_at_epoch(rules.used_trend_bars(comment or ""), lengths, opened + length)  # luật B: mọi yếu tố đã có nến đóng đúng giờ thì DE được quyết ngay
+            points.append({"t": rules.epoch_seconds(opened + length), "v": round(wrote - rules.epoch_seconds(opened + length), 3), "k": label, "w": float(profile.trend_wait_seconds), "e": at_epoch})
     points.sort(key=lambda point: point["t"])
     return {"points": points, "now": now, "ruleLiveSince": rules.epoch_seconds(rules.RULE_LIVE_SINCE)}

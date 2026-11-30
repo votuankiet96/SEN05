@@ -40,6 +40,7 @@ ALLOWED_IMPORTS = {
     "chart/chart_data": {"configuration", "data_engine", "decision_engine", "indicator", "util"},
     "chart/audit_rules": {"decision_engine"},
     "chart/audit_data": {"chart", "configuration", "data_engine", "decision_engine", "util"},
+    "chart/stats_data": {"chart", "configuration", "data_engine", "decision_engine", "util"},
     "chart/chart_server": {"chart", "configuration", "redis_connector"},
 }
 

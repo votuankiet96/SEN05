@@ -195,11 +195,53 @@ def test_epoch_factor_cross_checks_the_core_closing_field_and_notices_an_older_c
     assert older["status"] == rules.INFO and older["otherConfig"] is True and "the signal says macd@M15, but the config now uses macd@M30" in older["note"]
 
 
+def test_the_change_time_tells_which_ttl_a_row_older_than_three_days_has() -> None:
+    changed = 1_000_000.0
+    day = 86400.0
+    for wrote, total, age in ((changed - 3600, OLD_TTL, 5 * day), (changed + 3600, NEW_TTL, 5 * day), (changed + 3600, NEW_TTL, 600.0), (changed - 3600, OLD_TTL, 600.0)):
+        now = wrote + age
+        pttl = int((total - age) * 1000)
+        assert rules.written_at_any(now, (NEW_TTL, OLD_TTL), pttl, changed) == pytest.approx(wrote)   # trước mốc: hạn cũ, sau mốc: hạn mới, tuổi nào cũng đúng
+    now = changed + 3600 + 5 * day
+    pttl = int((NEW_TTL - 5 * day) * 1000)
+    assert rules.written_at_any(now, (NEW_TTL, OLD_TTL), pttl) == pytest.approx(changed + 3600 + 3 * day)   # không có mốc: hàng mới quá 3 ngày bị hiểu muộn hơn thật đúng 3 ngày (lỗi cũ)
+
+
+def test_a_row_the_change_time_cannot_explain_has_no_write_time() -> None:
+    changed, now = 1_000_000.0, 5_000_000.0
+    pttl = int((NEW_TTL - 1000.0) * 1000)   # giả thiết hạn mới cho giờ ghi now - 1000, sau mốc: hợp lệ
+    assert rules.written_at_any(now, (NEW_TTL, OLD_TTL), pttl, changed) == pytest.approx(now - 1000.0)
+    assert rules.written_at_any(now, (NEW_TTL, OLD_TTL), pttl, now + 10 * 86400) is None   # mốc đổi hạn ở tương lai: hàng "ghi sau mốc" thì vô lý, và hạn cũ cũng không khớp
+    assert rules.written_at_any(now, (NEW_TTL, OLD_TTL), -1, changed) is None and rules.written_at_any(now, (NEW_TTL, OLD_TTL), None, changed) is None
+
+
+def test_de_may_decide_at_once_only_when_every_trend_series_used_the_candle_closing_at_the_trigger_close() -> None:
+    close = T("2026-01-01 10:00")
+    lengths = {"macd": THIRTY, "sma20": pd.Timedelta(hours=1)}
+    both = {"macd": ("M30", T("2026-01-01 09:30")), "sma20": ("H1", T("2026-01-01 09:00"))}   # cả hai đóng lúc 10:00
+    assert rules.decided_at_epoch(both, lengths, close) is True
+    assert rules.decided_at_epoch({**both, "sma20": ("H1", T("2026-01-01 08:00"))}, lengths, close) is False   # một yếu tố dùng nến cũ hơn
+    assert rules.decided_at_epoch({"macd": both["macd"]}, lengths, close) is False   # comment thiếu một yếu tố
+    assert rules.decided_at_epoch({}, {}, close) is False
+
+
+def test_window_check_lets_de_decide_at_once_but_not_before_it_saw_the_raw_signal() -> None:
+    at_once = rules.window_check(103.3, 100.0, 30.0, early_allowed=True)
+    assert at_once["status"] == rules.OK and at_once["early"] is True and "decides at once" in at_once["note"]
+    full = rules.window_check(130.1, 100.0, 30.0, early_allowed=True)
+    assert full["status"] == rules.OK and full["early"] is False and "up to 30 s" in full["note"]   # chờ đủ cửa sổ cũng đúng (luật cũ chờ đủ)
+    assert rules.window_check(99.99, 100.0, 30.0, early_allowed=True)["status"] == rules.OK   # trong độ phân giải
+    before = rules.window_check(98.0, 100.0, 30.0, early_allowed=True)
+    assert before["status"] == rules.BAD and "saw the raw signal only 2.000 s later" in before["note"]
+    assert rules.window_check(131.0, 100.0, 30.0, early_allowed=True)["status"] == rules.WARN   # chậm hơn cửa sổ thì vẫn là chậm
+    assert rules.window_check(103.3, 100.0, 30.0)["status"] == rules.BAD   # cùng thời gian nhưng không đủ nến epoch: sớm
+
+
 def test_window_check_accepts_exactly_the_wait_and_rejects_early_or_slow_decisions() -> None:
     assert rules.window_check(130.12, 100.0, 30.0)["status"] == rules.OK
     assert rules.window_check(130.0, 100.0, 30.0)["status"] == rules.OK and rules.window_check(129.96, 100.0, 30.0)["status"] == rules.OK   # trong độ phân giải
     early = rules.window_check(110.0, 100.0, 30.0)
-    assert early["status"] == rules.BAD and "too early, it must wait 30 s" in early["note"]
+    assert early["status"] == rules.BAD and "too early" in early["note"] and "must wait 30 s" in early["note"] and early["early"] is False
     slow = rules.window_check(131.0, 100.0, 30.0)
     assert slow["status"] == rules.WARN and "later than the 30 s wait" in slow["note"]
     assert rules.window_check(None, 100.0, 30.0)["status"] == rules.NA and rules.window_check(130.0, None, 30.0)["status"] == rules.NA
@@ -268,17 +310,45 @@ def test_A_a_closed_bar_without_a_stored_result_is_a_failure(scn: AuditScenario)
     assert "macd@M30" in item["where"] and "have no result stored" in item["text"] and stamp_of(scn.trend["bartime"].iloc[-20])[5:16] in item["text"]
 
 
-def test_A_reads_the_write_time_the_same_for_the_old_and_the_new_result_ttl(scn: AuditScenario) -> None:
+def to_new_ttl(scn: AuditScenario, now: float = NOW) -> None:
+    """Dựng lại hạn lưu của MỌI hàng kết quả module như thể chúng được ghi SAU khi hạn đổi (cộng 3 ngày), giữ nguyên giờ ghi, đọc ở thời điểm ``now``."""
+    seconds = {"M10": 600, "M30": 1800}
+    for key in list(scn.output.pttl_ms):
+        if key.startswith(("L_MODSTR_", "L_MODTRE_")):
+            old_total = 2 * 500 * seconds[key.split(":")[0].rsplit("_", 1)[1]]
+            written = NOW - (old_total * 1000 - scn.output.pttl_ms[key]) / 1000
+            scn.output.pttl_ms[key] = int((old_total + 3 * 86400) * 1000 - (now - written) * 1000)
+
+
+def test_A_reads_the_write_time_the_same_for_the_old_and_the_new_result_ttl(scn: AuditScenario, monkeypatch: pytest.MonkeyPatch) -> None:
     stamp = stamp_of(scn.trend["bartime"].iloc[-30])
     tmu = epoch(scn.trend["bartime"].iloc[-30] + THIRTY) + 7.0
-    verdicts = []
-    for total in (OLD_TTL, NEW_TTL):   # hàng ghi trước và sau khi hạn lưu đổi (26/11): cùng phản ứng 0,05 s thì cùng kết luận, không lệch 3 ngày
-        scn.set_written("L_MODTRE_MACD_US30_M30", stamp, total, tmu + 0.05)
-        out = scn.audit()
-        verdicts.append((status(out)["A"], out["verdict"][0]["text"]))
-    assert verdicts[0] == verdicts[1] and verdicts[0][0] == rules.OK
+    scn.set_written("L_MODTRE_MACD_US30_M30", stamp, OLD_TTL, tmu + 0.05)
+    monkeypatch.setattr(rules, "RESULT_TTL_CHANGED_AT", T("2027-01-01"))   # mọi hàng tháng 1/2026 nằm TRƯỚC mốc đổi hạn: hạn cũ
+    before = audit_data_verdict(scn)
+    to_new_ttl(scn)
+    monkeypatch.setattr(rules, "RESULT_TTL_CHANGED_AT", T("2025-12-01"))   # cũng các hàng đó nhưng nằm SAU mốc đổi hạn: hạn mới
+    after = audit_data_verdict(scn)
+    assert before == after and before[0] == rules.OK   # cùng phản ứng 0,05 s thì cùng kết luận, không lệch 3 ngày
     scn.set_written("L_MODTRE_MACD_US30_M30", stamp, NEW_TTL, tmu + 2.0)   # hạn mới mà chậm 2 giây vẫn bị bắt (không bị hiểu thành giờ ghi ở tương lai và bỏ qua)
     assert status(scn.audit())["A"] == rules.WARN
+
+
+def audit_data_verdict(scn: AuditScenario) -> tuple[str, str]:
+    out = scn.audit()
+    return status(out)["A"], out["verdict"][0]["text"]
+
+
+def test_E_result_rows_older_than_three_days_are_read_with_the_right_ttl(scn: AuditScenario, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Lỗi 30/11: hàng kết quả ghi theo hạn MỚI mà đã quá 3 ngày tuổi bị suy giờ ghi muộn hơn thật 3 ngày, nên phép E báo 'too early' (delta -259170 s) cho mọi tín hiệu cũ."""
+    monkeypatch.setattr(rules, "RESULT_TTL_CHANGED_AT", T("2025-12-01"))
+    later = NOW + 4 * 86400
+    to_new_ttl(scn, now=later)
+    for stamp, wrote in {s: scn.baseline[s] + 30.12 for s in (scn.delayed, scn.same_bar)}.items():
+        scn.output.pttl_ms[f"{FINAL_KEY}:{stamp}"] = int(RETENTION * 1000 - (later - wrote) * 1000)   # tín hiệu cuối giữ hạn 7 ngày: vẫn còn
+    out = scn.audit(clock=lambda: later)
+    assert status(out)["E"] == rules.OK and not found(out, "E", rules.BAD) and not found(out, "E", rules.WARN)
+    assert [c["window"]["deltaSeconds"] for c in out["signals"]] == [pytest.approx(30.12, abs=2e-3)] * 2   # mọi tín hiệu cũ cũng ra đúng 30,12 s, không lệch 3 ngày
 
 
 def test_A_a_slow_runner_is_a_look_and_a_backfill_is_only_information(scn: AuditScenario) -> None:
@@ -383,13 +453,40 @@ def test_D_a_decision_made_under_an_older_config_is_information_and_not_judged(s
     assert status(out)["C"] == rules.OK   # luật hiện tại không áp cho các nến thuộc config cũ
 
 
+def use_the_older_trend_candle(scn: AuditScenario, stamp: str) -> None:
+    """Làm tín hiệu cuối ``stamp`` dùng nến trend CŨ hơn nến đóng đúng giờ (như khi nến epoch chưa về lúc quyết): DE phải chờ đủ cửa sổ."""
+    key = f"{FINAL_KEY}:{stamp}"
+    bar = rules.used_trend_bars(scn.output.hashes[key]["comment"])["macd"][1]
+    scn.output.hashes[key]["comment"] = scn.output.hashes[key]["comment"].replace(f"macd@M30 bar {bar:%Y-%m-%d %H:%M}", f"macd@M30 bar {bar - THIRTY:%Y-%m-%d %H:%M}")
+
+
 def test_E_a_decision_before_the_wait_window_ended_is_a_failure(scn: AuditScenario) -> None:
+    use_the_older_trend_candle(scn, scn.same_bar)   # một yếu tố không ở điểm epoch: DE không được quyết sớm
     scn.set_written(FINAL_KEY, scn.same_bar, RETENTION, scn.baseline[scn.same_bar] + 10.0)
     out = scn.audit()
-    assert status(out)["E"] == rules.BAD and "1 of 2 waited the full 30 s" in out["verdict"][4]["text"]
+    assert status(out)["E"] == rules.BAD and "1 of 2 decided on time: 0 at once (every epoch candle was already there), 1 after the full 30 s. 1 too early" in out["verdict"][4]["text"]
     (item,) = found(out, "E", rules.BAD)
-    assert scn.same_bar[5:16] in item["where"] and "DE decided after 10.000 s: too early, it must wait 30 s" in item["text"]
+    assert scn.same_bar[5:16] in item["where"] and "DE decided after 10.000 s: too early" in item["text"] and "must wait 30 s" in item["text"]
     assert next(c for c in out["signals"] if c["bar"] == scn.same_bar)["status"] == rules.BAD
+
+
+def test_E_a_decision_at_once_is_correct_when_every_trend_series_had_its_epoch_candle(scn: AuditScenario) -> None:
+    """Luật B (29/11): nến trigger đóng đúng giờ đóng nến M30 của cả hai yếu tố nên cả hai đã có nến epoch: DE quyết ngay sau khi nến trend về, sớm hơn 30 giây, là ĐÚNG."""
+    scn.set_written(FINAL_KEY, scn.same_bar, RETENTION, scn.baseline[scn.same_bar] + 10.0)
+    out = scn.audit()
+    assert status(out)["E"] == rules.OK and not found(out, "E", rules.BAD) and "2 of 2 decided on time: 1 at once (every epoch candle was already there), 1 after the full 30 s" in out["verdict"][4]["text"]
+    card = next(c for c in out["signals"] if c["bar"] == scn.same_bar)
+    assert card["window"]["early"] is True and card["window"]["atEpoch"] is True and card["status"] == rules.OK and "decides at once" in card["window"]["note"]
+    row = next(r for r in out["verdict"][4]["proof"]["tables"][0]["rows"] if r[0].startswith(scn.same_bar[5:16]))
+    assert row[3] == "10.000 s" and row[4] == "up to 30 s" and row[5] == "pass"
+
+
+def test_E_an_early_decision_that_beats_the_epoch_candle_is_caught_by_the_epoch_check(scn: AuditScenario) -> None:
+    """E fia vào nến DE đã dùng (comment); phép D đối chiếu với Core: quyết TRƯỚC khi nến epoch được Core ghi thì D báo, dù E cho qua."""
+    scn.set_written(FINAL_KEY, scn.same_bar, RETENTION, scn.baseline[scn.same_bar] + 1.0)   # Core ghi nến M30 lúc Ce + 7 s, DE quyết lúc Ce + 6,06 s
+    out = scn.audit()
+    assert status(out)["E"] == rules.OK and status(out)["D"] == rules.WARN
+    assert any("after DE decided: check the clocks" in e["text"] for e in found(out, "D", rules.WARN))
 
 
 def test_E_a_decision_long_after_the_window_is_a_look(scn: AuditScenario) -> None:
@@ -403,7 +500,7 @@ def test_E_a_decision_long_after_the_window_is_a_look(scn: AuditScenario) -> Non
 
 def test_every_check_shows_the_steps_and_the_evidence_behind_its_result(scn: AuditScenario) -> None:
     chips = {chip["key"]: chip for chip in scn.audit()["verdict"]}
-    assert [chips[k]["title"] for k in "ABCDE"] == ["Keyspace events are picked up", "Replay gives the same results", "The right signals are published", "The right trend candle is used (epoch rule)", "Waits 30 seconds before deciding"]
+    assert [chips[k]["title"] for k in "ABCDE"] == ["Keyspace events are picked up", "Replay gives the same results", "The right signals are published", "The right trend candle is used (epoch rule)", "Waits up to 30 seconds before deciding"]
     for chip in chips.values():
         proof = chip["proof"]
         assert chip["why"] and len(proof["steps"]) >= 3 and proof["tables"], chip["key"]
@@ -427,17 +524,17 @@ def test_the_evidence_tables_hold_the_real_numbers_that_were_compared(scn: Audit
     assert len(epoch["rows"]) == 4 and {row[6] for row in epoch["rows"]} == {"pass"} and {row[4] for row in epoch["rows"]} <= {"yes", "no"}   # 2 tín hiệu x 2 yếu tố
     assert all(row[5].endswith("s before") for row in epoch["rows"]) and {row[4] for row in epoch["rows"]} == {"yes"}   # cả hai tín hiệu đóng đúng lúc nến M30 đóng: điểm epoch, nến trend về trước lúc quyết ~28 s
     wait = chips["E"]["tables"][0]
-    assert [row[4] for row in wait["rows"]] == ["30 s", "30 s"] and all(float(row[3].split()[0]) == pytest.approx(30.12, abs=2e-3) for row in wait["rows"]) and {row[5] for row in wait["rows"]} == {"pass"}
+    assert [row[4] for row in wait["rows"]] == ["up to 30 s", "up to 30 s"] and all(float(row[3].split()[0]) == pytest.approx(30.12, abs=2e-3) for row in wait["rows"]) and {row[5] for row in wait["rows"]} == {"pass"}
 
 
 def test_when_de_is_wrong_the_evidence_shows_the_wrong_numbers(scn: AuditScenario) -> None:
-    scn.set_written(FINAL_KEY, scn.same_bar, RETENTION, scn.baseline[scn.same_bar] + 10.0)   # quyết sớm
+    scn.set_written(FINAL_KEY, scn.delayed, RETENTION, scn.baseline[scn.delayed] + 10.0)   # quyết sớm, mà tín hiệu này dùng nến trend cũ (sửa comment bên dưới) nên không được quyết sớm
     key = f"L_MODTRE_SMA20_US30_M30:{stamp_of(scn.trend['bartime'].iloc[-2])}"
     scn.output.hashes[key]["trend_bias"] = "0" if scn.output.hashes[key]["trend_bias"] != "0" else "1"   # kết quả lưu sai (một trong các nến mới nhất, để hiện trong bảng ví dụ)
     bar = rules.used_trend_bars(scn.output.hashes[f"{FINAL_KEY}:{scn.delayed}"]["comment"])["macd"][1]
     scn.output.hashes[f"{FINAL_KEY}:{scn.delayed}"]["comment"] = scn.output.hashes[f"{FINAL_KEY}:{scn.delayed}"]["comment"].replace(f"macd@M30 bar {bar:%Y-%m-%d %H:%M}", f"macd@M30 bar {bar - THIRTY:%Y-%m-%d %H:%M}")   # dùng nhầm nến
     chips = {chip["key"]: chip["proof"] for chip in scn.audit()["verdict"]}
-    assert [row[5] for row in chips["E"]["tables"][0]["rows"] if row[0].startswith(scn.same_bar[5:16])] == ["FAIL"] and "10.000 s" in {row[3] for row in chips["E"]["tables"][0]["rows"]}
+    assert [row[5] for row in chips["E"]["tables"][0]["rows"] if row[0].startswith(scn.delayed[5:16])] == ["FAIL"] and "10.000 s" in {row[3] for row in chips["E"]["tables"][0]["rows"]}
     assert ["sma20@M30", "1"] in [[row[0], row[2]] for row in chips["B"]["tables"][0]["rows"]] and "DIFFERENT" in {row[4] for row in chips["B"]["tables"][1]["rows"]}
     wrong = [row for row in chips["D"]["tables"][0]["rows"] if row[6] == "FAIL"]
     assert len(wrong) == 1 and wrong[0][1] == "macd@M30" and wrong[0][2] != wrong[0][3]   # nến DE dùng khác nến đúng
@@ -514,6 +611,7 @@ def test_the_history_gives_every_published_signal_and_the_seconds_after_the_bar_
     history = audit_data.build_history(scn.context, clock=lambda: NOW)
     assert len(history["points"]) == 2 and history["now"] == NOW and history["ruleLiveSince"] == epoch(rules.RULE_LIVE_SINCE)
     assert {p["k"] for p in history["points"]} == {"ma_cross.default US30"} and {p["w"] for p in history["points"]} == {30.0}
+    assert [p["e"] for p in history["points"]] == [True, True]   # cả hai tín hiệu dùng nến trend đóng đúng giờ đóng nến trigger: được quyết sớm
     for item, fire in zip(history["points"], sorted(scn.fires, key=lambda f: f["bartime"]), strict=True):
         close = epoch(fire["bartime"] + TEN)
         assert item["t"] == close and item["v"] == pytest.approx(scn.baseline[stamp_of(fire["bartime"])] + 30.12 - close, abs=2e-3)   # ghi tín hiệu cuối cách giờ đóng nến chừng 35 s
@@ -522,3 +620,9 @@ def test_the_history_gives_every_published_signal_and_the_seconds_after_the_bar_
 def test_the_history_skips_rows_that_no_longer_exist(scn: AuditScenario) -> None:
     del scn.output.pttl_ms[f"{FINAL_KEY}:{scn.delayed}"]
     assert len(audit_data.build_history(scn.context, clock=lambda: NOW)["points"]) == 1
+
+
+def test_the_history_tells_which_signals_were_allowed_to_be_decided_at_once(scn: AuditScenario) -> None:
+    use_the_older_trend_candle(scn, scn.same_bar)
+    points = {p["t"]: p["e"] for p in audit_data.build_history(scn.context, clock=lambda: NOW)["points"]}
+    assert points[epoch(T(scn.same_bar) + TEN)] is False and points[epoch(T(scn.delayed) + TEN)] is True
