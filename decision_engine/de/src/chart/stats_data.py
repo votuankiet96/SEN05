@@ -244,13 +244,28 @@ def order_row(account: str, fields: Mapping[str, str]) -> OrderRow:
     return OrderRow(account, str(fields.get("group_id", "")), min(created, default=None), tuple(status for _, status in legs), holds_until)
 
 
-def holds_same_direction(side: str, at: float, earlier: Sequence[tuple[str, Mapping[str, OrderRow]]]) -> bool:
-    """OE đã có vị thế MỞ cùng chiều ``side`` ở kênh này lúc ``at`` (Unix giây) ở MỌI tài khoản đang đặt lệnh trên kênh, nên không đặt thêm? ``earlier`` là các tín hiệu cũ hơn của CÙNG kênh (chiến lược, symbol, khung), tăng dần:
-    (chiều, dòng lệnh theo tài khoản). Tài khoản đang đặt lệnh trên kênh = các tài khoản có lệnh ở tín hiệu gần nhất còn có lệnh. Luật của OE (đọc mã OE 22/11): đã có chân cùng chiều ở kênh thì bỏ tín hiệu, không ghi gì ở sổ lệnh."""
+def positions_at(side: str, at: float, earlier: Sequence[tuple[str, Mapping[str, OrderRow]]]) -> tuple[int, int, int]:
+    """Vị thế OE đang giữ ở kênh lúc ``at`` (Unix giây), cho một tín hiệu mới chiều ``side``: ``(đang đặt lệnh, giữ vị thế cùng chiều, giữ vị thế ngược chiều)`` tính theo tài khoản. ``earlier`` là các tín hiệu cũ hơn
+    của CÙNG kênh (chiến lược, symbol, khung), tăng dần: (chiều, dòng lệnh theo tài khoản). Tài khoản đang đặt lệnh trên kênh = các tài khoản có lệnh ở tín hiệu gần nhất còn có lệnh. Một tài khoản giữ vị thế khi một
+    nhóm lệnh cũ của nó còn mở lúc ``at`` (``OrderRow.holds_until``); có cả hai chiều thì tính cùng chiều."""
     latest = next((orders for _, orders in reversed(earlier) if orders), None)
     if not latest:
-        return False
-    return all(any(past_side == side and (row := orders.get(account)) is not None and row.holds_until is not None and row.holds_until > at for past_side, orders in earlier) for account in latest)
+        return 0, 0, 0
+    same = opposite = 0
+    for account in latest:
+        held = [past_side for past_side, orders in earlier if (row := orders.get(account)) is not None and row.holds_until is not None and row.holds_until > at]
+        if side in held:
+            same += 1
+        elif held:
+            opposite += 1
+    return len(latest), same, opposite
+
+
+def holds_same_direction(side: str, at: float, earlier: Sequence[tuple[str, Mapping[str, OrderRow]]]) -> bool:
+    """OE đã có vị thế MỞ cùng chiều ``side`` ở kênh này lúc ``at`` ở MỌI tài khoản đang đặt lệnh trên kênh, nên không đặt thêm (``positions_at``)? Luật của OE (đọc mã OE 22/11): đã có chân cùng chiều ở kênh thì bỏ tín
+    hiệu, không ghi gì ở sổ lệnh."""
+    active, same, _ = positions_at(side, at, earlier)
+    return active > 0 and same == active
 
 
 def oe_verdict(
@@ -401,6 +416,7 @@ class _Final:
     counted: bool = True  # False: tín hiệu cuối cũ hơn cửa sổ đếm, chỉ để biết vị thế OE đang mở lúc đó
     epoch: dict[str, Any] | None = None
     oe: dict[str, Any] | None = None
+    context: dict[str, Any] | None = None  # chỉ với tín hiệu không lệnh: tín hiệu gần nhất của kênh có lệnh, và số tài khoản đang giữ vị thế cùng chiều / ngược chiều (để giải thích vì sao FAIL)
 
 
 @dataclass
@@ -414,6 +430,9 @@ class _Record:
     side: str
     fate: str
     final: _Final | None
+    refs: list[TrendRef]
+    length: pd.Timedelta
+    epoch: dict[str, Any] | None = None  # epoch của chính NẾN THÔ (không phải nến phát): để tô sáng và lọc cả tín hiệu không được phát
 
 
 @dataclass
@@ -462,8 +481,9 @@ class _Counters:
         }  # fmt: skip
 
 
-def _item(level: str, where: str, when: str, text: str) -> dict[str, str]:
-    return {"level": level, "where": where, "time": when, "text": text}
+def _item(level: str, where: str, when: str, text: str, why: str = "") -> dict[str, str]:
+    """Một mục ở "Things to look at": ``text`` nói chuyện gì xảy ra, ``why`` nói VÌ SAO nó bị xếp mức này (FAIL, CHECK hoặc NOTE)."""
+    return {"level": level, "where": where, "time": when, "text": text, "why": why}
 
 
 def _late_epoch(loader: _Loader, symbol: str, trigger: str, fire: pd.Timestamp, refs: Sequence[TrendRef], wait: float) -> bool:
@@ -518,7 +538,12 @@ def _fates(
             if _late_epoch(loader, symbol, profile.trigger, fire, refs, wait):
                 code = LATE_EPOCH
             else:
-                items.append(_item("warn", where, bar.strftime(STAMP_FORMAT), f"The rule would publish this raw signal at the {fire:%H:%M} candle, but DE did not, and no late trend candle explains it."))
+                items.append(
+                    _item(
+                        "warn", where, bar.strftime(STAMP_FORMAT), f"The rule would publish this raw signal at the {fire:%H:%M} candle, but DE did not, and no late trend candle explains it.",
+                        "Why CHECK: the decision rule, run again with every trend candle in place, publishes this signal. DE did not, and a trend candle that came late does not explain it. Compare it on the Audit page for this strategy and symbol.",
+                    )
+                )
         fates[bar] = code
     return fates, items
 
@@ -578,27 +603,77 @@ def _read_cell(
     if unpublished:
         fates, items = _fates(loader, replay, name, strategy, profile, symbol, refs, unpublished, now)
         reasons.update(fates.values())
-    records = [_Record(label, symbol, profile.trigger, bar, "BUY" if side > 0 else "SELL", PUBLISHED if bar in matched else fates[bar], matched.get(bar)) for bar, side in raw_bars.items()]
-    records += [_Record(label, symbol, profile.trigger, None, final.side, "orphan", final) for final in orphan_finals]
+    records = [_Record(label, symbol, profile.trigger, bar, "BUY" if side > 0 else "SELL", PUBLISHED if bar in matched else fates[bar], matched.get(bar), refs, length) for bar, side in raw_bars.items()]
+    records += [_Record(label, symbol, profile.trigger, None, final.side, "orphan", final, refs, length) for final in orphan_finals]
     return _Cell(start, len(raw_bars), reasons, finals, len(orphan_finals), items, records)
 
 
+def _why_missing(final: _Final) -> str:
+    """Vì sao một tín hiệu không có lệnh bị xếp FAIL: OE vẫn đặt lệnh cho chiến lược này, và các vị thế đang mở (nếu có) không giải thích được việc OE bỏ qua."""
+    context = final.context or {}
+    last = context.get("last")
+    opener = (
+        f"OE normally orders this strategy: it placed orders for the previous signal on this channel ({last['stamp'][5:16]} {last['side']}, {last['accounts']} account(s))."
+        if last
+        else "OE has ordered other signals of this strategy, but none before this one on this channel."
+    )
+    active, same, opposite = context.get("active", 0), context.get("same", 0), context.get("opposite", 0)
+    other = "SELL" if final.side == "BUY" else "BUY"
+    parts = []
+    if active:
+        if same:
+            parts.append(f"{same} of {active} account(s) still held a {final.side} position, so they could skip.")
+        if opposite:
+            parts.append(f"{opposite} of {active} account(s) still held an opposite {other} position. OE should have closed it and opened a {final.side}.")
+        if active - same - opposite:
+            parts.append(f"{active - same - opposite} of {active} account(s) held no position, so OE should have opened one.")
+    else:
+        parts.append("No position was open on this channel, so OE should have opened one.")
+    return " ".join(["Why FAIL:", opener, *parts, "The ledger has no order for this signal at any account."])
+
+
 def _final_items(final: _Final) -> list[dict[str, str]]:
-    """Các mục cần xem của một tín hiệu cuối: lệnh OE thiếu, chậm, quá hạn, sớm bất thường, lệch mã lệnh; nến epoch DE bỏ lỡ vì về trễ (chỉ thông tin)."""
+    """Các mục cần xem của một tín hiệu cuối, mỗi mục kèm lý do vì sao xếp mức đó: lệnh OE thiếu, chậm, quá hạn, sớm bất thường, lệch mã lệnh; nến epoch DE bỏ lỡ vì về trễ (chỉ thông tin)."""
     assert final.oe is not None and final.epoch is not None
     where, items, state = f"{final.label} {final.symbol}", [], final.oe["state"]
     if state == "missing":
-        items.append(_item("bad", where, final.stamp, f"{final.side} was published, but the OE ledger has no order for it."))
+        items.append(_item("bad", where, final.stamp, f"{final.side} was published, but the OE ledger has no order for it.", _why_missing(final)))
     elif state == "late":
-        items.append(_item("warn", where, final.stamp, f"{final.side}: the OE order came {final.oe['lastDelay']:.1f} s after DE published it (the limit is {OE_ON_TIME_SECONDS:g} s)."))
+        items.append(
+            _item(
+                "warn", where, final.stamp, f"{final.side}: the OE order came {final.oe['lastDelay']:.1f} s after DE published it (the limit is {OE_ON_TIME_SECONDS:g} s).",
+                f"Why CHECK: the order exists, so OE did act. But OE should order within {OE_ON_TIME_SECONDS:g} s, while the signal is fresh. The first account ordered after {final.oe['firstDelay']:.1f} s and the slowest after {final.oe['lastDelay']:.1f} s.",
+            )
+        )
     elif state == "expired":
-        items.append(_item("bad", where, final.stamp, f"{final.side}: the OE order was created after the signal had expired."))
+        items.append(
+            _item(
+                "bad", where, final.stamp, f"{final.side}: the OE order was created after the signal had expired.",
+                "Why FAIL: a signal is only valid until its expiry time. An order made after that is no longer the order DE asked for.",
+            )
+        )
     elif state == "early":
-        items.append(_item("bad", where, final.stamp, f"{final.side}: the OE order is dated before DE published the signal. Check the clocks."))
+        items.append(
+            _item(
+                "bad", where, final.stamp, f"{final.side}: the OE order is dated before DE published the signal. Check the clocks.",
+                "Why FAIL: an order cannot exist before DE publishes the signal. The two machines probably have different clocks, or the ledger row belongs to another signal.",
+            )
+        )
     if final.oe["idMismatch"]:
-        items.append(_item("bad", where, final.stamp, f"{final.side}: the OE ledger names a different order id than DE published."))
+        items.append(
+            _item(
+                "bad", where, final.stamp, f"{final.side}: the OE ledger names a different order id than DE published.",
+                "Why FAIL: OE links an order to a signal by this order id. A different id means the row may belong to another signal, so the match is not safe.",
+            )
+        )
     if final.epoch["missed"]:
-        items.append(_item("info", where, final.stamp, f"{final.side}: a trend candle closed at the same moment ({', '.join(final.epoch['missed'])}) but DE used an older one, because that candle came after the wait window. This is by design."))
+        items.append(
+            _item(
+                "info", where, final.stamp,
+                f"{final.side}: a trend candle closed at the same moment ({', '.join(final.epoch['missed'])}) but DE used an older one, because that candle came after the wait window. This is by design.",
+                "Why NOTE: DE waits a fixed time for a trend candle and never guesses. This candle came after that time, so DE used the latest closed one. Nothing is wrong.",
+            )
+        )
     return items
 
 
@@ -612,7 +687,7 @@ def _row(record: _Record) -> dict[str, Any]:
     final = record.final
     row: dict[str, Any] = {
         "view": record.view, "symbol": record.symbol, "frame": record.frame, "side": record.side, "rawBar": None if record.raw_bar is None else record.raw_bar.strftime(STAMP_FORMAT), "result": record.fate,
-        "finalBar": None, "shift": None, "savedAt": None, "epoch": None, "series": [], "oe": None, "oeFirst": None, "oeFirstDelay": None, "oeLastDelay": None, "accounts": 0, "statuses": "",
+        "rawEpoch": None if record.epoch is None else record.epoch["bucket"], "rawSeries": [] if record.epoch is None else record.epoch["series"], "finalBar": None, "shift": None, "savedAt": None, "epoch": None, "series": [], "oe": None, "oeFirst": None, "oeFirstDelay": None, "oeLastDelay": None, "accounts": 0, "statuses": "",
     }  # fmt: skip
     if final is not None and final.epoch is not None and final.oe is not None:
         legs = Counter(final.oe["statuses"])
@@ -652,6 +727,11 @@ def build_stats(ctx: chart_data.Context, *, clock: Clock | None = None, log_dir:
     for final in finals:
         final.epoch = epoch_summary(pd.Timestamp(final.stamp) + final.length, final.refs, {ref.timeframe: loader.bars(final.symbol, ref.timeframe) for ref in final.refs}, final.used)
 
+    for _, _, cell in cells:
+        for record in cell.records:
+            if record.raw_bar is not None:
+                record.epoch = epoch_summary(record.raw_bar + record.length, record.refs, {ref.timeframe: loader.bars(record.symbol, ref.timeframe) for ref in record.refs}, {})
+
     # sổ lệnh OE (db3)
     ledger = ctx.connect(plan.output, OE_LEDGER_DB)
     accounts, ignored = read_accounts(ledger)
@@ -668,8 +748,13 @@ def build_stats(ctx: chart_data.Context, *, clock: Clock | None = None, log_dir:
     for final in finals:
         found = orders[ids[final]]
         earlier = [(past.side, {row.account: row for row in orders[ids[past]]}) for past in channels[(final.name, final.symbol, final.frame)] if past.stamp < final.stamp]
-        held = not found and holds_same_direction(final.side, final.valid_from if final.published_at is None else final.published_at, earlier)
+        at = final.valid_from if final.published_at is None else final.published_at
+        held = not found and holds_same_direction(final.side, at, earlier)
         final.oe = oe_verdict(final.published_at, final.valid_from, final.expires, found, now=now, follows=final.name in follows, client_order_id=final.client_id, held=held)
+        if final.oe["state"] == "missing":
+            last = next((past for past in reversed(channels[(final.name, final.symbol, final.frame)]) if past.stamp < final.stamp and orders[ids[past]]), None)
+            active, same, opposite = positions_at(final.side, at, earlier)
+            final.context = {"last": None if last is None else {"stamp": last.stamp, "side": last.side, "accounts": len(orders[ids[last]])}, "active": active, "same": same, "opposite": opposite}
         placed_accounts |= {row.account for row in found}
         statuses.update(final.oe["statuses"])
         if final.oe["firstDelay"] is not None:

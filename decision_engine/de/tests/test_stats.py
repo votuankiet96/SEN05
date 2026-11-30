@@ -458,7 +458,7 @@ def test_the_page_reads_and_never_writes(scn: StatsScenario) -> None:
 def test_the_words_on_the_page_are_plain_and_the_sentences_short(scn: StatsScenario) -> None:
     scn.remove_final(scn.fires[-1])
     out = scn.stats()
-    texts = [value["text"] for table in ("reasonText", "epochText", "oeText") for value in out[table].values()] + [item["text"] for item in out["attention"]]
+    texts = [value["text"] for table in ("reasonText", "epochText", "oeText") for value in out[table].values()] + [item[key] for item in out["attention"] for key in ("text", "why")]
     page = (CHART_DIR / "stats_page.html").read_text(encoding="utf-8")
     prose = re.sub(r"<(script|style)\b.*?</\1>", " ", page, flags=re.DOTALL)
     texts += [text.strip() for text in re.split(r"<[^>]+>", prose) if len(text.split()) > 6]
@@ -641,3 +641,109 @@ def test_the_detail_table_and_its_filters_are_on_the_page() -> None:
         assert element in page, element
     for column in ("Raw candle", "DE saved", "First order", "Slowest (s)", "Order legs", "Trend series at an epoch point"):
         assert f">{column}<" in page, column
+
+
+# -- tô sáng và lọc điểm epoch; lý do vì sao mỗi mục bị xếp mức đó ---------------------------------------------------------------------------------
+
+
+def test_every_line_says_whether_its_raw_candle_was_at_an_epoch_point(scn: StatsScenario) -> None:
+    out = scn.stats()
+    for row in out["rows"]:
+        close = T(row["rawBar"]) + TEN
+        expected = "all" if close.minute % 30 == 0 else "none"   # cả hai yếu tố ở khung M30: nến M30 đóng lúc :00 và :30
+        assert row["rawEpoch"] == expected and [s["atEpoch"] for s in row["rawSeries"]] == [expected == "all"] * 2 and [s["name"] for s in row["rawSeries"]] == ["macd@M30", "sma20@M30"]
+    assert {r["rawEpoch"] for r in out["rows"]} == {"all", "none"}   # kịch bản có cả hai loại, nên bộ lọc và tô sáng có việc để làm
+    unpublished = [r for r in out["rows"] if r["result"] == "disagreed"]
+    assert unpublished and all(r["epoch"] is None and r["rawEpoch"] is not None for r in unpublished)   # tín hiệu không được phát vẫn có epoch của nến thô
+
+
+def test_a_published_line_keeps_the_epoch_of_the_candle_it_was_published_on(scn: StatsScenario) -> None:
+    shifted = next(fire for fire in scn.fires if "fired +" in fire["signal_reason"])
+    row = next(r for r in scn.stats()["rows"] if r["finalBar"] == stamp_of(shifted["bartime"]))
+    published_close, raw_close = shifted["bartime"] + TEN, T(row["rawBar"]) + TEN
+    assert row["epoch"] == ("all" if published_close.minute % 30 == 0 else "none") and row["rawEpoch"] == ("all" if raw_close.minute % 30 == 0 else "none")
+
+
+def test_the_page_highlights_epoch_lines_and_filters_on_them() -> None:
+    page = (CHART_DIR / "stats_page.html").read_text(encoding="utf-8")
+    for piece in ('id="f-epoch"', "tr.ep-all", "tr.ep-some", "td.at-epoch", '" ep-" + bucket', "At an epoch point", "Not at an epoch point", "swatch all", "(raw candle)"):
+        assert piece in page, piece
+
+
+def test_positions_are_counted_by_account_and_direction() -> None:
+    open_buy = ("BUY", {"A": row_of("A", float("inf")), "B": row_of("B", 500.0), "C": row_of("C", float("inf"))})
+    assert stats_data.positions_at("SELL", 1000.0, [open_buy]) == (3, 0, 2)   # A, C: BUY mở (ngược chiều); B đã đóng
+    assert stats_data.positions_at("BUY", 1000.0, [open_buy]) == (3, 2, 0)
+    assert stats_data.positions_at("BUY", 1000.0, []) == (0, 0, 0) and stats_data.positions_at("BUY", 1000.0, [("BUY", {})]) == (0, 0, 0)
+
+
+def missing_item(out: dict) -> dict:
+    (item,) = attention(out, "bad")
+    return item
+
+
+def test_a_missing_order_with_no_open_position_says_oe_should_have_opened_one(scn: StatsScenario) -> None:
+    why = missing_item(scn.stats())["why"]
+    previous = scn.fires[1]
+    assert why.startswith("Why FAIL: OE normally orders this strategy: it placed orders for the previous signal on this channel")
+    assert f"{stamp_of(previous['bartime'])[5:16]} SELL, 1 account(s)" in why and "1 of 1 account(s) held no position, so OE should have opened one." in why and why.endswith("The ledger has no order for this signal at any account.")
+
+
+def test_a_missing_order_while_an_opposite_position_is_open_says_oe_should_have_closed_it(scn: StatsScenario) -> None:
+    scn.set_order(scn.fires[0], "ACC1", 0.4, open_position=True)   # BUY còn mở ở ACC1; fires[2] là SELL
+    why = missing_item(scn.stats())["why"]
+    assert "1 of 1 account(s) still held an opposite BUY position. OE should have closed it and opened a SELL." in why
+
+
+def test_a_missing_order_is_explained_account_by_account(scn: StatsScenario) -> None:
+    scn.remove_order(scn.fires[1], "ACC1")   # fires[1] chỉ có lệnh ở ACC1; bỏ nó thì fires[1] cũng thiếu lệnh và tín hiệu gần nhất có lệnh là fires[0] (cả hai tài khoản)
+    scn.set_order(scn.fires[0], "ACC1", 0.4, open_position=True)   # chỉ ACC1 còn giữ BUY mở
+    items = {item["time"]: item for item in attention(scn.stats(), "bad")}
+    why = items[stamp_of(scn.fires[1]["bartime"])]["why"]   # SELL
+    assert "2 account(s))" in why and "1 of 2 account(s) still held an opposite BUY position" in why and "1 of 2 account(s) held no position, so OE should have opened one." in why
+
+
+def test_a_late_an_expired_and_an_early_order_each_say_why_they_are_not_fine(scn: StatsScenario) -> None:
+    scn.set_order(scn.fires[3], "ACC1", 400.0)   # sau hạn hiệu lực (30 s + 300 s kể từ lúc DE ghi)
+    scn.set_order(scn.fires[4], "ACC1", -40.0)   # tạo trước cả giờ đóng nến
+    out = scn.stats()
+    by_time = {item["time"]: item for item in out["attention"]}
+    late, expired, early = by_time[stamp_of(scn.fires[1]["bartime"])], by_time[stamp_of(scn.fires[3]["bartime"])], by_time[stamp_of(scn.fires[4]["bartime"])]
+    assert late["level"] == "warn" and late["why"].startswith("Why CHECK: the order exists, so OE did act.") and "ordered after 25.0 s" in late["why"] and "slowest after 25.0 s" in late["why"]
+    assert expired["level"] == "bad" and expired["why"].startswith("Why FAIL: a signal is only valid until its expiry time.")
+    assert early["level"] == "bad" and early["why"].startswith("Why FAIL: an order cannot exist before DE publishes the signal.")
+
+
+def test_a_wrong_order_id_and_a_missed_epoch_candle_say_why(scn: StatsScenario) -> None:
+    scn.set_order(scn.fires[0], "ACC2", 0.9, group_id="ma_cross:M10:US30:20200101T000000Z")
+    fire = next(fire for fire in scn.fires[5:] if (fire["bartime"] + TEN).minute % 30 == 0)
+    stamp = stamp_of(fire["bartime"])
+    fields = scn.output.hashes[f"{FINAL_KEY}:{stamp}"]
+    used = re.search(r"macd@M30 bar (\d{4}-\d{2}-\d{2} \d{2}:\d{2})", fields["comment"]).group(1)
+    fields["comment"] = fields["comment"].replace(f"macd@M30 bar {used}", f"macd@M30 bar {T(used) - THIRTY:%Y-%m-%d %H:%M}")
+    items = scn.stats()["attention"]
+    wrong_id = next(item for item in items if "different order id" in item["text"])
+    missed = next(item for item in items if "by design" in item["text"])
+    assert wrong_id["why"].startswith("Why FAIL: OE links an order to a signal by this order id.")
+    assert missed["level"] == "info" and missed["why"].startswith("Why NOTE: DE waits a fixed time for a trend candle and never guesses.")
+
+
+def test_a_signal_the_rule_would_publish_says_why_it_needs_a_look(scn: StatsScenario) -> None:
+    scn.remove_final(scn.fires[-1])
+    (item,) = [item for item in attention(scn.stats(), "warn") if "rule would publish" in item["text"]]
+    assert item["why"].startswith("Why CHECK: the decision rule, run again with every trend candle in place, publishes this signal.") and "Audit page" in item["why"]
+
+
+def test_every_item_has_a_why(scn: StatsScenario) -> None:
+    scn.remove_final(scn.fires[-1])
+    scn.set_order(scn.fires[3], "ACC1", 400.0)
+    items = scn.stats()["attention"]
+    assert len(items) >= 3 and all(item["why"].startswith(("Why FAIL:", "Why CHECK:", "Why NOTE:")) for item in items)
+    assert all(item["why"].startswith({"bad": "Why FAIL:", "warn": "Why CHECK:", "info": "Why NOTE:"}[item["level"]]) for item in items)   # lý do mang đúng tên mức của mục
+
+
+def test_a_missing_order_names_the_accounts_that_could_skip_and_the_ones_that_should_have_ordered(scn: StatsScenario) -> None:
+    scn.set_order(scn.fires[1], "ACC1", 25.0, open_position=True)   # SELL mở ở ACC1 (cùng chiều với fires[2])
+    scn.set_order(scn.fires[1], "ACC2", 25.0)   # ACC2 cũng đặt ở tín hiệu đó nhưng đã đóng
+    (item,) = attention(scn.stats(), "bad")
+    assert "1 of 2 account(s) still held a SELL position, so they could skip." in item["why"] and "1 of 2 account(s) held no position, so OE should have opened one." in item["why"]

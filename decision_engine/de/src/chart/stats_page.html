@@ -51,6 +51,7 @@
   .ex .when { color: var(--muted); font-variant-numeric: tabular-nums; }
   .ex .where { color: #cbd5e1; overflow-wrap: anywhere; }
   .ex .text { color: var(--muted); overflow-wrap: anywhere; }
+  .ex .why-line { margin-top: 3px; color: #94a3b8; font-size: 11.5px; line-height: 1.5; }
   .empty { font-size: 13px; color: var(--ok); padding: 4px 0 10px; }
   details { margin: 4px 0 8px; }
   details > summary { cursor: pointer; font-size: 13px; color: #60a5fa; }
@@ -66,6 +67,11 @@
   table.detail td { padding: 3px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; font-variant-numeric: tabular-nums; }
   table.detail td.num { text-align: right; }
   table.detail tr.not-published td { color: #64748b; }
+  table.detail tr.ep-some td { background: rgba(168, 85, 247, 0.10); }
+  table.detail tr.ep-all td { background: rgba(168, 85, 247, 0.24); }
+  table.detail td.at-epoch { color: #d8b4fe; font-weight: 700; }
+  .swatch { display: inline-block; width: 11px; height: 11px; border-radius: 2px; vertical-align: -1px; margin: 0 3px 0 6px; }
+  .swatch.some { background: rgba(168, 85, 247, 0.35); } .swatch.all { background: rgba(168, 85, 247, 0.75); }
   table.detail .side-BUY { color: var(--ok); font-weight: 700; } table.detail .side-SELL { color: var(--bad); font-weight: 700; }
   table.detail td.oe-bad { color: var(--bad); font-weight: 600; } table.detail td.oe-warn { color: var(--warn); font-weight: 600; } table.detail td.oe-good { color: var(--ok); } table.detail td.oe-held { color: var(--info); }
 </style>
@@ -116,17 +122,18 @@
 
 <section>
   <h2>Things to look at</h2>
-  <p class="why">Only what needs a look. <b>FAIL</b> = something that should not happen, for example a published signal with no OE order. <b>CHECK</b> = allowed, but good to know. <b>NOTE</b> = information only.</p>
+  <p class="why">Only what needs a look. <b>FAIL</b> = something that should not happen, for example a published signal with no OE order. <b>CHECK</b> = allowed, but good to know. <b>NOTE</b> = information only. Under each line, "Why" says what we looked at and why it got that level.</p>
   <div id="attention"></div>
 </section>
 
 <section>
   <h2>Every signal, with timestamps</h2>
-  <p class="why">One line for each raw signal, newest first, so you can check it against the logs and the OE ledger. All times are UTC. Candle times are when the candle opened. <b>DE saved</b> and <b>First order</b> are exact to the millisecond. A grey line was not published, and its result says why. Use the filters to narrow the list.</p>
+  <p class="why">One line for each raw signal, newest first, so you can check it against the logs and the OE ledger. All times are UTC. Candle times are when the candle opened. <b>DE saved</b> and <b>First order</b> are exact to the millisecond. A grey line was not published, and its result says why. A <span class="swatch some"></span>purple line is at an epoch point: a trend candle closes at the same moment as the candle. The darker <span class="swatch all"></span>purple means every trend series does. For a signal that was not published, this is about its raw candle. Use the filters to narrow the list.</p>
   <div id="filters">
     <label>Strategy <select id="f-view"></select></label>
     <label>Symbol <select id="f-symbol"></select></label>
     <label>Result <select id="f-result"></select></label>
+    <label>Epoch <select id="f-epoch"></select></label>
     <label>OE <select id="f-oe"></select></label>
     <button id="f-clear">Clear filters</button>
     <span id="f-count"></span>
@@ -166,7 +173,7 @@
   const el = { refresh: $("refresh"), state: $("state"), config: $("config"), window: $("window"), updated: $("updated"), error: $("error"), notes: $("notes"), funnel: $("funnel"),
     reasons: document.querySelector("#reasons tbody"), epoch: document.querySelector("#epoch tbody"), epochNote: $("epoch-note"), oe: document.querySelector("#oe tbody"),
     oeDelay: document.querySelector("#oe-delay tbody"), oeNote: $("oe-note"), cross: $("cross"), attention: $("attention"), profiles: $("profiles"), symbols: $("symbols"),
-    detail: document.querySelector("#detail tbody"), fView: $("f-view"), fSymbol: $("f-symbol"), fResult: $("f-result"), fOe: $("f-oe"), fClear: $("f-clear"), fCount: $("f-count") };
+    detail: document.querySelector("#detail tbody"), fView: $("f-view"), fSymbol: $("f-symbol"), fResult: $("f-result"), fOe: $("f-oe"), fEpoch: $("f-epoch"), fClear: $("f-clear"), fCount: $("f-count") };
   let tableData = null;
   const LABEL = { bad: "FAIL", warn: "CHECK", info: "NOTE" };
   let requestId = 0;
@@ -305,7 +312,9 @@
       line.appendChild(make("span", "when", item.time.slice(5, 16)));
       line.appendChild(make("span", "badge s-" + item.level, LABEL[item.level]));
       line.appendChild(make("span", "where", item.where));
-      line.appendChild(make("span", "text", item.text));
+      const text = make("span", "text", item.text);
+      if (item.why) text.appendChild(make("div", "why-line", item.why));
+      line.appendChild(text);
       el.attention.appendChild(line);
     });
     if (d.attentionCount > d.attention.length) el.attention.appendChild(make("div", "why", "Showing " + d.attention.length + " of " + d.attentionCount + ". The most serious come first."));
@@ -322,7 +331,8 @@
     const symbols = [...new Set(d.rows.map((r) => r.symbol))].sort().map((v) => [v, v]);
     const results = [...new Set(d.rows.map((r) => r.result))].map((v) => [v, d.resultTitles[v] || v]);
     const states = [...new Set(d.rows.filter((r) => r.oe).map((r) => r.oe))].map((v) => [v, d.oeText[v] ? d.oeText[v].title : v]);
-    [[el.fView, "All strategies", views], [el.fSymbol, "All symbols", symbols], [el.fResult, "All results", results], [el.fOe, "All OE results", states]].forEach(([select, label, values]) => {
+    const epochs = [["any", "At an epoch point"], ["all", "Every series"], ["some", "Some series"], ["none", "Not at an epoch point"], ["unknown", "Not known"]];
+    [[el.fView, "All strategies", views], [el.fSymbol, "All symbols", symbols], [el.fResult, "All results", results], [el.fEpoch, "All candles", epochs], [el.fOe, "All OE results", states]].forEach(([select, label, values]) => {
       const keep = select.value;
       fillSelect(select, label, values);
       if (values.some(([v]) => v === keep)) select.value = keep;
@@ -331,19 +341,23 @@
   function renderTable() {
     const d = tableData;
     if (!d) return;
-    const view = el.fView.value, symbol = el.fSymbol.value, result = el.fResult.value, oe = el.fOe.value;
-    const rows = d.rows.filter((r) => (!view || r.view === view) && (!symbol || r.symbol === symbol) && (!result || r.result === result) && (!oe || r.oe === oe));
+    const view = el.fView.value, symbol = el.fSymbol.value, result = el.fResult.value, oe = el.fOe.value, epoch = el.fEpoch.value;
+    const bucketOf = (r) => r.epoch || r.rawEpoch;   // nến phát nếu đã phát, ngược lại nến thô
+    const atEpoch = (bucket) => bucket === "all" || bucket === "some";
+    const rows = d.rows.filter((r) => (!view || r.view === view) && (!symbol || r.symbol === symbol) && (!result || r.result === result) && (!oe || r.oe === oe)
+      && (!epoch || (epoch === "any" ? atEpoch(bucketOf(r)) : bucketOf(r) === epoch)));
     el.detail.replaceChildren(...rows.map((r) => {
-      const tr = make("tr", r.result === "published" || r.result === "orphan" ? "" : "not-published");
+      const bucket = bucketOf(r), series = r.epoch ? r.series : r.rawSeries;
+      const tr = make("tr", (r.result === "published" || r.result === "orphan" ? "" : "not-published") + (atEpoch(bucket) ? " ep-" + bucket : ""));
       const add = (text, cls) => { const td = make("td", cls || "", text); tr.appendChild(td); return td; };
-      add(stamp(r.rawBar)).title = r.rawBar || "";
+      add(stamp(r.rawBar), atEpoch(r.rawEpoch) ? "at-epoch" : "").title = (r.rawBar || "") + (atEpoch(r.rawEpoch) ? " (at an epoch point)" : "");
       add(r.side, "side-" + r.side);
       add(r.view); add(r.symbol);
       add(d.resultTitles[r.result] || r.result);
-      add(r.finalBar ? stamp(r.finalBar) + (r.shift ? " (+" + r.shift + ")" : "") : "-").title = r.finalBar || "";
+      add(r.finalBar ? stamp(r.finalBar) + (r.shift ? " (+" + r.shift + ")" : "") : "-", atEpoch(r.epoch) ? "at-epoch" : "").title = (r.finalBar || "") + (atEpoch(r.epoch) ? " (at an epoch point)" : "");
       add(stamp(r.savedAt)).title = r.savedAt || "";
-      add(r.epoch ? EPOCH_WORD[r.epoch] : "-");
-      add(r.series.length ? r.series.map((s) => s.name + (s.atEpoch ? " yes" : " no")).join(" · ") : "-");
+      add(bucket ? EPOCH_WORD[bucket] + (r.epoch ? "" : " (raw candle)") : "-");
+      add(series.length ? series.map((s) => s.name + (s.atEpoch ? " yes" : " no")).join(" · ") : "-");
       add(r.oe ? d.oeText[r.oe].title : "-", oeClass(r.oe));
       add(stamp(r.oeFirst)).title = r.oeFirst || "";
       add(sec(r.oeFirstDelay), "num"); add(sec(r.oeLastDelay), "num");
@@ -353,8 +367,8 @@
     }));
     el.fCount.textContent = "Showing " + num(rows.length) + " of " + num(d.rows.length) + " signals" + (d.rowCount > d.rows.length ? " (the newest " + num(d.rows.length) + " of " + num(d.rowCount) + ")" : "");
   }
-  [el.fView, el.fSymbol, el.fResult, el.fOe].forEach((select) => select.addEventListener("change", renderTable));
-  el.fClear.addEventListener("click", () => { [el.fView, el.fSymbol, el.fResult, el.fOe].forEach((select) => { select.value = ""; }); renderTable(); });
+  [el.fView, el.fSymbol, el.fResult, el.fOe, el.fEpoch].forEach((select) => select.addEventListener("change", renderTable));
+  el.fClear.addEventListener("click", () => { [el.fView, el.fSymbol, el.fResult, el.fOe, el.fEpoch].forEach((select) => { select.value = ""; }); renderTable(); });
 
   function render(d) {
     tableData = d; setupFilters(d); renderTable();
