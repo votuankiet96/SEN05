@@ -290,5 +290,8 @@ def test_print_channels_reports_a_bad_source_as_an_error_code(tmp_path, monkeypa
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("OE_ACCOUNT", "mc1")
     monkeypatch.setattr(sys, "argv", ["main.py", "--print-channels"])
-    monkeypatch.setattr(main, "configure_logging", lambda *a, **k: None)
+    monkeypatch.setattr(main, "configure_logging", lambda *a, **k: pytest.fail("--print-channels không được ghi vào log của tài khoản, kể cả khi cấu hình sai"))
     assert main.main() == 2
+    # 2026-12-01 13:49Z: dashboard thử cấu hình sai bằng chế độ này và để lại 2 dòng CRITICAL trong log của 2 OE đang chạy thật. Lỗi phải ra màn hình (dashboard đọc nó), không ra log.
+    assert "Configuration error" in capsys.readouterr().out
+    assert sorted(os.listdir(tmp_path)) == ["config.yaml"]  # không có thư mục logs/

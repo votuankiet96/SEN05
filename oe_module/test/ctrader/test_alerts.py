@@ -4,6 +4,7 @@
 
 import os
 import oe_paths
+import re
 import sys
 import types
 
@@ -18,7 +19,7 @@ sys.path.insert(0, os.path.join(_SRC_DIR, "engine", "proto", "generated"))
 import configuration  # noqa: E402
 import fake_redis  # noqa: E402
 import main  # noqa: E402
-from engine.platform_interaction.connector import Gateway  # noqa: E402
+from engine.platform_interaction.connector import AuthError, ConnectRefused, Gateway  # noqa: E402
 from configuration import ConfigurationError, load_config  # noqa: E402
 from engine.record import alerts, discord  # noqa: E402
 from engine.redis_connector import LedgerConnection  # noqa: E402
@@ -188,19 +189,20 @@ def test_an_hour_of_a_dead_ledger_costs_three_discord_messages_through_the_real_
     real_configure = alerts.configure
     monkeypatch.setattr(alerts, "configure", lambda **kw: real_configure(**{**kw, "clock": fake_time}))
     monkeypatch.setattr(main.time, "sleep", lambda seconds: fake_time.advance(seconds))
+    monkeypatch.setattr(main.random, "uniform", lambda low, high: 0.0)  # backoff tất định (không jitter)
     attempts = []
 
     def run_once(config, state):
         attempts.append(fake_time.now)
-        if len(attempts) > 721:
+        if fake_time.now >= 3700:
             raise KeyboardInterrupt
         raise StateStoreError("exists: ConnectionError: Error 111 connecting to 10.11.12.18:6380. Connection refused.")
 
     store, _ = _ledger()
     assert _run_main(tmp_path, monkeypatch, ["main.py"], store=store, sent=sent, run_once=run_once) == 0
     down = [(event, text) for event, text in sent if event == "STATE_STORE_DOWN"]
-    assert len(attempts) == 722 and len(down) == 3 and not [e for e, _ in sent if e == "CONNECTION_LOST"]
-    assert "still failing after 30 min" in down[1][1] and "still failing after 1 h 0 min" in down[2][1]
+    assert 30 <= len(attempts) <= 42 and len(down) == 3 and not [e for e, _ in sent if e == "CONNECTION_LOST"]  # backoff 5 s -> 120 s: ~38 lần thử/giờ (cố định 5 s là 722)
+    assert re.search(r"still failing after 3\d min", down[1][1]) and re.search(r"still failing after 1 h \d+ min", down[2][1])  # nhắc ở phút ~30 và ~60 (tại lần thử đầu tiên sau mốc)
     assert "Connection refused" in down[0][1]
 
 
@@ -209,12 +211,13 @@ def test_an_hour_of_an_unreachable_ctrader_costs_three_discord_messages_through_
     real_configure = alerts.configure
     monkeypatch.setattr(alerts, "configure", lambda **kw: real_configure(**{**kw, "clock": fake_time}))
     monkeypatch.setattr(main.time, "sleep", lambda seconds: fake_time.advance(seconds))
+    monkeypatch.setattr(main.random, "uniform", lambda low, high: 0.0)  # backoff tất định (không jitter)
     attempts = []
 
     class _Unreachable:  # đường truyền tới cTrader không nối được: Gateway.connect chỉ thử MỘT lần, lỗi phải tới tay main.run
         def connect(self):
             attempts.append(fake_time.now)
-            if len(attempts) > 721:
+            if fake_time.now >= 3700:
                 raise KeyboardInterrupt
             raise OSError("[Errno 11001] getaddrinfo failed")
 
@@ -229,8 +232,8 @@ def test_an_hour_of_an_unreachable_ctrader_costs_three_discord_messages_through_
     monkeypatch.setattr(main, "_new_gateway", lambda config: make_gateway(_Unreachable(), config.account_id))
     assert main.main() == 0
     lost = [text for event, text in sent if event == "CONNECTION_LOST"]
-    assert len(attempts) == 722 and len(lost) == 3  # mỗi 5 s đúng 1 lần thử; tin đầu + nhắc ở phút 30 và phút 60 (vòng thử cũ bên trong cổng nuốt lỗi: không có tin nhắc)
-    assert "still failing after 30 min" in lost[1] and "still failing after 1 h 0 min" in lost[2]
+    assert 30 <= len(attempts) <= 42 and len(lost) == 3  # backoff 5 s -> 120 s (~38 lần/giờ, trước là 722); tin đầu + nhắc ở phút ~30 và ~60
+    assert re.search(r"still failing after 3\d min", lost[1]) and re.search(r"still failing after 1 h \d+ min", lost[2])
     assert "getaddrinfo failed" in lost[0]
 
 
@@ -239,6 +242,35 @@ def test_a_daemon_with_an_empty_ledger_stops_with_one_alert_and_exit_code_zero(t
     assert _run_main(tmp_path, monkeypatch, ["main.py"], store=store, sent=sent) == 0  # mã 0: Scheduled Task (restart on failure) không bật lại mỗi phút
     alerts_sent = [text for event, text in sent if event == "CONFIGURATION_ERROR"]
     assert len(alerts_sent) == 1 and "META" in alerts_sent[0] and "--init-state" in alerts_sent[0]
+
+
+def test_a_refused_authentication_stops_the_daemon_with_one_alert_instead_of_a_reconnect_loop(tmp_path, monkeypatch, sent):
+    store, _ = _ledger()
+    attempts = []
+
+    def run_once(config, state):
+        attempts.append(1)
+        raise AuthError("App auth failed: CH_CLIENT_AUTH_FAILURE bad client id")
+
+    assert _run_main(tmp_path, monkeypatch, ["main.py"], store=store, sent=sent, run_once=run_once) == 0  # mã 0: Scheduled Task không bật lại mỗi phút
+    stopped = [text for event, text in sent if event == "CONFIGURATION_ERROR"]
+    assert len(attempts) == 1 and len(stopped) == 1 and "CH_CLIENT_AUTH_FAILURE" in stopped[0].replace("\\", "") and not [e for e, _ in sent if e == "CONNECTION_LOST"]
+
+
+def test_a_temporary_refusal_with_a_server_wait_keeps_the_daemon_alive_and_waits_at_least_that_long(tmp_path, monkeypatch, sent):
+    store, _ = _ledger()
+    waits = []
+    monkeypatch.setattr(main.time, "sleep", lambda seconds: waits.append(round(seconds)))
+    monkeypatch.setattr(main.random, "uniform", lambda low, high: 0.0)
+    plan = iter(["maintenance", "stop"])
+
+    def run_once(config, state):
+        if next(plan) == "stop":
+            raise KeyboardInterrupt
+        raise ConnectRefused("App auth refused: SERVER_IS_UNDER_MAINTENANCE", 540.0)
+
+    assert _run_main(tmp_path, monkeypatch, ["main.py"], store=store, sent=sent, run_once=run_once) == 0
+    assert waits == [540] and [e for e, _ in sent].count("CONNECTION_LOST") == 1
 
 
 def test_init_state_creates_the_meta_card_once_without_touching_ctrader_or_the_journal(tmp_path, monkeypatch, sent, capsys):

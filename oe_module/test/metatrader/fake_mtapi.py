@@ -114,7 +114,7 @@ MODEL_FIELDS = {
 # Hàm/thuộc tính của Client mà mã gọi (chữ ký được test_platform_sdk_contract.py so với gói thật)
 CLIENT_PROPERTIES = ("connected", "can_trade", "is_investor", "trading_disabled_by_server", "is_confirmed", "server_utc_offset", "server_time",
                      "core_version", "account_method", "raw")
-CLIENT_METHODS = ("on_order_update", "connect", "disconnect", "account", "has_symbol", "subscribe", "symbol", "tick_value", "quote", "order_profit",
+CLIENT_METHODS = ("on_order_update", "on_connect_progress", "connect", "disconnect", "account", "has_symbol", "subscribe", "symbol", "tick_value", "quote", "order_profit",
                   "orders", "positions", "update_profits", "history", "place_order", "buy", "sell", "cancel", "close")
 
 
@@ -224,6 +224,7 @@ class FakeClient:
         self.closed_orders = {}  # ticket -> Order (lịch sử)
         self.deals = []
         self.callbacks = []
+        self.connect_callbacks = []
         self.init = None
         self.calls = []
         self.delay = {}
@@ -241,6 +242,7 @@ class FakeClient:
         """`client_factory` của MtapiSdk: ghi lại tham số dựng Client; trả chính đối tượng này (sàn vẫn giữ nguyên trạng thái qua các lần nối lại)."""
         self.init = SimpleNamespace(login=login, password=password, host=host, port=port, options=options)
         self.callbacks = []
+        self.connect_callbacks = []
         return self
 
     def script(self, name: str, *steps) -> None:
@@ -377,6 +379,16 @@ class FakeClient:
         return lambda: self.callbacks.remove(callback)
 
     @_api
+    def on_connect_progress(self, callback):
+        self.connect_callbacks.append(callback)
+        return lambda: self.connect_callbacks.remove(callback)
+
+    def emit_connect_progress(self, stage: str, error=None) -> None:
+        """Như lõi báo 1 bước nối (hoặc 1 lần rớt: stage "Disconnect"/"Exception" kèm lỗi) — `ConnectEvent(stage, error)` của pmt5api."""
+        for callback in list(self.connect_callbacks):
+            callback(SimpleNamespace(stage=stage, error=error))
+
+    @_api
     def connect(self):
         if self.connect_error is not None:
             raise self.connect_error
@@ -451,7 +463,7 @@ class FakeClient:
                 order.profit = round(sign * (price - order.open_price) * entry.spec.contract_size * order.lots * entry.conversion, 10)
 
     @_api
-    def history(self, start: Optional[datetime] = None, end: Optional[datetime] = None, timeout: Optional[float] = None):
+    def history(self, start: datetime, end: datetime, timeout: Optional[float] = None):
         self._need_link()
         self.history_calls += 1
 

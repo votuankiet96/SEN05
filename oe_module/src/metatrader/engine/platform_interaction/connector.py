@@ -22,6 +22,7 @@ Các file logic (đặt lệnh, quản lý lệnh, chia rủi ro, tính lot...) 
 
 import logging
 import queue
+import random
 import threading
 import time
 from datetime import datetime, timedelta
@@ -32,7 +33,7 @@ from engine.platform_interaction.account_status import Account
 from engine.platform_interaction.data_types import BrokerClock, SessionInfo
 from engine.platform_interaction.event_transformation import (  # noqa: F401 — các lớp lỗi định nghĩa ở event_transformation (để các file nghiệp vụ bắt được mà không import ngược cổng), cổng nhập lại và là nơi ném ra
     AUTH_LICENSE_REASONS, FATAL_CONFIG_ERRORS, LINK_ERRORS, NOT_FOUND_ERRORS, Events, LoginRejected, RequestRejected, SdkError, SdkUnavailable, SdkWedged, check_strategies_and_timeframes,
-    error_of, exception_names, is_pmt5api_error, session_from_wire,
+    error_of, exception_names, is_credential_rejection, is_pmt5api_error, session_from_wire,
 )
 from engine.platform_interaction.order_preparation import Orders
 from engine.platform_interaction.transaction_spec import Market, SymbolConverter
@@ -47,8 +48,13 @@ WEDGED_ERRORS = (SdkWedged,)  # lời gọi SDK vượt hạn chót, luồng g�
 # đã đo lại trên 3.1.2 (research_notes/.../evidence/rerun_2026-10-15_v112_*.log).
 _MIN_CORE_VERSION = (3, 1, 1)
 _CONNECT_ATTEMPTS = 6
+_CONNECT_CALL_TIMEOUT_SECONDS = 60.0  # measured SDK connect() failure: 32.1 s even with ConnectRetries=0
 _BACKOFF_FIRST_SECONDS = 1.0
 _BACKOFF_MAX_SECONDS = 30.0
+_FAILED_CYCLE_COOLDOWN_FIRST_SECONDS = 60.0
+_FAILED_CYCLE_COOLDOWN_MAX_SECONDS = 3600.0
+_JITTER_FRACTION = 0.2  # ±20 % lên mọi lần chờ (gRPC connection-backoff, AWS "exponential backoff and jitter"): nhiều OE cùng rớt thì không nối lại cùng giây
+_CREDENTIAL_REJECTION_HOSTS = 2  # login bị từ chối kiểu "không có login programs" từ chừng này host KHÁC NHAU trong một vòng -> dừng hẳn (LoginRejected), không thử các host còn lại
 _HISTORY_DAYS = 8  # cửa sổ lịch sử mặc định — dư cho mọi nhu cầu thường ngày
 _HISTORY_MAX_DAYS = 60  # engine offline lâu rồi hỏi lùi xa: mở rộng cửa sổ tới đây (xa hơn nữa thì cắt)
 _HISTORY_MAX_AGE_SECONDS = 30.0  # tải lại lịch sử dù không có sự kiện nào (lưới an toàn cho sự kiện bị mất)
@@ -56,6 +62,16 @@ _HISTORY_MIN_REFRESH_SECONDS = 1.0  # tra 1 ticket chưa có trong bộ nhớ: t
 
 # Gói là singleton theo tiến trình -> 1 khoá DUY NHẤT cho cả process, dù có tạo nhiều Connection (reconnect). mtapi ghi rõ: lệnh giao dịch không được SDK xếp hàng hay tuần tự hoá giúp.
 _SDK_LOCK = threading.Lock()
+# A timed-out call may still be executing on its daemon thread. Never create a
+# second SDK session in this process after that happens, even from a new Gateway.
+_SDK_WEDGED = threading.Event()
+_HOST_CURSOR_LOCK = threading.Lock()
+_HOST_CURSORS: Dict[Tuple[int, Tuple[str, ...]], int] = {}
+_FAILED_CONNECT_CYCLES: Dict[Tuple[int, Tuple[str, ...]], Tuple[int, float]] = {}
+
+
+def _default_jitter(seconds: float) -> float:
+    return seconds * (1.0 + random.uniform(-_JITTER_FRACTION, _JITTER_FRACTION))
 
 
 class _DeadlineExceeded(Exception):
@@ -115,7 +131,7 @@ def _hosts_of(host) -> Tuple[str, ...]:
     """`host` của thông số `platform:` (một "host:port" hoặc danh sách nhiều điểm truy cập của cùng server) -> tuple không rỗng. ValueError nếu không có điểm nào."""
     hosts = tuple(str(item).strip() for item in (host if isinstance(host, (list, tuple)) else [host]) if item is not None and str(item).strip())
     if not hosts:
-        raise ValueError("host phải là \"host:port\" của server broker (hoặc danh sách nhiều điểm truy cập) — lấy từ servers.dat của MT5, mtapi không tự tra tên server")
+        raise ValueError("host must be a broker host:port (or a list of access servers) from MT5 servers.dat")
     return hosts
 
 
@@ -129,7 +145,7 @@ def _default_client_factory() -> Callable:
         import pmt5api
     except ImportError as exc:
         raise SdkUnavailable(
-            "Gói pmt5api chưa được cài (cần bản >= 1.1.2 và .NET 8 runtime; đặt biến môi trường DOTNET_ROOT nếu runtime không cài trong hệ thống): pip install \"pmt5api>=1.1.2\""
+            "pmt5api is not installed (requires version >= 1.1.2 and .NET 8; set DOTNET_ROOT if needed): pip install \"pmt5api>=1.1.2\""
         ) from exc
     return pmt5api.Client
 
@@ -140,9 +156,10 @@ class Connection:
     def __init__(
         self, *, hosts: Sequence[str], login: int, password: str, api_key: str, server_timezone: str = "UTC", call_timeout_seconds: float = 30.0,
         health_interval_seconds: float = 5.0, client_factory: Optional[Callable] = None, sleep=time.sleep, monotonic=time.monotonic, utc_now=time.time,
+        connect_cooldown: bool = True, jitter: Optional[Callable[[float], float]] = None,
     ):
         if not hosts:
-            raise SdkUnavailable("cần ít nhất 1 host:port của server broker (accounts.<acc>.host)")
+            raise SdkUnavailable("at least one broker host:port is required (accounts.<acc>.host)")
         self._hosts = tuple(hosts)
         self._login = login
         self._password = password
@@ -153,6 +170,8 @@ class Connection:
         self._sleep = sleep
         self._monotonic = monotonic
         self._utc_now = utc_now
+        self._connect_cooldown = connect_cooldown
+        self._jitter = jitter or _default_jitter  # test đưa hàm tất định
         self._worker: Optional[_Worker] = None
         self._wedged = False
         self._client = None
@@ -172,48 +191,101 @@ class Connection:
     def connect(self) -> None:
         """Nối server broker (đăng nhập + 1 lượt xin license), thử lại có lùi dần; mỗi lần thử dùng host kế tiếp trong danh sách (mất 1 điểm truy cập vẫn nối được bằng điểm khác). Đăng nhập hoặc license bị từ chối
         vì lý do thử lại vô ích: LoginRejected, dừng ngay (đăng nhập sai nhiều lần có thể bị broker khoá). Hết số lần thử mà vẫn không nối được: SdkError (main.run sẽ nối lại)."""
+        try:
+            self._connect_with_retries()
+        except BaseException:
+            # Core calls gateway.connect() before entering its finally block. A failed
+            # startup must release this connection's worker before the next retry.
+            self.close()
+            raise
+
+    def _connect_with_retries(self) -> None:
         delay = _BACKOFF_FIRST_SECONDS
         last_error = None
+        host_key = (self._login, self._hosts)
+        if self._connect_cooldown:
+            with _HOST_CURSOR_LOCK:
+                _, retry_at = _FAILED_CONNECT_CYCLES.get(host_key, (0, 0.0))
+            remaining = max(0.0, retry_at - self._monotonic())
+            if remaining:
+                log_event(_LOGGER, "WARNING", "BROKER_CONNECT_COOLDOWN", "LOW", component="connection", retry_seconds=round(remaining, 1))
+                while remaining > 0:
+                    self._sleep(remaining)
+                    remaining = retry_at - self._monotonic()
+        with _HOST_CURSOR_LOCK:
+            start = _HOST_CURSORS.get(host_key, 0)
+            # The core builds a new Gateway after a failed cycle. Advance the next
+            # cycle past this one's six hosts so every configured host is reachable.
+            _HOST_CURSORS[host_key] = (start + _CONNECT_ATTEMPTS) % len(self._hosts)
+        rejections = []  # host đã trả lời kiểu "login bị từ chối" trong vòng này
         for attempt in range(1, _CONNECT_ATTEMPTS + 1):
-            host = self._hosts[(attempt - 1) % len(self._hosts)]
+            host_index = (start + attempt - 1) % len(self._hosts)
+            host = self._hosts[host_index]
             try:
-                self._client = self._run("connect", lambda host=host: self._open_client(host))
+                self._client = self._run("connect", lambda host=host: self._open_client(host), timeout=max(self._call_timeout, _CONNECT_CALL_TIMEOUT_SECONDS))
             except (SdkWedged, SdkUnavailable):
                 raise
             except Exception as exc:  # noqa: BLE001
                 names = exception_names(exc)
                 if names & FATAL_CONFIG_ERRORS:
-                    raise SdkUnavailable(str(exc)) from exc
+                    raise SdkUnavailable(self._redact(exc)) from None
                 if not is_pmt5api_error(exc):
                     raise
                 reason = getattr(exc, "reason", None)
                 if "LoginRejectedError" in names or ("LicenseError" in names and reason in AUTH_LICENSE_REASONS):
                     raise LoginRejected(
-                        f"Broker hoặc dịch vụ license từ chối đăng nhập ({type(exc).__name__}{f' ({reason})' if reason else ''}: {exc}) — kiểm login/mật khẩu/host của account và API key."
-                    ) from exc
-                last_error = f"{type(exc).__name__}: {exc}"
+                        f"Broker or licence service rejected the login ({type(exc).__name__}{f' ({reason})' if reason else ''}: {self._redact(exc)}); check the account login, password, host and API key."
+                    ) from None
+                last_error = f"{type(exc).__name__}: {self._redact(exc)}"
                 log_event(_LOGGER, "WARNING", "BROKER_CONNECT_FAILED", "MEDIUM", component="connection", host=host, attempt=attempt, max_attempts=_CONNECT_ATTEMPTS, error=last_error)
+                if is_credential_rejection(exc):
+                    # Broker từ chối login (dạng lõi không đặt tên, xem CREDENTIAL_REJECTION_TEXT): thử lại cùng login/mật khẩu không bao giờ khác đi, còn mỗi lần là một lượt đăng nhập
+                    # bị từ chối ghi vào log của broker (SRE: "Don't retry permanent errors"). Chờ đủ 2 host KHÁC NHAU cùng trả lời vậy (1 host thì 2 lần) để không dừng oan vì 1 điểm truy cập hỏng.
+                    rejections.append(host)
+                    if len(rejections) >= _CREDENTIAL_REJECTION_HOSTS and len(set(rejections)) >= min(_CREDENTIAL_REJECTION_HOSTS, len(self._hosts)):
+                        raise LoginRejected(
+                            f"The broker rejected the login on {len(rejections)} attempts across {len(set(rejections))} access server(s) with '{last_error}' — this is how a wrong login, password or server "
+                            f"shows up (measured on FxPro: wrong password gave exactly this on every host, the right one connected). Check the account login, password and host, then restart OE; "
+                            f"OE stops here instead of repeating rejected logins."
+                        ) from None
+                if "LicenseError" in names and reason == "RateLimited":
+                    break  # retrying immediately across access servers only adds more licence requests
                 if attempt < _CONNECT_ATTEMPTS:
-                    self._sleep(delay)
+                    self._sleep(self._jitter(delay))
                     delay = min(delay * 2, _BACKOFF_MAX_SECONDS)
                 continue
             self._host = host
+            with _HOST_CURSOR_LOCK:
+                _HOST_CURSORS[host_key] = host_index  # reconnect starts with the last proven host
+                _FAILED_CONNECT_CYCLES.pop(host_key, None)
             log_event(_LOGGER, "INFO", "BROKER_CONNECTED", "NONE", component="connection", host=host, attempt=attempt)
             return
-        raise SdkError(f"connect() thất bại sau {_CONNECT_ATTEMPTS} lần thử: {last_error}")
+        if self._connect_cooldown:
+            with _HOST_CURSOR_LOCK:
+                failed_cycles = _FAILED_CONNECT_CYCLES.get(host_key, (0, 0.0))[0] + 1
+                cooldown = self._jitter(min(_FAILED_CYCLE_COOLDOWN_FIRST_SECONDS * (2 ** min(failed_cycles - 1, 6)), _FAILED_CYCLE_COOLDOWN_MAX_SECONDS))
+                _FAILED_CONNECT_CYCLES[host_key] = (failed_cycles, self._monotonic() + cooldown)
+            log_event(_LOGGER, "WARNING", "BROKER_CONNECT_COOLDOWN", "LOW", component="connection", failed_cycles=failed_cycles, retry_seconds=cooldown)
+        raise SdkError(f"connect() failed after {_CONNECT_ATTEMPTS} attempts: {last_error}")
 
     def _open_client(self, host: str):
-        """Chạy TRÊN luồng SDK. Mọi hạn chót bên trong SDK suy từ call_timeout_seconds để luôn NHỎ HƠN hạn chót của lời gọi (nếu SDK chạy quá hạn đó thì process bị coi là treo và thoát)."""
+        """Chạy trên luồng SDK. Bắt tay có hạn chót riêng 60 s; các lời gọi khác dùng call_timeout_seconds."""
         factory = self._client_factory or _default_client_factory()
         name, port = _split_host(host)
         budget = self._call_timeout
         client = None
         try:
             client = factory(
-                int(self._login), self._password, name, port, api_key=self._api_key, connect_timeout=budget * 0.6, cluster_member_timeout=budget * 0.3,
-                token_timeout=budget * 0.25, execution_timeout=budget * 0.6, quote_timeout=2.0, history_timeout=budget * 0.5, auto_reconnect=False,
+                int(self._login), self._password, name, port, api_key=self._api_key, connect_timeout=max(30.0, budget * 0.6), cluster_member_timeout=max(10.0, budget * 0.3),
+                token_timeout=max(10.0, budget * 0.25), execution_timeout=budget * 0.6, quote_timeout=2.0, history_timeout=budget * 0.5, auto_reconnect=False,
             )
+            # Lõi >= 4.0.0 mặc định ConnectRetries=2. Đặt 0 để OE điều phối các lần thử theo host;
+            # lõi vẫn có thể tự bắt tay lại bên trong một lời gọi (đo 32,1 s trên Exness), nên
+            # connect() có hạn chót riêng 60 s ở _connect_with_retries thay vì báo wedge giả ở 30 s.
+            if hasattr(client.raw, "ConnectRetries"):
+                client.raw.ConnectRetries = 0
             client.on_order_update(self._on_update)
+            client.on_connect_progress(lambda event, host=host: self._log_connect_progress(host, event))  # từng bước nối + LÝ DO phiên rớt (stage Disconnect/Exception) — trước đây mất hẳn
             client.connect()
         except Exception:
             self._dispose(client)
@@ -222,13 +294,32 @@ class Connection:
         if version < _MIN_CORE_VERSION:
             self._dispose(client)
             raise SdkUnavailable(
-                f"Lõi wmt5api {'.'.join(map(str, version))} quá cũ (cần >= {'.'.join(map(str, _MIN_CORE_VERSION))}): bản cũ đảo giá của deal đóng lệnh và không có lệnh chờ bị huỷ/hết hạn trong lịch sử — "
-                f"cập nhật: pip install -U \"pmt5api>=1.1.2\""
+                f"wmt5api {'.'.join(map(str, version))} is too old (requires >= {'.'.join(map(str, _MIN_CORE_VERSION))}): older cores swap closing-deal prices and omit cancelled or expired pending orders from history; "
+                f"update: pip install -U \"pmt5api>=1.1.2\""
             )
         return client
 
     def _on_update(self, _update) -> None:  # chạy trên luồng phát sự kiện của pmt5api: chỉ đặt cờ "có thay đổi, tải lại lịch sử"
         self._dirty.set()
+
+    def _redact(self, value) -> str:
+        detail = str(value)
+        for secret in (self._password, self._api_key):
+            if secret:
+                detail = detail.replace(secret, "[REDACTED]")
+        return detail
+
+    def _log_connect_progress(self, host: str, event) -> None:
+        """Chạy trên luồng phát sự kiện của pmt5api (không phải luồng SDK): ghi mỗi bước nối của lõi (SendLogin, RequestTradeInfo, Connected...) và mỗi lần lõi báo lỗi/rớt (stage Exception/Disconnect) kèm lý do —
+        cả khi phiên ĐANG sống rồi rớt. Lõi 4.x có thể tự bắt tay lại nhiều lần trong 1 lần connect(); nhật ký này là thứ duy nhất cho thấy lõi đã đi tới đâu khi 1 lời gọi bị coi là treo."""
+        error = getattr(event, "error", None)
+        fields = {"host": host, "stage": str(getattr(event, "stage", "?"))}
+        if error is not None:
+            fields["error"] = f"{type(error).__name__}: {' '.join(self._redact(error).split())[:300]}"
+            stack = getattr(error, "StackTrace", None)  # lỗi .NET thô (vd NullReferenceException trong luồng nhận của lõi): vài khung đầu đủ để gửi nhà cung cấp
+            if isinstance(stack, str) and stack.strip():
+                fields["stack"] = self._redact(" | ".join(line.strip() for line in stack.splitlines() if line.strip()))[:300]
+        log_event(_LOGGER, "WARNING" if error is not None else "INFO", "BROKER_CONNECT_PROGRESS", "MEDIUM" if error is not None else "NONE", component="connection", **fields)
 
     @staticmethod
     def _dispose(client) -> None:
@@ -248,43 +339,52 @@ class Connection:
             return
         self._last_health = now
         if not self.session().connected:
-            raise SdkError("mất kết nối tới máy chủ giao dịch của broker")
+            raise SdkError("lost connection to the broker trade server")
 
     def close(self) -> None:
         client, self._client = self._client, None
-        if client is not None and not self._wedged:
+        wedge = None
+        if client is not None and not self._wedged and not _SDK_WEDGED.is_set():
             try:
                 self._run("disconnect", lambda: self._dispose(client))
+            except SdkWedged as exc:
+                wedge = exc
             except Exception:  # noqa: BLE001 — đóng chỉ là best-effort
                 pass
         self._history, self._history_loaded_at, self._history_from = None, 0.0, None
+        self._last_health = float("-inf")
         self._dirty.clear()
         self.triggers.clear()
         self.own_cancels.clear()
         if self._worker is not None and not self._wedged:
             self._worker.stop()
             self._worker = None
+        if wedge is not None:
+            raise wedge
 
     # --- hỏi-đáp: 1 chỗ duy nhất thực thi lời gọi SDK -------------------------------------------
 
-    def _run(self, name: str, function):
+    def _run(self, name: str, function, *, timeout: Optional[float] = None):
+        deadline = self._call_timeout if timeout is None else timeout
         with _SDK_LOCK:
-            if self._wedged:
-                raise SdkWedged("lời gọi SDK trước đó đã vượt hạn chót — process này phải khởi động lại")
+            if self._wedged or _SDK_WEDGED.is_set():
+                self._wedged = True
+                raise SdkWedged("a previous SDK call exceeded its deadline; this process must restart")
             if self._worker is None:
                 self._worker = _Worker()
             try:
-                return self._worker.run(function, self._call_timeout)
+                return self._worker.run(function, deadline)
             except _DeadlineExceeded:
                 self._wedged = True
-                raise SdkWedged(f"lời gọi SDK '{name}' vượt hạn chót {self._call_timeout:g}s") from None
+                _SDK_WEDGED.set()
+                raise SdkWedged(f"SDK call '{name}' exceeded the {deadline:g}s deadline") from None
 
     def ask(self, name: str, function):
         """Chạy `function(client)` trên luồng SDK (tuần tự, có hạn chót) và trả kết quả. Lỗi tầng nối / chưa nối -> SdkError; pmt5api từ chối trước khi gửi (InvalidRequestError, NoQuoteError) -> RequestRejected;
         mọi ngoại lệ khác (ServerError, RequestTimeout... — nơi gọi lệnh phân loại) và lỗi lập trình nổi lên nguyên vẹn. Hết hạn chót -> SdkWedged."""
         client = self._client
         if client is None:
-            raise SdkError(f"{name}: chưa nối server broker")
+            raise SdkError(f"{name}: broker session is not connected")
         try:
             return self._run(name, lambda: function(client))
         except (SdkWedged, SdkError):
@@ -292,10 +392,10 @@ class Connection:
         except Exception as exc:  # noqa: BLE001
             names = exception_names(exc)
             if "WmtError" in names and names & LINK_ERRORS:
-                raise SdkError(f"{name}: {type(exc).__name__}: {exc}") from exc
+                raise SdkError(f"{name}: {type(exc).__name__}: {self._redact(exc)}") from None
             if "WmtError" in names and names & NOT_FOUND_ERRORS:
                 code, description = error_of(exc)
-                raise RequestRejected(name, code, description) from exc
+                raise RequestRejected(name, code, self._redact(description)) from None
             raise
 
     # --- dữ liệu thô cần cho hộp thư thông báo (dịch ở event_transformation) ---------------------
@@ -358,17 +458,17 @@ class Gateway:
         hosts = _hosts_of(host)
         for name, secret in (("password", password), ("api_key", api_key)):
             if not isinstance(secret, str) or not secret.strip():
-                kind = "để trống" if secret is None or secret == "" else f"kiểu {type(secret).__name__}"
-                raise ValueError(f"{name} phải là chuỗi — đặt trong dấu nháy, đang {kind}")  # chỉ nêu kiểu, KHÔNG in giá trị: đây là bí mật
+                kind = "empty" if secret is None or secret == "" else f"type {type(secret).__name__}"
+                raise ValueError(f"{name} must be a non-empty string (currently {kind})")  # chỉ nêu kiểu, KHÔNG in giá trị: đây là bí mật
         server_timezone = str(server_timezone).strip()
         if server_timezone != "UTC":
             try:
                 ZoneInfo(server_timezone)
             except Exception:  # noqa: BLE001
-                raise ValueError(f"server_timezone không phải múi giờ IANA: {server_timezone!r} (vd UTC, Europe/Athens)") from None
+                raise ValueError(f"server_timezone is not an IANA time zone: {server_timezone!r} (for example UTC or Europe/Athens)") from None
         call_timeout, health_interval, deviation, max_quote_age = float(call_timeout_seconds), float(health_interval_seconds), int(deviation_points), float(max_quote_age_seconds)
         if call_timeout < 5 or health_interval <= 0 or deviation < 0 or max_quote_age <= 0:
-            raise ValueError("call_timeout_seconds phải >= 5; health_interval_seconds, max_quote_age_seconds phải > 0; deviation_points phải >= 0")
+            raise ValueError("call_timeout_seconds must be >= 5; health_interval_seconds and max_quote_age_seconds must be > 0; deviation_points must be >= 0")
         check_strategies_and_timeframes(strategies, timeframes)
         link = Connection(hosts=hosts, login=int(account_id), password=password, api_key=api_key, server_timezone=server_timezone, call_timeout_seconds=call_timeout,
                           health_interval_seconds=health_interval)
@@ -383,20 +483,20 @@ class Gateway:
         (đăng nhập nhầm tài khoản, mật khẩu investor chỉ đọc, broker tắt giao dịch, tài khoản chưa xác nhận): LoginRejected, liệt kê TẤT CẢ vấn đề một lượt."""
         session = self._link.session()
         if not session.connected:
-            raise SdkError("phiên tới máy chủ giao dịch của broker không còn sống")
+            raise SdkError("broker session is no longer live")
         self.account.load()  # số hiệu đăng nhập, tiền tệ, loại tài khoản: hỏi một lần ngay sau khi vào được
         login = self.account.get_login()
         log_event(_LOGGER, "INFO", "BROKER_SESSION", "NONE", component="connection", login=login, server_utc_offset_seconds=session.utc_offset_seconds, can_trade=session.can_trade)
         problems = []
         if login != self._login:
-            problems.append(f"phiên đang đăng nhập tài khoản {login}, không phải {self._login}")
+            problems.append(f"session login is {login}, expected {self._login}")
         if not session.can_trade:
             reasons = [text for flag, text in (
-                (session.is_investor, "đang dùng mật khẩu investor (chỉ đọc)"),
-                (session.trading_disabled_by_server, "máy chủ broker tắt giao dịch cho tài khoản này"),
-                (not session.is_confirmed, "tài khoản chưa được broker xác nhận"),
+                (session.is_investor, "investor password is read-only"),
+                (session.trading_disabled_by_server, "broker disabled trading for this account"),
+                (not session.is_confirmed, "broker has not confirmed this account"),
             ) if flag]
-            problems.append("tài khoản không được phép giao dịch" + (f": {'; '.join(reasons)}" if reasons else ""))
+            problems.append("account cannot trade" + (f": {'; '.join(reasons)}" if reasons else ""))
         if problems:
             raise LoginRejected("; ".join(problems))
         self.events.start()

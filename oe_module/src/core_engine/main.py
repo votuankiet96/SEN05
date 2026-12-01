@@ -8,6 +8,7 @@ Không làm: đọc/kiểm tra cấu hình (`configuration.py`), tự quyết đ
 
 import logging
 import os
+import random
 import re
 import sys
 import time
@@ -28,7 +29,16 @@ _LOGGER = logging.getLogger(__name__)
 _MODES = (None, "--check", "--close-all", "--init-state", "--print-channels")
 _ACCOUNT_NAME = re.compile(r"[A-Za-z0-9_-]+")
 SUMMARY_INTERVAL_SECONDS = 3600  # giây giữa hai bản báo cáo tài khoản định kỳ (SESSION_SUMMARY, xem _loop); mỗi báo cáo gọi sàn tới 3 lần, mỗi lần chờ tối đa 15 s
-_RECONNECT_DELAY_SECONDS = 5.0
+# Nối lại = backoff mũ có jitter theo đặc tả connection-backoff của gRPC (github.com/grpc/grpc/blob/master/doc/connection-backoff.md: nhân 1,6, jitter ±20 %, tối đa 120 s) cùng nguyên tắc AWS Builders' Library
+# / Google SRE (chương 22: "Always use randomized exponential backoff"). Khác gRPC ở chỗ lần chờ đầu giữ 5 s như cũ (gRPC dùng 1 s; sau khi broker vừa đóng kết nối thì chậm hơn là an toàn hơn).
+# Trước đây: cố định 5 s, không jitter -> 4 OE cTrader cùng rớt thì cùng nối lại mỗi 5 s (đo: đỉnh 10 lần nối/phút/OE, 21 đợt >= 3 OE rớt trong 10 s, bão 11-21).
+_RECONNECT_DELAY_SECONDS = 5.0  # lần chờ đầu (và mốc sau một phiên ổn định)
+_RECONNECT_MULTIPLIER = 1.6
+_RECONNECT_JITTER = 0.2
+_RECONNECT_MAX_SECONDS = 120.0
+_RECONNECT_HINT_MAX_SECONDS = 3600.0  # server dặn chờ (retry_after_seconds của lỗi: Retry-After, giờ hết bảo trì...) thì nghe theo, nhưng không ngủ quá mức này
+_STABLE_SESSION_SECONDS = 60.0  # phiên phải chạy vòng chính ít nhất chừng này giây mới đặt lại backoff (nối được rồi bị cắt ngay vẫn là lỗi: đúng cảnh broker từ chối app-auth rồi đóng socket)
+_session_up_since: Optional[float] = None  # mốc (monotonic) phiên hiện tại vào vòng chính; None = chưa tới đó. Đặt trong _run_once, đọc và xoá trong run
 EXIT_PLATFORM_WEDGED = 3  # khác 0 để Scheduled Task (restart on failure) dựng process mới — kết nối của nền tảng bị treo thì process này vô phương cứu
 
 
@@ -63,9 +73,12 @@ def _config_not_loadable(account: str, mode: Optional[str], error: Exception) ->
     """oe_config.yaml không nạp được. Trước đây lỗi này thoát khỏi main() thành traceback ra stderr: không một dòng nào trong log file, mã
     thoát 1 -> Scheduled Task (restart on failure, mỗi phút) lặp mãi trong im lặng. Giờ: log CRITICAL vào ./logs/<account>/oe.log + in ra
     console, rồi thoát theo `configuration_error_exit_code` — cùng hàm main.run dùng cho CONFIGURATION_ERROR (chạy thật 0, mọi chế độ chạy tay 2).
-    Chưa có config nên chưa có webhook Discord — chỉ log + console."""
-    configure_logging(log_dir_for(account if _ACCOUNT_NAME.fullmatch(account) else "invalid_account"))
-    log_event(_LOGGER, "CRITICAL", "CONFIGURATION_ERROR", "CRITICAL", component="runtime", account=account, error=error)
+    Chưa có config nên chưa có webhook Discord — chỉ log + console.
+    `--print-channels` là chế độ OFFLINE (dashboard dùng nó để thử cấu hình mới trước khi áp): chỉ in ra màn hình, KHÔNG ghi vào log của tài khoản — 2026-12-01 13:49Z một lần thử giá trị sai trên dashboard đã để
+    lại 2 dòng CRITICAL CONFIGURATION_ERROR trong log của 2 OE đang chạy thật."""
+    if mode != "--print-channels":
+        configure_logging(log_dir_for(account if _ACCOUNT_NAME.fullmatch(account) else "invalid_account"))
+        log_event(_LOGGER, "CRITICAL", "CONFIGURATION_ERROR", "CRITICAL", component="runtime", account=account, error=error)
     print(f"Configuration error: {safe_error(error)}")
     return configuration_error_exit_code(mode)
 
@@ -104,6 +117,7 @@ def run(config: Config, account: str, mode: Optional[str]) -> int:
         journal.configure(config.journal_db_path, account=account,
                           account_id=config.account_id,
                           strategies=config.strategies, risk=config.risk, protection=config.protection)
+        failures = 0  # số lần hỏng LIÊN TIẾP; một phiên ổn định (>= _STABLE_SESSION_SECONDS trong vòng chính) đặt lại
         while True:
             try:
                 _run_once(config, state)
@@ -112,11 +126,13 @@ def run(config: Config, account: str, mode: Optional[str]) -> int:
                 discord.notify("SHUTDOWN", "⏹️ **OE shutting down** — Ctrl+C")
                 return 0
             except (ConnectionError, OSError, TimeoutError, RedisConnectorError) as exc:
+                failures = 1 if _session_was_stable() else failures + 1
+                delay = _reconnect_delay(failures, getattr(exc, "retry_after_seconds", None))
                 log_event(_LOGGER, "ERROR", "CONNECTION_LOST", "MEDIUM", component="runtime",
-                          error=exc, retry_seconds=_RECONNECT_DELAY_SECONDS)
+                          error=exc, retry_seconds=round(delay, 1), failures=failures)
                 journal.connection_lost(exc)
-                _alert_connection_problem(exc)
-                time.sleep(_RECONNECT_DELAY_SECONDS)
+                _alert_connection_problem(exc, delay)
+                time.sleep(delay)
     except WEDGED_ERRORS as exc:
         # Nền tảng báo chính nó không còn chạy tiếp an toàn được trong process này (vd MT5: lời gọi SDK vượt hạn chót, luồng gọi có thể kẹt vĩnh viễn): thoát mã khác 0 để Scheduled Task (restart on failure) dựng
         # process mới; không nằm trong vòng reconnect.
@@ -174,19 +190,36 @@ def _run_init_state(state) -> int:
     return 0
 
 
-def _alert_connection_problem(exc: BaseException) -> None:
-    """Báo Discord về lần mất kết nối này — GOM theo sự cố (engine/record/alerts.py): tin đầu ngay, nhắc thưa, 1 tin khi hết lỗi. Vòng reconnect chạy mỗi 5 s nên báo từng
+def _session_was_stable() -> bool:
+    """Phiên vừa rồi có chạy vòng chính đủ _STABLE_SESSION_SECONDS không? Đọc rồi xoá mốc (mỗi phiên một mốc). Chưa từng vào vòng chính (hỏng lúc nối/đăng nhập) = không ổn định."""
+    global _session_up_since
+    since, _session_up_since = _session_up_since, None
+    return since is not None and time.monotonic() - since >= _STABLE_SESSION_SECONDS
+
+
+def _reconnect_delay(failures: int, hint: Optional[float] = None) -> float:
+    """Giây chờ trước lần nối lại thứ `failures` liên tiếp: 5 s x 1,6^(n-1) tối đa 120 s, rồi jitter ±20 %. `hint` (server dặn chờ, giây) thì chờ ÍT NHẤT chừng đó (tối đa _RECONNECT_HINT_MAX_SECONDS)."""
+    base = min(_RECONNECT_DELAY_SECONDS * _RECONNECT_MULTIPLIER ** (max(failures, 1) - 1), _RECONNECT_MAX_SECONDS)
+    delay = base * (1.0 + random.uniform(-_RECONNECT_JITTER, _RECONNECT_JITTER))
+    if hint is not None and hint > 0:
+        delay = max(delay, min(float(hint), _RECONNECT_HINT_MAX_SECONDS))
+    return delay
+
+
+def _alert_connection_problem(exc: BaseException, retry_seconds: float = _RECONNECT_DELAY_SECONDS) -> None:
+    """Báo Discord về lần mất kết nối này — GOM theo sự cố (engine/record/alerts.py): tin đầu ngay, nhắc thưa, 1 tin khi hết lỗi. Vòng reconnect thử lại liên tục nên báo từng
     lần = hàng trăm tin/giờ khi hỏng lâu. Lỗi từ sổ lệnh Redis (6380) tách riêng khỏi lỗi cTrader/Redis tín hiệu để người vận hành thấy ngay là cái nào."""
     detail = discord.escape_markdown(safe_error(exc))
+    wait = f"Retrying in ~{retry_seconds:.0f}s (backing off, up to {_RECONNECT_MAX_SECONDS:.0f}s)"
     if isinstance(exc, StateStoreError):
         alerts.failure(
             "STATE_STORE", "STATE_STORE_DOWN", "Order ledger (Redis 6380) unavailable — new orders are paused",
-            f"Retrying every {_RECONNECT_DELAY_SECONDS:.0f}s. Fix Redis 6380 or restart OE if this persists.\n{detail}",
+            f"{wait}. Fix Redis 6380 or restart OE if this persists.\n{detail}",
             recovered_event="STATE_STORE_RECOVERED", recovered_headline="Order ledger (Redis 6380) is back — trading resumed",
         )
         return
     alerts.failure(
-        "CONNECTION", "CONNECTION_LOST", "Connection lost", f"Retrying every {_RECONNECT_DELAY_SECONDS:.0f}s\n{detail}",
+        "CONNECTION", "CONNECTION_LOST", "Connection lost", f"{wait}\n{detail}",
         recovered_event="CONNECTION_RECOVERED", recovered_headline="Connection restored",
     )
 
@@ -307,6 +340,8 @@ def _run_once(config: Config, state) -> None:
     Bất kỳ lỗi kết nối nào (cTrader hoặc Redis) đều làm hàm này thoát ra — run() phía trên sẽ
     gọi lại từ đầu, đúng nguyên tắc "reconnect thì làm lại toàn bộ chuỗi xác thực + reconcile"
     (không có tài liệu nào xác nhận resume session được — xem report gốc)."""
+    global _session_up_since
+    _session_up_since = None
     _ensure_state_ready(state)  # sổ lệnh Redis hỏng/sai thì không chạm cTrader — vòng reconnect thử lại, đặt lệnh không bao giờ chạy trên sổ không dùng được
     gateway = _new_gateway(config)
     gateway.connect()
@@ -323,6 +358,7 @@ def _run_once(config: Config, state) -> None:
         feed = de_signal.subscribe(signals, config)  # 1 kênh Pub/Sub cho mỗi kênh (chiến lược, symbol, timeframe) đã đăng ký — mọi chiến lược chung 1 pubsub
         try:
             _startup_complete(config, snapshot, gateway)
+            _session_up_since = time.monotonic()  # từ đây phiên được tính là "đang chạy" cho backoff (_session_was_stable)
             _loop(gateway, converter, book, state, feed, config)
         finally:
             feed.close()

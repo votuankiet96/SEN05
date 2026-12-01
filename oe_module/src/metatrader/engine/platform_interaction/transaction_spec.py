@@ -167,6 +167,21 @@ class SymbolConverter:
             return self.entry_problem(symbol_name, side, entry_price, quote)
         return None
 
+    def stops_problem(self, symbol_name: str, sl_distance: float, quote: Optional[Quote]) -> Optional[str]:
+        """Lệnh MARKET: SL cách giá thị trường đủ xa để broker nhận không (None = được). MT5 đo SL của lệnh MUA với giá Bid và của lệnh BÁN với giá Ask (metatrader5.com/en/terminal/help/trading/general_concept),
+        còn OE dựng SL từ giá phía kia (Ask khi mua, Bid khi bán) lùi `sl_distance` — nên khoảng cách THẬT tới giá bị đo = sl_distance − spread, và phải đạt mức dừng tối thiểu của mã (`stops_level` điểm).
+        Đo 2026-12-01 12:05Z ở FxPro: HK50 SL 29,66 − spread 11,50 = 18,16 < mức tối thiểu 20,00 -> INVALID_STOPS, và lúc đó nhóm cũ đã bị đóng vì đảo chiều (tài khoản trắng tay). Hỏi TRƯỚC khi đảo chiều.
+        TP không cần kiểm: nó cách giá bị đo sl_distance-lớn-hơn + spread (xa hơn), và mức tối thiểu của TP là 0 ở mọi mã đã đo."""
+        if quote is None:
+            return "no_quote"
+        spec = self.get(symbol_name)
+        spread = quote.ask - quote.bid
+        reach = sl_distance - spread
+        minimum = spec.stops_level * spec.point
+        if reach <= 0 or reach < minimum:
+            return f"sl_distance_{sl_distance:g}_minus_spread_{round(spread, spec.digits):g}_is_{round(reach, spec.digits):g}_below_min_stop_distance_{minimum:g}"
+        return None
+
     def entry_problem(self, symbol_name: str, side: int, entry_price: float, quote: Optional[Quote]) -> Optional[str]:
         """Lệnh STOP phải nằm đúng phía và đủ xa thị trường: BUY STOP > ask + stops_level, SELL STOP < bid − stops_level. Giá đã chạy qua trong lúc OE xử lý thì server từ chối (10015/10016) — chặn trước để không đảo chiều
         đóng nhóm cũ rồi mới phát hiện không đặt được nhóm mới."""

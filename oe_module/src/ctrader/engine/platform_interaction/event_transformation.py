@@ -177,6 +177,16 @@ def error_of(response) -> Tuple[str, str]:
     return "UNKNOWN", "không nhận được phản hồi rõ ràng trong thời gian chờ"
 
 
+def close_failure_of(response) -> Tuple[str, str]:
+    """(mã lỗi, mô tả) của một việc đóng vị thế KHÔNG thành. ExecutionEvent (huỷ / từ chối / hết hạn, hay loại tin lạ) mang errorCode của sàn nếu có; không có thì mã là tên loại tin, kèm trạng thái deal của sàn
+    (bên thanh khoản từ chối -> deal REJECTED) để dòng log nói đúng điều đã xảy ra. Loại phản hồi lỗi khác đọc bằng error_of."""
+    if not isinstance(response, messages.ProtoOAExecutionEvent):
+        return error_of(response)
+    kind = model_messages.ProtoOAExecutionType.Name(response.executionType)
+    deal = f"; deal {model_messages.ProtoOADealStatus.Name(response.deal.dealStatus)}" if response.HasField("deal") else ""
+    return response.errorCode or f"CLOSING_ORDER_{kind}", f"the closing order ended {kind}{deal}; the position stays open"
+
+
 def close_reason_of(order_type: str, is_stop_out: bool) -> Optional[str]:
     """Lý do đóng suy từ LỆNH ĐÓNG (cTrader không gửi "đóng vì sao" trên deal): lệnh bảo vệ SL/TP do server tạo -> "sl_or_tp" (lõi tự phân SL hay TP theo giá đóng); server tự cắt vì thiếu ký quỹ -> "stop_out";
     còn lại None (đóng tay, đảo chiều, --close-all: lõi tự biết). Bảo vệ xét TRƯỚC stop-out, đúng như bản cũ."""

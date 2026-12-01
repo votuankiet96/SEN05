@@ -248,9 +248,9 @@ def test_cancel_order_follows_the_order_it_cancels():
 
 
 def test_close_position_follows_the_position_it_closes():
-    orders, link = _orders(_execution_reply(_EXECUTION.ORDER_ACCEPTED))
+    orders, link = _orders(_close_replies(_EXECUTION.ORDER_ACCEPTED, _filled_close(701)))
     orders.close_position(701, 1600)
-    accept = link.last_predicate()
+    accept = link.waits[0][1]  # lần chờ đầu: lệnh đóng được nhận
     assert accept(incoming(_execution(position_id=701), "x")) is True
     assert accept(incoming(_execution(position_id=702), "x")) is False
 
@@ -284,12 +284,76 @@ def test_cancel_order_ignores_an_event_that_is_not_a_cancellation():
     assert orders.cancel_order(900).ok is False
 
 
-def test_close_position_accepted_means_closed():
-    orders, link = _orders(_execution_reply(_EXECUTION.ORDER_ACCEPTED))
+def _filled_close(position_id):
+    event = messages.ProtoOAExecutionEvent()
+    event.executionType = _EXECUTION.ORDER_FILLED
+    event.position.positionId = position_id
+    event.deal.closePositionDetail.SetInParent()
+    return event
+
+
+def _unfilled_close(position_id, execution_type=_EXECUTION.ORDER_CANCELLED, error_code="", order_type=model_messages.ProtoOAOrderType.MARKET):
+    """Lệnh đóng bị huỷ như 2026-11-30 22:20:44Z (đo ở IC): lệnh MARKET, closingOrder, deal REJECTED. Với order_type STOP_LOSS_TAKE_PROFIT: lệnh bảo vệ SL/TP bị server huỷ sau khi vị thế đóng."""
+    event = messages.ProtoOAExecutionEvent()
+    event.executionType = execution_type
+    event.errorCode = error_code
+    event.order.positionId, event.order.closingOrder, event.order.orderType = position_id, True, order_type
+    event.deal.dealStatus = model_messages.ProtoOADealStatus.REJECTED
+    return event
+
+
+def _close_replies(first_type, second):
+    """Phản hồi của sàn giả cho một lệnh đóng: tin đầu (ACCEPTED / REJECTED...) rồi tin kết quả `second`."""
+    def reply(message):
+        first = _execution(first_type, position_id=message.positionId)
+        return [first, second] if second is not None else first
+
+    return reply
+
+
+def test_close_position_waits_for_the_fill_and_leaves_it_to_the_listener():
+    link_reply = _close_replies(_EXECUTION.ORDER_ACCEPTED, _filled_close(701))
+    orders, link = _orders(link_reply)
     closed = orders.close_position(701, 1600)
     assert (closed.ok, closed.already_closed, closed.error_code) == (True, False, None)
     assert isinstance(link.sent[0], messages.ProtoOAClosePositionReq)
     assert (link.sent[0].ctidTraderAccountId, link.sent[0].positionId, link.sent[0].volume) == (CTID, 701, 1600)
+    assert len(link.waits) == 2 and [type(m).__name__ for m in link.kept] == ["ProtoOAExecutionEvent"]  # tin khớp ở lại hàng đợi cho event_listener (lãi/lỗ, CLOSED)
+    assert link.kept[0].executionType == _EXECUTION.ORDER_FILLED
+
+
+@pytest.mark.parametrize("execution_type", [_EXECUTION.ORDER_CANCELLED, _EXECUTION.ORDER_REJECTED, _EXECUTION.ORDER_EXPIRED])
+def test_an_accepted_close_that_the_liquidity_provider_then_refuses_is_a_failure(execution_type):
+    # 2026-11-30 22:20:44Z (IC, 2 tài khoản): lệnh đóng được nhận rồi bị huỷ (deal REJECTED); vị thế còn mở. Đây là thất bại, không phải "đã đóng".
+    orders, link = _orders(_close_replies(_EXECUTION.ORDER_ACCEPTED, _unfilled_close(701, execution_type)))
+    result = orders.close_position(701, 1600)
+    assert (result.ok, result.already_closed) == (False, False)
+    kind = _EXECUTION.Name(execution_type)
+    assert result.error_code == f"CLOSING_ORDER_{kind}" and f"ended {kind}; deal REJECTED" in result.error_description and "stays open" in result.error_description
+    assert link.kept == []  # tin thất bại thành CloseReply, không đẩy lại cho listener (khỏi ghi nhầm thành "lệnh bảo vệ bị gỡ")
+
+
+def test_the_server_error_code_of_a_refused_close_wins_over_the_generic_one():
+    orders, _ = _orders(_close_replies(_EXECUTION.ORDER_ACCEPTED, _unfilled_close(701, error_code="POSITION_NOT_OPEN")))
+    result = orders.close_position(701, 1600)
+    assert (result.ok, result.already_closed, result.error_code) == (True, True, "POSITION_NOT_OPEN")  # vị thế vừa đóng sẵn: mục tiêu đã đạt
+
+
+def test_the_outcome_matcher_ignores_what_is_not_the_result_of_closing_this_position():
+    outcome = orders_module._close_outcome_matcher(701)
+    assert outcome(incoming(_filled_close(701))) is True
+    assert outcome(incoming(_unfilled_close(701))) is True
+    assert outcome(incoming(_filled_close(702))) is False  # vị thế khác đóng xong
+    assert outcome(incoming(_unfilled_close(702))) is False  # lệnh đóng của vị thế khác bị huỷ
+    protective = _unfilled_close(701, order_type=model_messages.ProtoOAOrderType.STOP_LOSS_TAKE_PROFIT)
+    assert outcome(incoming(protective)) is False  # server huỷ SL/TP SAU khi đóng thành công: không phải kết quả
+    entry = _unfilled_close(701)
+    entry.order.closingOrder = False
+    assert outcome(incoming(entry)) is False  # lệnh vào bị huỷ không phải lệnh đóng
+    fill_without_close_detail = messages.ProtoOAExecutionEvent()
+    fill_without_close_detail.executionType, fill_without_close_detail.position.positionId = _EXECUTION.ORDER_FILLED, 701
+    assert outcome(incoming(fill_without_close_detail)) is False  # khớp mở vị thế, không phải đóng
+    assert outcome(incoming(_execution(_EXECUTION.ORDER_ACCEPTED, position_id=701))) is False
 
 
 @pytest.mark.parametrize("as_execution_event", [False, True])

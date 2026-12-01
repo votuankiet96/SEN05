@@ -176,8 +176,20 @@ def test_rollback_restores_the_previous_block_and_a_card_without_history_is_refu
     env.dash.apply(_edit(env, tag="V2"))
     result = env.dash.rollback("CT-ONE")
     assert result["ok"] and "version 1" in result["message"] and env.store.block("CT-ONE")["tag"] == "ONE" and env.store.card("CT-ONE")["version"] == "3"
+    assert result["action"] == "supervisor" and "supervisor will restart" in result["message"] and env.os.killed == [] and env.os.spawned == []  # supervisor sống: dashboard không đụng tiến trình
     with pytest.raises(KeyError):
         env.dash.rollback("NOBODY")
+
+
+def test_without_a_live_supervisor_a_rollback_restarts_the_account_itself_like_an_edit_does(tmp_path):
+    env = Env(tmp_path, supervisor=False, procs=_ct_chain())
+    env.dash.apply(_edit(env, tag="V2"))
+    assert len(env.os.killed) == 2 and env.os.spawned == [("ctrader", "CT-ONE")]  # apply đã chạy lại acc
+    result = env.dash.rollback("CT-ONE")
+    assert result["ok"] and result["action"] == "restart" and "supervisor is NOT running" in result["message"] and env.store.block("CT-ONE")["tag"] == "ONE"
+    assert len(env.os.killed) == 4 and env.os.spawned == [("ctrader", "CT-ONE")] * 2  # bản cũ được nạp lại ngay, không chờ ai
+    env.os.procs = []  # acc đang dừng: rollback chạy nó (như apply)
+    assert env.dash.rollback("CT-ONE")["action"] == "start" and len(env.os.spawned) == 3
 
 
 # ----------------------------------------------------------------------------------------------

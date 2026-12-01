@@ -12,8 +12,10 @@ def test_the_account_is_read_fresh_but_its_identity_is_cached_once():
     gateway = make_gateway(client)
     account = gateway.account
     assert (account.get_login(), account.get_account_type()) == (LOGIN, "HEDGED")
+    assert client.calls_to("account")[0][1] == {"refresh": False}
     client.balance = 12_000.0
     assert account.balance() == 12_000.0  # số dư hỏi MỚI mỗi lần
+    assert client.calls_to("account")[-1][1] == {"refresh": True}
     assert account.trader().currency == "EUR"
 
 

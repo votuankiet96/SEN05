@@ -56,7 +56,7 @@ _EXECUTION = model_messages.ProtoOAExecutionType
 # ----------------------------------------------------------------------------------------------
 
 class _ServerErrorOnCloseBroker(_FakeBroker):
-    """ClosePositionReq: vị thế trong `gone` bị server báo lỗi; các vị thế khác được nhận (ORDER_ACCEPTED)."""
+    """ClosePositionReq: vị thế trong `gone` bị server báo lỗi; các vị thế khác được nhận (ORDER_ACCEPTED) rồi khớp (ORDER_FILLED)."""
 
     def __init__(self, error_code, *, gone=None, as_execution_event=False, **kwargs):
         super().__init__(**kwargs)
@@ -82,7 +82,12 @@ class _ServerErrorOnCloseBroker(_FakeBroker):
             event.ctidTraderAccountId = message.ctidTraderAccountId
             event.executionType = _EXECUTION.ORDER_ACCEPTED
             event.position.positionId = message.positionId
-            return event
+            filled = messages.ProtoOAExecutionEvent()  # như sàn thật: sau khi nhận, lệnh đóng khớp (deal mang chi tiết đóng vị thế)
+            filled.ctidTraderAccountId = message.ctidTraderAccountId
+            filled.executionType = _EXECUTION.ORDER_FILLED
+            filled.position.positionId = message.positionId
+            filled.deal.closePositionDetail.SetInParent()
+            return [event, filled]
         return super()._build_reply(message)
 
 

@@ -20,12 +20,14 @@ SYMBOL_NAMES = {1132: "#US30", 41: "XAUUSD", 11: "#HongKong50", 12: "#USNDAQ100"
 
 
 class FakeLink(Conversation):
-    """`reply(message)` dựng phản hồi cho từng request gửi đi. `inbox` là hàng tin không kèm yêu cầu (receive). `spots` là giá raw đã nhận. `waits` ghi lại mỗi lần chờ
-    (các lớp chờ + predicate) để test gọi thử predicate; `on_spot_wait` chạy khi code chờ tin giá."""
+    """`reply(message)` dựng phản hồi cho từng request gửi đi — một tin, hoặc một DANH SÁCH tin (lần chờ thứ n của request đó nhận tin thứ n; tin cuối được dùng lại cho các lần chờ sau). `inbox` là hàng tin
+    không kèm yêu cầu (receive). `spots` là giá raw đã nhận. `waits` ghi lại mỗi lần chờ (các lớp chờ + predicate) để test gọi thử predicate; `kept` là các tin mà nơi gọi đã dặn `keep` (để lại cho
+    event_listener); `on_spot_wait` chạy khi code chờ tin giá."""
 
     def __init__(self, reply=None, inbox=(), spots=None):
         self.sent = []
         self.waits = []
+        self.kept = []
         self.calls = []
         self.inbox = list(inbox)
         self.spots = dict(spots or {})
@@ -38,17 +40,22 @@ class FakeLink(Conversation):
     def send(self, message, client_msg_id=None):
         self.sent.append(message)
         msg_id = f"msg-{len(self.sent)}"
-        self._pending = (self._reply_for(message) if self._reply_for else None, msg_id)
+        reply = self._reply_for(message) if self._reply_for else None
+        self._pending = (list(reply) if isinstance(reply, (list, tuple)) else [reply], msg_id)
         return msg_id
 
-    def wait_for(self, *classes, predicate=None, timeout_seconds=15.0):
+    def wait_for(self, *classes, predicate=None, timeout_seconds=15.0, keep=None):
         self.waits.append((classes, predicate))
         if self.on_spot_wait is not None and messages.ProtoOASpotEvent in classes:
             self.on_spot_wait()
             return None
-        reply, msg_id = self._pending
+        replies, msg_id = self._pending
+        reply = replies.pop(0) if len(replies) > 1 else replies[0]
         assert isinstance(reply, classes), f"{type(reply).__name__} không thuộc {classes}"
-        assert predicate is None or predicate(IncomingMessage(0, reply, b"", msg_id)), "predicate từ chối chính phản hồi của yêu cầu này"
+        arrived = IncomingMessage(0, reply, b"", msg_id)
+        assert predicate is None or predicate(arrived), "predicate từ chối chính phản hồi của yêu cầu này"
+        if keep is not None and keep(arrived):
+            self.kept.append(reply)
         return reply
 
     def last_predicate(self):
@@ -80,6 +87,9 @@ class FakeLink(Conversation):
     def maybe_send_heartbeat(self):
         self.calls.append("heartbeat")
 
+    def check_alive(self):
+        self.calls.append("check_alive")
+
     def close(self):
         self.calls.append("close")
 
@@ -93,7 +103,7 @@ class FakeBroker(FakeLink):
     từ chối một số chân (`reject_legs`: OrderErrorEvent), đứt kết nối (`drop_on_leg`: ConnectionError) hoặc quá hạn chờ (`timeout_leg`: TimeoutError) ở một chân, huỷ lệnh chờ,
     đóng vị thế (hoặc báo lỗi `close_error`). Các thuộc tính đổi được giữa chừng test (vd `broker.reject_legs = {2}`)."""
 
-    def __init__(self, *, balance=100_000.0, deposit_asset=1, account_type=None, reject_legs=(), drop_on_leg=None, timeout_leg=None, close_error=None,
+    def __init__(self, *, balance=100_000.0, deposit_asset=1, account_type=None, reject_legs=(), drop_on_leg=None, timeout_leg=None, close_error=None, close_outcome="FILLED",
                  reconcile=None, symbols=((1132, "#US30", 18),), specs=None, inbox=()):
         super().__init__(reply=self._build_reply, inbox=inbox)
         self.balance = balance
@@ -103,6 +113,7 @@ class FakeBroker(FakeLink):
         self.drop_on_leg = drop_on_leg
         self.timeout_leg = timeout_leg
         self.close_error = close_error
+        self.close_outcome = close_outcome  # "FILLED" | "CANCELLED" | "REJECTED": cách sàn giả kết thúc lệnh đóng đã nhận
         self.reconcile = reconcile
         self.symbols = tuple(symbols)
         self.specs = dict(specs or {})  # symbolId -> SymbolSpec: quy cách mà sàn giả trả cho ProtoOASymbolByIdReq (không có thì dùng quy cách mặc định bên dưới)
@@ -182,10 +193,20 @@ class FakeBroker(FakeLink):
                 error = messages.ProtoOAOrderErrorEvent()
                 error.errorCode, error.description, error.positionId = self.close_error, "fake close error", message.positionId
                 return error
-            event = messages.ProtoOAExecutionEvent()
-            event.executionType = model_messages.ProtoOAExecutionType.ORDER_ACCEPTED
-            event.position.positionId = message.positionId
-            return event
+            accepted = messages.ProtoOAExecutionEvent()
+            accepted.executionType = model_messages.ProtoOAExecutionType.ORDER_ACCEPTED
+            accepted.position.positionId = message.positionId
+            outcome = messages.ProtoOAExecutionEvent()
+            if self.close_outcome == "FILLED":  # như sàn thật: lệnh đóng khớp, deal mang chi tiết đóng vị thế
+                outcome.executionType = model_messages.ProtoOAExecutionType.ORDER_FILLED
+                outcome.position.positionId = message.positionId
+                outcome.deal.closePositionDetail.SetInParent()
+            else:  # bên thanh khoản từ chối lệnh đóng sau khi sàn đã nhận (đo 2026-11-30 22:20:44Z): lệnh đóng MARKET bị huỷ, deal REJECTED, vị thế còn mở
+                outcome.executionType = getattr(model_messages.ProtoOAExecutionType, "ORDER_" + self.close_outcome)
+                outcome.order.positionId, outcome.order.closingOrder = message.positionId, True
+                outcome.order.orderType = model_messages.ProtoOAOrderType.MARKET
+                outcome.deal.dealStatus = model_messages.ProtoOADealStatus.REJECTED
+            return [accepted, outcome]
         raise AssertionError(f"request không mong đợi: {type(message).__name__}")
 
 

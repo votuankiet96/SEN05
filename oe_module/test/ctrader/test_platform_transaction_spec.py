@@ -491,3 +491,8 @@ def test_refresh_ignores_a_symbol_oe_does_not_trade(caplog):
         converter.refresh(_spec(symbol_id=999, digits=9, name=""))
     assert converter.get("US30").digits == 2 and converter.find("") is None
     assert "SYMBOL_REFRESHED" not in caplog.text
+
+
+def test_ctrader_leaves_the_stop_distance_rule_to_the_server():
+    # SL/TP của lệnh MARKET gửi dạng khoảng cách tương đối và server tự kiểm mức tối thiểu; chỉ MT5 có luật máy phải tự kiểm trước khi đảo chiều (stops_problem).
+    assert _converter(_spec()).stops_problem("US30", 0.0001, None) is None

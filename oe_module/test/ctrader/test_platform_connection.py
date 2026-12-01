@@ -28,7 +28,7 @@ import OpenApiCommonMessages_pb2 as common_messages  # noqa: E402
 import OpenApiMessages_pb2 as messages  # noqa: E402
 
 from engine.platform_interaction import connector as connection_module  # noqa: E402
-from engine.platform_interaction.connector import AuthError, Connection, Conversation, IncomingMessage, RequestRejected, TokenRefreshError  # noqa: E402
+from engine.platform_interaction.connector import AuthError, ConnectRefused, Connection, Conversation, IncomingMessage, RequestRejected, TokenRefreshError, TokenRefreshRejected  # noqa: E402
 
 _ACCESS_DENIED = {"errorCode": "ACCESS_DENIED", "description": "Access denied. Make sure the credentials are valid."}
 _SUCCESS = {"accessToken": "A2", "tokenType": "bearer", "expiresIn": 2_628_000, "refreshToken": "R2",
@@ -123,10 +123,10 @@ def test_refresh_rejected_inside_an_http_200_body_raises_and_keeps_the_file(tmp_
     _write_tokens(token_file)
     before = token_file.read_bytes()
     with _TokenServer(body=_ACCESS_DENIED) as server:
-        with pytest.raises(TokenRefreshError, match="ACCESS_DENIED") as info:
+        with pytest.raises(TokenRefreshRejected, match="ACCESS_DENIED") as info:
             _connection(token_file, server.url).refresh_access_token()
-    # main.run bắt ConnectionError -> ghi log + báo Discord + thử lại; AuthError thì làm process chết lặng lẽ.
-    assert isinstance(info.value, ConnectionError) and not isinstance(info.value, AuthError)
+    # Bị TỪ CHỐI thật = AuthError (FATAL_ERRORS: lõi dừng hẳn, báo 1 lần). KHÔNG được là ConnectionError: main.run bắt ConnectionError trong vòng nối lại và sẽ gửi lại refresh token chết mãi.
+    assert isinstance(info.value, AuthError) and not isinstance(info.value, ConnectionError)
     assert token_file.read_bytes() == before
 
 
@@ -144,10 +144,10 @@ def test_refresh_with_an_unusable_response_raises_and_keeps_the_file(tmp_path, b
 
 
 @pytest.mark.parametrize("status, expected", [
-    (400, TokenRefreshError), (401, TokenRefreshError), (503, urllib.error.HTTPError), (429, urllib.error.HTTPError),
+    (400, TokenRefreshRejected), (401, TokenRefreshRejected), (503, urllib.error.HTTPError), (429, urllib.error.HTTPError),
 ])
 def test_refresh_http_error_status_is_a_rejection_or_transient(tmp_path, status, expected):
-    # 4xx (trừ 408/429) = server từ chối thật; 5xx/408/429 = tạm thời, để main.run thử lại như lỗi mạng.
+    # 4xx (trừ 408/429) = server từ chối thật (dừng hẳn); 5xx/408/429 = tạm thời, để main.run thử lại có backoff như lỗi mạng.
     token_file = tmp_path / "state" / "tokens.json"
     _write_tokens(token_file)
     before = token_file.read_bytes()
@@ -171,7 +171,7 @@ def test_refresh_never_leaks_secrets_into_logs_or_errors(tmp_path, caplog):
     token_file = tmp_path / "state" / "tokens.json"
     _write_tokens(token_file, refresh="REFRESH-TOKEN-VALUE-XYZ")
     with _TokenServer(body=_ACCESS_DENIED) as server, caplog.at_level(logging.INFO):
-        with pytest.raises(TokenRefreshError) as info:
+        with pytest.raises(TokenRefreshRejected) as info:
             _connection(token_file, server.url).refresh_access_token()
     assert "event=TOKEN_REFRESH_FAILED" in caplog.text and "ACCESS_DENIED" in caplog.text
     for secret in ("REFRESH-TOKEN-VALUE-XYZ", "test-client-secret", "test-client-id"):
@@ -480,6 +480,124 @@ def test_an_authentication_error_names_the_step_then_the_code_then_the_descripti
     assert str(info.value) == expected
 
 
+# --- Xác thực bị từ chối: vĩnh viễn thì dừng, tạm thời thì chờ theo lời dặn của server ---
+
+def _oa_error(code, description="", **fields):
+    error = messages.ProtoOAErrorRes()
+    error.errorCode, error.description = code, description
+    for name, value in fields.items():
+        setattr(error, name, value)
+    return error
+
+
+def _auth_attempt(tmp_path, monkeypatch, *replies):
+    _write_tokens(tmp_path / "tokens.json", access="A1")
+    connection = _connection(tmp_path / "tokens.json")
+    monkeypatch.setattr(connection, "send", lambda message, client_msg_id=None: "id")
+    queue = iter(replies)
+    seen = []
+    monkeypatch.setattr(connection, "wait_for", lambda *classes, **kwargs: (seen.append(classes), next(queue))[1])
+    return connection, seen
+
+
+def test_app_auth_also_waits_for_the_proto_oa_error_reply_the_server_really_sent_on_2026_11_21(tmp_path, monkeypatch):
+    connection, seen = _auth_attempt(tmp_path, monkeypatch, _oa_error("CH_CLIENT_AUTH_FAILURE", "bad client"))
+    with pytest.raises(AuthError, match="App auth failed: CH_CLIENT_AUTH_FAILURE bad client"):
+        connection.authenticate(111)
+    assert messages.ProtoOAErrorRes in seen[0] and common_messages.ProtoErrorRes in seen[0]
+
+
+@pytest.mark.parametrize("code", ["CH_CLIENT_AUTH_FAILURE", "CH_OA_CLIENT_NOT_FOUND", "CH_ACCESS_TOKEN_INVALID", "OA_AUTH_TOKEN_EXPIRED", "CH_CTID_TRADER_ACCOUNT_NOT_FOUND",
+                                  "RET_NO_SUCH_LOGIN", "RET_ACCOUNT_DISABLED", "ACCOUNT_NOT_AUTHORIZED", "CHANNEL_IS_BLOCKED"])
+def test_a_refused_credential_is_a_fatal_auth_error_never_a_reconnect(tmp_path, monkeypatch, code):
+    connection, _ = _auth_attempt(tmp_path, monkeypatch, messages.ProtoOAApplicationAuthRes(), _oa_error(code, "no"))
+    with pytest.raises(AuthError) as info:
+        connection.authenticate(111)
+    assert not isinstance(info.value, ConnectionError) and code in str(info.value)
+
+
+@pytest.mark.parametrize("code", ["CONNECTIONS_LIMIT_EXCEEDED", "REQUEST_FREQUENCY_EXCEEDED", "SERVER_IS_UNDER_MAINTENANCE", "CH_SERVER_NOT_REACHABLE", "BLOCKED_PAYLOAD_TYPE", "SOMETHING_NEW"])
+def test_a_temporary_refusal_is_a_connection_error_the_reconnect_loop_retries_with_backoff(tmp_path, monkeypatch, code):
+    connection, _ = _auth_attempt(tmp_path, monkeypatch, _oa_error(code, "later"))
+    with pytest.raises(ConnectRefused) as info:
+        connection.authenticate(111)
+    assert isinstance(info.value, ConnectionError) and not isinstance(info.value, AuthError)
+    assert info.value.retry_after_seconds is None and f"App auth refused: {code} later" == str(info.value)
+
+
+def test_the_server_retry_after_and_maintenance_end_become_the_minimum_wait(tmp_path, monkeypatch):
+    connection, _ = _auth_attempt(tmp_path, monkeypatch, _oa_error("BLOCKED_PAYLOAD_TYPE", "slow down", retryAfter=45))
+    with pytest.raises(ConnectRefused) as info:
+        connection.authenticate(111)
+    assert info.value.retry_after_seconds == 45.0
+    end_seconds = int(time.time()) + 600  # ProtoOAErrorRes: Unix GIÂY
+    connection, _ = _auth_attempt(tmp_path, monkeypatch, _oa_error("SERVER_IS_UNDER_MAINTENANCE", "", maintenanceEndTimestamp=end_seconds))
+    with pytest.raises(ConnectRefused) as info:
+        connection.authenticate(111)
+    assert 590 <= info.value.retry_after_seconds <= 601
+    common_error = common_messages.ProtoErrorRes()  # ProtoErrorRes: Unix MILI GIÂY
+    common_error.errorCode, common_error.maintenanceEndTimestamp = "SERVER_IS_UNDER_MAINTENANCE", (int(time.time()) + 300) * 1000
+    connection, _ = _auth_attempt(tmp_path, monkeypatch, common_error)
+    with pytest.raises(ConnectRefused) as info:
+        connection.authenticate(111)
+    assert 290 <= info.value.retry_after_seconds <= 301
+    connection, _ = _auth_attempt(tmp_path, monkeypatch, _oa_error("SERVER_IS_UNDER_MAINTENANCE", "", maintenanceEndTimestamp=int(time.time()) - 5))
+    with pytest.raises(ConnectRefused) as info:
+        connection.authenticate(111)
+    assert info.value.retry_after_seconds is None  # giờ hết bảo trì đã qua: không có gì để chờ thêm
+
+
+def test_account_auth_refusals_are_classified_the_same_way(tmp_path, monkeypatch):
+    connection, _ = _auth_attempt(tmp_path, monkeypatch, messages.ProtoOAApplicationAuthRes(), _oa_error("CONNECTIONS_LIMIT_EXCEEDED", "full", retryAfter=30))
+    with pytest.raises(ConnectRefused, match="Account auth refused: CONNECTIONS_LIMIT_EXCEEDED full") as info:
+        connection.authenticate(111)
+    assert info.value.retry_after_seconds == 30.0 and connection._ctid_trader_account_id is None
+
+
+def test_a_client_disconnect_from_the_server_means_wait_and_a_blocked_application_means_wait_much_longer(tmp_path):
+    with pytest.raises(ConnectRefused) as info:
+        _receiving(tmp_path, _client_disconnect("maintenance restart")).receive()
+    assert info.value.retry_after_seconds == 60.0
+    with pytest.raises(ConnectRefused) as info:
+        _receiving(tmp_path, _client_disconnect("The application access was blocked by cTrader Administrator")).receive()
+    assert info.value.retry_after_seconds == 900.0
+    with pytest.raises(ConnectRefused) as info:
+        _receiving(tmp_path, _invalidated([111], "token was refreshed")).receive()
+    assert info.value.retry_after_seconds is None  # token bị đổi: nối lại ngay như trước (đọc token mới từ file)
+
+
+# --- Phát hiện server im lặng (kết nối chết nửa vời) ---
+
+def test_check_alive_passes_while_bytes_arrive_and_raises_after_two_minutes_of_silence(tmp_path, monkeypatch):
+    connection = _connection(tmp_path / "tokens.json")
+    clock = [1000.0]
+    monkeypatch.setattr(connection_module.time, "monotonic", lambda: clock[0])
+    connection._last_received_at = 1000.0
+    clock[0] = 1119.0
+    connection.check_alive()  # 119 s: chưa quá hạn
+    clock[0] = 1121.0
+    with pytest.raises(ConnectionError, match="sent nothing for 121s"):
+        connection.check_alive()
+
+
+def test_any_received_byte_resets_the_silence_clock_even_a_partial_message(tmp_path, monkeypatch):
+    connection = _connection(tmp_path / "tokens.json")
+    clock = [1000.0]
+    monkeypatch.setattr(connection_module.time, "monotonic", lambda: clock[0])
+
+    class _OneChunk:
+        def recv(self, size):
+            return b"\x00\x00"  # chưa đủ 4 byte độ dài: chưa thành message, nhưng server rõ ràng còn sống
+
+    connection._sock = _OneChunk()
+    connection._last_received_at = 1000.0
+    clock[0] = 1110.0
+    connection._pump_socket()
+    clock[0] = 1200.0
+    connection.check_alive()  # 90 s kể từ byte cuối, không phải 200 s
+    assert connection._last_received_at == 1110.0
+
+
 # --- Heartbeat trong lúc chờ ---
 
 class _SilentSocket:
@@ -665,6 +783,44 @@ def test_wait_for_predicate_rejects_same_type_from_another_request():
     )
     assert result.tag == "cua-toi"
     assert connection._deferred[0] is other
+
+
+def test_wait_for_can_leave_the_matched_message_for_the_main_loop_too():
+    # `keep`: nơi gọi chỉ cần BIẾT lệnh đóng đã khớp; ghi lãi/lỗ vẫn là của event_listener nên tin khớp phải còn trong hàng đợi. Tin khớp mà `keep` từ chối thì được lấy hẳn.
+    from engine.platform_interaction.connector import Connection, IncomingMessage
+
+    class _Event:
+        def __init__(self, tag):
+            self.tag = tag
+
+    connection = Connection.__new__(Connection)
+    connection._deferred = []
+    connection.maybe_send_heartbeat = lambda: None
+    fill = IncomingMessage(payload_type=2126, message=_Event("fill"), raw_payload=b"", client_msg_id=None)
+    cancel = IncomingMessage(payload_type=2126, message=_Event("cancel"), raw_payload=b"", client_msg_id=None)
+    inbox = [fill, cancel]
+    connection.receive = lambda: inbox.pop(0) if inbox else None
+
+    assert connection.wait_for(_Event, keep=lambda incoming: incoming.message.tag == "fill", timeout_seconds=5.0).tag == "fill"
+    assert connection._deferred == [fill]  # đã trả cho nơi gọi VÀ còn lại cho vòng chính
+    assert connection.wait_for(_Event, keep=lambda incoming: incoming.message.tag == "fill", timeout_seconds=5.0).tag == "cancel"
+    assert connection._deferred == [fill]  # tin thứ hai `keep` từ chối nên không được đẩy lại: hàng đợi không thêm gì
+
+
+def test_a_tls_read_that_is_not_ready_yet_is_the_same_as_a_quiet_second_not_a_lost_connection():
+    # 2026-12-01 14:46:19Z (MC3): SSLWantReadError ("chưa đủ byte của bản ghi TLS") lọt ra khỏi _pump_socket; nếu nó tới vòng chính thì OE nối lại toàn bộ chỉ vì một lần chờ chưa xong.
+    connection = _bare_connection()
+    connection._recv_buffer = b"partial"
+
+    class _Sock:
+        def recv(self, size):
+            raise ssl.SSLWantReadError("The operation did not complete (read) (_ssl.c:2570)")
+
+    connection._sock = _Sock()
+    before = time.monotonic()
+    connection._last_received_at = before
+    connection._pump_socket()  # không ném gì
+    assert connection._recv_buffer == b"partial" and connection._last_received_at == before  # chưa nhận byte nào: đồng hồ im lặng KHÔNG bị đặt lại
 
 
 def _bare_connection():

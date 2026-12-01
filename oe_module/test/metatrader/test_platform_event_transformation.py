@@ -173,6 +173,53 @@ def test_a_partial_close_leaves_the_remaining_volume(mail):
     assert event.position.status == "POSITION_STATUS_OPEN" and event.position.volume == pytest.approx(1.5)
 
 
+def test_a_close_between_position_snapshot_and_history_is_reported_as_closed(mail):
+    client, gateway = mail
+    client.add_position(7020, symbol=SYMBOL, magic=11, price=51750.0, lots=1.0)
+    drain(gateway)
+    original_history = gateway._link.history
+    def history_after_close(**kwargs):
+        client.close_by_server(7020, 51600.0, kind="sl")
+        gateway._link.history = original_history
+        return original_history(**kwargs)
+    gateway._link.history = history_after_close
+    gateway.events._last_poll = float("-inf")
+    (event,) = drain(gateway)
+    assert event.position.status == "POSITION_STATUS_CLOSED"
+    assert event.position.volume == 0.0
+
+
+def test_two_partial_closes_in_one_poll_have_sequential_remaining_volumes(mail):
+    client, gateway = mail
+    client.add_position(7021, symbol=SYMBOL, magic=11, price=51750.0, lots=2.0)
+    drain(gateway)
+    client.manual_close(7021, 51760.0, lots=0.5)
+    client.manual_close(7021, 51770.0, lots=0.5)
+    gateway.events._last_poll = float("-inf")
+    events = drain(gateway)
+    assert [event.position.volume for event in events] == pytest.approx([1.5, 1.0])
+
+
+def test_partial_close_after_snapshot_is_the_baseline_for_the_next_poll(mail):
+    client, gateway = mail
+    client.add_position(7023, symbol=SYMBOL, magic=11, price=51750.0, lots=2.0)
+    drain(gateway)
+    original_history = gateway._link.history
+
+    def history_after_first_close(**kwargs):
+        client.manual_close(7023, 51760.0, lots=0.5)
+        gateway._link.history = original_history
+        return original_history(**kwargs)
+
+    gateway._link.history = history_after_first_close
+    gateway.events._last_poll = float("-inf")
+    (first,) = drain(gateway)
+    client.manual_close(7023, 51770.0, lots=0.5)
+    gateway.events._last_poll = float("-inf")
+    (second,) = drain(gateway)
+    assert [first.position.volume, second.position.volume] == pytest.approx([1.5, 1.0])
+
+
 def test_expiry_and_server_rejection_of_a_pending_order_are_messages(mail):
     client, gateway = mail
     client.add_pending(7005, symbol=SYMBOL, magic=11)
@@ -224,6 +271,18 @@ def test_a_fill_and_an_immediate_close_between_two_polls_arrive_in_order(mail):
     events = drain(gateway)
     assert [event.deal.close is None for event in events] == [True, False]
     assert events[1].position.magic == 11  # magic nhớ từ deal vào dù chưa từng thấy vị thế sống
+    assert [event.position.volume for event in events] == [1.0, 0.0]
+
+
+def test_a_fill_then_partial_close_in_one_poll_keeps_both_intermediate_volumes(mail):
+    client, gateway = mail
+    client.add_pending(7022, symbol=SYMBOL, magic=11, price=51750.0, lots=1.0)
+    drain(gateway)
+    client.fill(7022)
+    client.manual_close(7022, 51760.0, lots=0.5)
+    gateway.events._last_poll = float("-inf")
+    events = drain(gateway)
+    assert [event.position.volume for event in events] == pytest.approx([1.0, 0.5])
 
 
 def test_the_events_carry_the_decoded_identity_of_their_order_and_position(mail):
@@ -307,3 +366,14 @@ def test_the_strategy_and_timeframe_check_refuses_collisions_non_canonical_timef
     monkeypatch.setattr(et, "strategy_code", lambda name: 7)
     with pytest.raises(ValueError, match="cùng mã chiến lược"):
         et.check_strategies_and_timeframes(("a", "b"), ("H1",))
+
+
+@pytest.mark.parametrize("code,name", [
+    (10006, "REJECT"), (10011, "ERROR"), (10016, "INVALID_STOPS"), (10018, "MARKET_CLOSED"), (10019, "NO_MONEY"), (10023, "ORDER_CHANGED"), (10025, "NO_CHANGES"), (10028, "LOCKED"), (10029, "FROZEN"),
+    (10032, "ONLY_REAL"), (10038, "INVALID_CLOSE_VOLUME"), (10039, "CLOSE_ORDER_EXIST"), (10041, "REJECT_CANCEL"), (10042, "LONG_ONLY"), (10043, "SHORT_ONLY"), (10044, "CLOSE_ONLY"),
+    (10045, "FIFO_CLOSE"), (10046, "HEDGE_PROHIBITED"),
+])
+def test_server_return_codes_are_named_as_the_mql5_table_names_them(code, name):
+    # 2026-12-01: log ghi "10044" trần vì bảng thiếu 10041–10046; tên đối chiếu từng dòng với bảng mã trả về trên mql5.com (hằng TRADE_RETCODE_* bỏ tiền tố).
+    assert et.retcode_name(code) == name
+    assert et.retcode_name(10005) == "10005" and et.retcode_name(10037) == "10037"  # hai số không có trong bảng: in số trần

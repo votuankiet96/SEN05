@@ -154,13 +154,15 @@ def test_an_hour_of_a_dead_ledger_costs_two_discord_messages_through_the_real_re
 
     def ensure(state):
         attempts.append(1)
-        if len(attempts) > 720:
+        if clock[0] >= 3600:
             raise KeyboardInterrupt()
         real_ensure(state)
 
     monkeypatch.setattr(main, "_ensure_state_ready", ensure)
     monkeypatch.setattr(main.time, "sleep", lambda seconds: clock.__setitem__(0, clock[0] + seconds))
+    monkeypatch.setattr(main.random, "uniform", lambda low, high: 0.0)  # backoff tất định (không jitter)
     main.run(world.config, "acc1", None)
+    assert 30 <= len(attempts) <= 42  # backoff 5 s -> 120 s: ~37 lần thử/giờ (cố định 5 s là 720)
     assert events(world.sent).count("STATE_STORE_DOWN") == 2 and world.touched == []  # sổ hỏng cả giờ: broker không bị chạm lần nào
 
 

@@ -197,6 +197,26 @@ def test_a_reversal_that_cannot_clear_the_old_group_places_nothing_new(env):
     assert "CLEANUP_FAILED" in events(env) and "ORDER_ACCEPTED" not in events(env)
 
 
+def test_a_market_reversal_whose_stop_would_sit_too_close_is_skipped_before_the_old_group_is_closed(env):
+    # FxPro HK50 2026-12-01 12:05Z: nhóm cũ bị đóng vì đảo chiều, rồi nhóm mới bị từ chối INVALID_STOPS (SL 29,66 − spread 11,50 < tối thiểu 20,00) — tài khoản trắng tay. Giờ hỏi trước khi đóng.
+    market = dict(timeframe="H1", order_type="MARKET", entry_price=None, strategy="ma_cross")
+    env.client.symbols[SYMBOL].spec.min_stop_distance = 2000  # điểm; 1 điểm = 0,01 giá -> 20,00
+    run(env, group_signal(group_id="ma_cross:H1:US30:20261001T040000Z", **market))
+    old = set(env.client.live)
+    assert len(old) == 1
+    (ticket,) = old
+    env.book.on_pending_order_dropped(ticket)  # tin khớp tới event_listener: lệnh MARKET đã nhận thành vị thế đang mở trong sổ
+    env.book.on_position_opened(ticket, SYMBOL, BUY, env.client.live[ticket].lots, timeframe="H1", leg=1, strategy="ma_cross")
+    env.sent.clear()
+    env.client.set_quote(SYMBOL, 51700.0, 51711.5)  # spread 11,50
+    ksl = env.config.protection.ksl
+    run(env, group_signal(group_id="ma_cross:H1:US30:20261001T041000Z", trade_side=SELL, atr=25.0 / ksl, **market))  # SL 25,00 - 11,50 = 13,50 < 20
+    assert set(env.client.live) == old and events(env) == ["SIGNAL_SKIPPED"] and "below_min_stop_distance_20" in said(env)  # nhóm cũ CÒN, không có lệnh nào bị gửi
+    env.sent.clear()
+    run(env, group_signal(group_id="ma_cross:H1:US30:20261001T042000Z", trade_side=SELL, atr=40.0 / ksl, **market))  # SL 40,00 - 11,50 = 28,50 >= 20: đảo chiều bình thường
+    assert not (old & set(env.client.live)) and [p.order_type for p in env.client.live.values()] == ["Sell"]
+
+
 def test_the_group_cap_from_the_configuration_applies(env):
     for number, timeframe in enumerate(("H1", "H2", "H3", "H4"), start=1):
         env.book.on_position_opened(100 + number, "OTHER.cash", BUY, 1.0, timeframe=timeframe, leg=1, strategy="combo")

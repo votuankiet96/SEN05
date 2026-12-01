@@ -18,7 +18,7 @@ if _PROTO_DIR not in sys.path:
 import OpenApiMessages_pb2 as messages  # noqa: E402
 import OpenApiModelMessages_pb2 as model_messages  # noqa: E402
 
-from engine.platform_interaction.event_transformation import error_of, leg_label, sent_order_from_wire
+from engine.platform_interaction.event_transformation import close_failure_of, error_of, leg_label, sent_order_from_wire
 from engine.platform_interaction.data_types import CancelReply, CloseReply, OrderReply, SentOrder, SymbolIndex, price_to_wire
 
 _POSITION_ALREADY_CLOSED_ERRORS = ("POSITION_NOT_FOUND", "POSITION_NOT_OPEN")  # vị thế KHÔNG còn mở (đã đóng sẵn vì chạm SL/TP hoặc bị đóng tay)
@@ -106,6 +106,31 @@ def _position_id_matcher(sent_msg_id: str, position_id: int):
     return matches
 
 
+_CLOSE_ENDED_UNFILLED = (model_messages.ProtoOAExecutionType.ORDER_CANCELLED, model_messages.ProtoOAExecutionType.ORDER_REJECTED, model_messages.ProtoOAExecutionType.ORDER_EXPIRED)
+
+
+def _close_outcome_to_wait_for(first, position_id: int):
+    """Lệnh đóng chỉ mới được NHẬN (ORDER_ACCEPTED, "Order passed validation") thì còn phải chờ tin kết quả: (predicate, keep) cho `ask_order`. Tin ORDER_FILLED được để lại cho event_listener (lãi/lỗ, CLOSED).
+    Phản hồi đầu đã là kết quả (từ chối ngay, lỗi, đã khớp) thì None."""
+    if isinstance(first, messages.ProtoOAExecutionEvent) and first.executionType == model_messages.ProtoOAExecutionType.ORDER_ACCEPTED:
+        return _close_outcome_matcher(position_id), lambda incoming: incoming.message.executionType == model_messages.ProtoOAExecutionType.ORDER_FILLED
+    return None
+
+
+def _close_outcome_matcher(position_id: int):
+    """Chỉ nhận tin KẾT QUẢ của việc đóng vị thế này sau khi lệnh đóng đã được nhận: (a) ORDER_FILLED mang chi tiết đóng của đúng vị thế này (lệnh đóng của OE, hoặc lệnh SL/TP vừa khớp ngay trước đó —
+    "vị thế không còn mở" là mục tiêu); (b) lệnh đóng MARKET của vị thế này bị huỷ / từ chối / hết hạn. Tin huỷ của lệnh bảo vệ SL/TP (orderType STOP_LOSS_TAKE_PROFIT) KHÔNG phải kết quả: server huỷ chúng SAU khi vị thế đã đóng.
+    Khớp theo vị thế và loại lệnh chứ không theo mã lệnh đóng, để không phụ thuộc tin ORDER_ACCEPTED có mang order.orderId hay không."""
+    def matches(incoming) -> bool:
+        event = incoming.message
+        if event.executionType == model_messages.ProtoOAExecutionType.ORDER_FILLED:
+            return event.position.positionId == position_id and event.HasField("deal") and event.deal.HasField("closePositionDetail")
+        return (event.executionType in _CLOSE_ENDED_UNFILLED and event.order.positionId == position_id and event.order.closingOrder
+                and event.order.orderType != model_messages.ProtoOAOrderType.STOP_LOSS_TAKE_PROFIT)
+
+    return matches
+
+
 class Orders:
     """Các thao tác lệnh trên MỘT tài khoản cTrader, gửi qua đường truyền `link`. `index` là bảng tên mã (dữ liệu thuần) để đổi tên mã ra symbolId."""
 
@@ -183,16 +208,17 @@ class Orders:
         return CancelReply(ok=False, error_code=error_code, error_description=error_description)
 
     def close_position(self, position_id: int, volume: int) -> CloseReply:
+        """Đóng một vị thế. ok=True chỉ khi vị thế ĐÃ đóng: lệnh đóng được nhận (ORDER_ACCEPTED) mới là "qua kiểm tra" — tài liệu: "Order passed validation" — chưa phải đã khớp, nên phải chờ tiếp tin kết quả của chính
+        vị thế này. 2026-11-30 22:20:44Z (IC, 2 tài khoản): bên thanh khoản từ chối cả 3 lệnh đóng JP225 sau khi chúng được nhận (lệnh bị huỷ, deal REJECTED); bản cũ coi "được nhận" là "đã đóng", OE xoá 3 vị thế
+        khỏi sổ và mở nhóm mới, trong khi vị thế cũ còn mở thêm 130–146 phút. Tin ORDER_FILLED được để lại cho event_listener (lãi/lỗ + CLOSED); tin thất bại thì ở lại đây vì đã thành CloseReply."""
         req = messages.ProtoOAClosePositionReq()
         req.ctidTraderAccountId = self._ctid
         req.positionId = position_id
         req.volume = volume
-        response = self._link.ask_order(req, lambda sent_msg_id: _position_id_matcher(sent_msg_id, position_id))
-        # ORDER_REJECTED cũng là 1 ProtoOAExecutionEvent (mang errorCode) — KHÔNG phải thành công.
-        if (isinstance(response, messages.ProtoOAExecutionEvent)
-                and response.executionType != model_messages.ProtoOAExecutionType.ORDER_REJECTED):
+        response = self._link.ask_order(req, lambda sent_msg_id: _position_id_matcher(sent_msg_id, position_id), settle=lambda first: _close_outcome_to_wait_for(first, position_id))
+        if isinstance(response, messages.ProtoOAExecutionEvent) and response.executionType == model_messages.ProtoOAExecutionType.ORDER_FILLED:
             return CloseReply(ok=True, already_closed=False, error_code=None, error_description=None)
-        error_code, error_description = error_of(response)
+        error_code, error_description = close_failure_of(response)
         if error_code in _POSITION_ALREADY_CLOSED_ERRORS:
             return CloseReply(ok=True, already_closed=True, error_code=error_code, error_description=error_description)
         return CloseReply(ok=False, already_closed=False, error_code=error_code, error_description=error_description)

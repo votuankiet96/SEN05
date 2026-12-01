@@ -113,6 +113,16 @@ def test_an_order_already_booked_for_another_leg_is_not_mistaken_for_the_one_in_
     assert len(client.calls_to("place_order")) == 2 and len(client.live) == 1  # không gửi lại
 
 
+def test_an_unbooked_order_with_the_same_price_but_a_different_tag_is_not_claimed(broker):
+    client, gateway = broker
+    first = gateway.orders.submit(stop(gateway, client_order_id="sig:first")).order_id
+    client.script("place_order", Raise(RequestTimeout("no answer"), execute=False))
+    with pytest.raises(OrderOutcomeUnknown):
+        gateway.orders.submit(stop(gateway, client_order_id="sig:second"))
+    assert len(client.calls_to("place_order")) == 2
+    assert list(client.live) == [first]
+
+
 def test_an_outcome_that_cannot_be_found_raises_unknown_and_resends_nothing(broker):
     client, gateway = broker
     client.script("place_order", Raise(RequestTimeout("no answer"), execute=False))

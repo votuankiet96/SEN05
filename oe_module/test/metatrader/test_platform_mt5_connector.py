@@ -1,12 +1,14 @@
 """Test connector.py: nối + thử lại, phân loại lỗi, hạn chót, nhịp kiểm phiên, bộ nhớ lịch sử, Gateway.sign_in, và phần giao ước với lõi (Gateway.open từ thông số `platform:`, describe, FATAL_ERRORS, WEDGED_ERRORS)."""
 
 import sys
+import threading
 import time
 from datetime import datetime, timezone
 
 import pytest
 
 from engine.platform_interaction import event_transformation
+from engine.platform_interaction import connector as connector_module
 from engine.platform_interaction.connector import FATAL_ERRORS, WEDGED_ERRORS, Connection, Gateway, LoginRejected, RequestRejected, SdkError, SdkUnavailable, SdkWedged, describe
 from fake_mtapi import ConnectError, ConnectionLostError, CoreNotFoundError, InvalidRequestError, LicenseError, LoginRejectedError, Raise, ServerError
 from fake_platform import LOGIN, SERVER_TIMEZONE, STRATEGIES, SYMBOL, make_client, make_gateway
@@ -15,18 +17,30 @@ from fake_platform import LOGIN, SERVER_TIMEZONE, STRATEGIES, SYMBOL, make_clien
 def link_for(client, *, hosts=("a:443",), timeout=5, interval=0, sleeps=None, **extra):
     sleeps = sleeps if sleeps is not None else []
     return Connection(hosts=list(hosts), login=client.login, password="pw", api_key="key", server_timezone=SERVER_TIMEZONE, call_timeout_seconds=timeout,
-                      health_interval_seconds=interval, client_factory=client.factory, sleep=sleeps.append, **extra)
+                      health_interval_seconds=interval, client_factory=client.factory, sleep=sleeps.append,
+                      connect_cooldown=extra.pop("connect_cooldown", False), jitter=extra.pop("jitter", lambda seconds: seconds), **extra)  # jitter tất định (nguyên giá trị) trừ khi test đưa hàm khác
 
 
-def test_connect_builds_the_client_with_budgeted_timeouts_and_auto_reconnect_off():
+def test_connect_preserves_sdk_handshake_defaults_and_auto_reconnect_off():
     client = make_client()
     link = link_for(client, timeout=30)
     link.connect()
     options = client.init.options
     assert (client.init.login, client.init.host, client.init.port) == (LOGIN, "a", 443)
     assert options["api_key"] == "key" and options["auto_reconnect"] is False
-    assert options["connect_timeout"] < 30 and options["execution_timeout"] < 30 and options["history_timeout"] < 30  # mọi hạn chót trong SDK nhỏ hơn hạn chót của lời gọi
+    assert (options["connect_timeout"], options["cluster_member_timeout"], options["token_timeout"]) == (30.0, 10.0, 10.0)
+    assert options["execution_timeout"] < 30 and options["history_timeout"] < 30
     assert link.session().connected
+
+
+def test_connect_has_a_separate_deadline_for_the_core_handshake(monkeypatch):
+    monkeypatch.setattr(connector_module, "_CONNECT_CALL_TIMEOUT_SECONDS", 0.3)
+    client = make_client()
+    client.delay["connect"] = 0.15
+    link = link_for(client, timeout=0.1)
+    link.connect()
+    assert link.session().connected
+    link.close()
 
 
 def test_a_rejected_login_stops_at_once_without_retrying():
@@ -38,7 +52,8 @@ def test_a_rejected_login_stops_at_once_without_retrying():
     assert len(client.calls_to("connect")) == 1 and sleeps == []
 
 
-def test_a_license_refusal_with_a_hopeless_reason_stops_and_a_transient_one_is_retried():
+def test_a_license_refusal_stops_if_fatal_or_waits_after_one_rate_limited_attempt(monkeypatch):
+    monkeypatch.setattr(connector_module, "_FAILED_CONNECT_CYCLES", {})
     client = make_client()
     client.connect_error = LicenseError("revoked", reason="Revoked")
     with pytest.raises(LoginRejected):
@@ -46,8 +61,9 @@ def test_a_license_refusal_with_a_hopeless_reason_stops_and_a_transient_one_is_r
     other = make_client()
     other.connect_error = LicenseError("rate limited", reason="RateLimited")
     with pytest.raises(SdkError):
-        link_for(other, sleeps=[]).connect()
-    assert len(other.calls_to("connect")) == 6
+        link_for(other, sleeps=[], connect_cooldown=True).connect()
+    assert len(other.calls_to("connect")) == 1
+    assert connector_module._FAILED_CONNECT_CYCLES[(other.login, ("a:443",))][0] == 1
 
 
 def test_a_transient_failure_is_retried_with_growing_delays_across_hosts_then_raises_sdk_error():
@@ -60,6 +76,63 @@ def test_a_transient_failure_is_retried_with_growing_delays_across_hosts_then_ra
     assert client.init.host == "b" and client.init.port == 444  # lần thử thứ 6 rơi vào host thứ hai (xoay vòng)
 
 
+def test_every_wait_between_attempts_and_between_failed_cycles_gets_jitter(monkeypatch):
+    monkeypatch.setattr(connector_module, "_FAILED_CONNECT_CYCLES", {})
+    client = make_client()
+    client.connect_error = ConnectError("unreachable")
+    sleeps = []
+    with pytest.raises(SdkError):
+        link_for(client, hosts=("a:443", "b:444"), sleeps=sleeps, connect_cooldown=True, jitter=lambda seconds: seconds * 1.1).connect()
+    assert sleeps == pytest.approx([1.1, 2.2, 4.4, 8.8, 17.6])
+    assert connector_module._FAILED_CONNECT_CYCLES[(client.login, ("a:443", "b:444"))][1] > 0  # chu kỳ hỏng đầu tiên: nghỉ 60 s x 1,1 = 66 s tính từ đồng hồ thật
+
+
+def test_the_default_jitter_stays_within_20_percent_and_really_varies():
+    samples = [connector_module._default_jitter(10.0) for _ in range(300)]
+    assert all(8.0 - 1e-9 <= s <= 12.0 + 1e-9 for s in samples) and len({round(s, 6) for s in samples}) > 200
+
+
+REJECTED = "the server reply did not carry the login programs"
+
+
+def test_a_login_the_broker_rejects_without_naming_it_stops_after_two_different_hosts_not_six_attempts():
+    client = make_client()
+    client.connect_error = ConnectError(REJECTED)
+    sleeps = []
+    with pytest.raises(LoginRejected, match="rejected the login on 2 attempts across 2 access server"):
+        link_for(client, hosts=("a:443", "b:444", "c:445"), sleeps=sleeps).connect()
+    assert len(client.calls_to("connect")) == 2 and sleeps == [1.0]  # đúng 2 lượt đăng nhập, không phải 6
+
+
+def test_a_single_host_is_enough_after_two_identical_rejections():
+    client = make_client()
+    client.connect_error = ConnectError(REJECTED)
+    with pytest.raises(LoginRejected):
+        link_for(client, hosts=("a:443",), sleeps=[]).connect()
+    assert len(client.calls_to("connect")) == 2
+
+
+def test_one_rejection_from_one_access_server_does_not_stop_the_cycle_when_another_host_connects():
+    client = make_client()
+    client.script("connect", Raise(ConnectError(REJECTED)))
+    link = link_for(client, hosts=("a:443", "b:444"), sleeps=[])
+    link.connect()
+    assert link.session().connected and len(client.calls_to("connect")) == 2
+
+
+def test_other_connect_errors_are_never_mistaken_for_a_rejected_login():
+    client = make_client()
+    client.connect_error = ConnectError("could not connect to a:443 within 18000 ms")
+    with pytest.raises(SdkError):
+        link_for(client, hosts=("a:443", "b:444"), sleeps=[]).connect()
+    assert len(client.calls_to("connect")) == 6
+    other = make_client()
+    other.connect_error = ConnectionLostError("Disconnected: the server closed the connection")
+    with pytest.raises(SdkError):
+        link_for(other, hosts=("a:443", "b:444"), sleeps=[]).connect()
+    assert len(other.calls_to("connect")) == 6
+
+
 def test_a_transient_failure_followed_by_success_connects():
     client = make_client()
     client.script("connect", Raise(ConnectError("blip")))
@@ -68,10 +141,148 @@ def test_a_transient_failure_followed_by_success_connects():
     assert link.session().connected
 
 
+def test_repeated_failed_cycles_cool_down_and_a_success_resets_the_delay(monkeypatch):
+    monkeypatch.setattr(connector_module, "_FAILED_CONNECT_CYCLES", {})
+    monkeypatch.setattr(connector_module, "_HOST_CURSORS", {})
+    client = make_client()
+    client.connect_error = ConnectError("unreachable")
+    now = [100.0]
+    sleeps = []
+
+    def pause(seconds):
+        sleeps.append(seconds)
+        now[0] += seconds
+
+    def new_link(host="a:443"):
+        return Connection(hosts=[host], login=client.login, password="pw", api_key="key", server_timezone=SERVER_TIMEZONE,
+                          client_factory=client.factory, sleep=pause, monotonic=lambda: now[0], connect_cooldown=True, jitter=lambda seconds: seconds)
+
+    with pytest.raises(SdkError):
+        new_link().connect()
+    assert sleeps == [1.0, 2.0, 4.0, 8.0, 16.0]
+    assert connector_module._FAILED_CONNECT_CYCLES[(client.login, ("a:443",))] == (1, now[0] + 60.0)
+
+    now[0] += 5.0  # the core's fixed reconnect pause
+    sleeps.clear()
+    with pytest.raises(SdkError):
+        new_link().connect()
+    assert sleeps == [55.0, 1.0, 2.0, 4.0, 8.0, 16.0]
+    assert connector_module._FAILED_CONNECT_CYCLES[(client.login, ("a:443",))] == (2, now[0] + 120.0)
+
+    client.connect_error = None
+    now[0] += 5.0
+    sleeps.clear()
+    link = new_link()
+    link.connect()
+    assert sleeps == [115.0]
+    assert (client.login, ("a:443",)) not in connector_module._FAILED_CONNECT_CYCLES
+    link.close()
+
+    sleeps.clear()
+    new_link().connect()
+    assert sleeps == []
+
+
+def test_failed_cycles_reach_hosts_beyond_the_first_six(monkeypatch):
+    monkeypatch.setattr(connector_module, "_HOST_CURSORS", {})
+    client = make_client()
+    client.connect_error = ConnectError("unreachable")
+    hosts = tuple(f"access-{i}:443" for i in range(8))
+    tried = []
+
+    def factory(login, password, host, port=443, **options):
+        tried.append(host)
+        return client.factory(login, password, host, port, **options)
+
+    for _ in range(2):
+        link = link_for(client, hosts=hosts, sleeps=[])
+        link._client_factory = factory
+        with pytest.raises(SdkError):
+            link.connect()
+
+    assert tried == [f"access-{i}" for i in (0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3)]
+
+
+def test_new_connection_starts_with_the_last_successful_host(monkeypatch):
+    monkeypatch.setattr(connector_module, "_HOST_CURSORS", {})
+    client = make_client()
+    hosts = tuple(f"access-{i}:443" for i in range(8))
+    tried = []
+    client.script("connect", *(Raise(ConnectError("unreachable")) for _ in range(2)))
+
+    def factory(login, password, host, port=443, **options):
+        tried.append(host)
+        return client.factory(login, password, host, port, **options)
+
+    for _ in range(2):
+        link = link_for(client, hosts=hosts, sleeps=[])
+        link._client_factory = factory
+        link.connect()
+        link.close()
+
+    assert tried == ["access-0", "access-1", "access-2", "access-2"]
+
+
+def test_failed_startup_releases_its_worker_before_the_core_retries():
+    client = make_client()
+    client.connect_error = ConnectError("unreachable")
+    link = link_for(client, sleeps=[])
+    with pytest.raises(SdkError):
+        link.connect()
+    assert link._worker is None and link._client is None
+    assert len(client.calls_to("connect")) == 6
+
+
+def test_sdk_error_text_and_progress_logs_redact_credentials(caplog):
+    client = make_client()
+    link = link_for(client, sleeps=[])
+    client.connect_error = ConnectError("pw key")
+    with caplog.at_level("WARNING"), pytest.raises(SdkError) as caught:
+        link.connect()
+    output = str(caught.value) + " ".join(record.getMessage() for record in caplog.records)
+    assert "pw" not in output and "key" not in output
+    assert "[REDACTED]" in output
+
+    client.connect_error = None
+    link.connect()
+    with caplog.at_level("WARNING"):
+        client.emit_connect_progress("Disconnect", NullReferenceLike("pw key"))
+    output = " ".join(record.getMessage() for record in caplog.records)
+    assert "pw" not in output and "key" not in output
+
+
+def test_the_core_connect_steps_and_the_reason_a_live_session_dropped_reach_the_log(caplog):
+    client = make_client()
+    link = link_for(client)
+    with caplog.at_level("INFO"):
+        link.connect()
+        client.emit_connect_progress("RequestTradeInfo")
+        client.emit_connect_progress("Disconnect", NullReferenceLike("Object reference\nnot set"))  # phiên ĐÃ sống rồi rớt: lý do phải vào nhật ký
+    lines = [record.getMessage() for record in caplog.records if "BROKER_CONNECT_PROGRESS" in record.getMessage()]
+    assert len(lines) == 2
+    assert "stage=RequestTradeInfo" in lines[0] and "host=a:443" in lines[0] and "error=" not in lines[0]
+    assert "stage=Disconnect" in lines[1] and "NullReferenceLike: Object reference not set" in lines[1] and "A.l.A" in lines[1]  # lỗi gọn 1 dòng + khung ngăn xếp .NET
+    assert [r.levelname for r in caplog.records if "BROKER_CONNECT_PROGRESS" in r.getMessage()] == ["INFO", "WARNING"]
+
+
+class NullReferenceLike(Exception):
+    StackTrace = "   at A.l.A[A](Int32, K, Int64[]& )\n\n   at A.l.A(K)\n"
+
+
+def test_a_core_with_its_own_connect_retries_is_told_not_to_retry_inside_one_connect():
+    client = make_client()
+    client.raw = type("Raw", (), {"ConnectRetries": 2})()  # lõi >= 4.0.0: 1 lần connect() có thể bắt tay lại nhiều lần và vượt hạn chót 30 s của lời gọi
+    link_for(client).connect()
+    assert client.raw.ConnectRetries == 0
+    older = make_client()  # lõi 3.x không có thuộc tính này: không được thêm gì
+    link_for(older).connect()
+    assert not hasattr(older.raw, "ConnectRetries")
+
+
 def test_a_core_older_than_the_minimum_is_refused():
     client = make_client()
     client.core_version = "3.0.9.0"
-    with pytest.raises(SdkUnavailable, match="quá cũ"):
+    with pytest.raises(SdkUnavailable, match="too old"):
         link_for(client).connect()
 
 
@@ -106,7 +317,8 @@ def test_ask_turns_link_errors_into_sdk_error_and_refusals_into_request_rejected
         link.ask("x", lambda c: 1 / 0)
 
 
-def test_a_call_past_its_deadline_wedges_the_connection_for_good():
+def test_a_call_past_its_deadline_wedges_the_process_for_good(monkeypatch):
+    monkeypatch.setattr(connector_module, "_SDK_WEDGED", threading.Event())
     client = make_client()
     client.delay["account"] = 0.4
     link = link_for(client, timeout=0.1)
@@ -115,6 +327,25 @@ def test_a_call_past_its_deadline_wedges_the_connection_for_good():
         link.ask("account", lambda c: c.account())
     with pytest.raises(SdkWedged):
         link.ask("quote", lambda c: c.quote(SYMBOL))  # luồng SDK có thể kẹt: không dùng tiếp trong process này
+    next_client = make_client()
+    with pytest.raises(SdkWedged, match="previous SDK call"):
+        link_for(next_client).connect()
+    assert not next_client.calls_to("connect")
+
+
+def test_a_disconnect_deadline_exits_instead_of_starting_another_sdk_worker(monkeypatch):
+    monkeypatch.setattr(connector_module, "_SDK_WEDGED", threading.Event())
+    client = make_client()
+    client.delay["disconnect"] = 0.2
+    link = link_for(client, timeout=0.05)
+    link.connect()
+    with pytest.raises(SdkWedged, match="disconnect"):
+        link.close()
+    assert link._client is None
+    next_client = make_client()
+    with pytest.raises(SdkWedged, match="previous SDK call"):
+        link_for(next_client).connect()
+    assert not next_client.calls_to("connect")
 
 
 def test_the_health_check_asks_only_every_interval_and_raises_when_the_session_is_lost():
@@ -132,7 +363,7 @@ def test_the_health_check_asks_only_every_interval_and_raises_when_the_session_i
     assert len(asked) == 2
     client.drop_link()
     time.sleep(0.15)
-    with pytest.raises(SdkError, match="mất kết nối"):
+    with pytest.raises(SdkError, match="lost connection"):
         link.check_health()
 
 
@@ -194,7 +425,7 @@ def test_sign_in_lists_every_reason_when_the_account_cannot_trade():
     with pytest.raises(LoginRejected) as error:
         gateway.sign_in()
     text = str(error.value)
-    assert "investor" in text and "chưa được broker xác nhận" in text
+    assert "investor" in text and "broker has not confirmed" in text
 
 
 def test_sign_in_refuses_a_session_logged_into_another_account():
@@ -240,11 +471,11 @@ def test_open_takes_every_tuning_value_from_the_keys_and_a_list_of_hosts():
 
 
 @pytest.mark.parametrize("changes,match", [
-    ({"host": None}, "host phải là"),
-    ({"host": []}, "host phải là"),
-    ({"host": ["", "  "]}, "host phải là"),
-    ({"server_timezone": "Mars/Olympus"}, "múi giờ IANA"),
-    ({"call_timeout_seconds": 1}, "call_timeout_seconds phải >= 5"),
+    ({"host": None}, "host must be"),
+    ({"host": []}, "host must be"),
+    ({"host": ["", "  "]}, "host must be"),
+    ({"server_timezone": "Mars/Olympus"}, "IANA time zone"),
+    ({"call_timeout_seconds": 1}, "call_timeout_seconds must be >= 5"),
     ({"health_interval_seconds": 0}, "health_interval_seconds"),
     ({"deviation_points": -1}, "deviation_points"),
     ({"max_quote_age_seconds": 0}, "max_quote_age_seconds"),
@@ -264,7 +495,7 @@ def test_open_refuses_two_strategies_whose_magic_codes_collide(monkeypatch):
 
 
 @pytest.mark.parametrize("key", ["password", "api_key"])
-@pytest.mark.parametrize("value,kind", [(12345, "kiểu int"), (None, "để trống"), ("", "để trống"), ("   ", "kiểu str")])
+@pytest.mark.parametrize("value,kind", [(12345, "type int"), (None, "empty"), ("", "empty"), ("   ", "type str")])
 def test_open_refuses_a_secret_that_is_not_text_and_never_prints_it(key, value, kind):
     with pytest.raises(ValueError) as error:
         _open(**{key: value})
@@ -283,7 +514,7 @@ def test_describe_names_the_servers_and_the_timezone_and_never_a_secret():
     text = describe({"host": ["a:443", "b:444"], "server_timezone": "Europe/Athens", "password": "secret", "api_key": "key"})
     assert text == "mt5=a:443,b:444 timezone=Europe/Athens" and "secret" not in text and "key" not in text.replace("mt5", "")
     assert describe({"host": "a:443"}) == "mt5=a:443 timezone=UTC"
-    with pytest.raises(ValueError, match="host phải là"):
+    with pytest.raises(ValueError, match="host must be"):
         describe({})
 
 

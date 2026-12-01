@@ -37,6 +37,7 @@ _DISCORD_EVENTS = {
 
 _REASON_EN = {
     "reversed_or_manually_cancelled": "reversed by a new signal, or cancelled manually",
+    "market_order_cancelled_by_broker": "the broker cancelled the market order after accepting it (rejected by its liquidity provider)",
     "expired_good_till_date": "expired before it could fill",
 }
 

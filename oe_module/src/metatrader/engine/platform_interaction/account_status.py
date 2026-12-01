@@ -26,13 +26,18 @@ class Account:
 
     def trader(self) -> TraderInfo:
         """Số dư + vốn + thông tin tài khoản, hỏi MỚI mỗi lần gọi."""
-        return self._link.ask("account", lambda client: trader_from_wire(client.account(refresh=True), client))
+        return self._read_trader(refresh=True)
+
+    def _read_trader(self, *, refresh: bool) -> TraderInfo:
+        return self._link.ask("account", lambda client: trader_from_wire(client.account(refresh=refresh), client))
 
     def load(self) -> None:
         """Gọi 1 lần lúc đăng nhập (cổng gọi) — tiền tệ, số hiệu đăng nhập và loại tài khoản (HEDGED/NETTED) không đổi giữa chừng phiên chạy, nên cache thẳng ở đây để mọi nơi cần (lúc báo cáo, lúc cổng kiểm đăng nhập)
         tra được, và nơi khởi động chặn account không HEDGED."""
         if self._cached is None:
-            self._cached = self.trader()
+            # connect() already loaded the account. Refreshing here asks the broker
+            # for open orders, quotes and profits before startup needs any of them.
+            self._cached = self._read_trader(refresh=False)
 
     def _loaded(self) -> TraderInfo:
         if self._cached is None:
