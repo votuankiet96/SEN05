@@ -1,0 +1,41 @@
+relay.listening=127.0.0.1:52625 -> https://auth5.mtapi.one
+licence.req#1.line=POST /v1/token
+licence.req#1.query_fields=-
+licence.req#1.headers=Host | X-Api-Key=<len 51, matches_trial_key=True> | X-Wmt-Sdk | Content-Type=application/json; charset=utf-8 | Content-Length
+licence.req#1.body_len=1277
+licence.req#1.body_fields={loginhash:str(len=416), loginhashEx:str(len=736), signData:'ABOqDk6koupIeynKKVo5QQ==', user:592096639, clientBuild:5500, tradeBuild:5830}
+licence.req#1.contains_broker_password=False
+licence.req#1.contains_login_number=True
+licence.req#1.upstream=status=200 ms=281 len=55 type=application/json; charset=utf-8
+licence.req#1.reply_fields={v58:'0x9826F2809E61EB24', v86:'0x6F543D32B91C4A9A'}
+cycle1.connect_seconds=1.2
+cycle1.account_balance=90673.61
+cycle1.licence_requests_during_session=1
+cycle1.licence_requests_total=1
+licence.req#2.line=POST /v1/token
+licence.req#2.query_fields=-
+licence.req#2.headers=Host | X-Api-Key=<len 51, matches_trial_key=True> | X-Wmt-Sdk | Content-Type=application/json; charset=utf-8 | Content-Length
+licence.req#2.body_len=1277
+licence.req#2.body_fields={loginhash:str(len=416), loginhashEx:str(len=736), signData:'7nPK0D5Y2keta1juwq9LXw==', user:592096639, clientBuild:5500, tradeBuild:5830}
+licence.req#2.contains_broker_password=False
+licence.req#2.contains_login_number=True
+licence.req#2.upstream=status=200 ms=265 len=55 type=application/json; charset=utf-8
+licence.req#2.reply_fields={v58:'0x355E0EF040018BCA', v86:'0xC22CC142677C2A80'}
+cycle2.connect_seconds=0.92
+cycle2.account_balance=90673.61
+cycle2.licence_requests_during_session=1
+cycle2.licence_requests_total=1
+licence.req#3.line=POST /v1/token
+licence.req#3.query_fields=-
+licence.req#3.headers=Host | X-Api-Key=<len 51, matches_trial_key=True> | X-Wmt-Sdk | Content-Type=application/json; charset=utf-8 | Content-Length
+licence.req#3.body_len=1277
+licence.req#3.body_fields={loginhash:str(len=416), loginhashEx:str(len=736), signData:'VTOzG9BpVgzSD3NJ0zpNJQ==', user:592096639, clientBuild:5500, tradeBuild:5830}
+licence.req#3.contains_broker_password=False
+licence.req#3.contains_login_number=True
+licence.req#3.upstream=status=200 ms=266 len=55 type=application/json; charset=utf-8
+licence.req#3.reply_fields={v58:'0x7ED23F1E8B78CB71', v86:'0x89A0F0ACAC056AC7'}
+cycle3.connect_seconds=0.84
+cycle3.account_balance=90673.61
+cycle3.licence_requests_during_session=1
+cycle3.licence_requests_total=1
+summary.total_licence_requests=3

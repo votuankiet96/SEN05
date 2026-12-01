@@ -1,0 +1,41 @@
+[   3.6s] P1.place_buy_stop.ok=#358472857 BuyStop state=Started lots=0.01 open=4220.99 sl=4200.99 tp=4260.99 close_price=0.0 magic=424243 comment='t4b-life' close_comment='' profit=0.0 comm=0.0
+[   6.8s] P2.modify.ok=None
+[  10.1s] P3.cancel.ok=#358472857 BuyStop state=Cancelled lots=0.01 open=4220.99 sl=4201.99 tp=4260.99 close_price=0.0 magic=424243 comment='t4b-life' close_comment='' profit=0.0 comm=0.0
+[  13.3s] P4.place_expiring.ok=#358472919 BuyStop state=Started lots=0.01 open=4222.99 sl=4202.99 tp=4260.99 close_price=0.0 magic=424243 comment='t4b-exp' close_comment='' profit=0.0 comm=0.0
+[  13.3s] P4.expiration_asked=2026-10-13 13:52:40.162000
+[  16.6s] H1.buy.ok=#358472979 Buy state=Started lots=0.01 open=4180.34 sl=4179.97 tp=4180.72 close_price=0.0 magic=424243 comment='t4b-buy' close_comment='' profit=0.0 comm=-0.04
+[  19.8s] H2.sell.ok=#358473010 Sell state=Started lots=0.01 open=4180.31 sl=4180.72 tp=4179.97 close_price=0.0 magic=424243 comment='t4b-sell' close_comment='' profit=0.0 comm=-0.04
+[  19.8s] H.waiting_for_all_positions_to_close_up_to_s=200
+[  93.8s] H.still_open=[]
+[  96.2s] hist.order=#358472979 Buy state=Started lots=0.01 open=4180.34 sl=4179.97 tp=4180.72 close_price=4180.74 magic=424243 comment='t4b-buy' close_comment='[tp 4180.72]' profit=0.4 comm=-0.08
+[  96.2s] hist.order=#358473010 Sell state=Started lots=0.01 open=4180.31 sl=4180.72 tp=4179.97 close_price=4180.89 magic=424243 comment='t4b-sell' close_comment='[sl 4180.72]' profit=-0.58 comm=-0.08
+[  96.2s] hist.deal=#330624945 order=#358472979 pos=#358472979 type=DealBuy dir=In lots=0.01 price=0.0 sl=4179.97 tp=4180.72 profit=0.0 comm=-0.04 comment='t4b-buy'
+[  96.2s] hist.deal=#330625148 order=#358473186 pos=#358472979 type=DealSell dir=Out lots=0.01 price=4180.34 sl=4179.97 tp=4180.72 profit=0.4 comm=-0.04 comment='[tp 4180.72]'
+[  96.2s] hist.deal=#330624976 order=#358473010 pos=#358473010 type=DealSell dir=In lots=0.01 price=0.0 sl=4180.72 tp=4179.97 profit=0.0 comm=-0.04 comment='t4b-sell'
+[  96.2s] hist.deal=#330625147 order=#358473184 pos=#358473010 type=DealBuy dir=Out lots=0.01 price=4180.31 sl=4180.72 tp=4179.97 profit=-0.58 comm=-0.04 comment='[sl 4180.72]'
+[  96.2s] cleanup.leftover=0
+[  96.2s] EVENTS=23
+[  96.2s] event=+   3.6s type=Started ticket=#358472857 close_by=0 BuyStop state=Started open=4220.99 close=0.0 comment='t4b-life' close_comment='' profit=0.0
+[  96.2s] event=+   3.6s type=PendingOpen ticket=#358472857 close_by=0 BuyStop state=Placed open=4220.99 close=0.0 comment='t4b-life' close_comment='' profit=0.0
+[  96.2s] event=+   6.8s type=PendingModify ticket=#358472857 close_by=0 BuyStop state=Placed open=4220.99 close=0.0 comment='t4b-life' close_comment='' profit=0.0
+[  96.2s] event=+  10.1s type=Cancelling ticket=#358472857 close_by=0 BuyStop state=Placed open=4220.99 close=0.0 comment='t4b-life' close_comment='' profit=0.0
+[  96.2s] event=+  10.1s type=PendingClose ticket=#358472857 close_by=0 BuyStop state=Cancelled open=4220.99 close=0.0 comment='t4b-life' close_comment='' profit=0.0
+[  96.2s] event=+  13.3s type=Started ticket=#358472919 close_by=0 BuyStop state=Started open=4222.99 close=0.0 comment='t4b-exp' close_comment='' profit=0.0
+[  96.2s] event=+  13.3s type=PendingOpen ticket=#358472919 close_by=0 BuyStop state=Placed open=4222.99 close=0.0 comment='t4b-exp' close_comment='' profit=0.0
+[  96.2s] event=+  16.5s type=Started ticket=#358472979 close_by=0 Buy state=Started open=0.0 close=0.0 comment='t4b-buy' close_comment='' profit=0.0
+[  96.2s] event=+  16.5s type=Filled ticket=#358472979 close_by=0 Buy state=Filled open=0.0 close=0.0 comment='t4b-buy' close_comment='' profit=0.0
+[  96.2s] event=+  16.5s type=MarketOpen ticket=#358472979 close_by=0 Buy state=Filled open=4180.34 close=0.0 comment='t4b-buy' close_comment='' profit=0.0
+[  96.2s] event=+  19.8s type=Started ticket=#358473010 close_by=0 Sell state=Started open=0.0 close=0.0 comment='t4b-sell' close_comment='' profit=0.0
+[  96.2s] event=+  19.8s type=MarketOpen ticket=#358473010 close_by=0 Sell state=Filled open=4180.31 close=0.0 comment='t4b-sell' close_comment='' profit=0.0
+[  96.2s] event=+  19.8s type=Filled ticket=#358473010 close_by=0 Sell state=Filled open=4180.31 close=0.0 comment='t4b-sell' close_comment='' profit=0.0
+[  96.2s] event=+  39.7s type=MarketModify ticket=#358473010 close_by=0 Sell state=Filled open=4180.31 close=0.0 comment='t4b-sell' close_comment='' profit=-0.58
+[  96.2s] event=+  39.7s type=Started ticket=#358473184 close_by=0 Buy state=Started open=4180.72 close=0.0 comment='[sl 4180.72]' close_comment='' profit=0.0
+[  96.2s] event=+  39.7s type=Started ticket=#358473186 close_by=0 Sell state=Started open=4180.72 close=0.0 comment='[tp 4180.72]' close_comment='' profit=0.0
+[  96.2s] event=+  39.7s type=MarketModify ticket=#358472979 close_by=0 Buy state=Filled open=4180.34 close=0.0 comment='t4b-buy' close_comment='' profit=0.4
+[  96.2s] event=+  39.7s type=Filled ticket=#358473184 close_by=0 Buy state=Filled open=4180.72 close=0.0 comment='[sl 4180.72]' close_comment='' profit=0.0
+[  96.2s] event=+  39.7s type=Filled ticket=#358473186 close_by=0 Sell state=Filled open=4180.72 close=0.0 comment='[tp 4180.72]' close_comment='' profit=0.0
+[  96.2s] event=+  39.7s type=OnStopLoss ticket=#358473010 close_by=0 Sell state=Filled open=4180.31 close=4180.89 comment='t4b-sell' close_comment='' profit=-0.58
+[  96.2s] event=+  39.7s type=OnTakeProfit ticket=#358472979 close_by=0 Buy state=Filled open=4180.34 close=4180.74 comment='t4b-buy' close_comment='' profit=0.4
+[  96.2s] event=+  92.2s type=PendingModify ticket=#358472919 close_by=0 BuyStop state=Placed open=4222.99 close=0.0 comment='t4b-exp' close_comment='' profit=0.0
+[  96.2s] event=+  92.2s type=Expired ticket=#358472919 close_by=0 BuyStop state=Expired open=4222.99 close=0.0 comment='expired [2026.10.13 13:52]' close_comment='' profit=0.0
+exit=0

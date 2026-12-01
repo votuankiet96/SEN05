@@ -1,0 +1,14 @@
+[   2.9s] equity=90669.37
+[   2.9s] A.need_margin_if_1_over_30=276049 vs equity 90669
+[   3.2s] A.far_pending_20lots=ACCEPTED #359491943 BuyStop state=Started lots=20.0 open=4440.74 sl=4420.74 tp=4480.74 comment='lc-far' close_comment=''
+[   6.4s] A.cancel=#359491943 BuyStop state=Cancelled lots=20.0 open=4440.74 sl=4420.74 tp=4480.74 comment='lc-far' close_comment=''
+[  10.7s] B.near_pending_20lots=placed at 4141.58 (ask was 4141.18): #359492038 BuyStop state=Started lots=20.0 open=4141.58 sl=4121.58 tp=4181.58 comment='lc-near' close_comment=''
+[  10.7s] B.watch=orders=((359492038, 'BuyStop', 'Started'),) positions=0 ask=4141.19
+[  43.0s] B.watch=orders=() positions=0 ask=4141.74
+[  46.0s] B.event=+ 0.00s Started #359492038 BuyStop/Started comment='lc-near'
+[  46.0s] B.event=+ 0.00s PendingOpen #359492038 BuyStop/Placed comment='lc-near'
+[  46.0s] B.event=+31.47s PendingModify #359492038 BuyStop/Placed comment='lc-near'
+[  46.0s] B.event=+31.47s PendingModify #359492038 BuyStop/Placed comment='deleted [no money]'
+[  46.0s] B.event=+31.47s PendingClose #359492038 BuyStop/Cancelled comment='deleted [no money]'
+[  46.3s] B.positions_after=[]
+[  46.3s] cleanup.leftover=orders=0 positions=0

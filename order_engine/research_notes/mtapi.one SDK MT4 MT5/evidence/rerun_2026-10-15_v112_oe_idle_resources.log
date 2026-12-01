@@ -1,0 +1,4 @@
+after imports          rss=  30.4 MB  threads=  3  cpu_user=  0.28s cpu_system=  0.31s
+connected              rss= 134.6 MB  threads= 22  cpu_user=  1.08s cpu_system=  0.42s
+after 90s idle loop    rss= 148.4 MB  threads= 20  cpu_user=  2.14s cpu_system=  0.48s
+polls=89 history_downloads=3 cpu_seconds_per_minute=0.74 (1 core = 60.0)

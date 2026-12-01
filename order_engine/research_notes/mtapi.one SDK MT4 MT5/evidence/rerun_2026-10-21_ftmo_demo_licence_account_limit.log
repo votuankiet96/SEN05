@@ -1,0 +1,7 @@
+# 2026-10-21 — FTMO-Demo (login 1515037287, MT5, Free Trial) qua pmt5api 1.1.2 / lõi 3.1.2.0, key trial mtapi.one đang dùng (mật khẩu không ghi vào log)
+# access points của FTMO-Demo đọc từ servers (1).dat do người dùng gửi: 193.30.23.133, 34.105.253.13, 34.89.51.27, 34.140.33.92, 185.212.82.24 (cổng 443)
+[probe] cả 5 host đều trả: LicenseError: wmt5api: this licence's account limit is reached — its maximum number of distinct broker logins is already in use. Connect an already-enrolled login, or upgrade your plan.   (mỗi host 1 lượt license, 1,2–1,6 s)
+[engine mới: Connection + MtapiSdk thật, 5 host]
+ConfigurationError after 1.9s (one attempt, no retry): Broker hoặc dịch vụ license từ chối đăng nhập (-6: LicenseError (AccountLimitReached): wmt5api: this licence's account limit is reached — its maximum number of distinct broker logins is already in use. Connect an already-enrolled login, or upgrade your plan.) — kiểm login/mật khẩu/host của account và API key.
+sdk.last_error = (-6, "LicenseError (AccountLimitReached): wmt5api: this licence's account limit is reached ...")
+# Kết luận đo được: login thứ hai KHÁC (FTMO) bị license từ chối; login đã đăng ký trước đó là FxPro demo 592096639. Không xem được tài khoản/symbol FTMO, không đặt lệnh nào.

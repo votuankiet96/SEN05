@@ -1,0 +1,101 @@
+t1.python=3.12.7
+t1.pmt5api=1.0.0
+t1.dotnet_root=C:\Users\Administrator\mtapi_env\dotnet
+t1.dotnet_runtime=8.0.31
+t1.core_dll=C:\Users\Administrator\mtapi_env\venv\Lib\site-packages\pmt5api\_native\wmt5api.dll
+t1.load_seconds=0.72
+t2.connect_seconds=1.19
+t2.progress=+0.05s SendLogin
+t2.progress=+0.09s SendAccountPassword
+t2.progress=+0.09s AcceptAuthorized
+t2.progress=+0.33s RequestTradeInfo
+t2.progress=+0.33s RequestTradeInfo
+session.core_version=3.1.0.0
+session.company=FxPro Markets Ltd.
+session.account_method=Hedging
+session.server_time=2026-10-14 14:17:25.864000
+session.server_utc_offset=3:00:00
+session.trade_build=5830
+session.symbol_build=5830
+session.is_investor=False
+session.can_trade=True
+session.is_confirmed=True
+session.host_now=103.188.80.16
+account.currency=USD
+account.leverage=30
+account.balance=90673.61
+account.equity=90673.61
+account.margin=0.0
+account.free_margin=90673.61
+account.method=Hedging
+account.account_type=demo
+symbols.count=2110
+symbols.find[EURUSD]=EURUSD
+symbols.find[XAUUSD]=-
+symbols.find[GOLD]=GOLD,GOLDgr,GOLDoz,GOLD365
+symbols.find[BITCOIN]=BITCOIN,BITCOINCASH
+symbols.find[BTCUSD]=-
+symbols.find[#US30]=#US30
+symbols.find[US30]=-
+symbols.find[#USNDAQ100]=#USNDAQ100
+symbols.find[#USSPX500]=#USSPX500
+symbols.find[#Germany40]=#Germany40
+symbols.find[#UK100]=#UK100,#UK100_U26,#UK100_Z26
+symbols.find[#Japan225]=#Japan225
+symbols.find[#France40]=#France40
+symbols.find[#Spain35]=#Spain35
+symbols.find[#HongKong50]=#HongKong50
+spec[EURUSD]=digits=5 point=1e-05 contract=100000.0 lots=0.01/0.01/500.0 exec=Market trade_mode=FullAccess gtc=Cancelled stops_min=0 profit_ccy=USD calc=Forex
+spec[GOLD]=digits=2 point=0.01 contract=100.0 lots=0.01/0.01/500.0 exec=Market trade_mode=FullAccess gtc=Cancelled stops_min=0 profit_ccy=USD calc=CFD
+spec[BITCOIN]=digits=2 point=0.01 contract=1.0 lots=0.01/0.01/500.0 exec=Market trade_mode=FullAccess gtc=Cancelled stops_min=20000 profit_ccy=USD calc=CFD
+spec[#US30]=digits=2 point=0.01 contract=1.0 lots=0.01/0.01/500.0 exec=Market trade_mode=FullAccess gtc=Cancelled stops_min=100 profit_ccy=USD calc=CFD
+spec[#USNDAQ100]=digits=2 point=0.01 contract=1.0 lots=0.01/0.01/500.0 exec=Market trade_mode=FullAccess gtc=Cancelled stops_min=75 profit_ccy=USD calc=CFD
+spec[#USSPX500]=digits=2 point=0.01 contract=1.0 lots=0.01/0.01/500.0 exec=Market trade_mode=FullAccess gtc=Cancelled stops_min=50 profit_ccy=USD calc=CFD
+spec[#Germany40]=digits=2 point=0.01 contract=1.0 lots=0.01/0.01/500.0 exec=Market trade_mode=FullAccess gtc=Cancelled stops_min=100 profit_ccy=EUR calc=CFD
+spec[#UK100]=digits=2 point=0.01 contract=1.0 lots=0.01/0.01/500.0 exec=Market trade_mode=FullAccess gtc=Cancelled stops_min=100 profit_ccy=GBP calc=CFD
+spec[#Japan225]=digits=2 point=0.01 contract=1.0 lots=0.01/0.01/500.0 exec=Market trade_mode=FullAccess gtc=Cancelled stops_min=10 profit_ccy=USD calc=CFD
+spec[#France40]=digits=2 point=0.01 contract=1.0 lots=0.01/0.01/500.0 exec=Market trade_mode=FullAccess gtc=Cancelled stops_min=100 profit_ccy=EUR calc=CFD
+spec[#Spain35]=digits=2 point=0.01 contract=1.0 lots=0.01/0.01/500.0 exec=Market trade_mode=FullAccess gtc=Cancelled stops_min=1000 profit_ccy=EUR calc=CFD
+spec[#HongKong50]=digits=2 point=0.01 contract=1.0 lots=0.01/0.01/500.0 exec=Market trade_mode=FullAccess gtc=Cancelled stops_min=2000 profit_ccy=HKD calc=CFD
+quote[EURUSD]=bid=1.11936 ask=1.11938 time=2026-10-14 14:17:26
+tick_value[EURUSD]=100000.0
+required_margin[EURUSD,min_lot]=37.31266666666667
+quote[GOLD]=bid=4141.26 ask=4141.41 time=2026-10-14 14:17:27
+tick_value[GOLD]=100.0
+required_margin[GOLD,min_lot]=0.00414141
+quote[BITCOIN]=bid=83446.67 ask=83446.67 time=2026-10-14 14:17:27
+tick_value[BITCOIN]=1.0
+required_margin[BITCOIN,min_lot]=0.0008344666999999999
+quote[#US30]=bid=51915.95 ask=51915.95 time=2026-10-14 14:17:27
+tick_value[#US30]=1.0
+required_margin[#US30,min_lot]=0.0005191595
+bars[GOLD,H1]=2026-10-14 12:00:00 o=4143.21 h=4145.73 l=4141.06 c=4143.76 tv=25259
+bars[GOLD,H1]=2026-10-14 13:00:00 o=4143.71 h=4145.61 l=4138.84 c=4140.84 tv=24016
+bars[GOLD,H1]=2026-10-14 14:00:00 o=4140.84 h=4142.06 l=4135.87 c=4141.26 tv=7643
+sessions[GOLD].trades_monday=(TradingSession(start=60, end=1440),)
+is_trade_session[GOLD]=True
+orders.count=0
+positions.count=0
+history30d.orders=52
+history30d.deals=104
+history30d.deal=#310825728 type=Balance dir=In sym= profit=100000.0 comment='User with ID 380a6ccf-81bb-4073' magic=0
+history30d.deal=#330623021 type=DealBuy dir=In sym=GOLD profit=0.0 comment='mtapi-t4-mkt' magic=424242
+history30d.deal=#330623046 type=DealSell dir=Out sym=GOLD profit=-0.06 comment='mtapi-t4-pc' magic=424242
+raw.deal.type=wmt5api.Deal
+raw.deal.members=Comment,Commission,ContractSize,Digits,Direction,ExpertId,Lots,OpenPrice,OrderTicket,PositionTicket,Price,Profit,StopLoss,Swap,Symbol,TakeProfit,Ticket,Time,Type
+raw.deal.ExpertId=0
+raw.order.type=wmt5api.Order
+raw.order.members=CloseComment,CloseLots,ClosePrice,CloseTime,CloseVolume,Comment,Commission,ContractSize,DealType,Digits,ExpertId,ExpirationTime,ExpirationType,Fee,FillPolicy,Lots,OpenPrice,OpenTime,OrderType,PlacedType,Profit,ProfitRate,RequestId,State,StopLimitPrice,StopLoss,Swap,Symbol,TakeProfit,Ticket,Volume
+raw.order.ExpertId=0
+raw.order.Fee=0.0
+corelog.lines=78
+corelog.licence=+0.09s AcceptAuthorized
+corelog.first=+0.00s Connecting to server
+corelog.first=+0.05s Socket opened 103.188.80.16:443
+corelog.first=+0.05s Send login
+corelog.first=+0.09s SendPassword
+corelog.first=+0.09s AcceptAuthorized
+corelog.first=+0.97s Cmd AccountInfo
+corelog.first=+0.97s LoadSymbols
+corelog.first=+1.17s LoadSpreads
+done.total_seconds=4.09

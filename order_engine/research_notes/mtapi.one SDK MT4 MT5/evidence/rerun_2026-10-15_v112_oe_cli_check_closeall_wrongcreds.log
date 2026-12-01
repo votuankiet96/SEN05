@@ -1,0 +1,14 @@
+2026-10-15T10:13:12Z INFO component=runtime event=ACCOUNT_STARTUP risk=NONE pid=6612 account=acc1 login=592096639
+2026-10-15T10:13:15Z INFO component=connection event=BROKER_CONNECTED risk=NONE pid=6612 host=195.189.123.161:443 attempt=1
+2026-10-15T10:13:15Z INFO component=connection event=BROKER_SESSION risk=NONE pid=6612 login=592096639 server_utc_offset_seconds=10800 can_trade=true
+2026-10-15T10:13:15Z INFO component=converter event=SYMBOLS_LOADED risk=NONE pid=6612 symbol_count=1 symbols=GOLD
+2026-10-15T10:13:15Z INFO component=runtime event=STARTUP_COMPLETE risk=NONE pid=6612 symbol_count=1 position_count=0 pending_order_count=0 login=592096639 currency=USD leverage=30 legs=1 risk_percent=0.15 risk_basis=balance ksl=1.618 ktp=2.618 max_groups=4
+2026-10-15T10:13:28Z INFO component=runtime event=ACCOUNT_STARTUP risk=NONE pid=5796 account=acc1 login=592096639
+2026-10-15T10:13:31Z INFO component=connection event=BROKER_CONNECTED risk=NONE pid=5796 host=195.189.123.161:443 attempt=1
+2026-10-15T10:13:31Z INFO component=connection event=BROKER_SESSION risk=NONE pid=5796 login=592096639 server_utc_offset_seconds=10800 can_trade=true
+2026-10-15T10:13:31Z INFO component=converter event=SYMBOLS_LOADED risk=NONE pid=5796 symbol_count=1 symbols=GOLD
+2026-10-15T10:13:31Z WARNING component=posman event=CLOSE_ALL_EXECUTED risk=HIGH pid=5796 closed_count=0 cancelled_count=0 failed_count=0
+2026-10-15T10:13:33Z INFO component=runtime event=ACCOUNT_STARTUP risk=NONE pid=4844 account=acc1 login=592096639
+2026-10-15T10:13:37Z CRITICAL component=runtime event=CONFIGURATION_ERROR risk=CRITICAL pid=4844 error="ConfigurationError: Broker hoặc dịch vụ license từ chối đăng nhập (-6: LoginRejectedError: MT5 login rejected (INVALID_ACCOUNT): check the account number and password; the server does not say which of the two is wrong) — kiểm login/mật khẩu/host của account và API key."
+2026-10-15T10:13:39Z INFO component=runtime event=ACCOUNT_STARTUP risk=NONE pid=3016 account=acc1 login=592096639
+2026-10-15T10:13:41Z CRITICAL component=runtime event=CONFIGURATION_ERROR risk=CRITICAL pid=3016 error="ConfigurationError: Broker hoặc dịch vụ license từ chối đăng nhập (-6: LicenseError (Invalid): wmt5api: the API key was not recognised by the licence service.) — kiểm login/mật khẩu/host của account và API key."

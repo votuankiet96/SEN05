@@ -1,0 +1,60 @@
+[   0.7s] valves=licence relay 127.0.0.1:50377 | broker socks5 127.0.0.1:50378
+[   3.3s] P0.connect_seconds=2.53
+[   3.3s] P0.licence_requests=1 modes=['pass'] at=[0.4]
+[   3.3s] P0.broker_connects_via_proxy=1 at=[0.0]
+[   3.3s] P0.connect_events=['+0.1s SendLogin', '+0.1s SendAccountPassword', '+0.1s AcceptAuthorized', '+0.4s RequestTradeInfo', '+0.4s RequestTradeInfo', '+2.5s Connected']
+[   3.3s] P0.connected_now=True
+[   3.7s] P0.sentinel=#358484220
+[   7.7s] P0.ticks_in_4s=50
+[   7.7s] === PA: licence service unreachable, session already open=
+[  12.7s] PA.state=connected=True orders=1 balance=99999.52 ticks_total=96
+[  17.7s] PA.state=connected=True orders=1 balance=99999.52 ticks_total=154
+[  22.7s] PA.state=connected=True orders=1 balance=99999.52 ticks_total=200
+[  27.7s] PA.state=connected=True orders=1 balance=99999.52 ticks_total=238
+[  27.7s] PA.licence_requests_during=0
+[  27.7s] === PB: broker connection cut while licence is unreachable=
+[  27.7s] PB.seconds_until_connected_false=0.0
+[  67.7s] PB.licence_requests=12 modes=['unreachable'] at=[4.5, 5.0, 6.0, 8.0, 16.1, 16.6, 17.6, 19.6, 34.8, 35.3, 36.3, 38.3]
+[  67.7s] PB.broker_connects_via_proxy=3 at=[4.2, 15.8, 34.5]
+[  67.7s] PB.connect_events=['+0.0s Disconnect(ConnectionLostError)', '+4.2s SendLogin', '+4.2s SendAccountPassword', '+4.2s AcceptAuthorized', '+4.5s RequestTradeInfo', '+4.5s RequestTradeInfo', '+8.1s Exception(TokenServiceError)', '+15.8s SendLogin', '+15.9s SendAccountPassword', '+15.9s AcceptAuthorized', '+16.1s RequestTradeInfo', '+16.1s RequestTradeInfo', '+19.6s Exception(TokenServiceError)', '+34.6s SendLogin', '+34.6s SendAccountPassword', '+34.6s AcceptAuthorized', '+34.8s RequestTradeInfo', '+34.8s RequestTradeInfo', '+38.3s Exception(TokenServiceError)']
+[  67.7s] PB.connected_now=False
+[  67.7s] PB.state=connected=False ERR NotConnectedError: not connected; call connect() first
+[  67.7s] === PC: licence service restored=
+[  84.7s] PC.seconds_until_connected=17.0
+[  89.7s] PC.ticks_in_5s_after_recovery=38
+[  89.7s] PC.sentinel_orders_after_recovery=[(358484220, 'Placed')]
+[  89.7s] PC.state=connected=True orders=1 balance=99999.52 ticks_total=280
+[  89.7s] PC.licence_requests=1 modes=['pass'] at=[15.8]
+[  89.7s] PC.broker_connects_via_proxy=1 at=[15.5]
+[  89.7s] PC.connect_events=['+15.5s SendLogin', '+15.5s SendAccountPassword', '+15.5s AcceptAuthorized', '+15.8s RequestTradeInfo', '+15.8s RequestTradeInfo', '+16.6s Connected']
+[  89.7s] PC.connected_now=True
+[  89.7s] === PD: broker refuses new connections=
+[ 114.7s] PD.licence_requests=0 modes=[] at=[]
+[ 114.7s] PD.broker_connects_via_proxy=22 at=[3.8, 3.8, 3.8, 3.8, 3.8, 3.8, 3.9, 3.9, 3.9, 3.9, 3.9, 11.8]
+[ 114.7s] PD.connect_events=['+0.0s Disconnect(ConnectError)', '+3.8s Exception(ProxyError)', '+3.8s Exception(ProxyError)', '+3.8s Exception(ProxyError)', '+3.8s Exception(ProxyError)', '+3.8s Exception(ProxyError)', '+3.8s Exception(ProxyError)', '+3.9s Exception(ProxyError)', '+3.9s Exception(ProxyError)', '+3.9s Exception(ProxyError)', '+3.9s Exception(ProxyError)', '+3.9s Exception(ProxyError)', '+11.8s Exception(ProxyError)', '+11.8s Exception(ProxyError)', '+11.8s Exception(ProxyError)', '+11.8s Exception(ProxyError)', '+11.8s Exception(ProxyError)', '+11.8s Exception(ProxyError)', '+11.8s Exception(ProxyError)', '+11.8s Exception(ProxyError)']
+[ 114.7s] PD.connected_now=False
+[ 119.2s] PD.seconds_until_connected_after_restore=4.5
+[ 119.2s] === PE: silent link (sockets open, no data)=
+[ 129.2s] PE.seconds_until_connected_false=10.0
+[ 149.2s] PE.licence_requests=0 modes=[] at=[]
+[ 149.2s] PE.broker_connects_via_proxy=2 at=[14.0, 22.0]
+[ 149.2s] PE.connect_events=['+14.0s Disconnect(ConnectionLostError)', '+14.1s SendLogin', '+22.0s Exception(RequestTimeout)', '+22.4s SendLogin']
+[ 149.2s] PE.connected_now=False
+[ 151.8s] PE.seconds_until_connected_after_restore=2.5
+[ 151.8s] === PF: licence REFUSES (403) during auto-reconnect=
+[ 191.8s] PF.licence_requests_total=3
+[ 191.8s] PF.licence_requests_in_last_20s=1
+[ 191.8s] PF.licence_requests=3 modes=['refuse403'] at=[4.8, 14.1, 31.0]
+[ 191.8s] PF.broker_connects_via_proxy=3 at=[4.1, 13.3, 30.4]
+[ 191.8s] PF.connect_events=['+0.0s Disconnect(ConnectError)', '+4.3s SendLogin', '+4.5s SendAccountPassword', '+4.5s AcceptAuthorized', '+4.8s RequestTradeInfo', '+4.8s RequestTradeInfo', '+4.8s Exception(LicenseError)', '+13.6s SendLogin', '+13.9s SendAccountPassword', '+13.9s AcceptAuthorized', '+14.1s RequestTradeInfo', '+14.1s RequestTradeInfo', '+14.1s Exception(LicenseError)', '+30.7s SendLogin', '+30.8s SendAccountPassword', '+30.8s AcceptAuthorized', '+31.0s RequestTradeInfo', '+31.0s RequestTradeInfo', '+31.0s Exception(LicenseError)']
+[ 191.8s] PF.connected_now=False
+[ 216.8s] PF.auto_recovered_after_licence_restored_25s=True
+[ 216.8s] === PG: licence hangs, manual connect=
+[ 224.9s] PG.connect.ERR=TokenServiceError: wmt5api token service timed out after 4999ms. after 6.1s
+[ 224.9s] PG.licence_requests=1
+[ 229.5s] PG2.unreachable.ERR=TokenServiceError: wmt5api token service unreachable: An error occurred while sending the request. after 4.5s
+[ 229.5s] PG2.licence_requests=4
+[ 232.5s] cleanup.cancelled=#358484220
+[ 232.5s] cleanup.leftover=0
+[ 232.5s] events_dropped=0
+exit=0

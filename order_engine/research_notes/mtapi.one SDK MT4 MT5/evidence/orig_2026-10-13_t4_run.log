@@ -1,0 +1,51 @@
+[   1.9s] account=login=592096639 type=demo balance=100000.0 method=Hedging
+[   1.9s] spec=digits=2 min/step/max=0.01/0.01/500.0 stops_min=0 gtc_mode=Cancelled execution=Market
+[   2.0s] quote=bid=4180.12 ask=4180.27
+[   2.2s] A1.buy_stop_default_fill+exp60m.ok=#358471037 BuyStop state=Started lots=0.01 open=4220.27 sl=4200.27 tp=4260.27 magic=424242 comment='mtapi-t4-bs1' close_comment='' exp=Specified/2026-10-13 14:47:00 fill=FlashFill placed=Manually profit=0.0 comm=0.0 swap=0.0 fee=0.0
+[   2.2s] A1.readback=#358471037 BuyStop state=Started lots=0.01 open=4220.27 sl=4200.27 tp=4260.27 magic=424242 comment='mtapi-t4-bs1' close_comment='' exp=Specified/2026-10-13 14:47:00 fill=FlashFill placed=Manually profit=0.0 comm=0.0 swap=0.0 fee=0.0
+[   2.5s] A2.sell_stop_fill_any+gtc.ok=#358471041 SellStop state=Started lots=0.01 open=4140.12 sl=4160.12 tp=4100.12 magic=424242 comment='mtapi-t4-ss1' close_comment='' exp=GTC/None fill=FlashFill placed=Manually profit=0.0 comm=0.0 swap=0.0 fee=0.0
+[   2.5s] A2.readback=#358471041 SellStop state=Started lots=0.01 open=4140.12 sl=4160.12 tp=4100.12 magic=424242 comment='mtapi-t4-ss1' close_comment='' exp=GTC/None fill=FlashFill placed=Manually profit=0.0 comm=0.0 swap=0.0 fee=0.0
+[   2.7s] A3.buy_stop_fill_fok.ERR=ServerError: UNSUPPORTED_FILLING_MODE code=UNSUPPORTED_FILLING_MODE code_value=10030
+[   3.0s] A3.buy_stop_fill_ioc.ERR=ServerError: UNSUPPORTED_FILLING_MODE code=UNSUPPORTED_FILLING_MODE code_value=10030
+[   3.2s] A4.buy_stop_wrong_side.ERR=ServerError: INVALID_PRICE code=INVALID_PRICE code_value=10015
+[   3.4s] A5.buy_stop_expires_in_2min.ok=#358471044 BuyStop state=Started lots=0.01 open=4222.27 sl=4202.27 tp=4260.27 magic=424242 comment='mtapi-t4-exp' close_comment='' exp=Specified/2026-10-13 13:49:00 fill=FlashFill placed=Manually profit=0.0 comm=0.0 swap=0.0 fee=0.0
+[   3.4s] A5.expiration_asked=2026-10-13 13:49:06.632000
+[   3.7s] A6.modify_pending.ok=None
+[   4.7s] A6.readback=#358471037 BuyStop state=Placed lots=0.01 open=4221.27 sl=4201.27 tp=4261.27 magic=424242 comment='mtapi-t4-bs1' close_comment='' exp=Specified/2026-10-13 14:47:00 fill=FlashFill placed=Manually profit=0.0 comm=0.0 swap=0.0 fee=0.0
+[   4.7s] A.pending_now=[(358471037, 'BuyStop'), (358471041, 'SellStop'), (358471044, 'BuyStop')]
+[   4.9s] B1.buy_0.02_sl_tp.ok=#358471051 Buy state=Started lots=0.02 open=4180.42 sl=4155.32 tp=4220.32 magic=424242 comment='mtapi-t4-mkt' close_comment='' exp=GTC/None fill=FillOrKill placed=Manually profit=0.0 comm=-0.07 swap=0.0 fee=0.0
+[   4.9s] B1.position_visible=#358471051 Buy state=Started lots=0.02 open=4180.42 sl=4155.32 tp=4220.32 magic=424242 comment='mtapi-t4-mkt' close_comment='' exp=GTC/None fill=FillOrKill placed=Manually profit=-0.3 comm=-0.07 swap=0.0 fee=0.0
+[   5.2s] B2.modify_sl.ok=None
+[   6.2s] B2.readback=#358471051 Buy state=Filled lots=0.02 open=4180.42 sl=4160.32 tp=4220.32 magic=424242 comment='mtapi-t4-mkt' close_comment='' exp=GTC/None fill=FillOrKill placed=Manually profit=-0.12 comm=0.0 swap=0.0 fee=0.0
+[   6.4s] B3.partial_close_0.01.ok=#358471051 Buy state=Started lots=0.01 open=4180.42 sl=4160.32 tp=4220.32 magic=424242 comment='mtapi-t4-pc' close_comment='mtapi-t4-pc' exp=GTC/None fill=FillOrKill placed=Manually profit=0.0 comm=0.0 swap=0.0 fee=0.0
+[   8.4s] B3.positions_after_partial=[(358471051, 0.01, 'mtapi-t4-mkt')]
+[   8.6s] B4.close_rest.ok=#0 Buy state=Started lots=0.0 open=0.0 sl=0.0 tp=0.0 magic=0 comment='' close_comment='mtapi-t4-cl' exp=GTC/None fill=FillOrKill placed=Manually profit=0.0 comm=0.0 swap=0.0 fee=0.0
+[   8.9s] C1.buy_sl_very_close.ok=#358471125 Buy state=Started lots=0.01 open=4180.65 sl=4180.2 tp=4220.65 magic=424242 comment='mtapi-t4-sl' close_comment='' exp=GTC/None fill=FillOrKill placed=Manually profit=0.0 comm=-0.04 swap=0.0 fee=0.0
+[   9.1s] C2.buy_tp_very_close.ERR=ServerError: TOO_MANY_TRADE_REQUESTS code=TOO_MANY_TRADE_REQUESTS code_value=10024
+[   9.1s] C.waiting_for_sl_tp_hit_up_to_seconds=150
+[ 159.2s] C.positions_left=[(358471125, 'mtapi-t4-sl')]
+[ 159.2s] D.expired_order_gone_from_orders=True
+[ 161.6s] E.history_orders=1
+[ 161.6s] E.order=#358471051 Buy state=Started lots=0.02 open=4180.42 sl=4160.32 tp=4220.32 magic=424242 comment='mtapi-t4-mkt' close_comment='mtapi-t4-cl' exp=GTC/None fill=FillOrKill placed=Manually profit=0.020000000000000004 comm=-0.15000000000000002 swap=0.0 fee=0.0
+[ 161.6s] E.history_deals=4
+[ 161.6s] E.deal=#330623021 order=#358471051 pos=#358471051 type=DealBuy dir=In lots=0.02 price=0.0 sl=4155.32 tp=4220.32 profit=0.0 comm=-0.07 swap=0.0 magic=424242 comment='mtapi-t4-mkt'
+[ 161.6s] E.deal=#330623046 order=#358471076 pos=#358471051 type=DealSell dir=Out lots=0.01 price=4180.42 sl=4160.32 tp=4220.32 profit=-0.06 comm=-0.04 swap=0.0 magic=424242 comment='mtapi-t4-pc'
+[ 161.6s] E.deal=#330623090 order=#358471123 pos=#358471051 type=DealSell dir=Out lots=0.01 price=4180.42 sl=4160.32 tp=4220.32 profit=0.08 comm=-0.04 swap=0.0 magic=424242 comment='mtapi-t4-cl'
+[ 161.6s] E.deal=#330623092 order=#358471125 pos=#358471125 type=DealBuy dir=In lots=0.01 price=0.0 sl=4180.2 tp=4220.65 profit=0.0 comm=-0.04 swap=0.0 magic=424242 comment='mtapi-t4-sl'
+[ 161.8s] cleanup.cancelled=#358471037
+[ 162.1s] cleanup.cancelled=#358471041
+[ 162.3s] cleanup.closed=#358471125
+[ 162.3s] cleanup.leftover_orders_with_our_magic=0
+Traceback (most recent call last):
+  File "C:\Users\Administrator\Desktop\order_engine\metatrader\tools\mtapi_t4_orders.py", line 223, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "C:\Users\Administrator\Desktop\order_engine\metatrader\tools\mtapi_t4_orders.py", line 212, in main
+    out("EVENTS", f"{len(EVENTS)} s\u1ef1 ki\u1ec7n nh\u1eadn \u0111\u01b0\u1ee3c, theo th\u1ee9 t\u1ef1 th\u1eddi gian:")
+  File "C:\Users\Administrator\Desktop\order_engine\metatrader\tools\mtapi_t4_orders.py", line 37, in out
+    print(mask(f"[{time.monotonic() - T0:6.1f}s] {key}={value}"), flush=True)
+  File "C:\Program Files\Python312\Lib\encodings\cp1252.py", line 19, in encode
+    return codecs.charmap_encode(input,self.errors,encoding_table)[0]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'charmap' codec can't encode character '\u1ef1' in position 21: character maps to <undefined>
+exit=0

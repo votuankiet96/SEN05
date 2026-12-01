@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OE — Control Panel</title>
+<style>
+  :root {
+    --bg: #f4f5f2; --panel: #ffffff; --fg: #1d2420; --muted: #66706a; --line: #dde1dc;
+    --ok: #1f7a3d; --ok-bg: #e3f3e8; --warn: #9a6200; --warn-bg: #fbf0d9; --bad: #b3261e; --bad-bg: #fbe4e1; --off: #5d6762; --off-bg: #e8ebe7;
+    --accent: #1f4d3a; --accent-fg: #ffffff; --input: #ffffff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #151a17; --panel: #1d2420; --fg: #e4e9e5; --muted: #94a09a; --line: #2f3a34;
+      --ok: #6fd392; --ok-bg: #173324; --warn: #f0be5c; --warn-bg: #3a2c10; --bad: #ff8a80; --bad-bg: #3d1d1a; --off: #a3aea8; --off-bg: #28312c;
+      --accent: #7fc9a0; --accent-fg: #0f1a14; --input: #151a17; color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.45 "Segoe UI", system-ui, sans-serif;
+         padding-block: 20px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  h1 { font-size: 18px; margin: 0 0 2px; letter-spacing: .01em; }
+  .sub { color: var(--muted); margin: 0 0 14px; }
+  .top { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 10px; }
+  .banner { padding: 8px 12px; border-radius: 6px; margin-bottom: 12px; background: var(--warn-bg); color: var(--warn); }
+  .banner.bad { background: var(--bad-bg); color: var(--bad); }
+  .banner ul { margin: 4px 0 0; padding-left: 18px; }
+  .wrap { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+  table { border-collapse: collapse; width: 100%; min-width: 980px; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
+  tr:last-child td { border-bottom: 0; }
+  .name { font-weight: 600; }
+  .tag { color: var(--muted); font-size: 12px; }
+  .badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+  .running { background: var(--ok-bg); color: var(--ok); } .stopped { background: var(--off-bg); color: var(--off); }
+  .starting, .stale { background: var(--warn-bg); color: var(--warn); } .duplicate { background: var(--bad-bg); color: var(--bad); }
+  .conn-bad { color: var(--bad); font-weight: 600; } .conn-ok { color: var(--ok); } .muted { color: var(--muted); }
+  .num { font-variant-numeric: tabular-nums; }
+  .actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  button, select, input, textarea { font: inherit; color: var(--fg); }
+  button { cursor: pointer; border: 1px solid var(--line); background: var(--panel); padding: 4px 10px; border-radius: 6px; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+  button.danger { color: var(--bad); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  input, select, textarea { background: var(--input); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; width: 100%; }
+  input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  input[readonly] { opacity: .6; }
+  dialog { width: min(980px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; background: var(--panel); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; padding: 14px; }
+  dialog::backdrop { background: rgba(0, 0, 0, .4); }
+  dialog header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-weight: 600; }
+  pre { margin: 0; max-height: 65vh; overflow: auto; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 10px;
+        font: 12px/1.4 Consolas, "Cascadia Mono", monospace; white-space: pre-wrap; word-break: break-all; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px 14px; margin-bottom: 12px; }
+  .field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .field .lab { font-size: 12px; color: var(--muted); font-weight: 600; }
+  .hint { font-size: 11px; color: var(--muted); }
+  fieldset { border: 1px solid var(--line); border-radius: 8px; margin: 0 0 12px; padding: 10px 12px; }
+  legend { padding: 0 6px; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+  .chan-wrap { overflow-x: auto; }
+  .chan { min-width: 700px; } .chan td, .chan th { padding: 3px 4px; border: 0; } .chan th { font-size: 11px; }
+  .acc-list label { display: flex; gap: 8px; align-items: center; padding: 3px 0; }
+  .acc-list input { width: auto; }
+  .foot { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; align-items: center; }
+  #toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--accent); color: var(--accent-fg); padding: 8px 16px; border-radius: 6px; max-width: 90vw; z-index: 20; }
+</style>
+</head>
+<body>
+<div class="top">
+  <div>
+    <h1>OE — Control Panel</h1>
+    <p class="sub">Refreshes every 5 seconds · local to this VM · <span id="now" class="num"></span></p>
+  </div>
+  <div class="actions">
+    <select id="new-branch" style="width:auto" aria-label="Branch of the new account"><option value="ctrader">cTrader</option><option value="metatrader">MT5</option></select>
+    <button class="primary" onclick="openForm(null, document.getElementById('new-branch').value)">＋ Add account</button>
+  </div>
+</div>
+<div id="err" class="banner bad" hidden>Could not read the status from the dashboard.</div>
+<div id="orphans" class="banner" hidden></div>
+<div id="sup" class="banner" hidden></div>
+<div class="wrap">
+  <table>
+    <thead><tr>
+      <th>Account</th><th>State</th><th>PID</th><th>Uptime</th><th>Connection / log</th><th>Last signal</th><th>Open legs</th><th>Equity (snapshot)</th><th>Config</th><th>Actions</th>
+    </tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+</div>
+
+<dialog id="dlg"><header><span id="dlg-title"></span><button onclick="document.getElementById('dlg').close()">Close</button></header><pre id="dlg-body"></pre></dialog>
+
+<dialog id="fdlg">
+  <header><span id="f-title"></span><button onclick="document.getElementById('fdlg').close()">Close</button></header>
+  <div id="f-errors" class="banner bad" hidden></div>
+  <div id="f-body"></div>
+  <div id="f-confirm" hidden>
+    <p id="f-summary" class="banner"></p>
+    <pre id="f-diff"></pre>
+    <div class="foot"><button class="primary" id="f-go">Confirm and run</button><button id="f-back">Back to editing</button></div>
+  </div>
+  <div class="foot" id="f-actions"><button class="primary" id="f-save"></button><button id="f-restore" title="Put this account's config block back to its previous version on Redis (press again to go back)">Restore previous version</button></div>
+</dialog>
+<div id="toast" hidden></div>
+
+<script>
+const TOKEN = "__TOKEN__";
+const STATE_TEXT = {running: "Running", stopped: "Stopped", starting: "Starting", stale: "Log stalled — hung?", duplicate: "DUPLICATE"};
+const $ = s => document.querySelector(s);
+const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
+let LAST = {accounts: []};
+
+function dur(seconds) {
+  if (seconds == null) return "—";
+  const d = Math.floor(seconds / 86400), h = Math.floor(seconds % 86400 / 3600), m = Math.floor(seconds % 3600 / 60);
+  return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : m ? `${m} min` : `${seconds} s`;
+}
+const money = v => v == null ? "—" : Number(v).toLocaleString("en-US", {maximumFractionDigits: 2});
+const hhmm = iso => iso ? iso.slice(5, 16).replace("T", " ") + "Z" : "—";
+
+async function post(path, body) {
+  try {
+    const r = await fetch(path, {method: "POST", headers: {"Content-Type": "application/json", "X-OE-Token": TOKEN}, body: JSON.stringify(body)});
+    return await r.json().catch(() => ({ok: false, message: "HTTP " + r.status}));
+  } catch (e) { return {ok: false, message: "request could not be sent: " + e}; }
+}
+async function get(path) {
+  const r = await fetch(path, {cache: "no-store"});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.message || ("HTTP " + r.status));
+  return j;
+}
+function toast(text) {
+  const t = $("#toast"); t.textContent = text; t.hidden = false;
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => t.hidden = true, 6000);
+}
+
+/* ---------- status table ---------- */
+function connCell(a) {
+  const td = el("td");
+  const l = a.log;
+  if (a.state === "stopped") { td.append(el("span", "muted", "—")); return td; }
+  if (l.conn === "login_failed") {
+    td.append(el("div", "conn-bad", `Cannot log in (${l.failures_10m} attempts / 10 min)`));
+    if (l.last_error) td.append(el("div", "muted", l.last_error));
+  } else if (l.conn === "ok") td.append(el("div", "conn-ok", "Connected"));
+  else td.append(el("div", "muted", "Unknown"));
+  td.append(el("div", "muted", l.age_s == null ? "log: —" : `log updated ${dur(l.age_s)} ago`));
+  return td;
+}
+
+function cfgCell(a) {
+  const td = el("td");
+  td.append(el("div", "", `Redis v${a.config_version}`));
+  const run = a.run;
+  if (run.state) {
+    const bad = ["failed", "invalid_config"].includes(run.state);
+    const s = el("div", bad ? "conn-bad" : "muted", `supervisor: ${run.state}` + (run.running_version && run.running_version !== String(a.config_version) ? ` (running v${run.running_version})` : ""));
+    if (run.last_error) s.title = run.last_error;
+    td.append(s);
+    if (bad && run.last_error) td.append(el("div", "muted", run.last_error.slice(0, 120)));
+  }
+  return td;
+}
+
+function render(d) {
+  LAST = d;
+  const sup = $("#sup");
+  sup.hidden = d.supervisor.alive;
+  sup.textContent = "The supervisor is NOT running: accounts will not restart by themselves after a crash or a config change (the buttons still act directly).";
+  $("#now").textContent = d.now;
+  const orphans = $("#orphans");
+  orphans.hidden = !d.orphans.length;
+  orphans.textContent = d.orphans.length ? "Stray OE processes (python main.py not belonging to any account): PID " + d.orphans.join(", ") : "";
+  const body = $("#rows");
+  body.replaceChildren();
+  for (const a of d.accounts) {
+    const tr = el("tr");
+    const name = el("td"); name.append(el("div", "name", a.name), el("div", "tag", `${a.branch} · ${a.tag || ""} · ${a.channels} channels · T ${a.total_percent ?? "?"}%`));
+    const state = el("td"); state.append(el("span", "badge " + a.state, STATE_TEXT[a.state] || a.state));
+    const j = a.journal || {};
+    const sig = j.last_signal ? `${hhmm(j.last_signal.at)} ${j.last_signal.strategy} ${j.last_signal.symbol} ${j.last_signal.timeframe} ${j.last_signal.side}` : "—";
+    const snap = j.snapshot ? `${money(j.snapshot.equity)} (${hhmm(j.snapshot.at).slice(6)})` : "—";
+    const act = el("td"); const box = el("div", "actions"); act.append(box);
+    const mk = (label, cls, fn, disabled) => { const b = el("button", cls, label); b.disabled = !!disabled; b.onclick = fn; box.append(b); };
+    const running = a.state !== "stopped";
+    mk("Start", "primary", () => doAction(a, "start"), running);
+    mk("Stop", "danger", () => doAction(a, "stop"), !running);
+    mk("Restart", "", () => doAction(a, "restart"), false);
+    mk("Edit", "", () => openForm(a.name, a.branch), false);
+    mk("Config", "", () => showConfig(a), false);
+    mk("Log", "", () => showLog(a), false);
+    tr.append(name, state, el("td", "num", a.pids.length ? a.pids.join(", ") : "—"), el("td", "num", running ? dur(a.uptime_s) : "—"), connCell(a),
+              el("td", "num", sig), el("td", "num", j.open_legs == null ? "—" : String(j.open_legs)), el("td", "num", snap), cfgCell(a), act);
+    body.append(tr);
+  }
+}
+
+async function load() {
+  try { render(await get("/api/status")); $("#err").hidden = true; }
+  catch (e) { $("#err").hidden = false; }
+}
+
+async function doAction(a, action) {
+  const words = {start: "START", stop: "STOP", restart: "RESTART"}[action];
+  const warn = action === "start" ? "" : "\n\nStopping does not close positions: open positions are protected only by the SL/TP on the broker, and the OE misses signals while it is down.";
+  if (!confirm(`${words} account ${a.name}?${warn}`)) return;
+  const j = await post("/api/action", {account: a.name, action});
+  toast((j.ok ? "✓ " : "✗ ") + j.message);
+  setTimeout(load, 1500); load();
+}
+
+function openDialog(title, text) {
+  $("#dlg-title").textContent = title; $("#dlg-body").textContent = text;
+  const dlg = $("#dlg"); if (!dlg.open) dlg.showModal();
+}
+async function showLog(a) {
+  try { const j = await get("/api/log?account=" + encodeURIComponent(a.name) + "&lines=150"); openDialog("Log " + a.name + " (last 150 lines)", j.lines.join("\n") || "(no log yet)"); }
+  catch (e) { toast("✗ " + e.message); }
+}
+async function showConfig(a) {
+  openDialog("Config " + a.name, "reading…");
+  try {
+    const j = await get("/api/config?account=" + encodeURIComponent(a.name));
+    openDialog("Config " + a.name + " (secrets masked)", JSON.stringify({account: j.account, shared: j.shared, channel_count: j.channel_count}, null, 2) + "\n\n" + (j.print_channels || ""));
+  } catch (e) { openDialog("Config " + a.name, "✗ " + e.message); }
+}
+
+/* ---------- edit / add account form ---------- */
+let F = null;   // state of the open form: {name, branch, inputs, rows, strategies, pending}
+
+function field(grid, key, label, node, hint) {
+  const w = el("label", "field"); w.append(el("span", "lab", label), node);
+  if (hint) w.append(el("span", "hint", hint));
+  grid.append(w); F.inputs[key] = node; return node;
+}
+const textInput = (value, readOnly, type) => { const n = el("input"); n.type = type || "text"; n.value = value ?? ""; n.readOnly = !!readOnly; return n; };
+function selectInput(options, value) {
+  const n = el("select");
+  for (const o of options) { const op = el("option", "", o === "" ? "(default of the shared section)" : o); op.value = o; n.append(op); }
+  n.value = value ?? options[0]; return n;
+}
+
+function channelRow(data) {
+  const tr = el("tr"); const row = {data: Object.assign({}, data), inputs: {}};
+  const cell = (key, node) => { const td = el("td"); td.append(node); tr.append(td); row.inputs[key] = node; };
+  cell("strategy", selectInput(F.strategies.includes(data.strategy) || !data.strategy ? F.strategies : [data.strategy, ...F.strategies], data.strategy || F.strategies[0]));
+  cell("symbol", textInput(data.symbol)); cell("timeframe", textInput(data.timeframe)); cell("broker_symbol", textInput(data.broker_symbol)); cell("source", textInput(data.source || "raw"));
+  const del = el("td"); const b = el("button", "danger", "✕"); b.type = "button"; b.title = "Remove this channel";
+  b.onclick = () => { F.rows = F.rows.filter(r => r !== row); tr.remove(); updateChannelCount(); };
+  del.append(b); tr.append(del); row.tr = tr; return row;
+}
+function updateChannelCount() { $("#f-chan-count").textContent = `${F.rows.length} channels`; }
+function addChannel(data) { const row = channelRow(data); F.rows.push(row); $("#f-chan-body").append(row.tr); updateChannelCount(); }
+
+async function openForm(name, branch) {
+  $("#f-errors").hidden = true; $("#f-confirm").hidden = true; $("#f-actions").hidden = false; $("#f-body").hidden = false;
+  let form;
+  try { form = name ? await get("/api/form?account=" + encodeURIComponent(name)) : await get("/api/template?branch=" + encodeURIComponent(branch)); }
+  catch (e) { toast("✗ " + e.message); return; }
+  F = {name, branch, inputs: {}, rows: [], strategies: form.strategies};
+  $("#f-title").textContent = name ? `Edit account ${name} (${branch === "ctrader" ? "cTrader" : "MT5"})` : `Add a new ${branch === "ctrader" ? "cTrader" : "MT5"} account`;
+  $("#f-save").textContent = name && LAST.accounts.find(a => a.name === name).state !== "stopped" ? "Save and Restart" : "Save and Start";
+  $("#f-restore").hidden = !name;
+  const body = $("#f-body"); body.replaceChildren();
+  const info = el("fieldset"); info.append(el("legend", "", "General"));
+  const grid = el("div", "grid"); info.append(grid); body.append(info);
+  const nameInput = field(grid, "name", "Account name", textInput(form.name, !!name), name ? "" : "letters, digits, - and _ ; also the log/state folder name");
+  field(grid, "account_id", branch === "ctrader" ? "account_id (ctidTraderAccountId)" : "account_id (MT5 login number)", textInput(form.account_id ?? "", false));
+  field(grid, "tag", "Tag", textInput(form.tag));
+  field(grid, "state_backend", "Order ledger storage", selectInput(["redis"], form.state_backend));
+  if (branch === "ctrader") {
+    field(grid, "environment", "cTrader environment", selectInput(["", "demo", "live"], form.environment || ""), "FTMO is usually live (isLive); FxPro/IC demo accounts are demo");
+    const tf = field(grid, "token_file", "Token file", textInput(form.token_file), "./state/<name>.json — created from an OAuth code below");
+    nameInput.addEventListener("input", () => { if (!tf.value || /^\.\/state\/tokens_.*\.json$/.test(tf.value)) tf.value = nameInput.value ? `./state/tokens_${nameInput.value}.json` : ""; });
+  } else {
+    const pw = field(grid, "password", "MT5 password", textInput("", false, "password"), name ? "leave empty = keep the current password" : "required for a new account");
+    pw.autocomplete = "new-password";
+    const host = el("textarea"); host.rows = 4; host.value = form.host.join("\n");
+    field(grid, "host", "MT5 servers (one host:port per line)", host);
+    field(grid, "server_timezone", "server_timezone", textInput(form.server_timezone), "e.g. Europe/Athens");
+  }
+  const risk = el("fieldset"); risk.append(el("legend", "", "Risk and protection")); const rgrid = el("div", "grid"); risk.append(rgrid); body.append(risk);
+  field(rgrid, "total_percent", "T — total risk (%)", textInput(form.total_percent ?? ""), "split equally across the channels");
+  field(rgrid, "risk_basis", "risk_basis", selectInput(["balance", "floating_equity"], form.risk_basis));
+  field(rgrid, "ksl", "kSL", textInput(form.ksl ?? ""));
+  field(rgrid, "legs_ktp", "legs_ktp (comma separated)", textInput(form.legs_ktp.join(", ")));
+  if (branch === "ctrader" && !name) body.append(oauthBox(nameInput));
+  const ch = el("fieldset"); ch.append(el("legend", "", "Channels"));
+  const bar = el("div", "actions"); bar.style.marginBottom = "6px";
+  const count = el("span", "muted"); count.id = "f-chan-count"; bar.append(count);
+  const add = el("button", "", "＋ Add channel"); add.type = "button"; add.onclick = () => addChannel({strategy: F.strategies[0], source: "raw"}); bar.append(add);
+  const copySel = el("select"); copySel.style.width = "auto";
+  for (const a of LAST.accounts.filter(a => a.branch === branch && a.name !== name)) { const o = el("option", "", a.name); o.value = a.name; copySel.append(o); }
+  const copy = el("button", "", "Copy the channel table from this account"); copy.type = "button";
+  copy.onclick = async () => {
+    if (!copySel.value) return;
+    if (F.rows.length && !confirm("Replace the whole current channel table with the table of " + copySel.value + "?\n(its broker symbol names — fix broker_symbol if the broker differs)")) return;
+    try { const src = await get("/api/form?account=" + encodeURIComponent(copySel.value)); F.rows = []; $("#f-chan-body").replaceChildren(); src.channels.forEach(addChannel); }
+    catch (e) { toast("✗ " + e.message); }
+  };
+  if (copySel.options.length) bar.append(copySel, copy);
+  ch.append(bar);
+  const wrap = el("div", "chan-wrap"); const table = el("table", "chan");
+  const head = el("tr"); for (const h of ["Strategy", "Symbol (DE)", "Timeframe", "Broker symbol", "Source", ""]) head.append(el("th", "", h));
+  const thead = el("thead"); thead.append(head); const tbody = el("tbody"); tbody.id = "f-chan-body"; table.append(thead, tbody); wrap.append(table); ch.append(wrap); body.append(ch);
+  form.channels.forEach(addChannel); updateChannelCount();
+  const dlg = $("#fdlg"); if (!dlg.open) dlg.showModal();
+}
+
+function oauthBox(nameInput) {
+  const box = el("fieldset"); box.append(el("legend", "", "cTrader authorization (token)"));
+  box.append(el("p", "hint", "Open the cTrader authorization link, sign in with the cTID that owns this account, then paste `code=...` (or the whole http://localhost:8080/callback?code=... address) here IMMEDIATELY — the code lives only about 1 minute."));
+  const grid = el("div", "grid"); box.append(grid);
+  const code = textInput(""); code.placeholder = "paste the OAuth code"; code.autocomplete = "off";
+  const w = el("label", "field"); w.append(el("span", "lab", "OAuth code"), code); grid.append(w);
+  const list = el("div", "acc-list"); box.append(list);
+  const show = info => {
+    list.replaceChildren();
+    if (info.warning) list.append(el("div", "banner", info.warning));
+    for (const a of info.accounts) {
+      const lab = el("label"); const r = el("input"); r.type = "radio"; r.name = "oauth-acc"; r.disabled = !!a.used_by;
+      r.onchange = () => { F.inputs.account_id.value = a.ctid; F.inputs.environment.value = a.live ? "live" : "demo"; };
+      lab.append(r, el("span", "", `login ${a.login} · ctid ${a.ctid} · ${a.live ? "live" : "demo"} · ${a.broker}` + (a.used_by ? ` — in use by ${a.used_by}` : "")));
+      list.append(lab);
+    }
+    if (info.accounts.length) list.append(el("div", "hint", "Pick an account to fill in account_id and the environment."));
+  };
+  const go = el("button", "primary", "Exchange the code and list accounts"); go.type = "button";
+  go.onclick = async () => {
+    const tokenFile = F.inputs.token_file.value.trim();
+    if (!tokenFile) { toast("✗ enter the account name first so the token file name exists"); return; }
+    go.disabled = true; const j = await post("/api/oauth", {code: code.value, token_file: tokenFile}); go.disabled = false;
+    if (j.accounts) { code.value = ""; toast(`✓ token saved (${j.expires_in_days ?? "?"} days) — ${j.accounts.length} accounts`); show(j); } else toast("✗ " + (j.message || "error"));
+  };
+  const again = el("button", "", "List again (token file already exists)"); again.type = "button";
+  again.onclick = async () => { const j = await post("/api/oauth/accounts", {token_file: F.inputs.token_file.value.trim()}); if (j.accounts) show(j); else toast("✗ " + (j.message || "error")); };
+  const bar = el("div", "foot"); bar.append(go, again); box.append(bar);
+  return box;
+}
+
+function collect() {
+  const v = k => F.inputs[k].value;
+  const num = s => { const t = String(s).trim().replace(",", "."); return t !== "" && !isNaN(Number(t)) ? Number(t) : s; };
+  const form = {branch: F.branch, name: v("name").trim(), account_id: num(v("account_id")), tag: v("tag"), state_backend: v("state_backend"),
+    total_percent: num(v("total_percent")), risk_basis: v("risk_basis"), ksl: num(v("ksl")), legs_ktp: v("legs_ktp").split(/[,\s]+/).filter(Boolean).map(num)};
+  if (F.branch === "ctrader") { form.environment = v("environment"); form.token_file = v("token_file").trim(); }
+  else { form.password = v("password"); form.host = v("host").split("\n").map(s => s.trim()).filter(Boolean); form.server_timezone = v("server_timezone"); }
+  form.channels = F.rows.map(r => Object.assign({}, r.data, {strategy: r.inputs.strategy.value, symbol: r.inputs.symbol.value.trim(), timeframe: r.inputs.timeframe.value.trim(),
+    broker_symbol: r.inputs.broker_symbol.value.trim(), source: r.inputs.source.value.trim() || "raw"}));
+  return form;
+}
+
+function showErrors(list) {
+  const box = $("#f-errors"); box.replaceChildren(el("div", "", "Nothing was written and nothing was stopped — fix the following:"));
+  const ul = el("ul"); for (const e of list) ul.append(el("li", "", e)); box.append(ul); box.hidden = false; box.scrollIntoView({block: "nearest"});
+}
+
+$("#f-save").onclick = async () => {
+  $("#f-errors").hidden = true; const form = collect();
+  $("#f-save").disabled = true; const j = await post("/api/apply", {form, dry_run: true}); $("#f-save").disabled = false;
+  if (!j.ok) { showErrors(j.errors || [j.message || "unknown error"]); return; }
+  if (!j.changed.length && j.message) { toast("ℹ " + j.message); return; }
+  const file = F.branch === "ctrader" ? "ctrader_config.yaml" : "mt5_config.yaml";
+  const changed = j.changed.length ? `changed sections: ${j.changed.join(", ")}` : "no config change";
+  $("#f-summary").textContent = j.kind === "new"
+    ? `ADD the new account ${form.name} to Redis (version 1), create the ledger META card (init-state), then the supervisor STARTS it (if the supervisor is not running the dashboard starts it).`
+    : `WRITE a new version of the ${form.name} block to Redis (${changed})${j.password_changes ? " + the MT5 password into " + file : ""}. The supervisor RESTARTS this account (if the supervisor is not running the dashboard does). The last 20 versions are kept for restore.`;
+  $("#f-diff").textContent = j.diff || "(no differences)";
+  $("#f-confirm").hidden = false; $("#f-actions").hidden = true; $("#f-body").hidden = true; F.pending = form;
+};
+$("#f-back").onclick = () => { $("#f-confirm").hidden = true; $("#f-actions").hidden = false; $("#f-body").hidden = false; };
+$("#f-go").onclick = async () => {
+  const go = $("#f-go"); go.disabled = true; const j = await post("/api/apply", {form: F.pending}); go.disabled = false;
+  $("#f-back").onclick();
+  if (!j.ok && j.errors) { showErrors(j.errors); return; }
+  toast((j.ok ? "✓ " : "✗ ") + (j.message || "done"));
+  if (j.ok) $("#fdlg").close();
+  setTimeout(load, 1500); load();
+};
+$("#f-restore").onclick = async () => {
+  if (!confirm("Restore this account's config block to the previous version on Redis?\nThe supervisor will restart the account. The current version goes into the history; press again to go back.")) return;
+  const j = await post("/api/rollback", {account: F.name});
+  toast((j.ok ? "✓ " : "✗ ") + (j.message || "error"));
+};
+
+load(); setInterval(load, 5000);
+</script>
+</body>
+</html>

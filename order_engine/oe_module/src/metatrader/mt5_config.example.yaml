@@ -1,0 +1,48 @@
+# MẪU cấu hình — file thật (mt5_config.yaml) chứa bí mật nên KHÔNG nằm trong git.
+# Cách dùng: copy file này thành mt5_config.yaml (cùng thư mục) rồi thay các giá trị <...> bằng giá trị thật.
+# Chỉ dùng được trên máy chạy OE; không commit file thật.
+
+# Cấu hình nhánh MT5 (nối broker bằng pmt5api / mtapi.one). Mật khẩu broker, API key và mật khẩu Redis khai thẳng trong file này (như ctrader_config.yaml) — file chứa bí mật, không gửi đi đâu.
+
+platform:
+  api_key: <MTAPI_API_KEY>
+  call_timeout_seconds: 30
+  health_interval_seconds: 5
+  deviation_points: 10
+  max_quote_age_seconds: 300
+
+de_redis:
+  host: 127.0.0.1
+  port: 6380
+  password: <REDIS_PASSWORD>
+  db: 0 # DE ghi tín hiệu cuối ở db0
+  channel_prefix: L_CHANNEL
+
+state_redis:
+  host: 127.0.0.1
+  port: 6380
+  password: <REDIS_PASSWORD>
+  db: 3
+config_redis: {host: 127.0.0.1, port: 6380, password: "<REDIS_PASSWORD>", db: 4}
+config_source: redis
+
+discord:
+  enabled: false
+  webhook_url: ""
+
+strategies:
+  combo: STOP
+  ma_cross: MARKET
+  ema_reach: MARKET
+  macd_break: MARKET
+  ichimoku: MARKET
+
+accounts:
+  MC1-MT5-XX-00000001:  # tên tài khoản: MC<n>-MT5-<broker>-<login>
+    config_source: redis
+    platform:
+      password: <MT5_PASSWORD>
+  MC2-MT5-XX-00000002:  # tên tài khoản: MC<n>-MT5-<broker>-<login>
+    config_source: redis
+    platform:
+      password: <MT5_PASSWORD>

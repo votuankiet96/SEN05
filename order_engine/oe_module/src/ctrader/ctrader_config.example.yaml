@@ -1,0 +1,38 @@
+# MẪU cấu hình — file thật (ctrader_config.yaml) chứa bí mật nên KHÔNG nằm trong git.
+# Cách dùng: copy file này thành ctrader_config.yaml (cùng thư mục) rồi thay các giá trị <...> bằng giá trị thật.
+# Chỉ dùng được trên máy chạy OE; không commit file thật.
+
+platform:
+  environment: demo
+  port: 5035
+  heartbeat_seconds: 10
+  client_id: <CTRADER_CLIENT_ID>
+  client_secret: <CTRADER_CLIENT_SECRET>
+  oauth_token_url: https://openapi.ctrader.com/apps/token
+  token_file: ./state/tokens.json
+
+de_redis:
+  host: 127.0.0.1
+  port: 6380
+  password: <REDIS_PASSWORD>
+  db: 0
+  channel_prefix: L_CHANNEL
+
+state_redis:
+  host: 127.0.0.1
+  port: 6380
+  password: <REDIS_PASSWORD>
+  db: 3
+config_redis: {host: 127.0.0.1, port: 6380, password: "<REDIS_PASSWORD>", db: 4}
+config_source: redis
+
+discord:
+  enabled: false
+  webhook_url: ""
+
+strategies:
+  combo: STOP
+  ma_cross: MARKET
+  ema_reach: MARKET
+  macd_break: MARKET
+  ichimoku: MARKET

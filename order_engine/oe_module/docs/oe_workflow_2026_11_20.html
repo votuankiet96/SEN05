@@ -1,0 +1,681 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OE Workflow · oe_module</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Bố cục: một cột đọc dọc, thanh điều hướng dính trên cùng, mỗi phần có hình (SVG) + chú thích + bảng. */
+:root{
+  --bg:#f4f6f8;--surface:#ffffff;--ink:#131920;--muted:#556070;--line:#d3d9e0;--line2:#aeb7c2;
+  --accent:#0b6b64;--accent-soft:#dcefed;--warn:#9a5208;--warn-soft:#faead6;--code-bg:#eaeef2;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0f1318;--surface:#171c23;--ink:#e6e9ee;--muted:#99a4b4;--line:#2a313b;--line2:#4a5463;
+  --accent:#4fc3b9;--accent-soft:#15302e;--warn:#e3a45e;--warn-soft:#33261a;--code-bg:#1d242d;color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f1318;--surface:#171c23;--ink:#e6e9ee;--muted:#99a4b4;--line:#2a313b;--line2:#4a5463;
+  --accent:#4fc3b9;--accent-soft:#15302e;--warn:#e3a45e;--warn-soft:#33261a;--code-bg:#1d242d;color-scheme:dark}
+:root{color-scheme:light}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.65;margin:0;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 56px}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.wrap{max-width:960px;margin:0 auto}
+nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:9;background:var(--bg);border-bottom:1px solid var(--line);
+  margin:0 calc(-1 * max(16px,env(safe-area-inset-left,0px)));padding:0 max(16px,env(safe-area-inset-left,0px));overflow-x:auto;white-space:nowrap}
+nav .in{max-width:960px;margin:0 auto;display:flex;gap:4px}
+nav a{display:inline-block;padding:11px 10px;font-size:13px;color:var(--muted);text-decoration:none;border-bottom:2px solid transparent}
+nav a:hover,nav a:focus-visible{color:var(--accent);border-bottom-color:var(--accent);outline:none}
+header{padding-block:44px 8px}
+.eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);margin:0 0 8px}
+h1{font-size:clamp(28px,5vw,40px);line-height:1.15;margin:0 0 14px;font-weight:600;text-wrap:balance}
+.lede{max-width:68ch;color:var(--ink);margin:0 0 14px}
+.scope{font-size:13px;color:var(--muted);margin:0 0 22px;display:flex;flex-wrap:wrap;gap:6px 18px}
+.scope span::before{content:"· ";color:var(--accent)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:12px 14px;min-width:0}
+.tile b{display:block;font-size:28px;line-height:1.1;font-weight:600;color:var(--accent);font-variant-numeric:tabular-nums}
+.tile span{font-size:13px;color:var(--muted)}
+section{padding-top:48px;scroll-margin-top:52px}
+h2{font-size:24px;line-height:1.25;margin:0 0 4px;font-weight:600;text-wrap:balance}
+h2 small{display:block;font-size:14px;font-weight:400;color:var(--muted);margin-top:3px}
+h3{font-size:17px;margin:30px 0 8px;font-weight:600;text-wrap:balance}
+p{margin:0 0 12px;max-width:74ch}
+ul,ol{margin:0 0 14px;padding-left:22px;max-width:76ch}
+li{margin-bottom:5px}
+code{font-family:var(--mono);font-size:.88em;background:var(--code-bg);padding:1px 5px;border-radius:3px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;margin-bottom:8px}
+.cols>div{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:12px 16px 4px;min-width:0}
+.cols h3{margin:0 0 8px;font-size:15px;color:var(--accent)}
+.cols ul{padding-left:18px;margin-bottom:10px}
+figure{margin:22px 0}
+.scroll{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:10px}
+svg.fig{display:block;width:100%;min-width:640px;height:auto;color:var(--muted)}
+figcaption{font-size:13px;color:var(--muted);margin-top:8px;max-width:80ch}
+figcaption b{color:var(--ink);font-weight:600}
+svg text{font-family:var(--sans);font-size:12.5px;fill:var(--ink)}
+svg .m{fill:var(--muted)} svg .b{font-weight:600} svg .sm{font-size:11.5px} svg .xs{font-size:10.5px}
+svg .mono{font-family:var(--mono);font-size:10.5px;fill:var(--muted)}
+svg .ac{fill:var(--accent)} svg .wn{fill:var(--warn)}
+svg .n{fill:var(--surface);stroke:var(--line2);stroke-width:1.2}
+svg .na{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2}
+svg .nw{fill:var(--warn-soft);stroke:var(--warn);stroke-width:1.2}
+svg .nx{fill:none;stroke:var(--line2);stroke-width:1.2;stroke-dasharray:5 4}
+svg .a{fill:none;stroke:var(--muted);stroke-width:1.4;marker-end:url(#ah)}
+svg .aw{fill:none;stroke:var(--warn);stroke-width:1.4;marker-end:url(#ahw)}
+svg .aa{fill:none;stroke:var(--accent);stroke-width:1.6;marker-end:url(#aha)}
+svg .ad{stroke-dasharray:4 3} svg .ne{marker-end:none}
+.tbl{overflow-x:auto;margin:0 0 18px;border:1px solid var(--line);border-radius:6px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{text-align:left;vertical-align:top;padding:8px 12px;border-bottom:1px solid var(--line)}
+th{font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);font-weight:600;background:var(--bg);white-space:nowrap}
+tr:last-child td{border-bottom:0}
+td.num{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.no{color:var(--warn)}
+.note{background:var(--accent-soft);border:1px solid var(--accent);border-radius:6px;padding:10px 14px;margin:0 0 16px;max-width:80ch;font-size:14px}
+.note.w{background:var(--warn-soft);border-color:var(--warn)}
+footer{margin-top:56px;padding-top:18px;border-top:1px solid var(--line);font-size:13px;color:var(--muted);max-width:80ch}
+@media (max-width:560px){h2{font-size:21px}header{padding-top:28px}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+pre{background:var(--code-bg);border:1px solid var(--line);border-radius:6px;padding:12px 14px;overflow-x:auto;font-family:var(--mono);font-size:12.5px;line-height:1.55;margin:0 0 16px;max-width:100%}
+pre code{background:none;padding:0;font-size:inherit}
+.tbl code{overflow-wrap:anywhere}
+ol>li>ul,ul>li>ul{margin-top:6px}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+<marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker>
+<marker id="ahw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" style="fill:var(--warn)"/></marker>
+<marker id="aha" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker>
+</defs></svg>
+
+<div class="wrap">
+<nav aria-label="Mục lục"><div class="in">
+<a href="#doi">Đã đổi gì</a><a href="#file">Hệ thống file</a><a href="#tong-quan">Tổng quan</a><a href="#cau-hinh">Cấu hình</a><a href="#chay">Chương trình chạy</a><a href="#van-hanh">Vận hành</a><a href="#tin-hieu">Một tín hiệu</a><a href="#san-bao">Sàn báo về</a><a href="#so-ghi">Các sổ ghi</a><a href="#kiem-chung">Kiểm chứng</a>
+</div></nav>
+
+<header>
+<p class="eyebrow">OE · Order Engine · oe_module</p>
+<h1>OE Workflow · nhánh cTrader</h1>
+<p class="lede">OE là chương trình Python chạy liên tục, mỗi tài khoản một process. Nó nghe tín hiệu do DE phát qua Redis, đổi mỗi tín hiệu thành một nhóm lệnh (tối đa 3 chân), gửi lên cTrader, rồi nghe sàn báo về và ghi sổ. Bản này thay bản 14/11/2026: lõi giờ dùng chung với nhánh MT5, cấu hình có thể nằm trên Redis, và có supervisor cùng dashboard điều khiển các process.</p>
+<p class="scope"><span>Căn cứ: so từng file giữa cây cũ (<code>archived/ctrader/src</code>) và cây hiện tại (<code>oe_module/src</code>), chạy lại test 20/11/2026, log chạy thật đến 11:10Z ngày 20/11/2026</span><span>Tên file, hàm, sự kiện log là tên thật trong <code>src/</code></span><span>Điều chưa kiểm ghi riêng ở mục 10.2</span></p>
+<div class="tiles">
+<div class="tile"><b>4</b><span>process OE cTrader đang chạy (MC1 đến MC4), mỗi tài khoản một process chọn bằng <code>OE_ACCOUNT</code>; thêm 2 process MT5 dùng chung lõi</span></div>
+<div class="tile"><b>48</b><span>kênh mỗi tài khoản: 8 mã × (ma_cross M10, M20, M30, M45 và combo M30, M45); T = 10% chia đều, 0,2083% mỗi kênh</span></div>
+<div class="tile"><b>1</b><span>lõi <code>core_engine</code> dùng chung cho cTrader và MT5; nhánh cTrader chỉ còn phần nói chuyện với sàn</span></div>
+<div class="tile"><b>984</b><span>test của nhánh cTrader qua (870 riêng và 114 của lõi), thêm 93 của dashboard và 22 của supervisor; chạy 20/11/2026</span></div>
+</div>
+</header>
+
+<section id="doi">
+<h2>1 · Đã đổi gì so với bản 14/11/2026<small>bốn nhóm thay đổi, mỗi dòng đã đối chiếu với code</small></h2>
+<p>Bản 14/11 mô tả thư mục <code>ctrader/</code> cũ: một nền tảng, một file cấu hình, mỗi tài khoản một Scheduled Task. Từ đó đến 20/11 có bốn nhóm thay đổi: <b>cấu trúc code</b> (lõi dùng chung), <b>hợp đồng với DE</b>, <b>cấu hình</b> (có thể nằm trên Redis) và <b>cách vận hành</b> (supervisor và dashboard). Các số dòng đổi dưới đây là kết quả <code>diff</code> giữa <code>archived/ctrader/src</code> và <code>oe_module/src</code>.</p>
+<div class="tbl"><table>
+<thead><tr><th>Nhóm</th><th>Trước (bản 14/11)</th><th>Bây giờ (20/11)</th><th>Mốc</th></tr></thead>
+<tbody>
+<tr><td>Cấu trúc code</td><td>Một cây <code>ctrader/src</code> chứa cả lõi lẫn phần cTrader; MT5 có cây riêng, chép lại gần hết lõi.</td><td><code>core_engine/</code> là lõi dùng chung (luật vào lệnh, tính lệnh, sổ, vòng chạy). Mỗi nền tảng chỉ giữ <code>engine/platform_interaction/</code> (cTrader: 6 file và proto). Có test canh lõi không biết gì về nền tảng (<code>test_core_is_platform_neutral</code>).</td><td>15 đến 18/11; quyết định "A" ngày 18/11</td></tr>
+<tr><td>Lõi nói gì với sàn</td><td>Lõi biết <code>symbol_id</code>, nhãn kiểu cTrader (<code>family_label</code>, <code>match_label</code>), pip, <code>ctid</code>.</td><td>Lõi chỉ biết tên mã, bộ ba <code>(chiến lược, khung, chân)</code>, khoảng giá và <code>account_id</code>. Nền tảng tự mã hoá và đọc lại định danh (cTrader: nhãn <code>ma_cross_M20_L1</code>).</td><td>18/11</td></tr>
+<tr><td>Hợp đồng DE</td><td>Tin trên kênh là JSON đủ dữ liệu; tín hiệu ở db 2.</td><td>Tin chỉ là <b>mốc</b> <code>YYYY-MM-DD HH:MM:SS</code> (giờ mở nến, UTC). OE đọc thẻ <code>L_DE_{CHIẾN LƯỢC}_{MÃ}_{KHUNG}:{mốc}</code> bằng một <code>HGETALL</code> ở <b>db 0</b>. DE ghi thẻ rồi mới PUBLISH (một script Lua) nên tin tới thì thẻ đã có.</td><td>18/11; thêm chiến lược vào tên thẻ lúc 03:53Z ngày 20/11</td></tr>
+<tr><td>Chiến lược và kênh</td><td>10 kênh mỗi tài khoản (macd_break, combo; nguồn raw, knn, tstat).</td><td>Kênh chạy thật chỉ là <code>ma_cross</code> và <code>combo</code>, nguồn <code>raw</code>: 24 kênh (18/11), 32 (19/11, thêm combo M45), <b>48</b> (20/11, thêm ma_cross M30 và M45).</td><td>18 đến 20/11</td></tr>
+<tr><td>Cấu hình</td><td><code>oe_config.yaml</code>, khối <code>ctrader:</code>, khoá <code>ctid_trader_account_id</code>.</td><td><code>src/ctrader/ctrader_config.yaml</code>; khối <code>platform:</code> và <code>account_id</code>. Mỗi tài khoản chọn <code>config_source: yaml</code> hoặc <code>redis</code>: với <code>redis</code>, phần không bí mật nằm ở thẻ <code>OE_CFG_&lt;ACC&gt;</code> (db 4), bí mật vẫn ở YAML. Có bản lưu <code>state/&lt;ACC&gt;/config_cache.json</code> khi Redis cấu hình không với tới được.</td><td>chuyển cả 6 tài khoản 10:41Z đến 11:01Z ngày 20/11</td></tr>
+<tr><td>Tên tài khoản</td><td><code>mc1</code>, <code>mc3</code>.</td><td><code>MC&lt;n&gt;-CT-&lt;sàn&gt;-&lt;số đăng nhập&gt;</code>: <code>MC1-CT-FX-10651091</code>, <code>MC2-CT-IC-10119998</code>, <code>MC3-CT-FT-17253952</code>, <code>MC4-CT-FX-10655815</code>.</td><td>đặt tên 18/11; MC3 và MC4 thêm 20/11</td></tr>
+<tr><td>Khởi chạy</td><td><code>oe_ctrader.bat &lt;acc&gt;</code>; mỗi tài khoản một Scheduled Task <code>OE-OrderEngine-&lt;acc&gt;</code> (hai task cũ nay đều Disabled).</td><td><code>run/oe_run.bat &lt;nhánh&gt; &lt;ACC&gt; [chế độ]</code>. Hai Scheduled Task mới: <code>OE-Supervisor</code> và <code>OE-Dashboard</code> (chạy sau khi máy khởi động); <b>supervisor</b> bật, dừng, bật lại từng OE.</td><td>20/11 11:07Z</td></tr>
+<tr><td>Điều khiển</td><td>Sửa YAML bằng tay, tắt bật bằng task.</td><td>Dashboard (<code>127.0.0.1:8765</code>, giao diện tiếng Anh): trạng thái, Start, Stop, Restart, sửa hoặc thêm tài khoản, rollback. Bấm Apply thì supervisor tự chạy lại đúng tài khoản đó.</td><td>20/11</td></tr>
+<tr><td>Tính lệnh</td><td>Quy cách mã nạp một lần lúc khởi động; một cách tính giá trị pip; <code>risk_basis: floating_equity</code> chưa có công thức.</td><td>Quy cách mã (và giá thị trường, nếu nền tảng có) được hỏi lại <b>mỗi tín hiệu</b>. Lỗ trên mỗi đơn vị khối lượng do nền tảng đo; nền tảng có nhiều phép đo (MT5) thì phải khớp nhau trong <code>max_loss_discrepancy_percent</code>, lệch thì không đặt (<code>SIZE_UNRELIABLE</code>). <code>floating_equity</code> nay có công thức (số dư cộng lãi lỗ đang treo); chưa tài khoản nào dùng.</td><td>18/11</td></tr>
+<tr><td>Đặt lệnh</td><td>Gửi và chờ phản hồi.</td><td>Phiếu lưu <code>prepared.tag</code> (dấu sàn trả lại nguyên văn) để nối phiếu dở dang với lệnh còn sống sau khi tắt bật. Kết quả không rõ (mất kết nối ngay lúc gửi) thì phiếu ở lại <code>SENDING</code> và <b>không gửi lại</b>. Nền tảng chỉ nhận SL, TP tuyệt đối thì lệnh MARKET dựng chúng từ giá thị trường lúc gửi.</td><td>18/11</td></tr>
+<tr><td>Sổ và nhật ký</td><td>Nhật ký schema 3 (đơn vị pip); thẻ META schema 2 (<code>ctid</code>).</td><td>Nhật ký schema 4 (khoảng giá, khối lượng theo đơn vị nền tảng; file schema cũ được đổi tên thành <code>&lt;file&gt;.v&lt;N&gt;</code>); thẻ META schema 3 (<code>account_id</code>). Log: <code>slippage</code> và <code>distance</code> thay cho <code>slippage_pips</code> và <code>pips</code>.</td><td>18/11</td></tr>
+<tr><td>Mã thoát</td><td>0 khi lỗi cấu hình lúc chạy thật.</td><td>Giữ nguyên, thêm mã 3 cho nền tảng báo "treo" (<code>PLATFORM_WEDGED</code>; cTrader không có kiểu lỗi này, chỉ MT5 dùng).</td><td>18/11</td></tr>
+<tr><td>Test</td><td>Một thư mục <code>ctrader/tests</code>, 898 test.</td><td><code>test/{core_engine, ctrader, metatrader, dashboard, supervisor}</code> và <code>test/run_tests.py</code>, chạy được với sổ SQLite hoặc <code>--redis</code> (Redis giả).</td><td>15/11</td></tr>
+</tbody></table></div>
+<div class="note"><b>Giữ nguyên, đã đo bằng diff:</b> <code>sql_storage.py</code>, <code>alerts.py</code>, <code>log.py</code> không đổi một dòng. Luật vào lệnh <code>decide_exposure</code>, thứ tự năm bước (nhận, quyết định, kế hoạch, xoá nhóm cũ, đặt lệnh), công thức SL và TP, cách chia rủi ro T, hai chốt chặn gửi trùng, ba cách xử lý lỗi của vòng chính và cách chốt phiếu dở dang <code>resolve_pending</code> đều giữ nguyên ý nghĩa; chỉ đổi cách chúng gọi sàn.</div>
+</section>
+
+<section id="file">
+<h2>2 · Hệ thống file<small>cây thư mục trước và sau, vai trò từng file, số dòng đổi</small></h2>
+<div class="cols">
+<div><h3>Trước · <code>archived/ctrader</code> (14/11)</h3><pre><code>ctrader/
+├─ oe_ctrader.bat            chạy: oe_ctrader.bat &lt;acc&gt;
+├─ docs/                     tài liệu
+├─ tests/                    một thư mục, 898 test
+└─ src/
+   ├─ main.py  configuration.py
+   ├─ oe_config.yaml  (+ bản .example)
+   ├─ state/&lt;acc&gt;/   logs/&lt;acc&gt;/
+   └─ engine/
+      ├─ de_signal  position_management
+      │  position_sizing  order_booking
+      │  event_listener  sql_storage
+      │  state_redis  redis_connector
+      ├─ record/ journal discord alerts log
+      ├─ platform_interaction/   6 file cTrader
+      └─ proto/</code></pre></div>
+<div><h3>Sau · <code>oe_module</code> (20/11)</h3><pre><code>oe_module/
+├─ run/
+│  ├─ oe_run.bat  oe_supervisor.bat  oe_dashboard.bat
+│  ├─ ctrader/    state/&lt;ACC&gt;/  logs/&lt;ACC&gt;/  tokens_*.json
+│  ├─ metatrader/ (cùng kiểu)
+│  ├─ dashboard/  actions.log  backups/
+│  └─ supervisor/ supervisor.log
+├─ src/
+│  ├─ core_engine/   LÕI DÙNG CHUNG
+│  │  ├─ main.py  configuration.py
+│  │  └─ engine/  de_signal  position_management
+│  │     position_sizing  order_booking  event_listener
+│  │     sql_storage  state_redis  redis_connector
+│  │     record/  journal discord alerts log
+│  ├─ ctrader/
+│  │  ├─ ctrader_config.yaml
+│  │  └─ engine/ platform_interaction/ (6 file)  proto/
+│  ├─ metatrader/  mt5_config.yaml  engine/platform_interaction/
+│  └─ dashboard/   dashboard  supervisor  config_editor  config_store
+│                  ctrader_oauth  migrate_config  index.html
+│                  process_control  redis_settings  (dùng chung)
+├─ test/  core_engine ctrader metatrader dashboard supervisor
+└─ docs/  (file này)</code></pre></div>
+</div>
+<p><b>Cách hai nhánh nằm chung một lõi.</b> <code>oe_run.bat</code> đặt <code>PYTHONPATH = core_engine ; src/&lt;nhánh&gt; ; proto</code>, nên <code>import engine.platform_interaction...</code> trong lõi trỏ vào đúng nền tảng của nhánh đang chạy. Mỗi lần chỉ một nhánh được nạp, nên hai nhánh có thể dùng cùng tên module <code>engine.platform_interaction</code> mà không đụng nhau. Lõi chỉ gọi bốn đầu mối của <code>Gateway</code>: <code>gateway.account</code> (số dư, vị thế, lịch sử), <code>gateway.market</code> (quy cách mã, giá, đo lỗ), <code>gateway.orders</code> (soạn, gửi, huỷ, đóng lệnh) và <code>gateway.events</code> (tin sàn báo về).</p>
+<h3>2.1 File lõi: dòng cũ, dòng mới, số dòng đổi</h3>
+<div class="tbl"><table>
+<thead><tr><th>File</th><th>Dòng</th><th>Dòng đổi</th><th>Đổi gì</th></tr></thead>
+<tbody>
+<tr><td><code>main.py</code></td><td class="num">61 → 62</td><td class="num">7</td><td>Đọc đường dẫn cấu hình từ <code>OE_CONFIG</code>; <code>--print-channels</code> không ghi gì (cả bản lưu cấu hình); <code>ACCOUNT_STARTUP</code> thêm <code>account_id</code>, <code>config_source</code>, <code>config_version</code>.</td></tr>
+<tr><td><code>configuration.py</code></td><td class="num">1056 → 1160</td><td class="num">364</td><td><code>platform:</code> và <code>account_id</code>; <code>config_source</code> và nạp thẻ Redis (có bản lưu); <code>max_loss_discrepancy_percent</code>; khởi động còn 7 bước; mã thoát 3.</td></tr>
+<tr><td><code>engine/de_signal.py</code></td><td class="num">252 → 269</td><td class="num">69</td><td>Tin là mốc; đọc thẻ bằng <code>hash_all</code>; <code>card_key</code>; sự kiện <code>SIGNAL_CARD_MISSING</code>.</td></tr>
+<tr><td><code>engine/position_management.py</code></td><td class="num">264 → 269</td><td class="num">95</td><td>Sổ vị thế sống khoá theo tên mã; định danh do nền tảng đọc sẵn; hỏi lại quy cách và giá của mã mỗi tín hiệu (<code>symbol_unknown_to_broker</code>).</td></tr>
+<tr><td><code>engine/position_sizing.py</code></td><td class="num">201 → 220</td><td class="num">203</td><td>Lỗ trên mỗi đơn vị khối lượng do nền tảng đo và đối chiếu (<code>_choose_loss</code>); <code>SIZE_UNRELIABLE</code>; <code>floating_equity</code>.</td></tr>
+<tr><td><code>engine/order_booking.py</code></td><td class="num">498 → 453</td><td class="num">161</td><td>Bỏ quy ước nhãn (chuyển sang nền tảng); phiếu lưu <code>tag</code>; MARKET dựng SL, TP tuyệt đối khi nền tảng có giá; <code>close_all</code> không cần nhãn.</td></tr>
+<tr><td><code>engine/event_listener.py</code></td><td class="num">535 → 551</td><td class="num">272</td><td>Phân loại theo <code>event.kind</code> (không còn <code>isinstance</code> các kiểu của cTrader); định danh qua nền tảng; khoảng giá thay pip; mã khách của lệnh tra qua sổ phiếu khi nền tảng không trả.</td></tr>
+<tr><td><code>engine/state_redis.py</code></td><td class="num">454 → 454</td><td class="num">24</td><td>Thẻ META schema 3, đổi <code>ctid</code> thành <code>account_id</code>.</td></tr>
+<tr><td><code>engine/redis_connector.py</code></td><td class="num">229 → 242</td><td class="num">17</td><td>Thêm <code>ConfigConnection</code> (chỉ đọc) và <code>username</code> cho kết nối.</td></tr>
+<tr><td><code>engine/record/journal.py</code></td><td class="num">560 → 566</td><td class="num">212</td><td>Nhật ký schema 4; lưu <code>slippage</code>, <code>price_distance</code>; file schema cũ được lưu trữ khi mở.</td></tr>
+<tr><td><code>engine/record/discord.py</code></td><td class="num">137 → 143</td><td class="num">24</td><td>Thêm <code>SIZE_UNRELIABLE</code>, <code>PLATFORM_WEDGED</code>; lý do đóng lệnh hiển thị bằng chữ.</td></tr>
+<tr><td><code>sql_storage.py</code>, <code>alerts.py</code>, <code>log.py</code></td><td class="num">235 · 111 · 96</td><td class="num">0</td><td>Không đổi.</td></tr>
+<tr><td><code>platform_interaction/</code> (cTrader)</td><td class="num">665→689 · 114→123 · 276→307 · 183→198 · 164→236 · 259→284</td><td class="num">60 · 37 · 97 · 57 · 160 · 125</td><td><code>connector</code>, <code>account_status</code>, <code>transaction_spec</code>, <code>order_preparation</code>, <code>event_transformation</code>, <code>data_types</code>. Trả dữ liệu trung lập (tên mã, khoảng giá); thêm <code>leg_label</code> và <code>identity_from_label</code>, <code>tag</code>, <code>quote</code>, <code>loss_per_volume</code>, <code>refresh</code>, <code>unavailable_reason(quote, ...)</code>, <code>equity</code>. File <code>ctrader_connector.py</code> nay tên <code>connector.py</code>.</td></tr>
+</tbody></table></div>
+<h3>2.2 File mới, không có bản cũ</h3>
+<div class="tbl"><table>
+<thead><tr><th>File</th><th>Dòng</th><th>Việc duy nhất</th></tr></thead>
+<tbody>
+<tr><td><code>dashboard/process_control.py</code></td><td class="num">81</td><td>Nói chuyện với hệ điều hành: liệt kê tiến trình OE, nhận ra OE của từng tài khoản, dừng, bật. Dashboard và supervisor dùng chung.</td></tr>
+<tr><td><code>dashboard/redis_settings.py</code></td><td class="num">45</td><td>Đọc <code>config_redis:</code> và <code>config_source</code> từ YAML (nguồn hiệu lực của một tài khoản).</td></tr>
+<tr><td><code>dashboard/supervisor.py</code></td><td class="num">471</td><td>Giữ mỗi tài khoản đọc từ Redis có đúng một OE chạy theo thẻ mới nhất (mục 6).</td></tr>
+<tr><td><code>dashboard/dashboard.py</code></td><td class="num">658</td><td>Máy chủ HTTP nghe <code>127.0.0.1:8765</code>: trạng thái, lệnh, Apply, rollback, đổi mã OAuth.</td></tr>
+<tr><td><code>dashboard/config_editor.py</code></td><td class="num">601</td><td>Dựng, so sánh, ghi khối cấu hình (YAML và khối Redis); sao lưu.</td></tr>
+<tr><td><code>dashboard/config_store.py</code></td><td class="num">110</td><td>Đọc ghi thẻ cấu hình trên Redis: bản chờ, thẻ chính, lịch sử, lệnh, nhịp tim supervisor.</td></tr>
+<tr><td><code>dashboard/ctrader_oauth.py</code>, <code>migrate_config.py</code>, <code>index.html</code></td><td class="num">161 · 125 · 404</td><td>Đổi mã OAuth thành file token; chuyển một tài khoản từ YAML sang Redis có kiểm chứng; giao diện.</td></tr>
+</tbody></table></div>
+<h3>2.3 Thư mục chạy</h3>
+<ul>
+<li><code>run/&lt;nhánh&gt;/logs/&lt;ACC&gt;/oe.log</code>: log <code>key=value</code> của từng tài khoản (xoay vòng).</li>
+<li><code>run/&lt;nhánh&gt;/state/&lt;ACC&gt;/journal.sqlite</code>: nhật ký giao dịch; <code>config_cache.json</code>: bản lưu cấu hình lần nạp Redis gần nhất. Thư mục <code>run/&lt;nhánh&gt;/state/</code> còn giữ các file token <code>tokens_*.json</code> (mỗi cTID một chuỗi token).</li>
+<li><code>run/dashboard/actions.log</code> (mọi thao tác trên dashboard) và <code>backups/</code> (bản sao YAML trước mỗi lần ghi); <code>run/supervisor/supervisor.log</code>.</li>
+<li>Sổ phiếu của cả 4 tài khoản cTrader nằm trên Redis (<code>state_backend: redis</code>), không phải file <code>oe.sqlite</code>.</li>
+</ul>
+</section>
+
+<section id="tong-quan">
+<h2>3 · Tổng quan<small>OE làm gì, gồm những phần nào, dùng những từ nào</small></h2>
+<p>Ba việc của OE, theo thứ tự xảy ra:</p>
+<ol>
+<li><b>Nghe tín hiệu.</b> Khi một cây nến đóng, DE ghi thẻ tín hiệu rồi phát lên kênh Redis Pub/Sub của (chiến lược, mã, khung nến) một tin chỉ gồm mốc giờ. OE chỉ đăng ký nghe đúng các kênh khai trong cấu hình, rồi đọc thẻ có mốc đó.</li>
+<li><b>Đặt lệnh.</b> OE kiểm luật vào lệnh, tính SL, TP và khối lượng từ ATR trong thẻ, rồi gửi lần lượt từng chân lên cTrader. SL và TP nằm trên sàn.</li>
+<li><b>Nghe sàn báo về.</b> Khớp lệnh, đóng vị thế, huỷ, hết hạn, từ chối: mỗi thông báo cập nhật các sổ của OE.</li>
+</ol>
+<p>OE không tự sinh tín hiệu, không sửa SL hoặc TP sau khi lệnh đã khớp, và không giữ lệnh theo thời gian. Mọi thứ OE biết về thị trường đến từ ba nơi: thẻ của DE, câu trả lời của cTrader và các sổ của chính nó.</p>
+<figure><div class="scroll">
+<svg class="fig" viewBox="0 0 760 366" role="img" aria-label="Các thành phần: Redis og18 với db0 tín hiệu, db3 sổ phiếu, db4 cấu hình; OE gồm core_engine và platform_interaction nói với sàn cTrader; dashboard và supervisor điều khiển qua db4"><rect class="nx" x="10" y="10" width="270" height="190" rx="6"/><text class="b sm" x="22" y="29" text-anchor="start">Redis og18 · 10.11.12.18:6380</text><rect class="n" x="24" y="40" width="242" height="44" rx="6"/><text class="b sm" x="145.0" y="58.0" text-anchor="middle">db0 · tín hiệu của DE</text><text class="m xs" x="145.0" y="74.0" text-anchor="middle">OE chỉ đọc: kênh Pub/Sub và thẻ</text><rect class="n" x="24" y="92" width="242" height="44" rx="6"/><text class="b sm" x="145.0" y="110.0" text-anchor="middle">db3 · sổ phiếu</text><text class="m xs" x="145.0" y="126.0" text-anchor="middle">L_OE_… · OE đọc và ghi</text><rect class="n" x="24" y="144" width="242" height="44" rx="6"/><text class="b sm" x="145.0" y="162.0" text-anchor="middle">db4 · cấu hình</text><text class="m xs" x="145.0" y="178.0" text-anchor="middle">OE_CFG_… · OE_RUN_… · OE_SUPERVISOR</text><rect class="na" x="340" y="10" width="230" height="190" rx="6"/><text class="b sm" x="455" y="29" text-anchor="middle">OE · một process mỗi tài khoản</text><rect class="n" x="354" y="40" width="202" height="62" rx="6"/><text class="b sm" x="455.0" y="59.0" text-anchor="middle">core_engine</text><text class="m xs" x="455.0" y="75.0" text-anchor="middle">luật vào lệnh, tính lệnh, sổ,</text><text class="m xs" x="455.0" y="91.0" text-anchor="middle">vòng chạy (dùng chung với MT5)</text><rect class="n" x="354" y="114" width="202" height="74" rx="6"/><text class="b sm" x="455.0" y="139.0" text-anchor="middle">platform_interaction</text><text class="m xs" x="455.0" y="155.0" text-anchor="middle">phần DUY NHẤT nói với sàn</text><text class="m xs" x="455.0" y="171.0" text-anchor="middle">(cTrader: 6 file và proto)</text><rect class="n" x="620" y="60" width="130" height="80" rx="6"/><text class="b sm" x="685.0" y="88.0" text-anchor="middle">Sàn cTrader</text><text class="m xs" x="685.0" y="104.0" text-anchor="middle">giữ SL, TP</text><text class="m xs" x="685.0" y="120.0" text-anchor="middle">báo kết quả</text><path class="a" d="M266 62H340"/><text class="m xs" x="303" y="56" text-anchor="middle">đọc</text><path class="a" d="M266 108H340"/><path class="a" d="M340 120H266"/><text class="m xs" x="303" y="102" text-anchor="middle">đọc · ghi</text><path class="a" d="M266 166H340"/><text class="m xs" x="303" y="160" text-anchor="middle">nạp 1 lần</text><path class="a" d="M570 90H620"/><text class="m xs" x="595" y="84" text-anchor="middle">lệnh</text><path class="a" d="M620 114H570"/><text class="m xs" x="595" y="128" text-anchor="middle">tin báo</text><rect class="n" x="10" y="250" width="200" height="66" rx="6"/><text class="b sm" x="110.0" y="271.0" text-anchor="middle">dashboard</text><text class="m xs" x="110.0" y="287.0" text-anchor="middle">127.0.0.1:8765</text><text class="m xs" x="110.0" y="303.0" text-anchor="middle">xem · sửa cấu hình · lệnh</text><rect class="n" x="250" y="250" width="220" height="66" rx="6"/><text class="b sm" x="360.0" y="271.0" text-anchor="middle">supervisor</text><text class="m xs" x="360.0" y="287.0" text-anchor="middle">nghe thẻ cấu hình</text><text class="m xs" x="360.0" y="303.0" text-anchor="middle">bật · dừng · bật lại OE</text><path class="aa" d="M110 250V200"/><text class="m xs" x="118" y="232" text-anchor="start">ghi thẻ</text><path class="aa" d="M290 200V250"/><text class="m xs" x="298" y="232" text-anchor="start">sự kiện thẻ</text><path class="aa" d="M420 250V200"/><text class="m xs" x="428" y="232" text-anchor="start">bật · dừng</text><text class="m xs" x="10" y="340" text-anchor="start">Dashboard và supervisor chạy bằng Scheduled Task OE-Dashboard, OE-Supervisor (sau khi máy khởi động).</text><text class="m xs" x="10" y="356" text-anchor="start">Mỗi OE do supervisor bật bằng run/oe_run.bat; nửa trên là luồng giao dịch, nửa dưới là luồng điều khiển.</text></svg>
+</div><figcaption><b>Hình 1. Các thành phần.</b> Nửa trên là luồng giao dịch (Redis tín hiệu → OE → sàn). Nửa dưới là luồng điều khiển mới: dashboard ghi thẻ vào db 4, supervisor nghe sự kiện thẻ rồi bật hoặc dừng OE. Hai luồng chỉ gặp nhau ở chỗ OE nạp cấu hình từ db 4 lúc khởi động.</figcaption></figure>
+<h3>3.1 Bên trong một OE</h3>
+<pre><code>main.py ──► configuration.py        (khởi tạo; thông số; điều phối cả luồng)
+
+DE (Redis db0) ── mốc trên kênh Pub/Sub, thẻ L_DE_… (OE chỉ đọc)
+     │
+     ▼
+[A] NỬA TÍN HIỆU                                  [B] NỬA SÀN
+ de_signal            nghe kênh, đọc thẻ           event_listener   nghe sàn báo về;
+      ▼                                                             khôi phục lúc khởi động
+ position_management  sổ vị thế sống, luật vào            ▲
+      ▼                                                   │ tin báo về
+ position_sizing      SL, TP, khối lượng            ┌─────┴──────────────────────┐
+      ▼                                             │ Sàn cTrader giữ SL, TP     │
+ order_booking        đặt, huỷ, đóng, xoá nhóm ───► └────────────────────────────┘
+
+Hai nửa không gọi nhau; chúng chỉ gặp nhau ở hai cuốn sổ dùng chung:
+  · sổ vị thế sống (RAM, PositionBook)
+  · sổ phiếu (Redis db3 hoặc SQLite)
+Mọi lời nói chuyện với sàn đi qua platform_interaction/; các file khác chỉ gọi hàm của nó.</code></pre>
+<p>Khi phân tích có hai câu hỏi luôn nên đặt. "Vì sao OE chặn hoặc cho tín hiệu này vào?" thì đọc <b>sổ vị thế sống</b>. "Chân lệnh này đã được gửi chưa, đang ở trạng thái nào?" thì đọc <b>sổ phiếu</b>. Mục 9 mô tả mọi nơi OE ghi.</p>
+<h3>Từ điển</h3>
+<div class="tbl"><table>
+<thead><tr><th>Từ</th><th>Trong code</th><th>Nghĩa</th><th>Ví dụ thật</th></tr></thead>
+<tbody>
+<tr><td>Kênh</td><td><code>Channel</code> (strategy, symbol, timeframe, source, broker_symbol, risk_percent)</td><td>Đơn vị nhận tín hiệu và cũng là đơn vị áp luật vào lệnh.</td><td><code>ma_cross US30 M20 raw</code></td></tr>
+<tr><td>Thẻ tín hiệu</td><td>HASH <code>L_DE_{CHIẾN LƯỢC}_{MÃ}_{KHUNG}:{mốc}</code> trong db 0</td><td>Dữ liệu của một tín hiệu do DE ghi: <code>tradeSide</code>, <code>atr</code>, <code>stopPrice</code>, <code>valid_from</code>, <code>expirationTimestamp</code>, <code>clientOrderId</code>, <code>bartime</code>... Sống tối đa 7 ngày.</td><td><code>L_DE_MACROSS_US30_M20:2026-11-20 10:40:00</code></td></tr>
+<tr><td>Nguồn</td><td><code>configuration.SOURCES</code></td><td>Phiên bản tín hiệu DE phát. Hiện mọi kênh dùng <code>raw</code>; các nguồn lọc (<code>knn</code>, <code>breakout</code>, <code>zigzag</code>, <code>tstat</code>, <code>cloud</code>) vẫn được code chấp nhận nhưng chưa kênh nào khai.</td><td><code>raw</code></td></tr>
+<tr><td>Tín hiệu</td><td><code>TradeSignal</code>; <code>group_id</code> là <code>clientOrderId</code> do DE tạo</td><td>Một thẻ DE ghi cho một kênh khi nến đóng. Mã nhận dạng dạng <code>chiến_lược:KHUNG:MÃ:thời_gian</code>.</td><td><code>ma_cross:M20:US30:20261120T104000Z</code></td></tr>
+<tr><td>Nhóm lệnh</td><td><code>SizingPlan</code> cùng các <code>LegPlan</code></td><td>Mọi lệnh sinh ra từ một tín hiệu. Một kênh chỉ có tối đa một nhóm mở.</td><td>3 lệnh BUY US30</td></tr>
+<tr><td>Chân</td><td><code>LegPlan.leg</code> từ 1 đến N (N là số phần tử của <code>protection.legs_ktp</code>, 1 đến 3)</td><td>Một lệnh con: cùng SL, mỗi chân một TP riêng và 1/N ngân sách rủi ro. Mã chân là mã tín hiệu thêm <code>:L1</code>, <code>:L2</code>, <code>:L3</code>.</td><td><code>…:20261120T104000Z:L2</code></td></tr>
+<tr><td>Định danh lệnh</td><td><code>strategy</code>, <code>timeframe</code>, <code>leg</code> trên vị thế và lệnh chờ</td><td>Do <b>nền tảng</b> gắn lên lệnh và đọc lại; lõi không biết nó mã hoá thế nào. cTrader dùng nhãn <code>&lt;chiến lược&gt;_&lt;khung&gt;_L&lt;chân&gt;</code>. Nhờ đó sau khi tắt bật OE nhận ra lệnh của mình, còn lệnh tay không bị đụng tới.</td><td><code>ma_cross_M20_L1</code></td></tr>
+<tr><td>ATR</td><td><code>TradeSignal.atr</code></td><td>Độ dao động giá trung bình, DE tính sẵn. Mọi khoảng cách SL, TP là bội số của ATR.</td><td>108,04</td></tr>
+<tr><td>kSL, kTP</td><td><code>protection.ksl</code>, <code>protection.legs_ktp</code></td><td>Hệ số nhân với ATR, chung cho mọi kênh của một tài khoản.</td><td>2,618; 2,618 / 3,330 / 4,236</td></tr>
+<tr><td>STOP, MARKET</td><td><code>Strategy.order_type</code></td><td>STOP là lệnh chờ giá, có giờ hết hạn trên sàn. MARKET vào ngay theo giá thị trường, SL và TP gửi dưới dạng khoảng cách tính từ giá khớp.</td><td>combo = STOP; ma_cross = MARKET</td></tr>
+<tr><td>Sổ vị thế sống</td><td><code>PositionBook</code></td><td>Danh sách trong RAM: mọi vị thế đang mở và lệnh chờ của OE. Mất khi tắt, dựng lại từ sàn lúc khởi động.</td><td></td></tr>
+<tr><td>Sổ phiếu</td><td><code>RedisStateStore</code> hoặc <code>StateStore</code> (SQLite)</td><td>Mỗi chân một "phiếu" có trạng thái. Bền qua lần tắt bật; là lớp cuối chặn gửi trùng.</td><td></td></tr>
+<tr><td>Thẻ cấu hình</td><td>HASH <code>OE_CFG_&lt;ACC&gt;</code> trong db 4</td><td>Khối cấu hình không bí mật của một tài khoản, có số phiên bản. Dashboard ghi, OE nạp lúc khởi động, supervisor nghe thay đổi.</td><td><code>OE_CFG_MC4-CT-FX-10655815</code> v1</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="cau-hinh">
+<h2>4 · Cấu hình<small>một file YAML cho nhánh, cộng thẻ trên Redis cho từng tài khoản</small></h2>
+<p><code>configuration.load_config</code> dựng đối tượng <code>Config</code> rồi kiểm từng khoá. Khoá lạ, khoá viết sai và khoá đã đổi tên bị từ chối ngay lúc nạp kèm câu chỉ tên đúng (ví dụ <code>redis</code> phải viết là <code>de_redis</code>), nên lỗi gõ nhầm hiện ra khi khởi động, không đợi đến lúc có tín hiệu.</p>
+<h3>4.1 Các khối trong <code>ctrader_config.yaml</code></h3>
+<div class="tbl"><table>
+<thead><tr><th>Khối</th><th>Dùng để làm gì</th><th>Tài khoản ghi đè được?</th></tr></thead>
+<tbody>
+<tr><td><code>platform</code></td><td>Thông số nối sàn do nền tảng đọc: <code>environment</code> (demo hoặc live), <code>port</code>, <code>heartbeat_seconds</code>, <code>client_id</code>, <code>client_secret</code>, <code>oauth_token_url</code>, <code>token_file</code>. Trước đây tên khối là <code>ctrader</code>.</td><td>Có: <code>platform</code> (ví dụ <code>token_file</code> riêng của từng cTID)</td></tr>
+<tr><td><code>de_redis</code></td><td>Redis của DE: host, cổng, mật khẩu, <code>db: 0</code>, <code>channel_prefix: L_CHANNEL</code>. Kết nối của OE tới đây (<code>SignalConnection</code>) không có lệnh ghi nào.</td><td>Có</td></tr>
+<tr><td><code>state_redis</code></td><td>Redis giữ sổ phiếu: <code>db: 3</code>, mẫu tên key <code>keys.orders</code> và <code>keys.meta</code>. Chỉ dùng khi tài khoản khai <code>state_backend: redis</code>.</td><td>Có</td></tr>
+<tr><td><code>config_redis</code>, <code>config_source</code></td><td><code>config_redis</code>: nơi đọc thẻ cấu hình (<code>db: 4</code>, có thể thêm <code>username</code> cho user ACL chỉ đọc). <code>config_source</code>: <code>yaml</code> hoặc <code>redis</code>, mặc định cho cả nhánh (hiện là <code>redis</code>).</td><td><code>config_source</code> ghi đè theo tài khoản</td></tr>
+<tr><td><code>discord</code></td><td><code>enabled</code> (hiện <code>false</code>), <code>webhook_url</code>, nhịp nhắc khi sự cố kéo dài.</td><td>Không; tài khoản chỉ khai <code>discord_thread_id</code> và <code>tag</code></td></tr>
+<tr><td><code>strategies</code></td><td>Tên chiến lược và loại lệnh <code>STOP</code> hoặc <code>MARKET</code>. File khai 5 (combo, ma_cross, ema_reach, macd_break, ichimoku) nhưng kênh chạy thật chỉ dùng <code>combo</code> và <code>ma_cross</code>.</td><td>Không</td></tr>
+<tr><td><code>accounts.&lt;ACC&gt;</code></td><td><code>account_id</code>, <code>tag</code>, <code>platform</code>, <code>state_backend</code>, <code>risk</code>, <code>protection</code>, <code>channels</code>, <code>config_source</code>, và <code>de_redis</code> hoặc <code>state_redis</code> riêng nếu cần.</td><td>Là phần riêng của tài khoản</td></tr>
+</tbody></table></div>
+<h3>4.2 Một kênh được khai và đặt tên thế nào</h3>
+<p>Mỗi dòng trong <code>channels</code> có bốn khoá bắt buộc: <code>strategy</code>, <code>symbol</code>, <code>timeframe</code>, <code>source</code> (và thường <code>broker_symbol</code>, tên mã trên sàn, ví dụ <code>#US30</code> hoặc <code>BITCOIN</code>). Trong một tài khoản, mỗi (chiến lược, mã, khung) chỉ được nghe một nguồn. Tên kênh và tên thẻ do đúng hai hàm dựng trong <code>de_signal.py</code> (<code>channel_name</code> và <code>card_key</code>):</p>
+<pre><code>kênh Pub/Sub (raw)  {channel_prefix}_{CHIẾNLƯỢC}_{MÃ}_{KHUNG}    L_CHANNEL_MACROSS_US30_M20
+thẻ tín hiệu (raw)  L_DE_{CHIẾNLƯỢC}_{MÃ}_{KHUNG}:{mốc}         L_DE_MACROSS_US30_M20:2026-11-20 10:40:00
+sổ phiếu (LIST)     L_OE_{ACC}_{CHIẾNLƯỢC}_{MÃ}_{KHUNG}          L_OE_MC4-CT-FX-10655815_MACROSS_US30_M20</code></pre>
+<p>Tên chiến lược trong tên kênh viết liền, hoa, bỏ dấu gạch dưới (<code>ma_cross</code> thành <code>MACROSS</code>). Cùng một mã và khung nhưng khác chiến lược (ma_cross và combo cùng M30) là hai kênh, hai danh sách, hai thẻ khác nhau; từ 20/11 tên thẻ mang cả chiến lược nên OE không còn phải kiểm field <code>strategy</code> trong thẻ.</p>
+<h3>4.3 Rủi ro chia thế nào</h3>
+<p><code>risk.total_percent</code> (gọi là T) là tổng rủi ro nếu mọi kênh cùng có một nhóm mở và cùng chạm SL. <code>configuration</code> chia đều T cho số kênh, làm tròn xuống <code>risk_decimals</code> chữ số (mặc định 4); <code>position_sizing</code> chỉ nhận con số đã chia. Mỗi nhóm lại chia đều cho các chân. Tuỳ chọn <code>max_concurrent_trades</code> đặt trần số nhóm mở cùng lúc; <code>max_loss_discrepancy_percent</code> (mặc định 5) là ngưỡng lệch giữa các phép đo lỗ của nền tảng.</p>
+<div class="tbl"><table>
+<thead><tr><th>Đại lượng</th><th>Công thức</th><th>Với MC4 hiện tại</th></tr></thead>
+<tbody>
+<tr><td>Rủi ro mỗi kênh</td><td><code>total_percent / số kênh</code>, làm tròn xuống 4 chữ số</td><td>10 / 48 = 0,2083%</td></tr>
+<tr><td>Ngân sách mỗi kênh</td><td><code>số dư × rủi ro kênh / 100</code></td><td>50.000 × 0,2083% = 104,15</td></tr>
+<tr><td>Rủi ro mỗi chân</td><td><code>rủi ro kênh / số chân</code></td><td>0,2083% / 3 = 0,0694%</td></tr>
+<tr><td>SL</td><td><code>ksl × ATR</code></td><td>2,618 × ATR</td></tr>
+<tr><td>TP của chân i</td><td><code>legs_ktp[i] × ATR</code></td><td>2,618 / 3,330 / 4,236 × ATR</td></tr>
+</tbody></table></div>
+<p><code>ksl</code> và <code>legs_ktp</code> chỉ nhận các bậc Fibonacci đã liệt kê trong code (<code>SL_LEVELS</code>, <code>TP_LEVELS</code>); gõ <code>2.62</code> thay vì <code>2.618</code> bị từ chối lúc nạp.</p>
+<h3>4.4 Cấu hình trên Redis (<code>config_source: redis</code>)</h3>
+<ul>
+<li><b>Khối hiệu lực = khối YAML (khởi động và bí mật) phủ lên bằng khối Redis (phần không bí mật).</b> Các khoá <code>password</code>, <code>client_secret</code>, <code>api_key</code>, <code>access_token</code>, <code>refresh_token</code>, <code>webhook_url</code> và mật khẩu của <code>de_redis</code>, <code>state_redis</code> <b>không bao giờ</b> lấy từ Redis.</li>
+<li>Nạp được thẻ thì OE ghi bản lưu <code>state/&lt;ACC&gt;/config_cache.json</code>; Redis cấu hình không với tới được lúc khởi động thì OE dùng bản lưu này. Bản chờ (<code>:STAGED</code>) không bao giờ được lưu.</li>
+<li>OE vẫn <b>chỉ nạp cấu hình một lần lúc khởi động</b>. "Nóng" nghĩa là sửa trên dashboard rồi supervisor tự chạy lại đúng tài khoản đó (mục 6), không phải OE tự đổi cấu hình khi đang chạy.</li>
+<li><code>ACCOUNT_STARTUP</code> ghi <code>config_source</code> và <code>config_version</code> nên soát log biết ngay OE đang chạy phiên bản nào.</li>
+</ul>
+<h3>4.5 Các tài khoản đang khai</h3>
+<div class="tbl"><table>
+<thead><tr><th>Tài khoản</th><th>Sàn</th><th>Số đăng nhập</th><th>Nguồn cấu hình</th><th>T</th><th>Kênh</th></tr></thead>
+<tbody>
+<tr><td><code>MC1-CT-FX-10651091</code></td><td>FxPro (demo)</td><td>10651091</td><td>redis, v1</td><td>10%</td><td>48</td></tr>
+<tr><td><code>MC2-CT-IC-10119998</code></td><td>IC Markets (demo)</td><td>10119998</td><td>redis, v1</td><td>10%</td><td>48</td></tr>
+<tr><td><code>MC3-CT-FT-17253952</code></td><td>FTMO (tài khoản thử, swing), máy chủ live</td><td>17253952</td><td>redis, v2 (v2 là bản ghi thử, nội dung y hệt v1)</td><td>10%</td><td>48</td></tr>
+<tr><td><code>MC4-CT-FX-10655815</code></td><td>FxPro (demo, 50.000)</td><td>10655815</td><td>redis, v1</td><td>10%</td><td>48</td></tr>
+<tr><td><code>MC1-MT5-FX-592096639</code>, <code>MC2-MT5-IC-53154484</code></td><td>FxPro, IC Markets (nhánh MT5)</td><td>592096639, 53154484</td><td>redis, v1</td><td>—</td><td>—</td></tr>
+</tbody></table></div>
+<p>Hai tài khoản MT5 hiện đăng nhập lỗi <code>OLD_VERSION</code> và đang được chỉnh riêng, nên tài liệu này không mô tả chúng.</p>
+</section>
+
+<section id="chay">
+<h2>5 · Chương trình chạy thế nào<small>từ dòng lệnh đến vòng lặp chính</small></h2>
+<h3>5.1 Từ lúc gõ lệnh đến lúc vào vòng chạy</h3>
+<p><code>run/oe_run.bat &lt;nhánh&gt; &lt;ACC&gt; [chế độ]</code> đặt môi trường rồi gọi <code>core_engine/main.py</code>:</p>
+<ol>
+<li>Kiểm <code>nhánh</code> là <code>ctrader</code> hoặc <code>metatrader</code>; chọn file cấu hình <code>src/&lt;nhánh&gt;/ctrader_config.yaml</code> (hoặc <code>mt5_config.yaml</code>) và đặt <code>OE_CONFIG</code>, trừ khi <code>OE_CONFIG</code> đã có sẵn.</li>
+<li>Đặt <code>OE_ACCOUNT</code>, <code>PYTHONPATH = core_engine ; src/&lt;nhánh&gt; ; proto</code>, chọn Python (cTrader: Python 3.12 hệ thống; MT5: venv riêng), rồi vào thư mục <code>run/&lt;nhánh&gt;/</code> (nơi có <code>state/</code> và <code>logs/</code>).</li>
+<li><code>main.py</code> kiểm đối số (chỉ nhận không đối số, <code>--check</code>, <code>--close-all</code>, <code>--init-state</code>, <code>--print-channels</code>) và <code>OE_ACCOUNT</code>; nạp <code>load_config(OE_CONFIG, account)</code>. Không nạp được thì log <code>CONFIGURATION_ERROR</code> mức CRITICAL rồi thoát.</li>
+<li><code>--print-channels</code>: in danh sách kênh và thoát; không bật log, không nối mạng, không ghi gì.</li>
+<li>Bật log, ghi <code>ACCOUNT_STARTUP</code> (kèm <code>config_source</code>, <code>config_version</code>; để soát log phát hiện hai process nhầm cùng một tài khoản), cấu hình Discord và bộ gom sự cố <code>alerts</code>, giao cho <code>configuration.run</code>.</li>
+</ol>
+<p>Lỗi cấu hình lúc chạy thật thoát với <b>mã 0</b> (chế độ chạy tay thoát mã 2). Lý do vẫn như trước: thoát khác 0 sẽ làm bên khởi chạy chạy lại mỗi phút và báo đúng lỗi đó mỗi phút. Giờ supervisor đọc <code>CONFIGURATION_ERROR</code> trong log để đánh dấu tài khoản <code>failed</code> và không chạy lại cho đến khi có thẻ mới hoặc có lệnh Start.</p>
+<h3>5.2 Khởi động: bảy bước tuần tự</h3>
+<figure><div class="scroll">
+<svg class="fig" viewBox="0 0 760 336" role="img" aria-label="Ba lớp: khởi động bảy bước, vòng chính ba việc mỗi vòng, vòng ngoài chờ năm giây rồi làm lại khi mất kết nối"><rect class="nx" x="10" y="8" width="360" height="262" rx="6"/><text class="b sm" x="190" y="28" text-anchor="middle">KHỞI ĐỘNG · lần lượt, một lần</text><text class="sm" x="24" y="54" text-anchor="start">1  Sổ phiếu dùng được không (Redis: thẻ META)</text><text class="sm" x="24" y="83" text-anchor="start">2  Dựng cổng nền tảng, nối sàn</text><text class="sm" x="24" y="112" text-anchor="start">3  Đăng nhập, kiểm HEDGED, nạp quy cách mã</text><text class="sm" x="24" y="141" text-anchor="start">4  Chụp vị thế + lệnh chờ, dựng sổ vị thế sống</text><text class="sm" x="24" y="170" text-anchor="start">5  Chốt các phiếu chưa xong (resolve_pending)</text><text class="sm" x="24" y="199" text-anchor="start">6  Nối Redis của DE, đăng ký các kênh</text><text class="sm" x="24" y="228" text-anchor="start">7  Báo "OE started", ghi nhật ký run_started</text><text class="m xs" x="24" y="262" text-anchor="start">Không HEDGED hoặc thẻ sổ sai: dừng hẳn.</text><path class="aa" d="M370 130H400"/><rect class="na" x="400" y="8" width="350" height="262" rx="6"/><text class="b sm" x="575" y="28" text-anchor="middle">VÒNG CHÍNH · lặp mãi, theo thứ tự này</text><text class="sm" x="414" y="58" text-anchor="start">1  Giữ sống: keep_alive, alerts.tick,</text><text class="m xs" x="414" y="76" text-anchor="start">    ping sổ Redis, báo cáo tài khoản mỗi 3600 s</text><text class="sm" x="414" y="112" text-anchor="start">2  [B] event_listener.poll_once</text><text class="m xs" x="414" y="130" text-anchor="start">    tối đa 500 tin sàn hoặc 0,5 giây</text><text class="sm" x="414" y="166" text-anchor="start">3  [A] de_signal.poll_once</text><text class="m xs" x="414" y="184" text-anchor="start">    chờ tối đa 1 giây, xử lý một tin kênh</text><text class="m xs" x="414" y="220" text-anchor="start">rồi quay lại bước 1</text><rect class="nw" x="10" y="284" width="740" height="42" rx="6"/><text class="b sm" x="380" y="303" text-anchor="middle">VÒNG NGOÀI · mất kết nối ở bất kỳ đâu (sàn, Redis tín hiệu, sổ phiếu)</text><text class="m xs" x="380" y="319" text-anchor="middle">log CONNECTION_LOST, chờ 5 giây, làm lại từ bước 1 (không nối tiếp phiên cũ)</text></svg>
+</div><figcaption><b>Hình 2. Ba lớp.</b> Vòng ngoài (mất kết nối thì chờ 5 giây và làm lại), khởi động (bảy bước) và vòng chính (lặp mãi). Trong vòng chính, nghe sàn chạy trước, nghe tín hiệu chạy sau. Bản 14/11 có tám bước; nay tiền gốc được nạp ngay trong lúc đăng nhập và kiểm HEDGED đặt <b>trước</b> khi nạp mã.</figcaption></figure>
+<div class="tbl"><table>
+<thead><tr><th>Bước</th><th>Hàm</th><th>Làm gì</th><th>Lỗi thì</th></tr></thead>
+<tbody>
+<tr><td>1</td><td><code>_ensure_state_ready</code></td><td>Sổ phiếu kiểu Redis phải dùng được và đúng của tài khoản này trước khi chạm sàn: kết nối được, thẻ <code>L_OE_&lt;ACC&gt;_META</code> có mặt và khớp (schema, <code>account_id</code>). Sổ SQLite không cần kiểm.</td><td>Không kết nối: thử lại sau 5 giây, báo Discord. Thẻ thiếu hoặc sai: <code>ConfigurationError</code>, dừng hẳn.</td></tr>
+<tr><td>2</td><td><code>_new_gateway</code>, <code>gateway.connect</code></td><td>Dựng cổng từ khối <code>platform:</code> (khoá lạ hoặc giá trị sai là <code>ConfigurationError</code>), nối TCP/TLS tới cTrader.</td><td>Lỗi mạng: chờ 5 giây, làm lại.</td></tr>
+<tr><td>3</td><td><code>_open_session</code></td><td><code>sign_in</code>: gia hạn token nếu còn dưới 7 ngày, xác thực ứng dụng và tài khoản, nạp thông tin không đổi giữa phiên (tiền gốc, loại tài khoản). Rồi <code>_require_hedged_account</code>, rồi <code>converter.load(symbol_specs)</code> nạp quy cách các mã mà kênh dùng.</td><td>Không HEDGED hoặc tên mã không có trên sàn: <code>ConfigurationError</code>, dừng hẳn. Lỗi mạng: làm lại.</td></tr>
+<tr><td>4</td><td><code>account.snapshot</code>, <code>PositionBook.seed_from_reconcile</code></td><td>Lấy vị thế và lệnh chờ đang có trên sàn, dựng sổ vị thế sống: chỉ lấy mục mà nền tảng nhận ra là của OE (<code>strategy</code> khác rỗng); khung và chân đọc sẵn từ định danh.</td><td>Lỗi mạng: làm lại.</td></tr>
+<tr><td>5</td><td><code>event_listener.resolve_pending</code></td><td>Chốt các phiếu chưa xong từ lần chạy trước, và phiếu đã khớp mà vị thế đã đóng lúc OE không nghe (mục 8.4).</td><td>Mọi lỗi tra lịch sử bị chặn trong hàm; không bao giờ làm OE không khởi động được.</td></tr>
+<tr><td>6</td><td><code>de_signal.connect_signals</code>, <code>subscribe</code></td><td>Nối Redis của DE, đăng ký <b>một</b> pubsub cho mọi kênh. Log <code>SIGNAL_CHANNELS_SUBSCRIBED</code> theo từng cặp (chiến lược, nguồn). Làm trước khi báo "đã khởi động" để Redis chết thì không có tin sai sự thật.</td><td>Lỗi Redis: làm lại.</td></tr>
+<tr><td>7</td><td><code>_startup_complete</code></td><td>Log <code>STARTUP_COMPLETE</code> (số mã, số vị thế, số lệnh chờ, loại tài khoản, nền tảng, số kênh, rủi ro, kSL, kTP), ghi nhật ký <code>run_started</code>, gửi Discord "OE started", vào vòng chính.</td><td></td></tr>
+</tbody></table></div>
+<h3>5.3 Vòng chính: mỗi vòng làm gì</h3>
+<pre><code>while True:
+    gateway.keep_alive()              # heartbeat cho cTrader nếu đến hạn
+    alerts.tick()                     # sự cố đã ổn đủ lâu thì báo "hết lỗi" đúng một lần
+    state.ping()                      # chỉ khi sổ phiếu ở Redis, theo ping_interval_seconds
+    if đã đủ 3600 giây:               # SUMMARY_INTERVAL_SECONDS
+        gửi báo cáo tài khoản         # số dư, lãi lỗ treo, từng vị thế, hoạt động trong kỳ
+    event_listener.poll_once(...)     # [B] tối đa 500 tin sàn hoặc 0,5 giây
+    de_signal.poll_once(...)          # [A] chờ tối đa 1 giây, xử lý tối đa 1 tin kênh</code></pre>
+<div class="tbl"><table>
+<thead><tr><th>Loại lỗi</th><th>Chuyện xảy ra</th></tr></thead>
+<tbody>
+<tr><td><code>ConnectionError</code>, <code>OSError</code>, <code>TimeoutError</code>, <code>RedisConnectorError</code> (kể cả lỗi sổ phiếu Redis, <code>StateStoreError</code>)</td><td>Nổi lên khỏi vòng chính. <code>run()</code> log <code>CONNECTION_LOST</code>, báo Discord theo kiểu gom (tin đầu ngay, nhắc thưa, một tin khi ổn lại), chờ 5 giây rồi làm lại từ bước 1. Lỗi sổ phiếu được báo riêng ("Order ledger unavailable — new orders are paused").</td></tr>
+<tr><td>Lỗi khác (một thẻ dị dạng, thiếu trường...)</td><td>Log <code>UNEXPECTED_ERROR</code> kèm tên bước (<code>listener</code> hoặc <code>adapter</code>), báo Discord, vòng chính chạy tiếp. Một tin hỏng không được làm sập process chạy 24/7.</td></tr>
+<tr><td><code>ConfigurationError</code> (không HEDGED, thẻ sổ sai...)</td><td>Dừng hẳn: log CRITICAL, báo Discord một lần, thoát (mã 0 khi chạy thật).</td></tr>
+<tr><td><code>WEDGED_ERRORS</code> (nền tảng báo chính nó treo)</td><td>Log <code>PLATFORM_WEDGED</code>, báo Discord, thoát mã 3 để bên khởi chạy dựng process mới. Với cTrader tập lỗi này rỗng; chỉ MT5 dùng.</td></tr>
+</tbody></table></div>
+<p>Trong lúc OE chờ cTrader trả lời một lệnh (mặc định tối đa 15 giây), tin sàn khác đến được xếp vào hộp thư <code>gateway.events</code> và xử lý ở lượt sau. Báo cáo tài khoản chạy trong <code>try</code> riêng và nuốt mọi lỗi vì nó gọi mạng và không được làm OE khởi động lại.</p>
+<h3>5.4 Các chế độ chạy tay</h3>
+<div class="tbl"><table>
+<thead><tr><th>Lệnh</th><th>Làm gì</th></tr></thead>
+<tbody>
+<tr><td><code>oe_run.bat &lt;nhánh&gt; &lt;ACC&gt; print-channels</code></td><td>In từng kênh (chiến lược, mã, khung, nguồn, rủi ro, tên kênh Pub/Sub, tên danh sách sổ phiếu; với nguồn Redis kèm <code>config=redis@vN</code>) rồi thoát. Hoàn toàn offline. Dashboard và supervisor dùng chính lệnh này để kiểm một cấu hình mới trước khi áp dụng.</td></tr>
+<tr><td><code>... check</code></td><td>Mở sổ phiếu và kiểm, chạy đúng bước 2 và 3 của khởi động thật (nối, đăng nhập, HEDGED, nạp mã), đọc danh sách vị thế, gửi tin "OE started" rồi thoát. Không dựng sổ vị thế sống, không chốt phiếu, không nối Redis của DE, không đặt lệnh.</td></tr>
+<tr><td><code>... close-all</code></td><td>Khẩn cấp: đăng nhập, đóng mọi vị thế và huỷ mọi lệnh chờ của OE rồi thoát (<code>order_booking.close_all</code>). Không đụng lệnh tay hay chiến lược khác trên cùng tài khoản.</td></tr>
+<tr><td><code>... init-state</code></td><td>Tạo thẻ META của sổ phiếu trên Redis, chạy một lần cho mỗi tài khoản. Dashboard tự chạy bước này khi thêm tài khoản mới. Không đụng sàn.</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="van-hanh">
+<h2>6 · Vận hành: supervisor, dashboard, cấu hình nóng<small>phần mới hoàn toàn so với bản 14/11</small></h2>
+<p>Trước đây muốn đổi cấu hình phải sửa YAML bằng tay rồi tắt bật task. Giờ có hai chương trình đứng ngoài các OE: <b>dashboard</b> để người dùng sửa và xem, <b>supervisor</b> để biến mọi thay đổi thành việc bật, dừng, bật lại đúng OE. Chúng nói chuyện với nhau chỉ qua Redis db 4, không gọi nhau trực tiếp.</p>
+<figure><div class="scroll">
+<svg class="fig" viewBox="0 0 760 236" role="img" aria-label="Đường đi của một thay đổi cấu hình: dashboard ghi bản chờ, bộ nạp thật kiểm, ghi thẻ chính, sự kiện keyspace, supervisor kiểm lại rồi dừng OE cũ và bật OE mới nạp thẻ mới"><rect class="na" x="10" y="10" width="152" height="74" rx="6"/><text class="b sm" x="86.0" y="35.0" text-anchor="middle">1 · Dashboard Apply</text><text class="m xs" x="86.0" y="51.0" text-anchor="middle">form → khối cấu hình</text><text class="m xs" x="86.0" y="67.0" text-anchor="middle">KHÔNG có bí mật</text><path class="a" d="M162 47H202"/><rect class="n" x="202" y="10" width="152" height="74" rx="6"/><text class="b sm" x="278.0" y="35.0" text-anchor="middle">2 · Bản chờ</text><text class="m xs" x="278.0" y="51.0" text-anchor="middle">OE_CFG_&lt;ACC&gt;:STAGED</text><text class="m xs" x="278.0" y="67.0" text-anchor="middle">chưa ai nghe</text><path class="a" d="M354 47H394"/><rect class="n" x="394" y="10" width="152" height="74" rx="6"/><text class="b sm" x="470.0" y="35.0" text-anchor="middle">3 · Kiểm bằng bộ nạp thật</text><text class="m xs" x="470.0" y="51.0" text-anchor="middle">OE_CFG_SUFFIX=:STAGED</text><text class="m xs" x="470.0" y="67.0" text-anchor="middle">lỗi thì bỏ bản chờ</text><path class="a" d="M546 47H586"/><rect class="na" x="586" y="10" width="152" height="74" rx="6"/><text class="b sm" x="662.0" y="35.0" text-anchor="middle">4 · Thẻ chính</text><text class="m xs" x="662.0" y="51.0" text-anchor="middle">một MULTI: version + 1</text><text class="m xs" x="662.0" y="67.0" text-anchor="middle">đúng một sự kiện</text><rect class="n" x="10" y="150" width="152" height="74" rx="6"/><text class="b sm" x="86.0" y="175.0" text-anchor="middle">5 · Sự kiện keyspace</text><text class="m xs" x="86.0" y="191.0" text-anchor="middle">kênh __keyspace@4__ của</text><text class="m xs" x="86.0" y="207.0" text-anchor="middle">thẻ OE_CFG_&lt;ACC&gt;</text><path class="a" d="M162 187H202"/><rect class="na" x="202" y="150" width="152" height="74" rx="6"/><text class="b sm" x="278.0" y="175.0" text-anchor="middle">6 · Supervisor</text><text class="m xs" x="278.0" y="191.0" text-anchor="middle">gom 3 giây, kiểm lại</text><text class="m xs" x="278.0" y="207.0" text-anchor="middle">bằng print-channels</text><path class="a" d="M354 187H394"/><rect class="n" x="394" y="150" width="152" height="74" rx="6"/><text class="b sm" x="470.0" y="175.0" text-anchor="middle">7 · Dừng cũ, bật mới</text><text class="m xs" x="470.0" y="191.0" text-anchor="middle">run/oe_run.bat</text><text class="m xs" x="470.0" y="207.0" text-anchor="middle">chỉ đúng tài khoản đó</text><path class="a" d="M546 187H586"/><rect class="na" x="586" y="150" width="152" height="74" rx="6"/><text class="b sm" x="662.0" y="175.0" text-anchor="middle">8 · OE nạp thẻ</text><text class="m xs" x="662.0" y="191.0" text-anchor="middle">ACCOUNT_STARTUP</text><text class="m xs" x="662.0" y="207.0" text-anchor="middle">config_version = N</text><path class="aa" d="M662 84V117H86V150"/><text class="m xs" x="380" y="112" text-anchor="middle">Redis tự phát sự kiện khi thẻ chính đổi</text></svg>
+</div><figcaption><b>Hình 3. Một thay đổi cấu hình đi từ dashboard đến OE mới.</b> Hàng trên do dashboard làm, hàng dưới do supervisor làm. Bản chờ được kiểm bằng chính bộ nạp config mà OE dùng, nên cấu hình nào qua được bước 3 thì OE nạp được; hỏng thì thẻ chính không bị đụng tới và OE đang chạy không bị restart.</figcaption></figure>
+<h3>6.1 Các khoá trên Redis (db 4)</h3>
+<div class="tbl"><table>
+<thead><tr><th>Khoá</th><th>Kiểu</th><th>Nội dung</th><th>Ai ghi</th></tr></thead>
+<tbody>
+<tr><td><code>OE_CFG_&lt;ACC&gt;</code></td><td>HASH</td><td><code>version</code>, <code>enabled</code>, <code>branch</code>, <code>block</code> (JSON, không bí mật), <code>updated_at</code>, <code>updated_by</code></td><td>dashboard (hoặc <code>migrate_config.py</code>)</td></tr>
+<tr><td><code>OE_CFG_&lt;ACC&gt;:STAGED</code></td><td>HASH</td><td>bản ứng viên đang chờ kiểm</td><td>dashboard</td></tr>
+<tr><td><code>OE_CFG_&lt;ACC&gt;:HIST</code></td><td>LIST</td><td>20 phiên bản trước đó, mới nhất ở đầu; dùng cho rollback</td><td>dashboard</td></tr>
+<tr><td><code>OE_RUN_&lt;ACC&gt;</code></td><td>HASH</td><td><code>state</code>, <code>desired</code>, <code>card_version</code>, <code>running_version</code>, <code>pid</code>, <code>last_error</code>; dashboard chỉ ghi trường <code>command</code> (<code>start</code>, <code>stop</code>, <code>restart</code>)</td><td>supervisor (và <code>command</code> do dashboard)</td></tr>
+<tr><td><code>OE_SUPERVISOR</code></td><td>HASH</td><td>nhịp tim: <code>pid</code>, <code>started_at</code>, <code>beat_at</code>, <code>accounts</code></td><td>supervisor</td></tr>
+</tbody></table></div>
+<h3>6.2 Supervisor làm gì khi gặp từng việc</h3>
+<div class="tbl"><table>
+<thead><tr><th>Việc xảy ra</th><th>Supervisor làm</th></tr></thead>
+<tbody>
+<tr><td>Vừa khởi động (một lần, cả khi nối lại Redis)</td><td>Đọc mọi thẻ, nhận lại OE đang chạy (không chạy lại nếu <code>running_version</code> khớp thẻ), bật OE cho tài khoản chưa có. Không quét lại định kỳ.</td></tr>
+<tr><td>Thẻ chính đổi (sự kiện keyspace)</td><td>Chờ 3 giây im lặng để gom nhiều sự kiện, kiểm thẻ bằng <code>print-channels</code>. Hợp lệ: dừng OE cũ (launcher trước, rồi tiến trình con), bật <code>oe_run.bat</code> mới. Không hợp lệ: <b>giữ nguyên OE đang chạy</b>, ghi <code>state=invalid_config</code> và lý do vào <code>OE_RUN_&lt;ACC&gt;</code>.</td></tr>
+<tr><td>OE chết bất ngờ</td><td>Bật lại sau 10, 30, 120 giây (tuỳ lần). Ba lần bật trong 5 phút mà không sống nổi thì <code>state=failed</code> và dừng thử cho đến khi có thẻ mới hoặc lệnh Start.</td></tr>
+<tr><td>Log có <code>CONFIGURATION_ERROR</code></td><td>Đánh dấu <code>failed</code> ngay, không chạy lại (lỗi cấu hình cần người sửa).</td></tr>
+<tr><td>Lệnh từ dashboard (<code>command</code>)</td><td><code>stop</code>: <code>desired=stop</code>, không bao giờ tự bật lại. <code>start</code> và <code>restart</code>: xoá lịch sử sập rồi làm. Thẻ có <code>enabled=0</code> cũng dừng OE và giữ dừng.</td></tr>
+<tr><td>Trước mỗi lần bật OE</td><td>Nhìn lại bảng tiến trình ngay lúc đó và không bật nếu đã có OE của tài khoản (lỗi lần đầu chạy thật 20/11: một OE do dashboard bật chưa được nhận, supervisor bật thêm bản thứ hai trong khoảng 45 giây; đã sửa và có test).</td></tr>
+<tr><td>Chỉ một supervisor</td><td>Bản thứ hai thoát nếu thấy nhịp tim dưới 30 giây tuổi.</td></tr>
+</tbody></table></div>
+<h3>6.3 Dashboard và Scheduled Task</h3>
+<ul>
+<li>Dashboard nghe <code>127.0.0.1:8765</code> (chỉ máy này), có token chống giả mạo yêu cầu. Giao diện <b>hoàn toàn bằng tiếng Anh</b>. Mọi thao tác ghi vào <code>run/dashboard/actions.log</code>; YAML luôn được sao lưu vào <code>run/dashboard/backups/</code> trước khi ghi.</li>
+<li>Thêm tài khoản cTrader mới: nhập form (và mã OAuth nếu là cTID mới) → bản chờ → kiểm → tạo thẻ META của sổ phiếu → thẻ chính → supervisor bật OE. Tài khoản mới không cần bấm Start.</li>
+<li><code>OE-Supervisor</code> và <code>OE-Dashboard</code> là Scheduled Task chạy bằng Administrator (logon S4U, không lưu mật khẩu), kích hoạt sau khi máy khởi động 30 và 20 giây, tự chạy lại khi thoát lỗi. Dừng task <b>không</b> dừng tiến trình con (đã thử); muốn restart thì kill tiến trình, đợi khoảng 35 giây cho nhịp tim cũ hết hạn rồi <code>Start-ScheduledTask</code>.</li>
+<li>Đo ngày 20/11: ghi thẻ v2 → OE chạy lại và xác thực xong trong khoảng 5 giây, 9 lệnh còn nguyên; kill python → supervisor bật lại sau 6 giây; chuyển ba tài khoản cùng lúc mất khoảng 2 giây mỗi tài khoản.</li>
+</ul>
+<div class="note w"><b>Cái giá của mỗi lần Apply:</b> OE chạy lại thì tin phát lúc nó tắt (vài giây) bị bỏ, vì OE chỉ nghe kênh và không quét bù. Dashboard không tự chọn giờ; Apply nên làm vào các phút x1 đến x3, xa các mốc đóng nến (:00, :10, :20, :30, :40 và :15, :45).</div>
+</section>
+
+<section id="tin-hieu">
+<h2>7 · Một tín hiệu đi qua OE<small>năm bước, mỗi bước một file</small></h2>
+<p>Từ mốc trên kênh đến lúc lệnh nằm trên sàn. Đây là đường quan trọng nhất của OE. Điểm vào là <code>de_signal.poll_once</code>, điểm điều phối là <code>position_management.handle_signal</code>.</p>
+<figure><div class="scroll">
+<svg class="fig" viewBox="0 0 760 486" role="img" aria-label="Năm bước của một tín hiệu và lối thoát của từng bước: nhận, quyết định, kế hoạch, xoá nhóm cũ khi đảo chiều, đặt lệnh"><rect class="nx" x="10" y="8" width="400" height="44" rx="6"/><text class="b sm" x="210.0" y="26.0" text-anchor="middle">DE · ghi thẻ L_DE_…:{mốc} rồi PUBLISH mốc</text><text class="m xs" x="210.0" y="42.0" text-anchor="middle">Pub/Sub chỉ giao tối đa một lần</text><rect class="na" x="10" y="72" width="400" height="64" rx="6"/><text class="b sm" x="210.0" y="92.0" text-anchor="middle">1 · NHẬN · de_signal</text><text class="m xs" x="210.0" y="108.0" text-anchor="middle">tin = mốc → HGETALL thẻ → TradeSignal</text><text class="m xs" x="210.0" y="124.0" text-anchor="middle">chiến lược, mã, khung lấy từ kênh, không từ thẻ</text><rect class="na" x="10" y="156" width="400" height="76" rx="6"/><text class="b sm" x="210.0" y="182.0" text-anchor="middle">2 · QUYẾT ĐỊNH · position_management</text><text class="m xs" x="210.0" y="198.0" text-anchor="middle">hỏi lại quy cách và giá mã; mã mở cửa không</text><text class="m xs" x="210.0" y="214.0" text-anchor="middle">luật vào lệnh theo kênh: bỏ, vào, hay đảo chiều</text><rect class="na" x="10" y="252" width="400" height="64" rx="6"/><text class="b sm" x="210.0" y="272.0" text-anchor="middle">3 · KẾ HOẠCH · position_sizing</text><text class="m xs" x="210.0" y="288.0" text-anchor="middle">SL, TP từng chân; đo lỗ mỗi đơn vị khối lượng</text><text class="m xs" x="210.0" y="304.0" text-anchor="middle">khối lượng hợp lệ; ghi kế hoạch</text><rect class="nw" x="10" y="336" width="400" height="54" rx="6"/><text class="b sm" x="210.0" y="359.0" text-anchor="middle">4 · XOÁ NHÓM CŨ · order_booking.clear_group</text><text class="m xs" x="210.0" y="375.0" text-anchor="middle">chỉ khi đảo chiều, và chỉ sau bước 3</text><rect class="na" x="10" y="410" width="400" height="64" rx="6"/><text class="b sm" x="210.0" y="430.0" text-anchor="middle">5 · ĐẶT LỆNH · order_booking.place_group</text><text class="m xs" x="210.0" y="446.0" text-anchor="middle">từng chân: ghi phiếu, gửi, chờ sàn trả lời</text><text class="m xs" x="210.0" y="462.0" text-anchor="middle">ghi kết quả; một tin Discord cho cả nhóm</text><path class="aa" d="M210 52V72"/><path class="aa" d="M210 136V156"/><path class="aa" d="M210 232V252"/><path class="aa" d="M210 316V336"/><path class="aa" d="M210 390V410"/><path class="aw ne" d="M410 104.0H428"/><text class="wn xs" x="436" y="92.0" text-anchor="start">Tin không đúng dạng mốc, hoặc thẻ không có:</text><text class="m xs" x="436" y="108.0" text-anchor="start">log UNREADABLE / CARD_MISSING, bỏ.</text><text class="m xs" x="436" y="124.0" text-anchor="start">Thẻ thiếu trường: lỗi thường, UNEXPECTED_ERROR.</text><path class="aw ne" d="M410 194.0H428"/><text class="wn xs" x="436" y="182.0" text-anchor="start">Mã không còn trên sàn hoặc đóng cửa:</text><text class="m xs" x="436" y="198.0" text-anchor="start">SIGNAL_SKIPPED, báo Discord.</text><text class="m xs" x="436" y="214.0" text-anchor="start">Cùng chiều, hoặc quá trần nhóm: chỉ log.</text><path class="aw ne" d="M410 284.0H428"/><text class="wn xs" x="436" y="272.0" text-anchor="start">Khối lượng dưới tối thiểu: bỏ cả nhóm mới</text><text class="m xs" x="436" y="288.0" text-anchor="start">(SIZE_TOO_SMALL). Đo lỗ không đáng tin:</text><text class="m xs" x="436" y="304.0" text-anchor="start">SIZE_UNRELIABLE. Nhóm cũ CÒN NGUYÊN.</text><path class="aw ne" d="M410 363.0H428"/><text class="wn xs" x="436" y="359.0" text-anchor="start">Không xoá được một chân: bỏ tín hiệu mới,</text><text class="m xs" x="436" y="375.0" text-anchor="start">báo Discord. Chân nào đã xoá thì đã xoá.</text><path class="aw ne" d="M410 442.0H428"/><text class="wn xs" x="436" y="438.0" text-anchor="start">Sàn từ chối một chân: không gửi các chân sau;</text><text class="m xs" x="436" y="454.0" text-anchor="start">chân đã nhận giữ nguyên, báo Discord.</text><text class="b sm" x="436" y="24" text-anchor="start">Lối thoát của từng bước</text></svg>
+</div><figcaption><b>Hình 4. Năm bước và lối thoát của từng bước.</b> Bước 4 chỉ chạy khi đảo chiều. Lối thoát nào cũng ghi log và nhật ký. Hai bước cuối đều do <code>order_booking</code> làm.</figcaption></figure>
+<h3>7.1 Bước 1 · Nhận tin (<code>de_signal.py</code>)</h3>
+<p><code>poll_once</code> chờ tối đa 1 giây một tin từ hộp thư rồi xử lý tối đa một tin mỗi vòng. Với mỗi tin:</p>
+<ol>
+<li>Tin đến từ kênh không đăng ký thì log <code>SIGNAL_MESSAGE_UNEXPECTED_CHANNEL</code> (WARNING) và bỏ.</li>
+<li>Nội dung tin phải đúng dạng mốc <code>YYYY-MM-DD HH:MM:SS</code> (<code>decode_stamp</code>); sai dạng thì log <code>SIGNAL_MESSAGE_UNREADABLE</code> kèm 200 ký tự đầu và bỏ. Đây là chốt duy nhất mà hợp đồng buộc phải kiểm.</li>
+<li><code>card_key</code> dựng tên thẻ từ chiến lược của kênh, mã, khung và mốc; <code>hash_all</code> đọc thẻ bằng một <code>HGETALL</code>. Thẻ không có thì log <code>SIGNAL_CARD_MISSING</code> và bỏ. Lỗi Redis không bao giờ được hiểu là "không có thẻ": nó nổi lên thành <code>RedisConnectorError</code> và OE nối lại.</li>
+<li>Log <code>SIGNAL_MESSAGE_RECEIVED</code> (kênh, nguồn, <code>client_order_id</code>). Khoá nhật ký của tín hiệu là <code>tên_kênh:bartime</code> (<code>bartime</code> là giờ <b>mở</b> nến trong thẻ).</li>
+<li><code>process_signal</code>: ghi nhật ký <code>signal_received</code>, <code>parse_signal</code> đọc thẻ, dựng <code>TradeSignal</code>, gọi <code>handle_signal</code>.</li>
+</ol>
+<div class="tbl"><table>
+<thead><tr><th>Trường trong thẻ DE</th><th>Thành</th><th>Ghi chú</th></tr></thead>
+<tbody>
+<tr><td><code>tradeSide</code> ("BUY" hoặc "SELL")</td><td><code>trade_side</code></td><td></td></tr>
+<tr><td><code>stopPrice</code></td><td><code>entry_price</code></td><td>Chỉ đọc với chiến lược STOP; MARKET không có giá đặt trước.</td></tr>
+<tr><td><code>atr</code></td><td><code>atr</code></td><td>DE không gửi SL hay TP; OE tự tính từ ATR.</td></tr>
+<tr><td><code>valid_from</code></td><td><code>valid_from_epoch</code></td><td>Thiếu múi giờ thì coi là UTC.</td></tr>
+<tr><td><code>expirationTimestamp</code></td><td><code>expiration_epoch</code></td><td>Giây. Hạn của lệnh STOP và để kiểm hạn trước khi gửi.</td></tr>
+<tr><td><code>clientOrderId</code></td><td><code>group_id</code></td><td>Mã tín hiệu; mã mỗi chân là nó thêm <code>:L1</code>...</td></tr>
+<tr><td><code>comment</code></td><td><code>comment</code></td><td>Ghi chú, mặc định rỗng.</td></tr>
+</tbody></table></div>
+<p>Chiến lược, loại lệnh, mã và khung <b>không</b> lấy từ thẻ mà lấy từ kênh nhận tin. <b>OE tin dữ liệu của DE và không kiểm lại</b>: không có cổng kiểm hợp lệ, không chống trùng, không kiểm hạn hiệu lực. Thẻ thiếu trường hoặc sai kiểu làm <code>parse_signal</code> ném lỗi thường; vòng chính báo <code>UNEXPECTED_ERROR</code> rồi chạy tiếp. Các chốt còn lại nằm ở bước 5.</p>
+<h3>7.2 Bước 2 · Quyết định (<code>position_management.py</code>)</h3>
+<pre><code>journal.signal_levels(...)                          # ghi kSL, kTP lúc đó
+converter.refresh(gateway.market.symbol_spec(mã))   # MỖI tín hiệu; sàn không còn biết mã -&gt; signal_skipped
+quote = gateway.market.quote(mã)                    # cTrader: None (không đưa giá cho lõi); MT5: giá hiện tại
+if converter.unavailable_reason(mã, quote, ...):    # mã đóng cửa / giá vào đã bị chạy qua?
+    signal_skipped(...); return
+to_clear = decide_exposure(...)                     # None: bỏ | []: vào | [chân cũ...]: đảo chiều
+if to_clear is None: return
+plan = position_sizing.calculate_plan(...)          # bước 3
+position_sizing.record_plan(...)
+if not plan.placeable: return                       # khối lượng dưới tối thiểu, hoặc đo lỗ không đáng tin
+if to_clear:
+    stuck = order_booking.clear_group(...)          # bước 4
+    if stuck is not None: return
+order_booking.place_group(...)                      # bước 5</code></pre>
+<p><b>Kiểm mã có đang giao dịch được không</b> (<code>SymbolConverter.unavailable_reason</code>). Open API của cTrader không có lệnh hỏi "mã này mở cửa không", nên OE tự tính từ quy cách mã: (1) <code>trading_mode</code> phải là ENABLED; (2) nếu sàn khai múi giờ lịch của mã, giờ hiện tại phải nằm trong một khung của lịch tuần; (3) hôm nay không phải ngày nghỉ của mã. OE chỉ kiểm "đang mở bây giờ", không kiểm "sắp đóng". Không đạt thì <code>signal_skipped</code>: log <code>SIGNAL_SKIPPED</code>, nhật ký, Discord. Việc kiểm này đặt <b>trước</b> luật vào lệnh để một tín hiệu không đặt được cũng không kích hoạt đảo chiều đóng nhóm cũ.</p>
+<p><b>Luật vào lệnh</b> (<code>decide_exposure</code>, chỉ quyết định, không đóng hay huỷ gì; không đổi so với 14/11). Luật xét theo kênh: sổ vị thế sống lọc ra mọi chân (vị thế và lệnh chờ) có cùng (mã, khung, chiến lược). Chiến lược, khung hay mã khác hoàn toàn độc lập, kể cả đang mua trong khi kênh này bán.</p>
+<div class="tbl"><table>
+<thead><tr><th>Tình huống của kênh</th><th>Kết quả</th><th>Ghi ở đâu</th></tr></thead>
+<tbody>
+<tr><td>Đã có chân <b>cùng chiều</b></td><td>Bỏ tín hiệu, lý do <code>same_direction_exposure_open</code></td><td>Log <code>EXPOSURE_DECISION</code> và nhật ký. Không Discord.</td></tr>
+<tr><td>Kênh trống, có <code>max_concurrent_trades</code> và số nhóm đang mở (đếm mọi mã) đã bằng hoặc vượt trần</td><td>Bỏ, lý do <code>max_concurrent_trades_reached_N</code></td><td>Như trên</td></tr>
+<tr><td>Kênh trống, chưa chạm trần</td><td>Vào, lý do <code>no_existing_exposure</code></td><td>Như trên</td></tr>
+<tr><td>Có chân <b>ngược chiều</b></td><td>Vào, kèm danh sách mọi chân cũ cần xoá (bước 4)</td><td>Sau khi xoá xong: <code>reversed_closed_previous_exposure</code></td></tr>
+</tbody></table></div>
+<h3>7.3 Bước 3 · Tính kế hoạch (<code>position_sizing.py</code>)</h3>
+<p><code>calculate_plan</code> chạy <b>một lần cho cả nhóm</b> và không gửi lệnh nào. Các bước theo đúng thứ tự trong code:</p>
+<ol>
+<li><code>sl_distance_price = ksl × atr</code>. Với MARKET, khoảng cách được làm tròn theo quy cách mã *trước* khi tính khối lượng để rủi ro thật không vượt ngân sách; làm tròn về 0 thì ném lỗi. Với STOP, tính SL tuyệt đối <code>entry − hướng × khoảng cách</code> và làm tròn cả giá vào (sàn từ chối giá lệch quy cách).</li>
+<li>TP từng chân: STOP là giá tuyệt đối <code>entry ± ktp × ATR</code>; MARKET là khoảng cách <code>round(ktp × ATR)</code>. Mức SL, TP của STOP phải là số dương hữu hạn (<code>_levels_problem</code>), nếu không thì không đặt.</li>
+<li>Cơ sở rủi ro (<code>_risk_base</code>): <code>balance</code> là số dư lệnh đã đóng; <code>floating_equity</code> là vốn (số dư cộng lãi lỗ đang treo, <code>account.equity()</code>). Các tài khoản hiện chạy đều dùng <code>balance</code>. Ngân sách <code>risk_amount = cơ sở × risk_percent / 100</code>; mỗi chân <code>risk_amount / số chân</code>.</li>
+<li><b>Đo lỗ trên mỗi đơn vị khối lượng</b> do nền tảng làm (<code>gateway.market.loss_per_volume</code>). cTrader có một phép đo: <code>(khoảng SL / pip) × giá trị 1 pip × tỷ giá quy đổi về tiền tài khoản / 100</code>; log <code>FX_CONVERSION_APPLIED</code>. Nền tảng có nhiều phép đo thì lõi lấy số lớn nhất nhưng chỉ khi các phép đo khớp nhau trong <code>max_loss_discrepancy_percent</code>; thiếu hoặc lệch thì <code>SIZE_UNRELIABLE</code> và không đặt.</li>
+<li>Khối lượng mỗi chân <code>raw_volume = ngân sách chân / lỗ mỗi đơn vị</code>, rồi <code>largest_valid_volume</code> làm tròn <b>xuống</b> theo bước của sàn (không bao giờ lên). Kết quả 0 (dưới khối lượng tối thiểu): <code>SIZE_TOO_SMALL</code>, Discord, và <b>cả nhóm bị bỏ</b>; OE không nâng lên mức tối thiểu và không đặt thiếu chân. Cao hơn mức tối đa: chặn ở mức tối đa, <code>SIZE_CAPPED</code>.</li>
+<li><code>record_plan</code> ghi nhật ký và log <code>PLAN_COMPUTED</code> (kèm lỗ dự kiến nếu cả nhóm cắt lỗ, lãi dự kiến nếu cả nhóm chốt lời).</li>
+</ol>
+<div class="tbl"><table>
+<thead><tr><th></th><th>STOP (combo)</th><th>MARKET (ma_cross)</th></tr></thead>
+<tbody>
+<tr><td>Giá vào</td><td><code>stopPrice</code> của DE, làm tròn</td><td>Không có; khớp theo giá thị trường</td></tr>
+<tr><td>SL</td><td>Giá tuyệt đối: <code>entry ∓ ksl × ATR</code></td><td>Khoảng cách <code>round(ksl × ATR)</code> tính từ giá khớp (cTrader nhận SL tương đối)</td></tr>
+<tr><td>TP chân i</td><td>Giá tuyệt đối: <code>entry ± ktp[i] × ATR</code></td><td>Khoảng cách <code>round(ktp[i] × ATR)</code></td></tr>
+<tr><td>Hạn trên sàn</td><td>Có: giờ hết hạn của DE (lệnh GTD)</td><td>Không. Hạn của tín hiệu chỉ được OE kiểm trước khi gửi.</td></tr>
+<tr><td>Hệ quả</td><td>Mọi chân có SL giống hệt nhau</td><td>Mỗi chân khớp ở giá hơi khác nhau nên SL tuyệt đối của các chân có thể lệch vài tick</td></tr>
+</tbody></table></div>
+<h3>7.4 Bước 4 · Xoá nhóm cũ khi đảo chiều (<code>order_booking.clear_group</code>)</h3>
+<p>Chỉ chạy khi bước 2 trả danh sách chân cũ, và chỉ <b>sau</b> khi bước 3 đã chắc chắn đặt được nhóm mới. Nhờ thứ tự này, khối lượng quá nhỏ hay kế hoạch lỗi không bao giờ làm mất nhóm cũ mà không có nhóm mới.</p>
+<ul>
+<li>Với từng chân cũ theo thứ tự: vị thế thì <code>close_and_report</code> (đóng toàn bộ khối lượng), lệnh chờ thì <code>cancel_and_report</code>. Dừng ở chân đầu tiên không xoá được; các chân đã xoá thì đã xoá.</li>
+<li>Vị thế vừa tự chạm SL hoặc TP đúng lúc OE định đóng (sàn trả "không tìm thấy vị thế") được coi là thành công vì mục tiêu "không còn mở" đã đạt.</li>
+<li>Sau mỗi chân xoá thành công: ghi nhật ký "bị thay thế bởi tín hiệu X", gỡ khỏi sổ vị thế sống; lệnh chờ còn được ghi <code>CANCELLED</code> vào sổ phiếu (tin xác nhận huỷ bị hàm huỷ giữ lại nên <code>event_listener</code> không thấy). Với vị thế thì tin của deal đóng vẫn tới <code>event_listener</code>.</li>
+<li>Không xoá được chân nào: bỏ tín hiệu mới (<code>could_not_clear_opposing_&lt;loại&gt;_&lt;id&gt;</code>), báo Discord "Cleanup failed".</li>
+</ul>
+<h3>7.5 Bước 5 · Đặt từng chân (<code>order_booking.place_group</code>)</h3>
+<p>Với mỗi chân theo thứ tự L1, L2, L3:</p>
+<ol>
+<li><code>_leg_requests</code> dựng yêu cầu: mã chân <code>group_id:Ln</code>; định danh <code>(chiến lược, khung, chân)</code> giao cho nền tảng mã hoá (cTrader: nhãn <code>chiến_lược_khung_L&lt;n&gt;</code>).</li>
+<li><b>Hai chốt cuối</b> (<code>_blocked_before_send</code>): chân này đã có phiếu trong sổ chưa (<code>state.has_sent</code>)? tín hiệu đã hết hạn chưa? Một trong hai đúng thì không gửi, log <code>SEND_BLOCKED</code>.</li>
+<li><code>gateway.orders.prepare_stop_order</code> hoặc <code>prepare_market_order</code> soạn yêu cầu. Nền tảng có giá thị trường và chỉ nhận SL, TP tuyệt đối thì lệnh MARKET dựng chúng từ giá tham chiếu lúc này (ask khi mua, bid khi bán); cTrader nhận SL, TP tương đối nên không cần.</li>
+<li><b>Ghi phiếu <code>SENDING</code> trước khi gửi</b> (kèm <code>prepared.tag</code>), để nếu process chết ngay sau dòng gửi vẫn còn dấu vết. Ghi trùng mã chân thì sổ báo lỗi trước khi gửi: lớp chặn gửi trùng cuối cùng.</li>
+<li><code>gateway.orders.submit</code> gửi và chờ đúng phản hồi của lệnh này. Kết quả không rõ (mất kết nối giữa chừng) thì lỗi nổi lên, phiếu ở lại <code>SENDING</code>, <b>không gửi lại</b>; lúc nối lại <code>resolve_pending</code> chốt nó theo sàn.</li>
+<li>Sàn nhận: phiếu <code>ACCEPTED</code> kèm <code>order_id</code>, log <code>ORDER_ACCEPTED</code>, chân được thêm vào sổ vị thế sống dưới dạng lệnh chờ ngay (kể cả MARKET; tin khớp sẽ đổi nó thành vị thế). Làm vậy để tín hiệu cùng chiều đến sau bị chặn và tín hiệu ngược chiều huỷ được nó.</li>
+<li>Sàn từ chối: phiếu <code>REJECTED</code>, log <code>ORDER_REJECTED</code>, Discord, và <b>dừng, không gửi các chân còn lại</b>. Các chân đã nhận giữ nguyên, có tin <code>GROUP_PARTIAL</code>.</li>
+</ol>
+<p>Cuối nhóm, <code>_report_group_result</code> ghi log <code>ORDERS_PLACED</code> (số chân đã đặt trên số chân dự kiến), kết luận nhật ký <code>placed</code>, <code>partial</code> hoặc <code>rejected</code>, và gửi <b>một</b> tin Discord tổng hợp cho cả nhóm. Sau khi lệnh đã gửi OE không làm gì với nó: không có lời gọi sửa SL hay TP nào, không có hạn giữ lệnh theo thời gian. SL, TP và hạn của lệnh chờ do sàn thực thi.</p>
+<h3>7.6 Ví dụ thật: các tín hiệu 11:00Z ngày 20/11/2026 trên MC4</h3>
+<p>Nến M20 của <code>ma_cross US30</code> mở lúc 10:40:00Z và đóng lúc 11:00:00Z. Số liệu lấy nguyên từ <code>oe.log</code> của <code>MC4-CT-FX-10655815</code> (số dư 50.000):</p>
+<div class="tbl"><table>
+<thead><tr><th>Giờ (UTC)</th><th>Sự kiện log</th><th>Nội dung chính</th></tr></thead>
+<tbody>
+<tr><td>11:00:09</td><td><code>SIGNAL_MESSAGE_RECEIVED</code></td><td>kênh <code>L_CHANNEL_MACROSS_US30_M20</code>, mã tín hiệu <code>ma_cross:M20:US30:20261120T104000Z</code></td></tr>
+<tr><td>11:00:10</td><td><code>EXPOSURE_DECISION</code></td><td><code>proceed</code>, lý do <code>no_existing_exposure</code> (kênh trống)</td></tr>
+<tr><td>11:00:10</td><td><code>PLAN_COMPUTED</code></td><td>rủi ro 0,2083% → ngân sách 104,15; ATR 108,04; SL cách 282,85; lỗ mỗi đơn vị khối lượng 2,8285; khối lượng tính ra 12,27 → đặt 12 mỗi chân; lỗ dự kiến 101,83; lãi dự kiến 132,03</td></tr>
+<tr><td>11:00:10 đến 11:00:11</td><td><code>ORDER_ACCEPTED</code> ×3</td><td><code>…:L1</code>, <code>:L2</code>, <code>:L3</code>, MARKET, BUY <code>#US30</code>, khối lượng 12; SL cách 282,85; TP cách 282,85 / 359,77 / 457,66</td></tr>
+<tr><td>11:00:11</td><td><code>ORDERS_PLACED</code></td><td><code>legs_placed=3 legs_planned=3</code></td></tr>
+<tr><td>11:00:11</td><td><code>ORDER_FILLED</code> ×3</td><td>giá khớp 49224,87 / 49223,87 / 49223,87; độ trượt 0</td></tr>
+</tbody></table></div>
+<p>Từ lúc nến đóng đến lúc ba chân khớp mất khoảng 11 giây: tin tới OE sau 9 giây, rồi từ lúc OE nhận tin đến lúc khớp khoảng 2 giây. Cùng mốc 11:00Z còn hai ví dụ khác trên cùng tài khoản:</p>
+<ul>
+<li><b><code>ma_cross XAUUSD M20</code> (bị bỏ):</b> lúc 11:00:12 kế hoạch tính ra 91,89 đơn vị mỗi chân, nhưng khối lượng tối thiểu của vàng trên tài khoản này là 100 (1 ounce); log <code>SIZE_TOO_SMALL</code> với <code>min_volume=100</code>, <code>placed_volume=0</code>, cả nhóm bị bỏ, không có lệnh nào. Cả MC3 và MC4 đều có đúng một lần sự kiện này trong log hiện có, cùng mã XAUUSD.</li>
+<li><b><code>combo HK50 M30</code> (lệnh STOP):</b> lúc 11:00:14 chân L1 được nhận với <code>stop_price=22423,2</code>, <code>stop_loss=22241,82</code>, <code>take_profit=22604,58</code> (giá tuyệt đối), khối lượng 150, có giờ hết hạn. Tin của kênh này tới OE lúc 11:00:13, kế hoạch tính xong lúc 11:00:14 và chân L1 được sàn nhận ngay trong giây đó.</li>
+</ul>
+</section>
+
+<section id="san-bao">
+<h2>8 · Sàn báo về<small>event_listener đưa sự thật của sàn vào các sổ</small></h2>
+<p><code>event_listener.py</code> đưa sự thật của sàn vào các sổ. cTrader dùng một loại thông báo, <code>ExecutionEvent</code>, cho mọi thay đổi vòng đời của lệnh và vị thế, kể cả khi nó xảy ra rất lâu sau lần gửi. <code>platform_interaction/event_transformation.py</code> đã dịch thông báo sang dữ liệu thuần; <code>event_listener</code> chỉ phân loại rồi cập nhật sổ phiếu, sổ vị thế sống, nhật ký và Discord. Nó không tự quyết định gì, không đặt lệnh, không đóng lệnh. Mỗi vòng chính gọi <code>poll_once</code>: lấy tin từ <code>gateway.events.next()</code> đến khi hết tin, đủ 500 tin hoặc đủ 0,5 giây; tin giá được bỏ qua ngay trong cổng nên không làm tin khớp, đóng bị xử lý trễ.</p>
+<pre><code>Sàn cTrader ──► event_transformation (dịch sang dữ liệu thuần, gắn định danh strategy/timeframe/leg)
+                       │
+                       ▼
+             event_listener: phân loại theo event.kind;
+             chỉ giữ tin mang định danh của OE (strategy khác rỗng)
+             (chi tiết đóng vị thế được xét TRƯỚC)
+                       │
+   ┌──────────┬────────┴─────┬──────────────────┬───────────────────┐
+   ▼          ▼              ▼                  ▼                   ▼
+ KHỚP       ĐÓNG        HUỶ / HẾT HẠN      TỪ CHỐI MUỘN       MÃ ĐỔI QUY CÁCH
+ phiếu →    cộng lãi    phiếu → CANCELLED  chỉ khi phiếu       sàn báo "đã đổi":
+ FILLED;    lỗ ròng;    hoặc EXPIRED;      còn ACCEPTED:      hỏi lại quy cách,
+ sổ sống:   đóng hết:   rời sổ sống;       phiếu → REJECTED;  cập nhật. (Từ 18/11
+ lệnh chờ   phiếu →     lệnh bảo vệ do     rời sổ sống;       OE còn hỏi lại quy
+ → vị thế;  CLOSED, rời sàn tạo (closing   báo Discord        cách mỗi tín hiệu.)
+ tính độ    sổ sống;    order): chỉ ghi
+ trượt giá  chân cuối   vết
+            đóng: tin
+            tổng kết nhóm</code></pre>
+<div class="note w"><b>Thứ tự phân loại là bắt buộc.</b> cTrader dùng cùng tên <code>ORDER_FILLED</code> cho cả "mở lệnh mới" lẫn "đóng do SL hoặc TP", nên phải xét chi tiết đóng vị thế của deal (<code>deal.close</code>) trước. Từng xảy ra thật ngày 25/09/2026: kiểm loại thực thi trước làm OE tưởng vừa mở vị thế mới trong khi vừa dính SL.</div>
+<h3>8.1 Phân loại tin</h3>
+<div class="tbl"><table>
+<thead><tr><th>Loại tin (<code>event.kind</code>)</th><th>Xử lý</th></tr></thead>
+<tbody>
+<tr><td><code>execution</code></td><td>Log <code>EXECUTION_EVENT_RECEIVED</code>. Chỉ xử lý nếu có định danh của OE (<code>_belongs_to_us</code>): lệnh tay hoặc lệnh của chiến lược khác trên cùng tài khoản bị bỏ để không làm sai sổ vị thế sống.</td></tr>
+<tr><td><code>order_error</code>, <code>request_error</code> (lỗi sàn tự báo, không gắn với yêu cầu nào)</td><td>Log <code>CLEANUP_FAILED</code> (ERROR) và báo Discord.</td></tr>
+<tr><td><code>symbols_changed</code></td><td>Sàn chỉ báo "mã này đã đổi". Nếu mã thuộc OE thì hỏi lại quy cách và cập nhật <code>SymbolConverter</code>.</td></tr>
+<tr><td>Tin giá</td><td>Bỏ qua trong cổng; giá mới nhất được ghi để quy đổi tiền.</td></tr>
+</tbody></table></div>
+<h3>8.2 Bốn việc với tin thực thi</h3>
+<div class="tbl"><table>
+<thead><tr><th>Hàm</th><th>Khi nào</th><th>Sổ phiếu</th><th>Sổ vị thế sống</th><th>Nhật ký, log, Discord</th></tr></thead>
+<tbody>
+<tr><td><code>_handle_filled</code></td><td><code>ORDER_FILLED</code> không có chi tiết đóng</td><td><code>mark_filled(order_id, position_id)</code>; cộng phí deal vào nếu nền tảng tính phí ở deal vào (MT5)</td><td>Bỏ mục lệnh chờ, thêm vị thế; định danh đọc từ <b>vị thế</b> trước (của lệnh có lúc rỗng).</td><td>Nhật ký <code>order_filled</code> với giá khớp, giá kích hoạt, độ trượt (khoảng giá); log <code>ORDER_FILLED</code>; Discord "Filled".</td></tr>
+<tr><td><code>_handle_position_closed</code></td><td>Có <code>deal.close</code></td><td>Đóng hết thì <code>mark_closed</code>; lần nào cũng cộng dồn lãi lỗ ròng.</td><td>Đóng hết thì gỡ vị thế.</td><td>Nhật ký <code>position_closed</code> kèm lý do đóng và khoảng giá; log <code>POSITION_CLOSED</code>. Discord chỉ khi đóng hết; thêm tin tổng kết nhóm khi chân cuối của nhóm đóng.</td></tr>
+<tr><td><code>_handle_dropped</code></td><td><code>ORDER_CANCELLED</code> hoặc <code>ORDER_EXPIRED</code></td><td><code>mark_cancelled</code> hoặc <code>mark_expired</code></td><td>Gỡ lệnh chờ.</td><td>Nhật ký <code>order_dropped</code>; log <code>ORDER_DROPPED</code>. Chỉ <b>một</b> tin Discord khi chân đang chờ cuối cùng của nhóm bị bỏ.</td></tr>
+<tr><td><code>_handle_rejected</code></td><td><code>ORDER_REJECTED</code> cho lệnh đã nhận trước đó</td><td><code>mark_rejected</code>, chỉ khi phiếu còn <code>ACCEPTED</code></td><td>Gỡ lệnh chờ.</td><td>Nhật ký <code>order_rejected_late</code>; Discord "Rejected after it was accepted".</td></tr>
+</tbody></table></div>
+<h3>8.3 Chi tiết hay bị hiểu nhầm</h3>
+<ul>
+<li><b>Lệnh bảo vệ do sàn tạo.</b> Khi lệnh vào khớp, sàn tự tạo thêm một lệnh bảo vệ SL/TP mang cùng định danh (nền tảng đánh dấu <code>closing_order</code>). Khi vị thế bị đóng tay hoặc đảo chiều, sàn huỷ lệnh đó và OE nhận <code>ORDER_CANCELLED</code>; OE chỉ log <code>PROTECTIVE_ORDER_REMOVED</code>, không đổi sổ, không báo Discord. Khi vị thế chạm SL hoặc TP thì lệnh bảo vệ khớp và đi theo đường <code>deal.close</code>.</li>
+<li><b>Đóng từng phần.</b> Một vị thế có thể đóng qua nhiều deal, mỗi deal một tin mang khối lượng *còn lại*. Chỉ coi là đóng hết khi khối lượng còn lại gần 0 (<code>_VOLUME_EPSILON</code>) *hoặc* trạng thái vị thế là đã đóng. Đóng một phần chỉ log và cộng dồn lãi lỗ.</li>
+<li><b>Thứ tự ghi khi đóng hết.</b> Sổ phiếu và sổ vị thế sống chốt *trước*, lãi lỗ và báo cáo ghi *sau*; lỗi ở phần báo cáo không để lại vị thế "ma" trong sổ.</li>
+<li><b>Lý do đóng</b> do sàn không gửi nên nhật ký suy ra theo thứ tự: lệnh bảo vệ của sàn thì là <code>stop_loss</code> hay <code>take_profit</code> tuỳ giá đóng gần mức nào hơn; sàn tự cắt vì thiếu ký quỹ thì <code>stop_out</code>; lệnh đóng mà OE đã đánh dấu thay thế thì <code>reversal</code>; còn lại là <code>manual_or_other</code>.</li>
+<li><b>Mã khách của lệnh:</b> cTrader trả lại <code>clientOrderId</code> trong tin; nền tảng không trả (MT5) thì <code>_client_order_id</code> tra sổ phiếu theo mã lệnh của sàn.</li>
+</ul>
+<h3>8.4 Một nhóm lệnh kết thúc bằng những cách nào</h3>
+<div class="tbl"><table>
+<thead><tr><th>Cách</th><th>Ai làm</th><th>Điều xảy ra</th></tr></thead>
+<tbody>
+<tr><td>Chân chạm SL hoặc TP</td><td>Sàn, rồi <code>event_listener</code></td><td>Phiếu <code>CLOSED</code>. Chân cuối đóng thì có tin tổng kết nhóm.</td></tr>
+<tr><td>Chân chờ hết hạn mà chưa khớp</td><td>Sàn, rồi <code>event_listener</code></td><td>Phiếu <code>EXPIRED</code>; một tin chung khi hết chân đang chờ.</td></tr>
+<tr><td>Tín hiệu ngược chiều trên cùng kênh</td><td><code>order_booking.clear_group</code> (bước 4)</td><td>OE chủ động đóng và huỷ nhóm cũ, rồi mới đặt nhóm mới.</td></tr>
+<tr><td>Sàn từ chối muộn</td><td>Sàn, rồi <code>event_listener</code></td><td>Phiếu <code>REJECTED</code>.</td></tr>
+<tr><td>Sàn tự cắt vì thiếu ký quỹ, hoặc đóng tay trên nền tảng</td><td>Sàn, rồi <code>event_listener</code></td><td>Như chạm SL hoặc TP; lý do đóng là <code>stop_out</code> hoặc <code>manual_or_other</code>.</td></tr>
+<tr><td>Vị thế đóng lúc OE tắt hoặc mất kết nối</td><td><code>resolve_pending</code>, lúc khởi động hoặc nối lại</td><td>Phiếu <code>CLOSED</code> với lãi lỗ lấy từ lịch sử sàn. Chưa có tin tổng kết nhóm cho trường hợp này.</td></tr>
+<tr><td>Người vận hành chạy <code>close-all</code></td><td><code>order_booking.close_all</code></td><td>Đóng và huỷ mọi lệnh của OE rồi thoát; phiếu được chốt ở lần khởi động sau bởi <code>resolve_pending</code>. Đường này chưa được chạy thật.</td></tr>
+</tbody></table></div>
+<h3>8.5 Khôi phục lúc khởi động và nối lại: <code>resolve_pending</code></h3>
+<p>Chạy ở bước 5 của mỗi lần khởi động và nối lại; cùng việc với <code>event_listener</code> (đưa sự thật của sàn vào phiếu) nhưng lấy từ lịch sử. Nó chỉ cập nhật sổ sách; sổ vị thế sống đã được dựng thẳng từ danh sách của sàn ở bước 4. Bốn vòng:</p>
+<div class="tbl"><table>
+<thead><tr><th>Phiếu thuộc trường hợp</th><th>Cách chốt</th><th>Hỏi sàn qua</th></tr></thead>
+<tbody>
+<tr><td><b>1.</b> <code>SENDING</code>, <code>ACCEPTED</code> (hoặc <code>UNRESOLVED</code> có mã lệnh) mà lệnh còn nằm trong danh sách lệnh chờ của sàn (khớp theo <code>tag</code>)</td><td>Phiếu thành <code>ACCEPTED</code>, nhật ký "still pending on server".</td><td><code>account.snapshot</code></td></tr>
+<tr><td><b>2.</b> Có mã lệnh nhưng không còn chờ</td><td>Hỏi lịch sử lệnh: đã huỷ → <code>CANCELLED</code>; hết hạn → <code>EXPIRED</code>; từ chối → <code>REJECTED</code>; khớp vào đúng một vị thế → <code>FILLED</code> (còn mở) hoặc <code>FILLED</code> rồi <code>CLOSED</code> kèm lãi lỗ nếu vị thế đã đóng lúc OE tắt. Báo Discord "Recovered after restart". Dính 0 hoặc nhiều vị thế thì không đoán, rơi xuống trường hợp 3.</td><td><code>account.order_history</code>, <code>position_deals</code></td></tr>
+<tr><td><b>3.</b> Không có mã lệnh (chết ngay sau khi gửi) hoặc tra không ra</td><td><code>UNRESOLVED</code>, báo Discord "Needs manual check". OE không đoán. Phiếu này vẫn chặn việc gửi lại mã đó.</td><td>Không hỏi thêm</td></tr>
+<tr><td><b>4.</b> <code>FILLED</code> mà vị thế không còn trong danh sách của sàn</td><td>Hỏi mọi deal của vị thế và lịch sử lệnh đã đóng nó, cộng phần lãi lỗ ròng chưa có, chốt <code>CLOSED</code>, ghi nhật ký đủ như lúc đóng bình thường, báo "Recovered after restart".</td><td><code>account.position_deals</code>, <code>order_history</code></td></tr>
+</tbody></table></div>
+<p>Mọi lỗi khi tra lịch sử được chặn ngay trong hàm (<code>STARTUP_RECOVERY_FAILED</code>, <code>STARTUP_RECOVERY_NET_UNAVAILABLE</code>). Tin phát lúc OE không nghe không được lấy lại; hàm này chỉ chốt các lệnh đã có phiếu.</p>
+</section>
+
+<section id="so-ghi">
+<h2>9 · Các sổ ghi<small>mỗi nơi một việc, không thay thế nhau</small></h2>
+<div class="tbl"><table>
+<thead><tr><th>Nơi ghi</th><th>Là gì</th><th>Sống bao lâu</th><th>Ai ghi</th><th>OE đọc lại để quyết định?</th></tr></thead>
+<tbody>
+<tr><td>Sổ vị thế sống</td><td><code>PositionBook</code>: từ điển trong RAM, khoá <code>(loại, id)</code>, giữ mọi vị thế đang mở và lệnh chờ của OE.</td><td>Mất khi tắt; dựng lại từ danh sách của sàn mỗi lần khởi động và nối lại.</td><td><code>configuration</code> (khởi động), <code>order_booking</code>, <code>event_listener</code></td><td>Có: <code>decide_exposure</code>, trần số nhóm.</td></tr>
+<tr><td>Sổ phiếu</td><td>Mỗi chân một phiếu có trạng thái. Redis db 3 (cả 4 tài khoản cTrader) hoặc SQLite <code>state/&lt;ACC&gt;/oe.sqlite</code>.</td><td>Bền, qua mọi lần tắt bật.</td><td><code>order_booking</code>, <code>event_listener</code>, <code>resolve_pending</code></td><td>Có: chống gửi trùng (<code>has_sent</code>), khôi phục, báo cáo định kỳ.</td></tr>
+<tr><td>Nhật ký giao dịch</td><td><code>state/&lt;ACC&gt;/journal.sqlite</code> (schema 4): bảng <code>signals</code>, <code>orders</code>, <code>deals</code>, <code>events</code>, <code>snapshots</code> và view <code>trades</code>.</td><td>Giữ vĩnh viễn; đổi schema thì file cũ được đổi tên lưu trữ.</td><td>Mỗi bước ghi phần của mình qua <code>journal.*</code>; mọi hàm tự nuốt lỗi, không bao giờ cản giao dịch.</td><td>Không.</td></tr>
+<tr><td>Log và Discord</td><td><code>logs/&lt;ACC&gt;/oe.log</code>: dòng <code>key=value</code>, tiếng Anh, che bí mật, xoay vòng. Discord: webhook vào thread riêng (hiện đang tắt).</td><td>Log xoay vòng.</td><td>Mỗi bước ghi phần của mình.</td><td>Không. Supervisor đọc log để biết phiên bản đã nạp và <code>CONFIGURATION_ERROR</code>.</td></tr>
+<tr><td>Thẻ cấu hình và bản lưu</td><td><code>OE_CFG_&lt;ACC&gt;</code> trên Redis db 4 và <code>state/&lt;ACC&gt;/config_cache.json</code>.</td><td>Thẻ bền (AOF) và có lịch sử 20 bản.</td><td>Dashboard; OE ghi bản lưu.</td><td>Có: OE nạp lúc khởi động.</td></tr>
+</tbody></table></div>
+<h3>9.1 Vòng đời một phiếu</h3>
+<figure><div class="scroll">
+<svg class="fig" viewBox="0 0 760 222" role="img" aria-label="Vòng đời phiếu: SENDING, ACCEPTED, FILLED, CLOSED; nhánh phụ REJECTED, CANCELLED, EXPIRED, UNRESOLVED"><rect class="na" x="10" y="20" width="130" height="48" rx="6"/><text class="b sm" x="75.0" y="40.0" text-anchor="middle">SENDING</text><text class="m xs" x="75.0" y="56.0" text-anchor="middle">đang gửi</text><rect class="n" x="200" y="20" width="130" height="48" rx="6"/><text class="b sm" x="265.0" y="40.0" text-anchor="middle">ACCEPTED</text><text class="m xs" x="265.0" y="56.0" text-anchor="middle">sàn đã nhận</text><rect class="n" x="390" y="20" width="130" height="48" rx="6"/><text class="b sm" x="455.0" y="40.0" text-anchor="middle">FILLED</text><text class="m xs" x="455.0" y="56.0" text-anchor="middle">đã khớp</text><rect class="n" x="580" y="20" width="130" height="48" rx="6"/><text class="b sm" x="645.0" y="40.0" text-anchor="middle">CLOSED</text><text class="m xs" x="645.0" y="56.0" text-anchor="middle">đã đóng</text><path class="aa" d="M140 44H200"/><text class="m xs" x="170" y="36" text-anchor="middle">nhận</text><path class="aa" d="M330 44H390"/><text class="m xs" x="360" y="36" text-anchor="middle">khớp</text><path class="aa" d="M520 44H580"/><text class="m xs" x="550" y="36" text-anchor="middle">đóng</text><text class="mono" x="75" y="86" text-anchor="middle">order_booking</text><text class="mono" x="265" y="86" text-anchor="middle">order_booking</text><text class="mono" x="455" y="86" text-anchor="middle">event_listener</text><text class="mono" x="645" y="86" text-anchor="middle">event_listener</text><rect class="nw" x="10" y="130" width="130" height="48" rx="6"/><text class="b sm" x="75.0" y="150.0" text-anchor="middle">REJECTED</text><text class="m xs" x="75.0" y="166.0" text-anchor="middle">sàn từ chối lúc gửi</text><path class="aw" d="M75 68V130"/><rect class="nw" x="200" y="130" width="220" height="48" rx="6"/><text class="b sm" x="310.0" y="150.0" text-anchor="middle">CANCELLED · EXPIRED</text><text class="m xs" x="310.0" y="166.0" text-anchor="middle">REJECTED muộn</text><path class="aw" d="M265 68V130"/><text class="mono" x="310" y="196" text-anchor="middle">event_listener (CANCELLED còn do order_booking)</text><rect class="nx" x="470" y="130" width="240" height="48" rx="6"/><text class="b sm" x="590.0" y="150.0" text-anchor="middle">UNRESOLVED</text><text class="m xs" x="590.0" y="166.0" text-anchor="middle">SENDING hoặc ACCEPTED dở dang</text><text class="mono" x="590" y="212" text-anchor="middle">resolve_pending (lúc khởi động, nối lại)</text></svg>
+</div><figcaption><b>Hình 5. Vòng đời phiếu của một chân.</b> Chữ nhỏ dưới mỗi ô cho biết file ghi bước đó. <code>resolve_pending</code> cũng chuyển <code>FILLED</code> thành <code>CLOSED</code> khi vị thế đã đóng lúc OE tắt. Dù phiếu ở trạng thái nào, mã của chân đã có phiếu không bao giờ được gửi lại: SQLite dùng <code>client_order_id</code> làm khoá chính, sổ Redis dùng phép "chiếm trường" (<code>claim_field</code>) trong một lượt mạng.</figcaption></figure>
+<h3>9.2 Sổ phiếu trên Redis</h3>
+<pre><code>LIST  L_OE_MC4-CT-FX-10655815_MACROSS_US30_M20                     mục lục của một kênh; mỗi mục là giờ MỞ nến của một tín hiệu
+HASH  L_OE_MC4-CT-FX-10655815_MACROSS_US30_M20:2026-11-20 10:40:00   thẻ của một tín hiệu; mọi chân nằm trong thẻ này
+        group_id, symbol
+        L1_status  L1_order_id  L1_position_id  L1_label  L1_risk_amount  L1_net_profit  L1_created_at  L1_updated_at
+        L2_…  L3_…                                                    (số cụm do protection.legs_ktp quyết định)
+HASH  L_OE_MC4-CT-FX-10655815_META                                    thẻ kiểm tra: schema 3 và account_id</code></pre>
+<ul>
+<li>Mẫu tên key khai ở <code>state_redis.keys</code>; đổi mẫu là bỏ sổ cũ.</li>
+<li><b>Fail-closed.</b> Lỗi Redis không bao giờ được hiểu là "không có bản ghi": mọi lỗi mạng hay Redis đổi thành <code>StateStoreError</code> và nổi lên như một lần mất kết nối. OE ngừng đặt lệnh mới, thử lại mỗi 5 giây, báo Discord theo kiểu gom, và không chạm sàn cho đến khi sổ dùng được. Kết nối sổ không tự thử lại bên trong vì <code>RPUSH</code> và <code>HINCRBYFLOAT</code> không an toàn khi lặp.</li>
+<li>Thẻ META thiếu thì khởi động báo thiếu thẻ; <code>init-state</code> tạo nó (dashboard tự làm khi thêm tài khoản).</li>
+</ul>
+<h3>9.3 Discord và báo sự cố</h3>
+<ul>
+<li>Discord chỉ là kênh báo tin, không được ảnh hưởng luồng chính: <code>discord.notify</code> bỏ tin vào hàng chờ (tối đa 1000) rồi trả về ngay; luồng riêng gửi lần lượt. Hàng đầy thì bỏ tin (<code>DISCORD_QUEUE_FULL</code>). Chỉ các sự kiện trong <code>_DISCORD_EVENTS</code> mới lên Discord; <code>discord.enabled: false</code> (hiện tại) thì không tin nào được gửi.</li>
+<li>Sự cố kéo dài (mất kết nối, sổ Redis hỏng) đi qua <code>alerts</code>: tin đầu báo ngay, tin nhắc thưa mỗi <code>alert_repeat_minutes</code> phút, một tin khi đã ổn định đủ <code>alert_recovery_stable_seconds</code> giây. File log vẫn ghi mọi lần thử.</li>
+</ul>
+</section>
+
+<section id="kiem-chung">
+<h2>10 · Kiểm chứng và giới hạn<small>điều đã đo, điều chưa kiểm, điều OE không làm</small></h2>
+<h3>10.1 Đã kiểm</h3>
+<div class="tbl"><table>
+<thead><tr><th>Điều kiểm</th><th>Kết quả</th></tr></thead>
+<tbody>
+<tr><td><code>python test/run_tests.py</code> (sổ SQLite), 20/11/2026</td><td><code>core_engine</code> 114 (chạy riêng cho từng nhánh), <code>ctrader</code> 870, <code>metatrader</code> 647 (1 bỏ qua), <code>dashboard</code> 93, <code>supervisor</code> 22. Không test nào hỏng.</td></tr>
+<tr><td><code>python test/run_tests.py --redis</code> (Redis giả)</td><td><code>core_engine</code> 114, <code>ctrader</code> 869 (1 bỏ qua), <code>metatrader</code> 644 (4 bỏ qua), <code>dashboard</code> 93, <code>supervisor</code> 20 (lúc chạy; sau đó thêm 2 test hồi quy, nay 22).</td></tr>
+<tr><td>Môi trường test</td><td>Một đường truyền giả (<code>test/ctrader/fake_platform.py</code>) trả message protobuf thật cho từng loại yêu cầu; một Redis giả trong bộ nhớ (<code>test/fake_redis.py</code>) cố ý nghiêm hơn Redis thật và bơm được lỗi mất kết nối. Redis giả <b>không</b> mô phỏng thời gian, TTL, bộ nhớ hay AOF.</td></tr>
+<tr><td>Chạy thật trên 4 tài khoản cTrader, log từ 18/11</td><td>MC1 và MC2 (log từ 18/11) đã xử lý 81 tín hiệu mỗi tài khoản, 187 và 186 lần đóng vị thế, <b>7 lần đảo chiều</b> (<code>reversed_closed_previous_exposure</code>), 0 <code>CLEANUP_FAILED</code>, 0 <code>CONNECTION_LOST</code>, 0 <code>UNEXPECTED_ERROR</code>, 0 <code>SIGNAL_CARD_MISSING</code>; 3 lần sàn từ chối lệnh mỗi tài khoản. MC3 và MC4 mới chạy từ 20/11 (11 và 3 tín hiệu), cùng không có lỗi.</td></tr>
+<tr><td>Chuyển cấu hình sang Redis, 20/11</td><td>Cả 6 thẻ ghi và kiểm chứng khớp (<code>print-channels</code> từ YAML bằng từ Redis). Hai đường tự chạy lại đã thử thật trên MC3: ghi thẻ v2 và kill python (mục 6.3). Đường Apply của dashboard đã thử ở chế độ dry-run qua HTTP: có diff, giá trị sai bị từ chối, thiếu token bị 403, không để lại bản chờ.</td></tr>
+</tbody></table></div>
+<h3>10.2 Chưa kiểm</h3>
+<ul>
+<li><b>Chưa mở dashboard bằng trình duyệt thật</b> và chưa bấm Apply thật (không dry-run) từ trang web; mới có test offline, dry-run qua HTTP và ghi thẻ trực tiếp.</li>
+<li><b>Hai Scheduled Task <code>OE-Supervisor</code>, <code>OE-Dashboard</code> chưa được thử qua một lần khởi động lại máy.</b> Mới thử bằng <code>Start-ScheduledTask</code>.</li>
+<li><b>Thêm một tài khoản cTrader mới qua dashboard</b> (bước tạo thẻ META, nhận OE mới) chưa chạy thật; mới có test.</li>
+<li><b>Quyền Redis:</b> thẻ cấu hình và sổ phiếu cùng máy chủ og18 và cùng mật khẩu; chưa tạo user ACL riêng (chỉ đọc cho OE, ghi cho dashboard).</li>
+<li><b>Tài khoản live thật:</b> MC3 dùng máy chủ live của FTMO nhưng là tài khoản thử; chưa chạy tiền thật. Code không có chốt so cờ live của tài khoản với môi trường đã chọn.</li>
+<li><b>XAUUSD trên các tài khoản nhỏ:</b> khối lượng tối thiểu 100 đơn vị (1 ounce) lớn hơn khối lượng tính ra ở T hiện tại (xem ví dụ 7.6) nên nhóm XAUUSD bị bỏ; chưa xem xét ảnh hưởng đến danh mục.</li>
+<li><b>Độ lệch với backtest:</b> đo ngày 20/11, trễ khoảng 12 giây (MARKET) và 16 giây (STOP) kể từ lúc nến đóng, khoản lỗ khi chạm SL gần đúng một ngân sách (−1,00); bản mô phỏng BacktestBot dùng độ trễ 0 giây và lệnh MARKET không hết hạn (đối chiếu chi tiết nằm ở ghi chép riêng ngày 20/11, chưa xử lý).</li>
+</ul>
+<h3>10.3 Hệ quả của việc OE chỉ nghe kênh</h3>
+<ul>
+<li>Tin phát lúc OE tắt hoặc mất kết nối không được lấy lại. DE lưu thẻ và danh sách <code>L_DE_…</code> và khuyên bên nhận tự quét lại định kỳ, nhưng OE chưa làm việc đó (chủ ý: OE chạy hoàn toàn theo sự kiện). Vì vậy mỗi lần restart (kể cả do Apply) mất vài giây tín hiệu.</li>
+<li>Lệnh MARKET không có hạn trên sàn. Chỉ chốt hạn của <code>order_booking</code> ngăn gửi khi tín hiệu quá hạn; còn trong hạn thì lệnh vẫn vào, kể cả muộn, và OE không so giá hiện tại với giá lúc tín hiệu.</li>
+<li>Tín hiệu hết hạn vẫn xoá nhóm cũ: bước 4 không kiểm hạn; chốt hạn ở bước 5 sau đó chặn chân đầu tiên (chạy thử offline 05/11, chưa xảy ra ở dữ liệu thật).</li>
+</ul>
+<h3>10.4 OE không làm gì</h3>
+<ul>
+<li>Sửa SL hoặc TP sau khi khớp (không dời về hoà vốn, không kéo theo giá); giữ lệnh theo thời gian; đóng lệnh theo giờ.</li>
+<li>Đóng lệnh trước giờ nghỉ, cuối tuần hoặc tin tức; kiểm "sắp đóng cửa" (chỉ kiểm "đang mở cửa").</li>
+<li>Giới hạn lỗ theo ngày hay lỗ tối đa; so với luật của FTMO; phân biệt tài khoản Swing hay Standard.</li>
+<li>kSL và kTP riêng theo chiến lược hay theo kênh: <code>protection</code> dùng chung cho mọi kênh của tài khoản.</li>
+<li>Tự đổi cấu hình khi đang chạy: mọi thay đổi cấu hình đều qua việc chạy lại OE.</li>
+</ul>
+</section>
+
+<footer>OE Workflow mô tả code trong <code>oe_module/src</code> (so với <code>archived/ctrader/src</code>), test ngày 20/11/2026 và log chạy thật đến 11:10Z ngày 20/11/2026. Ngày viết: 20/11/2026. Thay bản 14/11/2026.</footer>
+</div>
+</body>
+</html>

@@ -1,0 +1,30 @@
+[   0.8s] P1.default.ConnectTimeout=30000
+[   0.8s] P1.default.ClusterMemberConnectTimeout=10000
+[   0.8s] P1.default.TokenServiceTimeout=10000
+[   0.8s] P1.default.ExecutionTimeout=30000
+[   0.8s] P1.default.GetQuoteTimeoutMs=10000
+[   0.8s] P1.default.DownloadOrderHistoryTimeoutMs=30000
+[   0.8s] P1.default.DownloadQuoteHistoryTimeout=10000
+[   0.8s] P1.default.NoServerMessagesTimeout=30000
+[   0.8s] P1.default.PingTime=20000
+[   0.8s] P1.default.ReconnectBackoffMs=3000
+[   0.8s] P1.default.ReconnectMaxBackoffMs=60000
+[   0.8s] P1.default.ReconnectMaxAttempts=0
+[   0.8s] P1.default.AutoReconnect=False
+[   0.8s] P1.default.EnableAllOrderUpdates=False
+[   0.8s] P1.default.TokenServiceUrl=https://auth5.mtapi.one
+[   6.5s] P3.modify_return_value=None
+[   9.8s] P3.cancel_return_value=#359478420 BuyStop state=Cancelled lots=0.01 open=4439.92 sl=4420.92 tp=4479.92 comment='chk-pend' close_comment='' magic=424252
+[  11.8s] P2.pending_lifecycle_events(default flags)=[' 0.25s PendingOpen #359478420 BuyStop/Placed', ' 3.50s PendingModify #359478420 BuyStop/Placed', ' 6.74s PendingClose #359478420 BuyStop/Cancelled']
+[  18.2s] P2.market_cycle0_events(default flags)=[' 0.24s MarketOpen #359478495 Buy/Filled', ' 3.47s MarketClose #359478495 Buy/Started']
+[  24.7s] P2.market_cycle1_events(default flags)=[' 0.22s MarketOpen #359478538 Buy/Filled', ' 3.45s MarketClose #359478538 Buy/Started']
+[  31.2s] P2.market_cycle2_events(default flags)=[' 0.22s MarketOpen #359478578 Buy/Filled', ' 3.45s MarketClose #359478578 Buy/Started']
+[  31.4s] P3.buy_return_value=#359478632 Buy state=Started lots=0.02 open=4139.9 sl=0.0 tp=0.0 comment='chk-part' close_comment='' magic=424252
+[  34.6s] P3.close_partial_return_value=#359478632 Buy state=Started lots=0.01 open=4139.9 sl=0.0 tp=0.0 comment='chk-pc' close_comment='chk-pc' magic=424252
+[  37.9s] P3.close_full_return_value=#0 Buy state=Started lots=0.0 open=0.0 sl=0.0 tp=0.0 comment='' close_comment='chk-full' magic=0
+[  40.9s] P4.closed_orders_count_before_cycles=5
+[ 106.5s] P4.cycles_done=12
+[ 106.5s] P4.closed_orders_count_after_12_cycles=10
+[ 106.5s] P4.which_of_my_12_are_in_closed_orders=[(359478703, False), (359478802, False), (359478873, True), (359478914, True), (359478952, True), (359478993, True), (359479031, True), (359479075, True), (359479280, True), (359479377, True), (359479449, True), (359479486, True)]
+[ 106.5s] cleanup.leftover=0
+exit=0

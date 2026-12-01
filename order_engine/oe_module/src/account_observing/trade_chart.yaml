@@ -1,0 +1,13 @@
+# Cấu hình chạy OE Account Snapshot (trade_chart.py) ở OE: thay cho de_config.yaml của DE. Chỉ có chỗ nối Redis và mục `trade_chart`.
+# KHÔNG chứa mật khẩu: password lấy từ biến môi trường OE_REDIS_PASSWORD của tiến trình chạy (xem run_trade_chart.bat). Trang chỉ ĐỌC Redis.
+
+redis:
+  servers:
+    de:  {host: 10.11.12.18, port: 6380, password: "${OE_REDIS_PASSWORD}"}   # Redis của DE trên og18: config DE (db0), tín hiệu L_DE_* (db0), sổ OE L_OE_* (db3)
+    aen: {host: 10.11.12.18, port: 6379, password: ""}                       # Core AEN trên og18: nến L_CANDLE_* (db0); đo 2026-11-25: không đòi mật khẩu
+  store: {server: de, db: 0, key_prefix: L_CONFIG}                           # nơi DE cất config (LIST L_CONFIG + HASH L_CONFIG:<n>)
+
+trade_chart:
+  ledger: {server: de, db: 3, key_prefix: L_OE, schema: "3"}                 # sổ lệnh OE (state_redis.py: SCHEMA_VERSION = "3")
+  serve: {host: 127.0.0.1, port: 8766}                                       # chỉ nghe trên VM này (dashboard OE dùng 8765)
+  view: {default_bars: 300, max_bars: 1000, refresh_seconds: 15, plan_refresh_seconds: 60, table_rows: 30}
