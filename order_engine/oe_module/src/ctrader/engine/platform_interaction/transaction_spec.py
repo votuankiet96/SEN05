@@ -254,6 +254,11 @@ class SymbolConverter:
         (lệnh tay của người dùng, chiến lược khác trên cùng account). Ở đó raise sẽ làm sập cả tiến trình đang chạy 24/7."""
         return self._symbols.get(symbol_name)
 
+    def stops_problem(self, symbol_name: str, sl_distance: float, quote) -> Optional[str]:
+        """Luôn None: lệnh MARKET của cTrader gửi SL/TP dạng KHOẢNG CÁCH tương đối từ giá khớp (relativeStopLoss) và chính server kiểm mức tối thiểu (TRADING_BAD_STOPS / PROTECTION_IS_TOO_CLOSE_TO_MARKET).
+        Từ 2026-11-29 không một lệnh cTrader nào của 7 tài khoản bị từ chối vì khoảng SL/TP; phía MT5 mới có luật máy phải tự kiểm (xem transaction_spec của MT5)."""
+        return None
+
     def unavailable_reason(self, symbol_name: str, quote, now: float, side: Optional[int] = None, entry_price: Optional[float] = None) -> Optional[str]:
         """None nếu symbol đang giao dịch được; ngược lại trả lý do (để log rồi bỏ qua tín hiệu). `now` là epoch giây hiện tại. `quote`, `side`, `entry_price` (giá đặt trước của lệnh STOP) cTrader
         không dùng tới: giờ giao dịch lấy hết từ quy cách mã, và sàn tự kiểm giá đặt trước.

@@ -152,11 +152,11 @@ function connCell(a) {
   return td;
 }
 
-function cfgCell(a) {
+function cfgCell(a, supervisorAlive) {
   const td = el("td");
   td.append(el("div", "", `Redis v${a.config_version}`));
   const run = a.run;
-  if (run.state) {
+  if (supervisorAlive && run.state) {  // the run card is written by the supervisor: with the supervisor down it is only an old note
     const bad = ["failed", "invalid_config"].includes(run.state);
     const s = el("div", bad ? "conn-bad" : "muted", `supervisor: ${run.state}` + (run.running_version && run.running_version !== String(a.config_version) ? ` (running v${run.running_version})` : ""));
     if (run.last_error) s.title = run.last_error;
@@ -194,7 +194,7 @@ function render(d) {
     mk("Config", "", () => showConfig(a), false);
     mk("Log", "", () => showLog(a), false);
     tr.append(name, state, el("td", "num", a.pids.length ? a.pids.join(", ") : "—"), el("td", "num", running ? dur(a.uptime_s) : "—"), connCell(a),
-              el("td", "num", sig), el("td", "num", j.open_legs == null ? "—" : String(j.open_legs)), el("td", "num", snap), cfgCell(a), act);
+              el("td", "num", sig), el("td", "num", j.open_legs == null ? "—" : String(j.open_legs)), el("td", "num", snap), cfgCell(a, d.supervisor.alive), act);
     body.append(tr);
   }
 }
@@ -382,7 +382,7 @@ $("#f-go").onclick = async () => {
   setTimeout(load, 1500); load();
 };
 $("#f-restore").onclick = async () => {
-  if (!confirm("Restore this account's config block to the previous version on Redis?\nThe supervisor will restart the account. The current version goes into the history; press again to go back.")) return;
+  if (!confirm("Restore this account's config block to the previous version on Redis?\nThe account is restarted (by the supervisor, or by the dashboard when the supervisor is not running). The current version goes into the history; press again to go back.")) return;
   const j = await post("/api/rollback", {account: F.name});
   toast((j.ok ? "✓ " : "✗ ") + (j.message || "error"));
 };

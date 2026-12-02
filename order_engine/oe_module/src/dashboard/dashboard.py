@@ -29,7 +29,8 @@ import process_control  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # oe_module/
 HOST = "127.0.0.1"
 PORT = 8765
-STALE_SECONDS = 120  # OE đang chạy mà log im quá lâu (cTrader có nhịp tim 10 giây) thì báo "treo?"
+STALE_SECONDS = {"ctrader": 120, "metatrader": 3900}  # OE đang chạy mà log im quá lâu thì báo "treo?". cTrader ghi nhịp tim mỗi 10 s (đo: khoảng lặng dài nhất 13 s); MT5 không có nhịp tim, giữa hai tín hiệu chỉ có
+# SESSION_SUMMARY mỗi giờ (đo: khoảng lặng ≤ 3596 s) nên ngưỡng = 1 giờ + dư; nghĩa là OE MT5 treo chỉ bị báo sau ~65 phút
 MAX_LOG_LINES = 500
 _SECRET_KEY = re.compile(r"password|secret|token|api_key|webhook|key$", re.I)
 _EVENT = re.compile(r"event=(\w+)")
@@ -47,14 +48,14 @@ SECRET_PLATFORM_KEYS = ("password", "client_secret", "api_key", "access_token", 
 # --------------------------------------------------------------------------------------------------
 
 def load_accounts(store):
-    """Mọi acc có thẻ trên Redis: [{name, branch, tag, account_id, channels, total_percent, state_backend, config_version, enabled}]. Đọc lại mỗi lần để thấy config mới sửa."""
+    """Mọi acc có thẻ trên Redis: [{name, branch, tag, account_id, channels, strategies, total_percent, state_backend, config_version, enabled}]. Đọc lại mỗi lần để thấy config mới sửa."""
     accounts = []
     for name in store.names():
         card = store.card(name)
         block = json.loads(card["block"])
         accounts.append({"name": name, "branch": card["branch"], "tag": block.get("tag", ""), "account_id": block["account_id"], "channels": len(block["channels"]),
-                         "total_percent": block["risk"]["total_percent"], "state_backend": block.get("state_backend", "redis"), "config_version": int(card["version"]),
-                         "enabled": card.get("enabled", "1") != "0"})
+                         "strategies": sorted({channel["strategy"] for channel in block["channels"]}), "total_percent": block["risk"]["total_percent"],
+                         "state_backend": block.get("state_backend", "redis"), "config_version": int(card["version"]), "enabled": card.get("enabled", "1") != "0"})
     return accounts
 
 
@@ -67,8 +68,8 @@ def sanitize(node):
     return node
 
 
-def read_log(path, now):
-    """Tình trạng log: tuổi file, số lần đăng nhập broker lỗi trong 10 phút, lỗi cuối, và `conn`: ok | login_failed | unknown."""
+def read_log(path, now, stale_seconds):
+    """Tình trạng log: tuổi file, số lần đăng nhập broker lỗi trong 10 phút, lỗi cuối, và `conn`: ok | login_failed | unknown (log im quá `stale_seconds` thì không thể khẳng định ok)."""
     info = {"age_s": None, "failures_10m": 0, "last_error": None, "conn": "unknown"}
     if not os.path.exists(path):
         return info
@@ -90,13 +91,14 @@ def read_log(path, now):
     recovered = last_start is not None and (last_fail is None or last_start > last_fail)  # OE đã lên (STARTUP_COMPLETE) sau lần đăng nhập lỗi cuối
     if info["failures_10m"] and not recovered:
         info["conn"] = "login_failed"
-    elif info["age_s"] <= STALE_SECONDS and (not info["failures_10m"] or recovered):
+    elif info["age_s"] <= stale_seconds and (not info["failures_10m"] or recovered):
         info["conn"] = "ok"
     return info
 
 
-def read_journal(path):
-    """Từ journal.sqlite (chỉ đọc): equity của snapshot cuối, tín hiệu cuối, số chân đang mở. None nếu chưa có file hoặc chưa có bảng."""
+def read_journal(path, strategies):
+    """Từ journal.sqlite (chỉ đọc): equity của snapshot cuối, tín hiệu cuối, số chân đang mở. None nếu chưa có file hoặc chưa có bảng.
+    Chỉ đếm chân của `strategies` (các chiến lược acc đang chạy): chân FILLED của chiến lược đã bỏ khỏi config (combo cũ) không còn ai quản, không bao giờ được đóng sổ nên không phải vị thế đang mở."""
     if not os.path.exists(path):
         return None
     try:
@@ -104,7 +106,8 @@ def read_journal(path):
         try:
             snap = conn.execute("SELECT at, equity FROM snapshots ORDER BY at DESC LIMIT 1").fetchone()
             sig = conn.execute("SELECT received_at, strategy, symbol, timeframe, side FROM signals ORDER BY received_at DESC LIMIT 1").fetchone()
-            open_legs = conn.execute("SELECT COUNT(*) FROM orders WHERE status='FILLED'").fetchone()[0]
+            open_legs = conn.execute("SELECT COUNT(*) FROM orders o WHERE o.status='FILLED' AND EXISTS (SELECT 1 FROM signals s WHERE s.signal_id = o.signal_id AND s.strategy IN (%s))"
+                                     % ",".join("?" * len(strategies)), strategies).fetchone()[0]
         finally:
             conn.close()
     except sqlite3.Error:
@@ -294,20 +297,21 @@ class Dashboard:
         rows = []
         for account in accounts:
             name, branch = account["name"], account["branch"]
-            instance, log = instances.get(name), read_log(process_control.log_path(self.root, branch, name), now)
+            stale_seconds = STALE_SECONDS[branch]
+            instance, log = instances.get(name), read_log(process_control.log_path(self.root, branch, name), now, stale_seconds)
             if not instance:
                 state = "stopped"
             elif len(instance["launchers"]) > 1:
                 state = "duplicate"
             elif not instance["mains"]:
                 state = "starting"
-            elif log["age_s"] is not None and log["age_s"] > STALE_SECONDS:
+            elif log["age_s"] is not None and log["age_s"] > stale_seconds:
                 state = "stale"
             else:
                 state = "running"
             uptime = max(0, round(now - instance["started"])) if instance and instance["started"] else None
             rows.append(dict(account, state=state, pids=sorted(instance["pids"]) if instance else [], uptime_s=uptime, log=log, run=self.store.run_card(name),
-                             journal=read_journal(os.path.join(self.root, "run", branch, "state", name, "journal.sqlite"))))
+                             journal=read_journal(os.path.join(self.root, "run", branch, "state", name, "journal.sqlite"), account["strategies"])))
         return {"now": process_control.stamp(now), "accounts": rows, "orphans": orphans, "supervisor": self.store.supervisor()}
 
     # ---- thao tác ----
@@ -416,20 +420,24 @@ class Dashboard:
                     config_store.write_text(self.root, branch, yaml_before)
                 self._audit(f"apply {kind} {name} ROLLED BACK {type(error).__name__}")
                 return {"ok": False, "errors": [str(error) + " (staged card dropped and YAML file restored)"], "rolled_back": True}
-            if store.supervisor()["alive"]:
-                action, message = "supervisor", f"wrote configuration version {version}; the supervisor will restart the account within a few seconds"
-            else:
-                action = "restart" if self._instance({"name": name, "branch": branch}) else "start"
-                message = f"wrote configuration version {version}; the supervisor is NOT running, so the dashboard did the {action}: {self.act(name, action)['message']}"
+            action, note = self._restart_after_write(name, branch)
             self._audit(f"apply {kind} {name} v{version} changed={','.join(changed) or '-'} password={'yes' if password else 'no'} -> {action}")
-        return {"ok": True, "kind": kind, "changed": changed, "version": version, "action": action, "message": message}
+        return {"ok": True, "kind": kind, "changed": changed, "version": version, "action": action, "message": f"wrote configuration version {version}; {note}"}
 
     def rollback(self, name):
-        self._account(name)
+        account = self._account(name)
         with self._lock:
             version, restored = self.store.rollback(name, "dashboard")
-            self._audit(f"rollback {name} to v{restored} -> v{version}")
-        return {"ok": True, "message": f"restored the block to version {restored} (written as v{version}); the supervisor will restart the account (press again to go back)"}
+            action, note = self._restart_after_write(name, account["branch"])
+            self._audit(f"rollback {name} to v{restored} -> v{version} -> {action}")
+        return {"ok": True, "action": action, "message": f"restored the block to version {restored} (written as v{version}; press again to go back); {note}"}
+
+    def _restart_after_write(self, name, branch):
+        """Thẻ Redis vừa đổi (apply / rollback): supervisor sống thì nó tự chạy lại acc; không thì dashboard tự chạy lại (acc đang chạy) hoặc chạy (acc đang dừng). -> (action, câu mô tả)."""
+        if self.store.supervisor()["alive"]:
+            return "supervisor", "the supervisor will restart the account within a few seconds"
+        action = "restart" if self._instance({"name": name, "branch": branch}) else "start"
+        return action, f"the supervisor is NOT running, so the dashboard did the {action}: {self.act(name, action)['message']}"
 
     def _mark_used(self, accounts):
         used = {a["account_id"]: a["name"] for a in load_accounts(self.store) if a["branch"] == "ctrader"}

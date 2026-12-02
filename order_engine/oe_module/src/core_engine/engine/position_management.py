@@ -254,6 +254,13 @@ def handle_signal(
         journal.signal_decided(signal.group_id, "skipped", "size_unreliable" if plan.problem else "size_too_small")
         return
 
+    if signal.order_type == "MARKET":
+        # SL của lệnh MARKET phải đủ xa giá mà sàn dùng để đo nó (nền tảng có luật đó mới trả lý do): hỏi TRƯỚC khi xoá nhóm cũ, nếu không một nhóm mới sẽ bị từ chối ngay sau khi nhóm cũ đã đóng.
+        stops_problem = converter.stops_problem(signal.broker_symbol, plan.sl_distance_price, quote)
+        if stops_problem is not None:
+            signal_skipped(signal.group_id, display, stops_problem)
+            return
+
     if to_clear:
         # Kế hoạch đã chắc chắn đặt được -> mới xoá nhóm cũ: khối lượng quá nhỏ thì không bao giờ làm mất vị thế cũ mà không có nhóm mới. Hạn của tín hiệu KHÔNG được kiểm ở đây:
         # tín hiệu đã hết hạn vẫn xoá nhóm cũ, rồi chốt hết hạn của order_booking chặn việc gửi nhóm mới (đo bằng thí nghiệm 2026-11-05; chưa lần nào xảy ra trong dữ liệu thật).

@@ -182,3 +182,38 @@ def test_the_ledger_failing_is_told_apart_from_a_connection_failure(clock, sent)
 def test_secrets_never_reach_discord_through_a_ledger_error(clock, sent):
     main._alert_connection_problem(StateStoreError("hset: AuthenticationError: password=hunter2 rejected"))
     assert "hunter2" not in sent[0][1]
+
+
+# ----------------------------------------------------------------------------------------------
+# main.py: backoff của vòng nối lại (đặc tả gRPC connection-backoff: nhân 1,6, jitter ±20 %, tối đa 120 s; lần đầu giữ 5 s)
+# ----------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("failures, base", [(1, 5.0), (2, 8.0), (3, 12.8), (4, 20.48), (5, 32.768), (6, 52.4288), (7, 83.88608), (8, 120.0), (40, 120.0)])
+def test_the_reconnect_delay_grows_by_1_6_up_to_120_seconds_with_20_percent_jitter(failures, base):
+    samples = [main._reconnect_delay(failures) for _ in range(300)]
+    assert all(base * 0.8 - 1e-9 <= s <= base * 1.2 + 1e-9 for s in samples)
+    assert len({round(s, 6) for s in samples}) > 200  # jitter thật: các OE rớt cùng lúc không nối lại cùng lúc
+
+
+def test_a_server_retry_hint_is_a_floor_for_the_delay_and_is_capped_at_one_hour():
+    assert main._reconnect_delay(1, 300) == 300
+    assert main._reconnect_delay(1, 10 ** 6) == 3600.0
+    assert main._reconnect_delay(1, 1) >= 4.0  # hint nhỏ hơn backoff: backoff thắng
+    assert main._reconnect_delay(1, 0) >= 4.0 and main._reconnect_delay(1, None) >= 4.0
+
+
+def test_only_a_session_that_ran_the_main_loop_for_a_minute_counts_as_stable(monkeypatch):
+    import types
+    now = [1000.0]
+    monkeypatch.setattr(main, "time", types.SimpleNamespace(monotonic=lambda: now[0]))
+    main._session_up_since = None
+    assert main._session_was_stable() is False  # chưa tới vòng chính
+    main._session_up_since, now[0] = 1000.0, 1059.0
+    assert main._session_was_stable() is False and main._session_up_since is None  # 59 s: chưa đủ; mốc bị xoá sau khi đọc
+    main._session_up_since, now[0] = 1000.0, 1061.0
+    assert main._session_was_stable() is True
+
+
+def test_the_connection_alert_names_the_backoff_instead_of_a_fixed_interval(clock, sent):
+    main._alert_connection_problem(ConnectionError("socket closed"), 42.4)
+    assert "Retrying in ~42s" in sent[0][1] and "up to 120s" in sent[0][1] and "every 5s" not in sent[0][1]

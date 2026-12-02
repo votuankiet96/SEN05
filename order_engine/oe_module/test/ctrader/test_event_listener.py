@@ -884,3 +884,18 @@ def test_this_file_only_talks_to_the_platform_through_the_gateway_door():
     from_order_booking = {alias.name for node in ast.walk(ast.parse(source)) if isinstance(node, ast.ImportFrom) and node.module == "engine.order_booking" for alias in node.names}
     assert from_order_booking == set()
     assert "order_booking" not in imported and "engine.order_booking" not in imported  # và không nhập cả module
+
+
+def test_a_market_order_the_broker_cancels_after_accepting_it_is_a_refused_entry_not_a_reversed_pending_order(env, caplog):
+    # 2026-11-30 22:20:45Z (IC): 3 lệnh MARKET được nhận rồi bị huỷ (bên thanh khoản từ chối, deal REJECTED). Nhãn cũ "reversed_or_manually_cancelled" che mất một lệnh vào thất bại.
+    _seed_legs(env, legs=(1,))
+    event = _drop_event(1, _EXECUTION.ORDER_CANCELLED)
+    event.order.orderType = model_messages.ProtoOAOrderType.MARKET
+    event.errorCode = "TRADING_DISABLED"
+    with caplog.at_level(logging.INFO):
+        _dispatch(env, event)
+    assert env.state.group_status_counts(_GROUP_ID) == {"CANCELLED": 1}
+    line = next(record for record in caplog.records if "event=ORDER_DROPPED" in record.getMessage())
+    assert line.levelname == "WARNING" and "reason=market_order_cancelled_by_broker" in line.getMessage() and "error_code=TRADING_DISABLED" in line.getMessage()
+    message = _events(env, "ORDER_DROPPED")[0]
+    assert "cancelled the market order after accepting it" in message and "reversed" not in message

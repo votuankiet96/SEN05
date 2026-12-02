@@ -271,9 +271,13 @@ def _handle_dropped(event: ExecutionEvent, *, book, state, config) -> None:
             execution_type=event.execution_type,
         )
         return
+    refused_by_broker = False
     if event.execution_type == "ORDER_CANCELLED":
         state.mark_cancelled(order_id)
-        status, reason = STATUS_CANCELLED, "reversed_or_manually_cancelled"
+        # Lệnh MARKET khớp ngay: bị huỷ SAU khi được nhận = bên thanh khoản từ chối nó (đo 2026-11-30 22:20:45Z ở IC: lệnh MARKET bị huỷ, deal REJECTED), KHÔNG phải lệnh chờ bị đảo chiều hay huỷ tay —
+        # nhãn cũ che mất một lệnh vào thất bại (log vẫn ghi ORDERS_PLACED đủ chân vì lúc đặt sàn đã nhận).
+        refused_by_broker = order.order_type == "MARKET"
+        status, reason = STATUS_CANCELLED, "market_order_cancelled_by_broker" if refused_by_broker else "reversed_or_manually_cancelled"
     else:
         state.mark_expired(order_id)
         status, reason = STATUS_EXPIRED, "expired_good_till_date"
@@ -281,8 +285,8 @@ def _handle_dropped(event: ExecutionEvent, *, book, state, config) -> None:
     book.on_pending_order_dropped(order_id)
     client_order_id = _client_order_id(state, order)
     log_event(
-        _LOGGER, "INFO", "ORDER_DROPPED", "NONE", component="listener",
-        client_order_id=client_order_id, order_id=order_id, reason=reason,
+        _LOGGER, "WARNING" if refused_by_broker else "INFO", "ORDER_DROPPED", "MEDIUM" if refused_by_broker else "NONE", component="listener",
+        client_order_id=client_order_id, order_id=order_id, reason=reason, error_code=event.error_code or None,
     )
     strategy, timeframe, _ = _identity(event)
     display_symbol = discord.escape_markdown(_display(_symbol_text(config, order.symbol), strategy, config))

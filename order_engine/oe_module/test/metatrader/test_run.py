@@ -174,6 +174,12 @@ def test_a_login_the_broker_rejects_really_surfaces_as_a_configuration_stop(stac
     assert events(stack.sent) == ["CONFIGURATION_ERROR"] and len(stack.client.calls_to("connect")) == 1
 
 
+def test_a_login_rejected_in_the_unnamed_broker_form_stops_the_whole_run_after_two_logins_not_a_reconnect_loop(stack):
+    stack.client.connect_error = ConnectError("the server reply did not carry the login programs")
+    assert main.run(stack.config, "acc1", None) == 0
+    assert events(stack.sent) == ["CONFIGURATION_ERROR"] and len(stack.client.calls_to("connect")) == 2
+
+
 def test_a_wedged_sdk_alerts_and_exits_with_the_restart_code(stack, monkeypatch, capsys):
     monkeypatch.setattr(main, "_run_once", lambda config, state: (_ for _ in ()).throw(SdkWedged("call exceeded 30s")))
     assert main.run(stack.config, "acc1", None) == main.EXIT_PLATFORM_WEDGED == 3
@@ -190,22 +196,84 @@ def test_ctrl_c_ends_with_a_goodbye_and_exit_zero(stack, monkeypatch):
     assert events(stack.sent) == ["SHUTDOWN"]
 
 
-def test_an_hour_of_an_unreachable_broker_costs_two_discord_alerts_through_the_real_reconnect_loop(stack, monkeypatch):
+def test_an_hour_of_an_unreachable_broker_costs_two_discord_alerts_and_few_attempts_through_the_real_reconnect_loop(stack, monkeypatch):
     clock = [0.0]
     alerts.configure(repeat_minutes=30, recovery_stable_seconds=120, clock=lambda: clock[0])
-    attempts = []
+    attempt_times = []
 
     def unreachable(config, state):
-        attempts.append(1)
-        if len(attempts) > 720:
+        attempt_times.append(clock[0])
+        if clock[0] >= 3600:
             raise KeyboardInterrupt()
         raise SdkError("broker unreachable")
 
     monkeypatch.setattr(main, "_run_once", unreachable)
-    monkeypatch.setattr(main.time, "sleep", lambda seconds: clock.__setitem__(0, clock[0] + seconds))  # mỗi lần nối lại cách 5 giây
+    monkeypatch.setattr(main.time, "sleep", lambda seconds: clock.__setitem__(0, clock[0] + seconds))
+    monkeypatch.setattr(main.random, "uniform", lambda low, high: 0.0)  # không jitter: dãy chờ tất định
     main.run(stack.config, "acc1", None)
-    assert len(attempts) == 721 and events(stack.sent).count("CONNECTION_LOST") == 2  # tin đầu + 1 tin nhắc sau 30 phút, không phải 720 tin
+    gaps = [round(b - a, 2) for a, b in zip(attempt_times, attempt_times[1:])]
+    assert gaps[:7] == [5.0, 8.0, 12.8, 20.48, 32.77, 52.43, 83.89] and set(gaps[7:-1]) == {120.0}  # 5 s x 1,6^n rồi trần 120 s
+    assert 30 <= len(attempt_times) <= 40  # một giờ ~37 lần nối, không còn 721 lần như khi cố định 5 s
+    assert events(stack.sent).count("CONNECTION_LOST") == 2  # tin đầu + 1 tin nhắc sau 30 phút, không phải hàng trăm tin
     assert events(stack.sent)[-1] == "SHUTDOWN" and sorted(alerts._incidents) == ["CONNECTION"]
+
+
+def test_a_session_that_ran_the_main_loop_for_a_minute_resets_the_backoff_to_the_first_delay(stack, monkeypatch):
+    clock, delays = [0.0], []
+    monkeypatch.setattr(main, "time", types.SimpleNamespace(monotonic=lambda: clock[0], sleep=lambda seconds: (delays.append(round(seconds, 2)), clock.__setitem__(0, clock[0] + seconds))))
+    monkeypatch.setattr(main.random, "uniform", lambda low, high: 0.0)
+    plan = iter(["down", "down", "down", "stable", "down", "stop"])
+
+    def run_once(config, state):
+        step = next(plan)
+        if step == "stop":
+            raise KeyboardInterrupt()
+        if step == "stable":
+            main._session_up_since = clock[0]  # vào vòng chính rồi chạy 2 phút trước khi mất kết nối
+            clock[0] += 120.0
+        raise SdkError("link lost")
+
+    monkeypatch.setattr(main, "_run_once", run_once)
+    main.run(stack.config, "acc1", None)
+    assert delays == [5.0, 8.0, 12.8, 5.0, 8.0]  # sau phiên ổn định về 5 s; hỏng tiếp thì lại tăng
+
+
+def test_a_connect_that_succeeds_but_is_cut_at_once_does_not_reset_the_backoff(stack, monkeypatch):
+    clock, delays = [0.0], []
+    monkeypatch.setattr(main, "time", types.SimpleNamespace(monotonic=lambda: clock[0], sleep=lambda seconds: (delays.append(round(seconds, 2)), clock.__setitem__(0, clock[0] + seconds))))
+    monkeypatch.setattr(main.random, "uniform", lambda low, high: 0.0)
+    plan = iter(["cut", "cut", "cut", "stop"])
+
+    def run_once(config, state):
+        step = next(plan)
+        if step == "stop":
+            raise KeyboardInterrupt()
+        main._session_up_since = clock[0]  # nối + đăng nhập được, vào vòng chính...
+        clock[0] += 3.0  # ...rồi broker đóng socket sau 3 giây (đúng bão 21/11)
+        raise SdkError("closed by the broker")
+
+    monkeypatch.setattr(main, "_run_once", run_once)
+    main.run(stack.config, "acc1", None)
+    assert delays == [5.0, 8.0, 12.8]
+
+
+def test_a_retry_hint_carried_by_the_error_is_honoured_by_the_reconnect_loop(stack, monkeypatch):
+    class UnderMaintenance(ConnectionError):
+        retry_after_seconds = 300
+
+    clock, delays = [0.0], []
+    monkeypatch.setattr(main, "time", types.SimpleNamespace(monotonic=lambda: clock[0], sleep=lambda seconds: (delays.append(round(seconds, 2)), clock.__setitem__(0, clock[0] + seconds))))
+    monkeypatch.setattr(main.random, "uniform", lambda low, high: 0.0)
+    plan = iter(["maintenance", "stop"])
+
+    def run_once(config, state):
+        if next(plan) == "stop":
+            raise KeyboardInterrupt()
+        raise UnderMaintenance("server is under maintenance")
+
+    monkeypatch.setattr(main, "_run_once", run_once)
+    main.run(stack.config, "acc1", None)
+    assert delays == [300.0]
 
 
 # --------------------------------------------------------------------------------------------------

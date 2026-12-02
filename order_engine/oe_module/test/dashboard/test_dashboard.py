@@ -154,7 +154,7 @@ def _write_log(root, branch, account, lines, age=5):
 
 def test_accounts_come_from_the_redis_cards(env):
     accounts = {a["name"]: a for a in dash_mod.load_accounts(env.store)}
-    assert accounts["CT-ONE"] == {"name": "CT-ONE", "branch": "ctrader", "tag": "ONE", "account_id": 111, "channels": 2, "total_percent": 10.0, "state_backend": "redis",
+    assert accounts["CT-ONE"] == {"name": "CT-ONE", "branch": "ctrader", "tag": "ONE", "account_id": 111, "channels": 2, "strategies": ["combo"], "total_percent": 10.0, "state_backend": "redis",
                                   "config_version": 1, "enabled": True}
     assert accounts["MT-ONE"]["branch"] == "metatrader" and accounts["MT-ONE"]["account_id"] == 222
     env.store._c.hset("OE_CFG_MT-ONE", mapping={"enabled": "0"})
@@ -184,12 +184,26 @@ def test_state_is_stopped_running_starting_stale_or_duplicate(env):
     assert state("CT-ONE") == "stopped" and state("MT-ONE") == "stopped"
     env.os.procs = _ct_chain()
     assert state("CT-ONE") == "running"
-    _write_log(env.root, "ctrader", "CT-ONE", [ct_log], age=dash_mod.STALE_SECONDS + 30)
+    _write_log(env.root, "ctrader", "CT-ONE", [ct_log], age=dash_mod.STALE_SECONDS["ctrader"] + 30)
     assert state("CT-ONE") == "stale"
     env.os.procs = _ct_chain()[:1]  # launcher đã có, python chưa lên
     assert state("CT-ONE") == "starting"
     env.os.procs = _ct_chain(10) + _ct_chain(50)
     assert state("CT-ONE") == "duplicate"
+
+
+def test_an_mt5_oe_is_not_called_stale_between_its_hourly_log_lines(env):
+    """MT5 không có nhịp tim: giữa hai tín hiệu log chỉ có SESSION_SUMMARY mỗi giờ, nên 10 phút im lặng là bình thường (cTrader im 10 phút thì treo)."""
+    line = STAMP.format(1) + " INFO component=runtime event=SESSION_SUMMARY"
+    env.os.procs = _mt_chain()
+    row = lambda: {r["name"]: r for r in env.dash.status()["accounts"]}["MT-ONE"]  # noqa: E731
+    _write_log(env.root, "metatrader", "MT-ONE", [line], age=600)
+    assert row()["state"] == "running" and row()["log"]["conn"] == "ok"
+    _write_log(env.root, "metatrader", "MT-ONE", [line], age=dash_mod.STALE_SECONDS["metatrader"] + 30)
+    assert row()["state"] == "stale" and row()["log"]["conn"] == "unknown"
+    env.os.procs = _ct_chain()
+    _write_log(env.root, "ctrader", "CT-ONE", [line], age=600)  # cùng 10 phút im lặng ở cTrader thì là treo
+    assert {r["name"]: r for r in env.dash.status()["accounts"]}["CT-ONE"]["state"] == "stale"
 
 
 def test_status_reports_pids_uptime_the_run_card_and_the_supervisor_heartbeat(tmp_path):
@@ -213,16 +227,16 @@ def test_login_failures_in_the_last_ten_minutes_are_counted_with_the_last_error(
              f'{stamp(60)} WARNING component=connection event=BROKER_CONNECT_FAILED error="ServerError: OLD_VERSION"',
              f'{stamp(10)} WARNING component=connection event=BROKER_CONNECT_FAILED error="ConnectError: timeout"']
     path = _write_log(env.root, "metatrader", "MT-ONE", lines, age=3)
-    info = dash_mod.read_log(path, NOW)
+    info = dash_mod.read_log(path, NOW, 120)
     assert info["failures_10m"] == 2 and info["last_error"] == "ConnectError: timeout" and info["conn"] == "login_failed" and info["age_s"] == 3
 
 
 def test_a_startup_after_the_last_failure_means_connection_ok(env):
     stamp = lambda offset: datetime.fromtimestamp(NOW - offset, timezone.utc).strftime(cs.STAMP)  # noqa: E731
     lines = [f'{stamp(120)} WARNING component=connection event=BROKER_CONNECT_FAILED error="x"', f"{stamp(100)} INFO component=runtime event=STARTUP_COMPLETE"]
-    info = dash_mod.read_log(_write_log(env.root, "metatrader", "MT-ONE", lines, age=3), NOW)
+    info = dash_mod.read_log(_write_log(env.root, "metatrader", "MT-ONE", lines, age=3), NOW, 120)
     assert info["conn"] == "ok" and info["failures_10m"] == 1  # lỗi cũ trong 10 phút nhưng OE đã lên lại sau đó và log đang chạy
-    assert dash_mod.read_log(os.path.join(env.root, "nope.log"), NOW) == {"age_s": None, "failures_10m": 0, "last_error": None, "conn": "unknown"}
+    assert dash_mod.read_log(os.path.join(env.root, "nope.log"), NOW, 120) == {"age_s": None, "failures_10m": 0, "last_error": None, "conn": "unknown"}
 
 
 def test_journal_summary_reads_the_latest_snapshot_signal_and_open_legs(env):
@@ -232,18 +246,20 @@ def test_journal_summary_reads_the_latest_snapshot_signal_and_open_legs(env):
     conn = sqlite3.connect(path)
     conn.executescript("""
         CREATE TABLE snapshots (at TEXT, balance REAL, equity REAL);
-        CREATE TABLE signals (received_at TEXT, strategy TEXT, symbol TEXT, timeframe TEXT, side TEXT);
-        CREATE TABLE orders (status TEXT);
+        CREATE TABLE signals (signal_id TEXT, received_at TEXT, strategy TEXT, symbol TEXT, timeframe TEXT, side TEXT);
+        CREATE TABLE orders (signal_id TEXT, status TEXT);
         INSERT INTO snapshots VALUES ('2026-11-18T09:03:00Z', 100, 101), ('2026-11-18T10:03:00Z', 110, 112.5);
-        INSERT INTO signals VALUES ('2026-11-18T08:00:00Z', 'combo', 'US30', 'M30', 'BUY'), ('2026-11-18T10:10:05Z', 'ma_cross', 'BTCUSD', 'M10', 'SELL');
-        INSERT INTO orders VALUES ('FILLED'), ('FILLED'), ('CLOSED');
+        INSERT INTO signals VALUES ('S1', '2026-11-18T08:00:00Z', 'combo', 'US30', 'M30', 'BUY'), ('S2', '2026-11-18T10:10:05Z', 'ma_cross', 'BTCUSD', 'M10', 'SELL');
+        INSERT INTO orders VALUES ('S2', 'FILLED'), ('S2', 'FILLED'), ('S2', 'CLOSED'), ('S1', 'FILLED'), ('S1', 'FILLED'), ('S1', 'FILLED'), (NULL, 'FILLED');
     """)
     conn.commit()
     conn.close()
-    summary = dash_mod.read_journal(path)
-    assert summary["snapshot"] == {"at": "2026-11-18T10:03:00Z", "equity": 112.5} and summary["last_signal"]["symbol"] == "BTCUSD" and summary["open_legs"] == 2
-    assert dash_mod.read_journal(os.path.join(env.root, "missing.sqlite")) is None
-    assert dash_mod.read_journal(str(_empty_db(env))) is None  # file có nhưng chưa có bảng
+    summary = dash_mod.read_journal(path, ["ma_cross"])
+    assert summary["snapshot"] == {"at": "2026-11-18T10:03:00Z", "equity": 112.5} and summary["last_signal"]["symbol"] == "BTCUSD"
+    assert summary["open_legs"] == 2  # 3 chân FILLED của combo (chiến lược đã bỏ khỏi config) và 1 chân không rõ tín hiệu không tính
+    assert dash_mod.read_journal(path, ["ma_cross", "combo"])["open_legs"] == 5 and dash_mod.read_journal(path, ["nothing"])["open_legs"] == 0
+    assert dash_mod.read_journal(os.path.join(env.root, "missing.sqlite"), ["ma_cross"]) is None
+    assert dash_mod.read_journal(str(_empty_db(env)), ["ma_cross"]) is None  # file có nhưng chưa có bảng
 
 
 def _empty_db(env):

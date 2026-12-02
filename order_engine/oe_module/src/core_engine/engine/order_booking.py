@@ -106,7 +106,7 @@ def _send_and_confirm(prepared: PreparedOrder, request, *, gateway, state, displ
         return reply.order_id
 
     state.mark_rejected(request.client_order_id)
-    _report_order_rejected(request, reply, display)
+    _report_order_rejected(request, reply, display, accepted_fields)
     return None
 
 
@@ -190,6 +190,7 @@ def place_market_order(
             take_profit_distance=request.take_profit_distance,
             relative_stop_loss=prepared.sent.stop_loss_distance, relative_take_profit=prepared.sent.take_profit_distance,
             reference_price=reference, stop_loss=stop_loss, take_profit=take_profit,
+            bid=quote.bid if quote is not None else None, ask=quote.ask if quote is not None else None,
         ),
     )
 
@@ -350,13 +351,14 @@ def _report_order_accepted(request, reply, accepted_fields: dict) -> None:
     # xong (N tin giống nhau cho mỗi tín hiệu chỉ là nhiễu). Lệnh bị TỪ CHỐI vẫn báo riêng (_report_order_rejected).
 
 
-def _report_order_rejected(request, reply, display: str) -> None:
+def _report_order_rejected(request, reply, display: str, sent_fields: dict) -> None:
+    """`sent_fields` = giá / khoảng cách đã dùng dựng lệnh (và Bid/Ask lúc đó với lệnh MARKET): lệnh bị từ chối mà thiếu chúng thì không truy được vì sao (2026-12-01: Exness trả 10011 "Request processing error" không kèm gì)."""
     journal.order_answered(request.client_order_id, accepted=False, order_id=None, response_ms=reply.response_ms,
                            error_code=reply.error_code, error_description=reply.error_description)
     log_event(
         _LOGGER, "WARNING", "ORDER_REJECTED", "MEDIUM", component="orders",
         client_order_id=request.client_order_id, symbol=request.symbol_name, side=request.trade_side,
-        error_code=reply.error_code, error_description=reply.error_description,
+        error_code=reply.error_code, error_description=reply.error_description, **sent_fields,
     )
     discord.notify(
         "ORDER_REJECTED",

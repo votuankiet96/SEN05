@@ -7,6 +7,7 @@ AN TOÀN: hoàn toàn offline — `Client(...)` dựng KHÔNG nối mạng, KHÔ
 import dataclasses
 import inspect
 import time
+from datetime import datetime
 
 import pytest
 
@@ -131,7 +132,7 @@ def test_every_call_the_code_makes_binds_to_the_real_clients_signature():
     client.add_symbol(SYMBOL)
     drive_every_operation(client)
     names = {name for name, _, _ in client.calls}
-    assert names >= {"connect", "disconnect", "on_order_update", "account", "has_symbol", "subscribe", "symbol", "tick_value", "quote", "order_profit", "orders", "positions", "update_profits",
+    assert names >= {"connect", "disconnect", "on_order_update", "on_connect_progress", "account", "has_symbol", "subscribe", "symbol", "tick_value", "quote", "order_profit", "orders", "positions", "update_profits",
                      "history", "place_order", "buy", "sell", "cancel", "close"}  # driver thật sự đã chạm mọi hàm
     for name, args, kwargs in client.calls:
         try:
@@ -184,7 +185,7 @@ def test_a_client_that_is_not_connected_refuses_every_data_call_with_a_link_erro
     assert real_client.connected is False
     calls = {
         "account": lambda: real_client.account(), "positions": lambda: real_client.positions(), "orders": lambda: real_client.orders(),
-        "history": lambda: real_client.history(), "quote": lambda: real_client.quote("X"), "symbol": lambda: real_client.symbol("X"),
+        "history": lambda: real_client.history(datetime(2026, 1, 1), datetime(2026, 1, 2)), "quote": lambda: real_client.quote("X"), "symbol": lambda: real_client.symbol("X"),
         "has_symbol": lambda: real_client.has_symbol("X"), "subscribe": lambda: real_client.subscribe("X"), "tick_value": lambda: real_client.tick_value("X"),
         "order_profit": lambda: real_client.order_profit("X", 1.0, 2.0, 1.0), "update_profits": lambda: real_client.update_profits(),
         "place_order": lambda: real_client.place_order("X", "buy_stop", 0.01, 1.0), "buy": lambda: real_client.buy("X", 0.01), "sell": lambda: real_client.sell("X", 0.01),

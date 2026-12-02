@@ -192,3 +192,22 @@ def test_a_buy_stop_must_sit_above_the_ask_by_the_stops_level_and_a_sell_stop_be
 
 def test_spec_problems_is_empty_for_a_normal_symbol():
     assert spec_problems(spec_of()) == []
+
+
+def test_a_market_stop_loss_must_clear_the_spread_and_the_brokers_minimum_stop_distance():
+    # FxPro HK50 2026-12-01 12:05Z: SL 29,66, spread 11,50, mức tối thiểu 2000 điểm × 0,01 = 20,00 -> khoảng thật 18,16 < 20 nên broker trả INVALID_STOPS.
+    # MT5 đo SL của lệnh MUA với Bid và của lệnh BÁN với Ask (metatrader5.com help), OE dựng SL từ phía kia: phía nào cũng mất đúng một spread.
+    converter = converter_with(stops_level=2000)
+    quote, _ = fresh(bid=22800.0, ask=22811.5)
+    assert converter.stops_problem(SYMBOL, 29.66, quote) == "sl_distance_29.66_minus_spread_11.5_is_18.16_below_min_stop_distance_20"
+    assert converter.stops_problem(SYMBOL, 31.5, quote) is None  # đúng bằng mức tối thiểu thì được (31,5 − 11,5 = 20)
+    assert converter.stops_problem(SYMBOL, 52.36, quote) is None
+
+
+def test_a_symbol_without_a_minimum_stop_distance_only_needs_the_stop_to_stay_beyond_the_spread():
+    converter = converter_with(stops_level=0)  # Exness: mức tối thiểu 0
+    quote, _ = fresh(bid=51700.0, ask=51701.0)
+    assert converter.stops_problem(SYMBOL, 5.0, quote) is None
+    assert "is_0_below_min_stop_distance_0" in converter.stops_problem(SYMBOL, 1.0, quote)  # SL nằm đúng trên giá bị đo
+    assert converter.stops_problem(SYMBOL, 0.5, quote) is not None  # SL nằm trong spread
+    assert converter.stops_problem(SYMBOL, 5.0, None) == "no_quote"

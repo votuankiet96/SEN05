@@ -164,6 +164,7 @@ class Orders:
             if (
                 str(order.symbol) == prepared.symbol and int(order.magic) == prepared.magic and is_buy == (prepared.trade_side == BUY)
                 and math.isclose(float(order.lots), prepared.volume, rel_tol=0, abs_tol=1e-9)
+                and str(order.comment or "") == prepared.comment
                 and (prepared.market or math.isclose(float(order.open_price), prepared.price, rel_tol=1e-7, abs_tol=1e-9))
                 and not is_booked(int(order.ticket))
             ):

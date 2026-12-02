@@ -54,7 +54,6 @@ from engine.record.log import log_event
 _LOGGER = logging.getLogger(__name__)
 
 CTRADER_HOSTS = {"demo": "demo.ctraderapi.com", "live": "live.ctraderapi.com"}  # máy chủ Open API theo loại tài khoản (ProtoOACtidTraderAccount.isLive): tài khoản live KHÔNG route được qua máy chủ demo (CANT_ROUTE_REQUEST)
-FATAL_ERRORS = ()  # lỗi nền tảng buộc dừng hẳn, thử lại vô ích (lõi bắt cùng ConfigurationError): cTrader không có kiểu riêng
 WEDGED_ERRORS = ()  # lỗi nền tảng buộc thoát process để dựng lại: cTrader không có kiểu riêng
 
 _LENGTH_PREFIX = struct.Struct(">I")
@@ -69,6 +68,18 @@ _HISTORICAL_REQUEST_INTERVAL_SECONDS = 0.25
 _TOKEN_REFRESH_MARGIN_SECONDS = 7 * 24 * 3600
 # Người đang giữ khoá file token chỉ làm đúng 1 lệnh HTTP (timeout 10s) nên 30s là dư.
 _TOKEN_LOCK_TIMEOUT_SECONDS = 30.0
+# Server cTrader gửi gì đó (giá hoặc ProtoHeartbeatEvent) ít nhất mỗi ~30 s khi phiên sống: đo trên log 7 OE, khoảng cách giữa hai heartbeat server p50 = 30 s (khi giá đang chảy thì server không cần
+# gửi heartbeat nên khoảng trống heartbeat dài hàng giờ là bình thường — vì vậy KHÔNG đo im lặng bằng heartbeat, mà bằng MỌI byte nhận được). 120 s không nhận byte nào = kết nối chết nửa vời. Chưa đo trực
+# tiếp khoảng im lặng lớn nhất của byte (log không ghi từng tick): ngưỡng rộng gấp 4 lần chu kỳ 30 s để nối lại oan chỉ tốn 1 lần nối (RFC 1122 4.2.3.6: TCP keepalive mặc định tắt và >= 2 giờ, không thay được).
+_INBOUND_SILENCE_LIMIT_SECONDS = 120.0
+# Mã lỗi xác thực mà CHỜ KHÔNG làm khác đi (tên trong ProtoErrorCode / ProtoOAErrorCode, engine/proto/OpenApiModelMessages.proto): sai client id/secret, token sai/hết hạn, account không có/khoá/chặn.
+# Mã khác (CONNECTIONS_LIMIT_EXCEEDED, REQUEST_FREQUENCY_EXCEEDED, SERVER_IS_UNDER_MAINTENANCE, CH_SERVER_NOT_REACHABLE, BLOCKED_PAYLOAD_TYPE...) là tạm thời: ConnectRefused, chờ theo gợi ý của server.
+_PERMANENT_AUTH_CODES = frozenset({
+    "CH_CLIENT_AUTH_FAILURE", "CH_OA_CLIENT_NOT_FOUND", "CH_ACCESS_TOKEN_INVALID", "OA_AUTH_TOKEN_EXPIRED", "CH_CTID_TRADER_ACCOUNT_NOT_FOUND",
+    "RET_NO_SUCH_LOGIN", "RET_ACCOUNT_DISABLED", "ACCOUNT_NOT_AUTHORIZED", "CHANNEL_IS_BLOCKED",
+})
+_CLIENT_DISCONNECT_MIN_WAIT_SECONDS = 60.0  # ProtoOAClientDisconnectEvent = server HUỶ kết nối của ứng dụng: không nối lại ngay
+_CLIENT_BLOCKED_WAIT_SECONDS = 900.0  # ... và lý do ghi "blocked" (vd "The application access was blocked by cTrader Administrator"): nối lại dồn dập chính là thứ làm ứng dụng/IP bị chặn lâu hơn
 
 if os.name == "nt":
     import msvcrt
@@ -131,13 +142,31 @@ class IncomingMessage:
 
 
 class AuthError(Exception):
-    pass
+    """Server TỪ CHỐI thông tin xác thực (client id/secret, access token, account không tồn tại/bị khoá): chờ không làm nó khác đi. Là FATAL_ERRORS -> lõi dừng hẳn, báo CRITICAL + Discord MỘT lần
+    (không vào vòng nối lại: mỗi lần thử là một lượt xác thực bị từ chối — "Don't retry permanent errors", Google SRE ch.22). Ngoại lệ DUY NHẤT được thử lại một lần: token hết hạn lúc auth account
+    (Gateway.sign_in đổi token rồi auth lại; còn lỗi nữa mới tới đây)."""
+
+
+FATAL_ERRORS = (AuthError,)  # lỗi nền tảng buộc dừng hẳn, thử lại vô ích (lõi bắt cùng ConfigurationError)
+
+
+class TokenRefreshRejected(AuthError):
+    """Endpoint đổi token TỪ CHỐI refresh token (HTTP 4xx trừ 408/429, hoặc HTTP 200 kèm errorCode — xem _refresh_and_save). Refresh token dùng 1 lần nên thử lại chỉ gửi lại token đã chết.
+    KHÔNG là ConnectionError: main.run bắt ConnectionError trong vòng nối lại, nên lớp này phải đi tới nhánh dừng hẳn."""
+
+
+class ConnectRefused(ConnectionError):
+    """Server TẠM TỪ CHỐI/cắt phiên (quá giới hạn kết nối, bảo trì, quá tần suất, bị cắt) — thử lại được nhưng phải chờ. `retry_after_seconds` = server dặn chờ ít nhất chừng đó
+    (retryAfter / maintenanceEndTimestamp / lý do cắt): main.run đọc thuộc tính này (lõi không biết nền tảng) và không nối lại sớm hơn."""
+
+    def __init__(self, message: str, retry_after_seconds: Optional[float] = None):
+        super().__init__(message)
+        self.retry_after_seconds = retry_after_seconds
 
 
 class TokenRefreshError(ConnectionError):
-    """Đổi token bị server từ chối hoặc trả lời không dùng được. CỐ Ý là ConnectionError: main.run bắt
-    ConnectionError rồi ghi log + báo Discord + thử lại, còn AuthError không được bắt nên process sẽ
-    chết (Task Scheduler bật lại mỗi phút) mà không có cảnh báo nào."""
+    """Đổi token trả lời KHÔNG dùng được (HTML của proxy, body rỗng, thiếu trường) hoặc lỗi tạm (HTTP 5xx/408/429). CỐ Ý là ConnectionError: main.run bắt rồi ghi log + báo Discord + nối lại
+    có backoff. (Bị từ chối thật là TokenRefreshRejected.)"""
 
 
 class RequestRejected(RuntimeError):
@@ -167,15 +196,43 @@ class Conversation:
             raise RequestRejected(type(request).__name__, error_code, error_description)
         return response
 
-    def ask_order(self, request, matcher_for):
+    def ask_order(self, request, matcher_for, *, settle=None):
         """Gửi một yêu cầu về LỆNH, trả về phản hồi THÔ đầu tiên mà hàm nhận biết nhận — ProtoOAExecutionEvent, ProtoOAOrderErrorEvent hoặc ProtoOAErrorRes. `matcher_for(sent_msg_id)` trả về hàm
         `matches(incoming) -> bool` (cổng đưa clientMsgId vừa dùng cho nơi gọi, vì chỉ có sau khi gửi). Khác `ask`: lỗi là một kết quả bình thường của việc đặt/huỷ/đóng lệnh (nơi gọi đọc bằng
-        event_transformation.error_of) chứ không phải ngoại lệ, và cách nhận biết phản hồi (theo mã lệnh, mã vị thế...) là việc của nơi gọi."""
+        event_transformation.error_of) chứ không phải ngoại lệ, và cách nhận biết phản hồi (theo mã lệnh, mã vị thế...) là việc của nơi gọi.
+        `settle(phản_hồi_đầu)` (tuỳ chọn): phản hồi đầu có thể chưa phải KẾT QUẢ (lệnh đóng được nhận rồi mới khớp hoặc bị từ chối). None = phản hồi đầu là kết quả; còn lại là `(predicate, keep)` của tin kết quả cần
+        chờ tiếp — chờ ngay ở đây, cùng cách chờ và cùng hạn 15 s; `keep` như ở `wait_for`."""
         sent_msg_id = self.send(request)
-        return self.wait_for(
+        response = self.wait_for(
             messages.ProtoOAExecutionEvent, messages.ProtoOAOrderErrorEvent, messages.ProtoOAErrorRes,
             predicate=matcher_for(sent_msg_id),
         )
+        outcome = settle(response) if settle is not None else None
+        if outcome is not None:
+            predicate, keep = outcome
+            response = self.wait_for(messages.ProtoOAExecutionEvent, predicate=predicate, keep=keep)
+        return response
+
+
+def _retry_hint_seconds(response) -> Optional[float]:
+    """Server dặn chờ bao lâu trong một phản hồi lỗi: `retryAfter` (giây, chỉ ProtoOAErrorRes) nếu có; không thì giờ hết bảo trì `maintenanceEndTimestamp` trừ giờ hiện tại
+    (ProtoOAErrorRes: Unix GIÂY; ProtoErrorRes: Unix MILI GIÂY — đúng như chú thích trong .proto). None = server không dặn gì."""
+    if isinstance(response, messages.ProtoOAErrorRes) and response.HasField("retryAfter") and response.retryAfter > 0:
+        return float(response.retryAfter)
+    if response.HasField("maintenanceEndTimestamp"):
+        end = float(response.maintenanceEndTimestamp)
+        remaining = (end / 1000.0 if isinstance(response, common_messages.ProtoErrorRes) else end) - time.time()
+        if remaining > 0:
+            return remaining
+    return None
+
+
+def _raise_auth_failure(step: str, response) -> None:
+    """Phản hồi lỗi lúc xác thực -> đúng loại ngoại lệ: mã vĩnh viễn (_PERMANENT_AUTH_CODES) = AuthError (lõi dừng hẳn); mã khác = ConnectRefused kèm lời dặn chờ của server (nếu có)."""
+    code, description = error_of(response)
+    if code in _PERMANENT_AUTH_CODES:
+        raise AuthError(f"{step} failed: {code} {description}")
+    raise ConnectRefused(f"{step} refused: {code} {description}", _retry_hint_seconds(response))
 
 
 def _json_object(raw: bytes) -> dict:
@@ -223,6 +280,7 @@ class Connection(Conversation):
         self._sock: Optional[ssl.SSLSocket] = None
         self._recv_buffer = b""
         self._last_sent_at = 0.0
+        self._last_received_at = time.monotonic()  # lần cuối nhận BẤT KỲ byte nào từ server (xem check_alive)
         # Message đọc được trong lúc wait_for() đang chờ thứ khác — KHÔNG được vứt đi (sẽ mất
         # ORDER_FILLED/CANCELLED vĩnh viễn). Giữ lại đây, receive() trả ra trước khi đọc socket,
         # nên vòng lặp chính vẫn xử lý được chúng ở lượt sau.
@@ -250,6 +308,7 @@ class Connection(Conversation):
         # Timeout ngắn để receive() không chặn vô hạn — vòng lặp chính còn phải kiểm tra heartbeat.
         self._sock.settimeout(1.0)
         self._recv_buffer = b""
+        self._last_received_at = time.monotonic()
         log_event(_LOGGER, "INFO", "CONNECTED", "NONE", component="connection", host=self._host, port=self._port)
 
     def close(self) -> None:
@@ -312,10 +371,11 @@ class Connection(Conversation):
     def _pump_socket(self) -> None:
         try:
             chunk = self._sock.recv(65536)
-        except socket.timeout:
+        except (socket.timeout, ssl.SSLWantReadError):  # SSLWantReadError = "chưa đủ byte của bản ghi TLS": cùng nghĩa với hết 1 s chờ (đo 2026-12-01 14:46:19Z ở MC3), không phải mất kết nối
             return
         if not chunk:
             raise ConnectionError("cTrader closed the connection")
+        self._last_received_at = time.monotonic()
         self._recv_buffer += chunk
 
     def _extract_one_message(self) -> Optional[IncomingMessage]:
@@ -368,9 +428,11 @@ class Connection(Conversation):
         account của mình) thì coi như của mình — nối lại rẻ hơn là bỏ sót."""
         mine = self._ctid_trader_account_id
         reason = ""
+        wait = None  # server HUỶ kết nối của cả ứng dụng: không nối lại ngay (xem _CLIENT_DISCONNECT_MIN_WAIT_SECONDS)
         if isinstance(event, messages.ProtoOAClientDisconnectEvent):
             affects_us = True
             reason = event.reason
+            wait = _CLIENT_BLOCKED_WAIT_SECONDS if "block" in reason.lower() else _CLIENT_DISCONNECT_MIN_WAIT_SECONDS
         elif isinstance(event, messages.ProtoOAAccountsTokenInvalidatedEvent):
             affects_us = mine is None or mine in event.ctidTraderAccountIds
             reason = event.reason
@@ -381,7 +443,7 @@ class Connection(Conversation):
         name = type(event).__name__
         log_event(_LOGGER, "WARNING", "SESSION_TERMINATED", "MEDIUM", component="connection",
                   message_type=name, reason=reason or "not_given")
-        raise ConnectionError(f"{name}: {reason or 'session terminated by cTrader'}")
+        raise ConnectRefused(f"{name}: {reason or 'session terminated by cTrader'}", wait)
 
     def get_latest_spot(self, symbol_id: int) -> Optional[Tuple[Optional[int], Optional[int]]]:
         """Giá (bid, ask) THÔ (chưa chia 1/100000) mới nhất từng nhận cho symbol này, hoặc None
@@ -395,6 +457,13 @@ class Connection(Conversation):
         if time.monotonic() - self._last_sent_at >= self._heartbeat_seconds:
             self.send(common_messages.ProtoHeartbeatEvent())
 
+    def check_alive(self) -> None:
+        """Phía NHẬN của nhịp sống: gửi heartbeat đều chỉ chứng minh mình còn ghi được, không chứng minh server còn nghe (kết nối chết nửa vời: Windows có thể chờ hàng chục phút mới báo lỗi). Quá
+        _INBOUND_SILENCE_LIMIT_SECONDS không nhận byte nào -> ConnectionError để main.run nối lại có backoff."""
+        quiet = time.monotonic() - self._last_received_at
+        if quiet > _INBOUND_SILENCE_LIMIT_SECONDS:
+            raise ConnectionError(f"cTrader sent nothing for {quiet:.0f}s (limit {_INBOUND_SILENCE_LIMIT_SECONDS:.0f}s; a live session carries prices or a heartbeat at least every ~30s)")
+
     # --- Xác thực ---
     # Luồng OAuth2 lấy access_token/refresh_token lần đầu (qua trình duyệt, có thể có 2FA) là bước
     # setup thủ công 1 lần, KHÔNG nằm trong file này — connector.py chỉ dùng token đã có sẵn.
@@ -407,9 +476,10 @@ class Connection(Conversation):
         app_auth.clientId = self._client_id
         app_auth.clientSecret = self._client_secret
         self.send(app_auth)
-        response = self.wait_for(messages.ProtoOAApplicationAuthRes, common_messages.ProtoErrorRes)
-        if isinstance(response, common_messages.ProtoErrorRes):
-            raise AuthError("App auth failed: {} {}".format(*error_of(response)))
+        # ProtoOAErrorRes cũng phải được chờ ở đây: ngày 2026-11-21 server trả ProtoOAErrorRes (payload 2142) rồi đóng socket, tin bị hoãn lại không ai đọc nên mã lỗi mất và OE nối lại mỗi 5 s như lỗi mạng.
+        response = self.wait_for(messages.ProtoOAApplicationAuthRes, common_messages.ProtoErrorRes, messages.ProtoOAErrorRes)
+        if isinstance(response, (common_messages.ProtoErrorRes, messages.ProtoOAErrorRes)):
+            _raise_auth_failure("App auth", response)
         log_event(_LOGGER, "INFO", "AUTH_APP_OK", "NONE", component="connection")
 
         account_auth = messages.ProtoOAAccountAuthReq()
@@ -420,7 +490,7 @@ class Connection(Conversation):
             messages.ProtoOAAccountAuthRes, common_messages.ProtoErrorRes, messages.ProtoOAErrorRes
         )
         if isinstance(response, (common_messages.ProtoErrorRes, messages.ProtoOAErrorRes)):
-            raise AuthError("Account auth failed: {} {}".format(*error_of(response)))
+            _raise_auth_failure("Account auth", response)
         self._ctid_trader_account_id = ctid_trader_account_id
         log_event(_LOGGER, "INFO", "AUTH_ACCOUNT_OK", "NONE", component="connection",
                   ctid_trader_account_id=ctid_trader_account_id)
@@ -488,11 +558,14 @@ class Connection(Conversation):
             body = _json_object(exc.read())
             _log_refresh_failed(exc.code, body)
             if 400 <= exc.code < 500 and exc.code not in (408, 429):
-                raise TokenRefreshError(_describe_refresh_failure(exc.code, body)) from None
+                raise TokenRefreshRejected(_describe_refresh_failure(exc.code, body)) from None  # server từ chối refresh token: dừng hẳn, không gửi lại token chết mỗi lần nối lại
             raise  # 5xx/408/429: tạm thời, để main.run thử lại như mọi lỗi mạng khác
-        if body.get("errorCode") or not body.get("accessToken") or not body.get("refreshToken"):
+        if body.get("errorCode"):
             _log_refresh_failed(200, body)
-            raise TokenRefreshError(_describe_refresh_failure(200, body))
+            raise TokenRefreshRejected(_describe_refresh_failure(200, body))  # lỗi THẬT về dạng HTTP 200 + errorCode (đo 2026-10-01, refresh token giả -> ACCESS_DENIED)
+        if not body.get("accessToken") or not body.get("refreshToken"):
+            _log_refresh_failed(200, body)
+            raise TokenRefreshError(_describe_refresh_failure(200, body))  # trả lời không dùng được (không errorCode, thiếu token): coi như lỗi mạng, thử lại có backoff
         new_tokens = {"access_token": body["accessToken"], "refresh_token": body["refreshToken"]}
         expires_in = None
         try:
@@ -577,7 +650,7 @@ class Connection(Conversation):
         with contextlib.suppress(OSError):
             os.remove(tmp_path)
 
-    def wait_for(self, *expected_classes, predicate=None, timeout_seconds: float = 15.0):
+    def wait_for(self, *expected_classes, predicate=None, timeout_seconds: float = 15.0, keep=None):
         """Chờ đúng response của request vừa gửi.
 
         `predicate(IncomingMessage) -> bool` để lọc thêm ngoài kiểu message — bắt buộc dùng khi
@@ -587,6 +660,9 @@ class Connection(Conversation):
         Mọi message không khớp đều được ĐẨY LẠI vào hàng đợi (không vứt) để vòng lặp chính vẫn xử
         lý được — nếu vứt, một ORDER_FILLED bay về đúng lúc đây đang chờ ProtoOATraderRes sẽ mất
         vĩnh viễn, state_redis.py và sổ của position_management.py không bao giờ biết lệnh đã khớp.
+
+        `keep(IncomingMessage) -> bool`: tin khớp mà `keep` trả True thì ngoài việc trả cho nơi gọi còn được ĐẨY LẠI hàng đợi như tin không khớp — dùng khi nơi gọi chỉ cần BIẾT tin đó đã tới
+        (vd lệnh đóng đã khớp) còn việc ghi sổ lãi/lỗ vẫn là của event_listener.
         """
         deferred = []
         try:
@@ -601,6 +677,8 @@ class Connection(Conversation):
                 if isinstance(incoming.message, expected_classes) and (
                     predicate is None or predicate(incoming)
                 ):
+                    if keep is not None and keep(incoming):
+                        deferred.append(incoming)
                     return incoming.message
                 deferred.append(incoming)
             raise TimeoutError(f"Expected response not received within {timeout_seconds}s")
@@ -673,8 +751,9 @@ class Gateway:
         self.market.use_deposit_asset(self.account.get_deposit_asset_id())
 
     def keep_alive(self) -> None:
-        """Gửi tin "còn sống" nếu đã đến hạn (mỗi vòng lặp chính gọi một lần)."""
+        """Nhịp sống hai chiều (mỗi vòng lặp chính gọi một lần): gửi heartbeat nếu đã đến hạn, và kiểm server còn gửi gì về không (ConnectionError nếu im quá lâu)."""
         self._link.maybe_send_heartbeat()
+        self._link.check_alive()
 
     def close(self) -> None:
         self._link.close()

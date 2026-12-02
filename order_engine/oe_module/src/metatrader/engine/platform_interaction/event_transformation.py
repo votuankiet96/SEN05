@@ -21,6 +21,7 @@ import re
 import time
 import zlib
 from collections import deque
+from dataclasses import replace
 from typing import Dict, Optional, Tuple
 
 from engine.platform_interaction.data_types import (
@@ -89,11 +90,13 @@ RETCODE_PRICE_OFF = 10021
 RETCODE_INVALID_FILL = 10030
 RETCODE_INVALID_ORDER = 10035
 RETCODE_POSITION_CLOSED = 10036
-_RETCODE_NAMES = {
+_RETCODE_NAMES = {  # tên = hằng TRADE_RETCODE_* bỏ tiền tố; đối chiếu từng dòng với bảng mã trả về của máy chủ trên mql5.com (2026-12-01); 10005 và 10037 không có trong bảng
     10004: "REQUOTE", 10006: "REJECT", 10007: "CANCEL", 10008: "PLACED", 10009: "DONE", 10010: "DONE_PARTIAL", 10011: "ERROR", 10012: "TIMEOUT", 10013: "INVALID",
     10014: "INVALID_VOLUME", 10015: "INVALID_PRICE", 10016: "INVALID_STOPS", 10017: "TRADE_DISABLED", 10018: "MARKET_CLOSED", 10019: "NO_MONEY", 10020: "PRICE_CHANGED",
-    10021: "PRICE_OFF", 10022: "INVALID_EXPIRATION", 10024: "TOO_MANY_REQUESTS", 10026: "SERVER_DISABLES_AT", 10027: "CLIENT_DISABLES_AT", 10030: "INVALID_FILL",
-    10031: "CONNECTION", 10033: "LIMIT_ORDERS", 10034: "LIMIT_VOLUME", 10035: "INVALID_ORDER", 10036: "POSITION_CLOSED", 10040: "LIMIT_POSITIONS",
+    10021: "PRICE_OFF", 10022: "INVALID_EXPIRATION", 10023: "ORDER_CHANGED", 10024: "TOO_MANY_REQUESTS", 10025: "NO_CHANGES", 10026: "SERVER_DISABLES_AT", 10027: "CLIENT_DISABLES_AT",
+    10028: "LOCKED", 10029: "FROZEN", 10030: "INVALID_FILL", 10031: "CONNECTION", 10032: "ONLY_REAL", 10033: "LIMIT_ORDERS", 10034: "LIMIT_VOLUME", 10035: "INVALID_ORDER",
+    10036: "POSITION_CLOSED", 10038: "INVALID_CLOSE_VOLUME", 10039: "CLOSE_ORDER_EXIST", 10040: "LIMIT_POSITIONS", 10041: "REJECT_CANCEL", 10042: "LONG_ONLY", 10043: "SHORT_ONLY",
+    10044: "CLOSE_ONLY", 10045: "FIFO_CLOSE", 10046: "HEDGE_PROHIBITED",
 }
 
 # Phân loại ngoại lệ của pmt5api theo TÊN lớp (và lớp cha) — không import pmt5api ở đây để test chạy được khi chưa cài gói.
@@ -101,6 +104,14 @@ LINK_ERRORS = frozenset({"NotConnectedError", "ConnectionLostError", "ConnectErr
 NOT_FOUND_ERRORS = frozenset({"InvalidRequestError", "NoQuoteError"})  # từ chối TRƯỚC khi gửi bất cứ gì / không có giá
 AUTH_LICENSE_REASONS = frozenset({"NoKey", "Invalid", "Expired", "Revoked", "LoginNotAllowed", "AccountLimitReached"})  # đăng nhập/license bị từ chối vì lý do thử lại vô ích
 FATAL_CONFIG_ERRORS = frozenset({"CoreNotFoundError", "RuntimeNotFoundError"})
+# Dạng broker từ chối đăng nhập mà lõi KHÔNG đặt tên: ConnectError "the server reply did not carry the login programs". Đo 2026-11-29 trên FxPro: mật khẩu SAI -> đúng lỗi này ở cả 8 host, mật khẩu ĐÚNG -> nối được
+# (cùng host, cùng lõi); hai account cũ (IC/FxPro) lặp đúng lỗi này hàng nghìn lần. Chỉ 1 phép đo có đối chứng nên connector KHÔNG dừng ở lần đầu mà ở lần thứ 2 từ một host KHÁC (xem Connection._connect_with_retries).
+CREDENTIAL_REJECTION_TEXT = "did not carry the login programs"
+
+
+def is_credential_rejection(exc: BaseException) -> bool:
+    """Lỗi nối là dạng broker từ chối login/mật khẩu (xem CREDENTIAL_REJECTION_TEXT)? Thử lại cùng thông tin không bao giờ khác đi, nên không phải lỗi mạng."""
+    return "ConnectError" in exception_names(exc) and CREDENTIAL_REJECTION_TEXT in str(exc)
 
 
 def exception_names(exc: BaseException) -> frozenset:
@@ -417,11 +428,13 @@ class Events:
         new_deals = sorted((d for d in deals if int(d.ticket) > self._cursor), key=lambda d: int(d.ticket))
 
         filled_orders = set()
+        touched_positions = set()
         for wire_deal in new_deals:
             self._cursor = max(self._cursor, int(wire_deal.ticket))
             deal = deal_from_wire(wire_deal, clock)
             if deal is None:
                 continue
+            touched_positions.add(deal.position_id)
             if deal.close is None:
                 filled_orders.add(deal.order_id)
                 self._queue.append(self._entry_event(deal, wire_deal, live_positions, history))
@@ -450,7 +463,9 @@ class Events:
                     self._queue.append(event)
                     del self._waiting[ticket]  # còn lại (chờ/khớp một phần trong lịch sử): hỏi lại vòng sau
 
-        self._positions = live_positions
+        # The positions snapshot precedes the history request. Deals processed
+        # after that snapshot must remain the baseline for the next poll.
+        self._positions = {**live_positions, **{ticket: self._positions[ticket] for ticket in touched_positions}}
         self._pending = live_pending
 
     def _entry_event(self, deal: Deal, wire_deal, live_positions: Dict[int, PositionData], history) -> ExecutionEvent:
@@ -467,6 +482,10 @@ class Events:
             stop_loss=order.stop_loss, take_profit=order.take_profit, magic=deal.magic, comment=deal.comment, open_timestamp=deal.execution_timestamp,
             strategy=strategy, timeframe=timeframe, leg=leg,
         )
+        # The live snapshot can already include later deals from this poll. Advance
+        # the remembered position one deal at a time so every event is accurate.
+        remembered = self._positions.get(deal.position_id)
+        position = replace(position, volume=(remembered.volume if remembered else 0.0) + deal.volume)
         self._positions[deal.position_id] = position
         return ExecutionEvent(execution_type="ORDER_FILLED", error_code="", order=order, position=position, deal=deal)
 
@@ -475,7 +494,7 @@ class Events:
         side = SELL if deal.trade_side == BUY else BUY  # deal đóng luôn ngược chiều vị thế
         remembered = self._positions.get(deal.position_id)
         live = live_positions.get(deal.position_id)
-        remaining = live.volume if live is not None else 0.0
+        remaining = max(0.0, remembered.volume - deal.volume) if remembered is not None else (live.volume if live is not None else 0.0)
         magic = remembered.magic if remembered else deal.magic
         strategy, timeframe, leg = identity_from_magic(magic, self._strategies)
         position = PositionData(
@@ -488,6 +507,7 @@ class Events:
             order_id=deal.order_id, order_type="MARKET", symbol=deal.symbol, trade_side=deal.trade_side, volume=deal.volume, stop_price=None, stop_loss=None, take_profit=None,
             magic=deal.magic, comment=deal.comment, position_id=deal.position_id, expiration_timestamp=None, strategy=strategy, timeframe=timeframe, leg=leg,
         )
+        self._positions[deal.position_id] = position
         return ExecutionEvent(execution_type="ORDER_FILLED", error_code="", order=order, position=position, deal=deal)
 
     @staticmethod

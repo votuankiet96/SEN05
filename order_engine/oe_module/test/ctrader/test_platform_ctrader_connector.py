@@ -125,7 +125,7 @@ def test_the_gateway_holds_its_own_symbol_book_and_has_no_platform_error_that_st
     from engine.platform_interaction.transaction_spec import SymbolConverter
     gateway, _ = _gateway()
     assert isinstance(gateway.converter, SymbolConverter)
-    assert gateway_module.FATAL_ERRORS == () and gateway_module.WEDGED_ERRORS == ()  # cTrader không có kiểu lỗi buộc dừng hẳn hay thoát process
+    assert gateway_module.FATAL_ERRORS == (AuthError,) and gateway_module.WEDGED_ERRORS == ()  # xác thực bị từ chối = dừng hẳn; cTrader không có kiểu lỗi buộc thoát process
 
 
 def test_connect_keep_alive_and_close_go_straight_to_the_link():
@@ -133,7 +133,7 @@ def test_connect_keep_alive_and_close_go_straight_to_the_link():
     gateway.connect()
     gateway.keep_alive()
     gateway.close()
-    assert link.calls == ["connect", "heartbeat", "close"]
+    assert link.calls == ["connect", "heartbeat", "check_alive", "close"]  # nhịp sống hai chiều: gửi heartbeat rồi kiểm server còn gửi gì về không
 
 
 def test_sign_in_refreshes_a_token_that_is_about_to_expire_then_authenticates():
