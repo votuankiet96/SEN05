@@ -1,0 +1,125 @@
+schema: age.registry.modules/0.1
+updated: "2026-12-07"
+written_by: "OG8 WE Claude Code session (Phase 1 draft; not SA)"
+note: >
+  Fields follow Level 3: identity, purpose, responsibilities, boundaries, inputs, outputs, dependencies,
+  deployment. record_status = draft-from-OG8 means the module owner has not confirmed the entry. Only the
+  WE entry was written with direct access to the module's code; the others rely on observations from OG8
+  and earlier notes.
+
+modules:
+  - id: DF
+    name: Datafeed
+    hosts: [DP6]
+    purpose: "Collect, check and store market candles for research."
+    responsibilities: ["Write historical OHLCV to SQL SEN05_AutoTrading.DWH.Fact_OHLCV", "Publish backfill notices", "Write live candles to OG8 Redis :6380 (INFERRED)"]
+    boundaries: ["Independent of AEN", "Does not compute signals or place orders"]
+    inputs: ["Upstream market data provider (INFERRED: TradingView session per notes)"]
+    outputs: ["SQL DWH.Fact_OHLCV", "Pub/Sub df:events:backfill on OG8-6379", "OG8-6380 db0 L_CANDLE_* (INFERRED)"]
+    dependencies: [OG8-6379, OG8-6380]
+    deployment: "Scheduled tasks on DP6 (INFERRED)"
+    record_owner: unassigned
+    record_status: draft-from-OG8
+    verification: {status: INFERRED, observed: "2026-12-07", method: "Publish/SQL connections observed from OG8; module not accessed"}
+
+  - id: DFS
+    name: Datafeed Simulator
+    hosts: [DP6, OG8]
+    purpose: "Replay historical candles into Redis as if live, for simulation."
+    responsibilities: ["Original simulator on DP6 (INFERRED)", "Replay copy inside WE (core_engine/src/wes_module) writing AEN-format candles to OG8-6379 db11 during /wes replays"]
+    boundaries: ["Replay output is AEN-compatible in format, not AEN-origin data", "Never writes to production Redis"]
+    inputs: ["SQL DWH.Fact_OHLCV"]
+    outputs: ["OG8-6379 db11 L_CANDLE_* (transient)"]
+    dependencies: [DF, OG8-6379]
+    deployment: "OG8 copy is launched as a subprocess by the WE dashboard; DP6 copy unknown"
+    record_owner: "WE MA for the OG8 copy; unassigned for DP6"
+    record_status: draft-from-OG8
+    verification: {status: INFERRED, observed: "2026-12-07", method: "OG8 copy VERIFIED by code and config; DP6 copy from notes"}
+
+  - id: WE
+    name: Wisdom Engine
+    hosts: [OG8]
+    purpose: "Strategy research laboratory: past signals from SQL history, backtest coordination with BO20, audits of live behaviour."
+    responsibilities:
+      - "Compute past signals (we-worker) into OG8-6379 db0, refreshed on DF backfill notices"
+      - "Dashboard on 127.0.0.1:8517: Chart, Lab, Multi, WES replay (DFS -> DES -> BO20), Audit"
+      - "Build backtest profiles, publish them to OG8-6379 db15 and drive BO20 over SSH"
+      - "Read-only audits of OE journals and DE history over SSH"
+    boundaries: ["No live signals", "No orders", "Read-only towards og18, OE and DP6"]
+    inputs: ["SQL DWH.Fact_OHLCV on DP6", "df:events:backfill", "BO20 CLI results and bo_research", "OE/DE data read over SSH"]
+    outputs: ["OG8-6379 db0 past signals (read by BO20)", "OG8-6379 db10 config, db15 BO profiles", "runs/ artefacts on OG8"]
+    dependencies: [DF, BO, OG8-6379]
+    deployment: "Repository ~/Desktop/wisdom_engine (branch og_program, last commit 2026-10-06, many uncommitted changes); we-worker as systemd --user unit; dashboard via nohup"
+    record_owner: "WE MA (not yet instantiated)"
+    record_status: draft-from-OG8
+    verification: {status: VERIFIED, observed: "2026-12-07", method: "code, config, running processes and Redis on OG8"}
+
+  - id: DES
+    name: Decision Engine Simulation
+    hosts: [OG8]
+    purpose: "Run a copy of the DE engine on replayed candles (WE /wes replay)."
+    responsibilities: ["Produce simulated DE outputs to OG8-6379 db12 for BO20 backtests of the same signals"]
+    boundaries: ["Not live DE", "Engine code copied from DE: changes in DE require re-synchronisation (cross-module coupling)"]
+    inputs: ["OG8-6379 db11 replay candles"]
+    outputs: ["OG8-6379 db12 (transient)"]
+    dependencies: [DFS, DE, OG8-6379]
+    deployment: "core_engine/src/wes_module inside the WE repository"
+    record_owner: "WE MA"
+    record_status: draft-from-OG8
+    verification: {status: VERIFIED, observed: "2026-12-07", method: "code and config on OG8"}
+
+  - id: BO
+    name: Backtest engine
+    hosts: [BO20]
+    purpose: "Backtesting and execution simulation (cTrader BacktestBot) with a results store."
+    responsibilities: ["Run backtests requested through its CLI", "Store runs, trades and equity in SQL bo_research"]
+    boundaries: ["Not live order execution"]
+    inputs: ["OG8-6379 db15 (and fixed sources on db0)", "Tick data for fill simulation (INFERRED: FTMO ticks; provenance to verify)"]
+    outputs: ["CLI JSON results", "SQL bo_research"]
+    dependencies: [WE, OG8-6379]
+    deployment: "C:\\Users\\Administrator\\Documents\\cAlgo\\Sources\\Robots\\bo_workflow (INFERRED)"
+    record_owner: unassigned
+    record_status: draft-from-OG8
+    verification: {status: INFERRED, observed: "2026-12-07", method: "Reachability VERIFIED; behaviour from WE client code and notes"}
+
+  - id: DE
+    name: Decision Engine
+    hosts: [og18]
+    purpose: "Live decision and signal generation."
+    responsibilities: ["Read AEN candles, run strategy runners, publish final signals"]
+    boundaries: ["Does not place orders (OE does)"]
+    inputs: ["og18-6379 db0 L_CANDLE_* (AEN replica)", "Hot config L_CONFIG on og18-6380 db0"]
+    outputs: ["og18-6380 db0 L_MODSTR_*, L_MODTRE_*, L_DE_*, L_CHANNEL_* (keys and Pub/Sub)"]
+    dependencies: [AEN, og18-6379, og18-6380]
+    deployment: "~/Desktop/decision_engine/de on og18; units de-publisher, de-runner@{combo,ma_cross,macd,sma20}, de-chart"
+    record_owner: unassigned
+    record_status: draft-from-OG8
+    verification: {status: VERIFIED, observed: "2026-12-07", method: "systemctl --user and DE config (masked) on og18"}
+
+  - id: OE
+    name: Order Engine
+    hosts: [OE]
+    purpose: "Live order placement and management for cTrader and MT5 accounts."
+    responsibilities: ["Consume DE signals", "Apply per-channel exposure rules", "Keep order records and account configuration"]
+    boundaries: ["Production; AGE pilot excluded"]
+    inputs: ["og18-6380 db0 DE signals"]
+    outputs: ["Broker orders", "og18-6380 db3 order records, db4 configuration (INFERRED semantics)", "Per-account journals (INFERRED)"]
+    dependencies: [DE, og18-6380]
+    deployment: "Desktop\\order_engine\\oe_module on WIN-LJ33FHB00VT (INFERRED)"
+    record_owner: unassigned
+    record_status: draft-from-OG8
+    verification: {status: INFERRED, observed: "2026-12-07", method: "Identity and Redis connections VERIFIED; internals from notes"}
+
+  - id: AGE
+    name: AI Governance Engine
+    hosts: [OG8]
+    purpose: "Distribute approved governance knowledge to AI sessions and keep durable decision, task and risk records."
+    responsibilities: ["Governance text and registries (this repository)", "Planned: runtime distribution on OG8-6381 (Phase 2), session integration (Phase 3)"]
+    boundaries: ["No trading signals or order execution", "No trading process may depend on it", "Not an approval authority by itself"]
+    inputs: ["Owner-approved governance documents", "Records written by role sessions"]
+    outputs: ["Governance text, registries and records (files)", "Planned: Redis namespace sen05:age: on OG8-6381"]
+    dependencies: []
+    deployment: "~/Desktop/sen05_age (local git, no remote); nothing running"
+    record_owner: "Owner (until an SA session exists)"
+    record_status: draft-from-OG8
+    verification: {status: VERIFIED, observed: "2026-12-07", method: "created in Phase 1"}

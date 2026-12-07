@@ -1,0 +1,206 @@
+schema: age.registry.systems/0.1
+updated: "2026-12-07"
+written_by: "OG8 WE Claude Code session (Phase 1 draft; not SA)"
+note: >
+  Observations from read-only checks on 2026-12-07 unless stated otherwise. VERIFIED means checked directly
+  by the method shown; it does not mean audited. Recheck dynamic values before acting.
+
+hosts:
+  - id: HOST
+    ip: 10.11.12.5
+    hostname: null
+    os: "Windows (physical)"
+    function: "Physical Windows virtualization host for the SEN05 VMs; not an application development or trading module."
+    environment: infrastructure
+    observed_activity:
+      - "Open connections reading OG8 Redis :6379 (INFO, SCAN on db0, HSCAN on db15) and INFO on og18 Redis :6379 (VERIFIED 2026-12-07 via CLIENT LIST)."
+    verification: {status: INFERRED, observed: "2026-12-07", method: "Owner statement 2026-12-07 for role/OS; Redis CLIENT LIST for activity"}
+    unknowns: ["Which program opens the Redis connections and why", "Hostname", "Which VMs it hosts"]
+
+  - id: DP6
+    ip: 10.11.12.6
+    hostname: null
+    os: "Windows"
+    function: "Datafeed (DF), historical SQL Server (SEN05_AutoTrading), original DFS"
+    environment: data
+    services:
+      - "SQL Server on :1433 (OG8 holds an established connection; VERIFIED 2026-12-07 via ss)"
+      - "DF publishes df:events:backfill to OG8 Redis :6379 (2 PUBLISH clients from 10.11.12.6; VERIFIED via CLIENT LIST)"
+      - "DF holds 2 connections to OG8 Redis :6380 (VERIFIED via ss); purpose INFERRED (live candles, note of 2026-11-27)"
+      - "datafeed engine and watchdog as scheduled tasks; DFS under Desktop\\datafeed\\dfs (INFERRED, notes 2026-10-08)"
+    verification: {status: INFERRED, observed: "2026-12-07", method: "Connections observed from OG8; host itself not accessed in Phase 1 (password-only SSH)"}
+    unknowns: ["Current DF/DFS versions and schedules", "OS version"]
+
+  - id: OG8
+    ip: 10.11.12.8
+    hostname: vm-og
+    os: "Ubuntu 26.04 LTS (kernel 7.0.0-43), 12 vCPU, 15 GiB RAM"
+    function: "WE research and backtest coordination; planned AGE host and independent SA session"
+    environment: research / governance (planned)
+    services:
+      - "we-worker.service (systemd --user, active since 2026-12-06 06:56 UTC, unit file disabled)"
+      - "WE dashboard Flask on 127.0.0.1:8517 (started with nohup, not a unit)"
+      - "Redis :6379 redis-server.service and Redis :6380 redis6380.service (system units)"
+      - "Claude Code 2.1.325 runs on OG8 through the VS Code Remote extension; Codex processes also present"
+    verification: {status: VERIFIED, observed: "2026-12-07", method: "hostname, /etc/os-release, nproc, free, ss -ltnp, systemctl, ps"}
+    notes:
+      - "All AI sessions run as the same Linux account (member of group sudo; sudo requires an interactive password)."
+      - "User lingering is enabled (user units can run without a login session)."
+      - "No ZeroTier interface; only 10.11.12.8 on the LAN."
+
+  - id: OE
+    ip: 10.11.12.10
+    hostname: WIN-LJ33FHB00VT
+    os: "Windows, build 10.0.20348 (Windows Server 2022 by build number)"
+    function: "Order Engine (OE) for cTrader / MT5: live order placement and management"
+    environment: production
+    services:
+      - "28-33 Redis connections to og18 :6380 (db0, db3, db4) (VERIFIED 2026-12-07 via ss and CLIENT LIST on og18)"
+      - "order_engine\\oe_module with ctrader, metatrader, dashboard 127.0.0.1:8765, supervisor (INFERRED, notes 2026-12-02)"
+    verification: {status: VERIFIED, observed: "2026-12-07", method: "ssh key login running hostname and ver; Redis CLIENT LIST on og18"}
+    notes: ["OE components and their behaviour are INFERRED from notes; only identity and Redis connectivity were checked."]
+
+  - id: og18
+    ip: 10.11.12.18
+    hostname: og18
+    os: "Ubuntu 26.04.1 LTS"
+    function: "DE live signal generation; AEN Redis replica; hosts the Redis that stores OE records and config"
+    environment: production
+    services:
+      - "de-publisher.service, de-runner@{combo,ma_cross,macd,sma20}.service, de-chart.service (all active; chart on 127.0.0.1:8518)"
+      - "redis-server.service (:6379, AEN replica) and redis-server@oftrading.service (:6380, INFERRED mapping)"
+      - "zerotier-one.service; interface ztubju6e66 10.222.21.7/16 with route to 10.222.10.1"
+    verification: {status: VERIFIED, observed: "2026-12-07", method: "ssh key login: systemctl --user, systemctl, ss, ip; DE config redis section (masked)"}
+
+  - id: BO20
+    ip: 10.11.12.20
+    hostname: VM-BO20
+    os: "Windows, build 10.0.20348 (Windows Server 2022 by build number)"
+    function: "Backtest engine (cTrader CLI BacktestBot) and results store (SQL Express bo_research)"
+    environment: research
+    services:
+      - "bo_workflow main.py CLI with JSON commands plan/start/status/cancel/summary/detail/purge (INFERRED from WE client code and notes)"
+    verification: {status: VERIFIED, observed: "2026-12-07", method: "ssh key login running hostname and ver"}
+    notes: ["Services and data stores are INFERRED; only identity and reachability were checked."]
+
+  - id: DEV22
+    ip: 10.11.12.22
+    hostname: null
+    os: null
+    function: "Development client: VS Code with Remote SSH into target VMs"
+    environment: development interface
+    observed_activity: ["SSH session into OG8 from 10.11.12.22 (VERIFIED 2026-12-07 via ss)"]
+    verification: {status: INFERRED, observed: "2026-12-07", method: "Owner statement 2026-12-07; SSH session observed on OG8"}
+    notes: ["Tools started from DEV22 through VS Code Remote run on the target VM (OG8), not on DEV22 (VERIFIED for Claude Code on OG8)."]
+    unknowns: ["OS", "Whether any agent or signing key runs on DEV22"]
+
+  - id: AEN
+    ip: 10.222.10.1
+    hostname: null
+    os: null
+    function: "External live candle provider (AEN / Core); Redis master on :6688 replicated to og18 :6379"
+    environment: external data provider
+    verification: {status: VERIFIED, observed: "2026-12-07", method: "INFO replication on og18 :6379 (master_host, master_port, link up)"}
+    notes: ["External system. AGE has no authority over it. Docs name it 'Core AEN'; Core is INFERRED to be AEN's candle writer."]
+    unknowns: ["Hostname, OS", "Upstream data source", "Whether Core and AEN are separate processes or hosts"]
+
+redis_instances:
+  - id: OG8-6379
+    host: OG8
+    port: 6379
+    unit: "redis-server.service (system)"
+    bind: [127.0.0.1, 127.0.0.8, 10.11.12.8]
+    version: "8.0.5"
+    persistence: "none (save '' and appendonly no)"
+    owner_module: WE
+    databases:
+      "0": "WE past signals L_PastSignal_{BRANCH}_{STRATEGY}_{SYMBOL}_{TF} (7,572,499 keys); read by BO20"
+      "10": "WE hot-config store L_CONFIG"
+      "11": "DFS replay candles (transient, empty when idle)"
+      "12": "DES replay output and config (transient)"
+      "15": "L_BO_* profiles for BO20 (transient)"
+    pubsub: ["df:events:backfill (published by DF on DP6; one subscriber: we-worker)"]
+    verification: {status: VERIFIED, observed: "2026-12-07", method: "INFO, CONFIG GET, SCAN sample, CLIENT LIST, PUBSUB NUMSUB"}
+    notes: ["Restarted by needrestart after package upgrades on 2026-10-08, 2026-10-23, 2026-12-04 (INFERRED from notes); needrestart.conf has no redis override (VERIFIED)."]
+
+  - id: OG8-6380
+    host: OG8
+    port: 6380
+    unit: "redis6380.service (system; config /etc/redis/redis6380.conf, data /var/lib/redis6380)"
+    bind: [127.0.0.1, 127.0.0.8, 10.11.12.8]
+    owner_module: DF
+    databases: {"0": "DF live candles L_CANDLE_* (INFERRED; 261,227 keys on 2026-11-27)"}
+    verification: {status: INFERRED, observed: "2026-12-07", method: "Port and unit VERIFIED; requires auth and no credential is in the WE config, so contents were not read"}
+    unknowns: ["Current contents and readers"]
+
+  - id: og18-6379
+    host: og18
+    port: 6379
+    unit: "redis-server.service (system)"
+    role: "replica of AEN-6688"
+    version: "8.0.5"
+    replica_read_only: false
+    notify_keyspace_events: "hK"
+    persistence: "no AOF"
+    owner_module: AEN (external data); consumed by DE
+    databases:
+      "0": "L_CANDLE_{SYMBOL}_{TF}: 112 lists (8 symbols x 14 timeframes, 105 with 1,200 bars), HASH per bar with 11 fields; L_VFP_{SYMBOL}_{H1..H4}: 32 lists (price-level hashes, not read by DE code)"
+    verification: {status: VERIFIED, observed: "2026-12-07", method: "INFO replication, CONFIG GET, SCAN, CLIENT LIST"}
+
+  - id: og18-6380
+    host: og18
+    port: 6380
+    unit: "redis-server@oftrading.service (INFERRED mapping)"
+    persistence: "AOF enabled"
+    owner_module: DE
+    databases:
+      "0": "DE outputs L_MODSTR_*, L_MODTRE_*, L_DE_*, L_CHANNEL_* and DE hot-config store L_CONFIG"
+      "3": "OE order records (INFERRED semantics; 9,952 keys)"
+      "4": "OE configuration OE_CFG_* (INFERRED semantics; 29 keys)"
+      "10": "144,122 keys, INFERRED leftover of an earlier DES run on og18"
+    verification: {status: VERIFIED, observed: "2026-12-07", method: "INFO keyspace, CLIENT LIST, DE config redis section"}
+    notes: ["DE outputs and OE state share one instance: a single failure domain for DE and OE."]
+
+  - id: AEN-6688
+    host: AEN
+    port: 6688
+    role: "master (external)"
+    verification: {status: VERIFIED, observed: "2026-12-07", method: "seen as master from og18 replica"}
+    unknowns: ["Everything beyond its address and replication link"]
+
+  - id: OG8-6381
+    host: OG8
+    port: 6381
+    role: "planned AGE runtime distribution layer (Phase 2); NOT deployed"
+    owner_module: AGE
+    verification: {status: VERIFIED, observed: "2026-12-07", method: "ss -ltn shows no listener on 6381"}
+
+networks:
+  - id: LAN
+    cidr: 10.11.12.0/24
+    members: [HOST, DP6, OG8, OE, og18, BO20, DEV22]
+    verification: {status: INFERRED, observed: "2026-12-07", method: "addresses observed in connections and Owner statements"}
+  - id: ZeroTier-AEN
+    cidr: 10.222.0.0/16
+    members: [og18, AEN]
+    verification: {status: VERIFIED, observed: "2026-12-07", method: "ip -br addr and ip route get 10.222.10.1 on og18"}
+
+access_paths:
+  - from: OG8
+    to: [og18, BO20, OE]
+    mechanism: "SSH with per-target private keys (no passphrase) from the shared Linux account"
+    restriction: "not command-restricted: arbitrary read-only commands ran successfully"
+    verification: {status: VERIFIED, observed: "2026-12-07", method: "ran hostname/ver/systemctl/ss on each target"}
+  - from: OG8
+    to: [DP6]
+    mechanism: "SQL Server :1433 (SELECT); SSH only with an Owner-supplied password per session"
+    verification: {status: INFERRED, observed: "2026-12-07", method: "SQL connection VERIFIED via ss; SSH policy from notes"}
+  - from: DEV22
+    to: [OG8]
+    mechanism: "SSH (VS Code Remote)"
+    verification: {status: VERIFIED, observed: "2026-12-07", method: "ss on OG8"}
+  - from: OG8
+    to: [GitHub]
+    mechanism: "global git credential.helper=store with a stored credential file (contents not read)"
+    restriction: "any process of the shared account can use it"
+    verification: {status: VERIFIED, observed: "2026-12-07", method: "git config --global, file existence and mode only"}

@@ -1,0 +1,79 @@
+schema: age.registry.roles/0.1
+updated: "2026-12-07"
+written_by: "OG8 WE Claude Code session (Phase 1 draft; not SA)"
+note: >
+  Roles, authority and decision classes are taken from Level 4 (governance/levels/L4_roles.md). Role
+  identity, not model capability or host, grants authority. Instances below are PLANNED: none is running.
+
+decision_classes:
+  D1: {approver: MA, scope: "Local research and development, isolated strategy experiments, internal fixes or optimization within approved boundaries"}
+  D2: {approver: SA, scope: "Cross-module interfaces, schemas, shared outputs or communication flows (including research output consumed by another module)"}
+  D3: {approver: Owner, scope: "Production changes, live strategy logic or activation, risk limits, infrastructure/security authority changes, Constitution and other critical matters"}
+  rule: "If classes overlap, use the higher authority. No delegated approval overrides a D3 requirement."
+
+roles:
+  - id: Owner
+    name: System Owner
+    kind: human
+    scope: entire system
+    default_model: null
+    approves: [D1, D2, D3]
+    responsibilities: ["Final authority", "Critical approvals", "Governance revisions", "Phase progression"]
+    card: null
+  - id: SA
+    name: System Architect
+    kind: ai
+    scope: entire SEN05
+    default_model: opus
+    approves: [D2]
+    responsibilities: ["Independent system-wide analysis", "Cross-module coordination and review", "Architectural consistency", "Registry stewardship"]
+    must_not: ["Implement business source code", "Approve D3"]
+    card: roles/cards/SA.md
+  - id: MA
+    name: Module Architect
+    kind: ai
+    scope: assigned module
+    default_model: opus
+    approves: [D1]
+    responsibilities: ["Discuss, challenge and design", "Prepare approved implementation plans and tasks", "Independently review IE results", "Maintain the module record"]
+    must_not: ["Change interfaces without D2 approval", "Implement business code (Standard mode)"]
+    card: roles/cards/MA.md
+  - id: IE
+    name: Implementation Engineer
+    kind: ai
+    scope: assigned module and approved task
+    default_model: sonnet
+    approves: []
+    responsibilities: ["Implement and test the approved task", "Report evidence, failures and blockers", "Challenge flawed plans"]
+    must_not: ["Change goals or architecture", "Work without an approved task", "Self-approve"]
+    card: roles/cards/IE.md
+
+instances:
+  - id: SA-OG8
+    role: SA
+    module: null
+    host: OG8
+    model: opus
+    planned_workdir: "~/Desktop/sen05_age"
+    status: planned
+    activation: "Phase 3 synthetic tasks, then Phase 5 pilot; requires Owner authorization"
+  - id: MA-WE
+    role: MA
+    module: WE
+    host: OG8
+    model: opus
+    planned_workdir: "~/Desktop/wisdom_engine (read-mostly; edits limited to plans and records in AGE)"
+    status: planned
+    activation: "Phase 5, after WE knowledge migration (Phase 4)"
+  - id: IE-WE
+    role: IE
+    module: WE
+    host: OG8
+    model: sonnet
+    planned_workdir: "a separate git worktree of WE (requires an Owner-approved baseline commit, Phase 4)"
+    status: planned
+    activation: "Phase 5, after worktree isolation is approved and verified"
+
+current_sessions_note: >
+  The OG8 WE Claude Code session that wrote Phase 1 holds no AGE role. It acted on a direct Owner request
+  scoped to this directory. Observed on 2026-12-07: two Claude Code processes and Codex processes on OG8.

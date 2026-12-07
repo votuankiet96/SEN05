@@ -1,0 +1,11 @@
+# Never commit secrets or runtime state. Phase 2+ will keep credentials outside this repository.
+*.secret
+*.key
+*.pem
+.env
+*.local.*
+runtime/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/

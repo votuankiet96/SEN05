@@ -1,0 +1,10 @@
+# Governance version manifest (read by tools/age_check.py). YAML.
+framework: "SEN05 AGE Governance Framework"
+version: "1.1"
+state: design-baseline          # design-baseline | released ; "released" requires an Owner-signed tag (none exists)
+supersedes: "1.0"
+source: governance/source/SEN05_AGE_Governance_v1.1.md
+source_sha256: 61bc501616e4837f3676c3c9a43225ddffa5aba823e5bb804fe61562a329c649
+source_received: "2026-12-07"   # downloaded from the Owner's Drive link during Phase 1
+owner_signed_release: none      # no Owner-held signing key is configured yet
+repo_schema: "0.1"              # version of registry/record formats in this repository
