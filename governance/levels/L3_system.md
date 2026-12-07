@@ -1,12 +1,11 @@
 ---
 id: AGE-GOV-L3
 title: "Level 3 - System Governance"
-framework_version: "1.1"
-state: design-baseline  # NOT a signed or released governance version
-source: governance/source/SEN05_AGE_Governance_v1.1.md
-source_sha256: 61bc501616e4837f3676c3c9a43225ddffa5aba823e5bb804fe61562a329c649
-source_lines: "77-140"
-body_sha256: 0522461fce487ff0e529d64f8ec996b8ee574e9ef2250a55b0c1ef0be6827f39
+framework_version: "1.2"
+source: governance/source/SEN05_AGE_Governance_v1.2.md
+source_sha256: 9648977463478042c30d4a529a64893088ea5879cbb60779a8dbf68d320cb419
+source_lines: "77-159"
+body_sha256: 4ed0a590930f6be1afe90f053b5d71a94a124f090f80423145182c21ada8a6b3
 verbatim: true  # body below this front matter is a byte-exact slice of the source; edit the source, never the slice
 ---
 ## Level 3 — System Governance
@@ -21,6 +20,25 @@ verbatim: true  # body below this front matter is a byte-exact slice of the sour
 - Traceability: Record significant changes, reasons and responsible parties.
 
 Distinguish approved architecture from observed runtime state. A deviation is evidence to report, not a reason to silently rewrite the approved design. Host identity, module identity and session role are separate concepts.
+
+### Systems thinking and simplicity
+
+AGE exists to support the development of the SEN05 trading system; it is not an end in itself.
+
+Before a significant change, state briefly:
+1. Purpose: which objective in the Level 2 hierarchy it serves.
+2. Boundary: which modules, data flows, interfaces and owners it touches.
+3. Effects: downstream consequences, feedback loops, delays and failure modes.
+4. Evidence: what is verified, inferred or unknown.
+5. Reversibility: how the change is verified and undone.
+
+- Minimum Necessary Complexity: build only what a current, stated need requires.
+- KISS: prefer the simplest design that meets the need and can be verified.
+- YAGNI: defer mechanisms for anticipated needs until evidence shows they are needed.
+- DRY: state each rule or fact once, in its authoritative place, and refer to it.
+- Proportional Reasoning: scale analysis, process and controls to impact and reversibility.
+
+Remove governance mechanisms that do not improve correctness, safety or coordination.
 
 ### Infrastructure Registry — initial baseline
 

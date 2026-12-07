@@ -4,7 +4,6 @@ type: task
 title: ""
 module: WE                    # module id from registry/modules.yaml
 class: D1                     # decision class of the change this task makes
-mode: standard                # standard | lightweight (inactive until thresholds are approved) | owner-directed
 status: proposed              # proposed | approved | in_progress | review | done | blocked | cancelled
 owner_role: MA                # role accountable for the plan and review
 assignee: {role: IE, instance: null, session: null}
@@ -26,6 +25,10 @@ related: []
 Commands run, outputs, test results, measured values. Label facts VERIFIED / INFERRED / UNKNOWN.
 
 ## Open questions and blockers
+
+## Handoff
+
+State, uncommitted files, next steps, and what must not be done. Fill in when work is unfinished.
 
 ## Log
 

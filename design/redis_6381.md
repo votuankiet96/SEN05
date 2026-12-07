@@ -1,100 +1,106 @@
 # Redis 6381 for AGE (Phase 2 design)
 
-Status: **proposal (Phase 1)**. Nothing deployed. Redis is the runtime distribution layer; the git
-repository stays the source of truth and the store of decisions, tasks and risks.
+Status: **design only; nothing is deployed.** Phase 2 needs its own Owner D3 authorization. Git is the source
+of truth; Redis only distributes the released governance text, registries and role cards to sessions.
 
-## 1. Observed environment (VERIFIED on OG8, 2026-12-07)
+## Preconditions for Phase 2
 
-| Item | Observation |
+- A separate Owner D3 authorization.
+- The git branch `released` exists.
+- The Owner holds an independent copy of the repository outside OG8 and has compared the commit and the
+  SHA-256 of the source (RISK-017).
+
+## Service
+
+- User unit `~/.config/systemd/user/age-redis.service`: `Type=notify`;
+  `ExecStart=/usr/bin/redis-server %h/.config/sen05_age/redis6381.conf`;
+  `ExecStartPost=/usr/bin/python3 -I %h/Desktop/sen05_age/tools/age_redis.py publish`;
+  `Restart=on-failure`; `WantedBy=default.target`.
+- No sudo needed.
+- Limit: every session of the shared Linux user can stop, change or read the unit, the config and the
+  credentials (RISK-001).
+
+## Config
+
+Port 6381, bind 127.0.0.1, protected-mode yes, supervised systemd, databases 1, maxmemory 64mb,
+maxmemory-policy noeviction, save "", appendonly no, dir `~/.local/state/sen05_age`, aclfile
+`~/.config/sen05_age/users.acl`.
+
+## ACL
+
+| User | Rights |
 |---|---|
-| Port 6381 | No listener |
-| Redis binary | `/usr/bin/redis-server` 8.0.5 |
-| Existing instances | `redis-server.service` (:6379), `redis6380.service` (:6380), template `redis-server@.service` (disabled); all system units bound to 127.0.0.1, 127.0.0.8, 10.11.12.8 |
-| Config directory | `/etc/redis` owned by redis:redis, mode 2770; not readable by the agent account |
-| Privilege | Agent account is in group sudo; sudo needs an interactive password |
-| User services | Lingering enabled; `we-worker` already runs as a user unit |
-| needrestart | `needrestart.conf` has no override for redis; OG8 6379 was restarted by package upgrades three times (INFERRED from notes) |
-| Resources | 6.9 GiB RAM available, 27 GB disk free; AGE data expected below a few MB |
+| `default` | off |
+| `age-writer` | `~sen05:age:* +@all -@dangerous` |
+| `age-reader` | `~sen05:age:* +@read +ping` |
 
-## 2. Deployment options
+- Check the rules with `ACL DRYRUN`.
+- Credentials are generated at install, stored in `~/.config/sen05_age/{writer,reader}.pass` (mode 600), never
+  printed, never committed. They only prevent accidental writes.
 
-| | A. System unit `redis6381.service` | B. User unit `age-redis.service` |
-|---|---|---|
-| Needs Owner sudo | Yes (unit, config, data dir, user) | No |
-| Who can read config/passwords | redis user only (agents cannot) | Every agent session (shared account) |
-| Publication protection | Publisher password can be kept from agents, so only the Owner (via sudo) can publish | ACL is a guardrail only |
-| Package restarts | Same exposure as 6379/6380 (needrestart) | Not a system service; whether needrestart touches user units is UNKNOWN (must be tested, not assumed) |
-| Rollback | Owner with sudo | Stop, disable, delete user files |
-| Consistency with existing ops | Same pattern as `redis6380` | Same pattern as `we-worker` |
+## Client
 
-Recommendation for Phase 2: **B**, because Redis is not authoritative: readers verify every published
-document against the git commit and manifest digest (see `publication_and_bootstrap.md`), so tampering with
-Redis is detected rather than trusted. A adds real protection of the publication path but requires the
-Owner's sudo for every publication; it can follow once the pilot shows the mechanism works. The Owner decides.
+- `redis-cli` 8.0.5 is installed; call it through `subprocess`. No own client, no extra library.
+- The credential goes in the environment variable `REDISCLI_AUTH`, never in an argument; the user name goes in
+  `--user`. Phase 2 must test that `--user` works together with `REDISCLI_AUTH`.
 
-## 3. Configuration draft (option B; no secrets in the repository)
+## Versioning
 
-```conf
-# ~/.config/sen05_age/redis6381.conf  (mode 600; generated, not committed)
-port 6381
-bind 127.0.0.1
-protected-mode yes
-daemonize no
-supervised systemd
-databases 1
-maxmemory 64mb
-maxmemory-policy noeviction
-save ""
-appendonly no                 # disposable: bootstrap restores the release; records live in git
-dir /home/administrator/.local/state/sen05_age/redis
-aclfile /home/administrator/.config/sen05_age/users.acl
-notify-keyspace-events ""     # change notification uses the events stream, not keyspace events
-```
+- `VERSION` (framework version) plus the git commit.
+- Branch `released` = the commit the Owner approved (with a DEC). It moves only on a new approval.
+- `publish` always reads files with `git show released:<path>`, never from the working tree.
 
-ACL users (`users.acl`, mode 600, passwords generated at install, never printed or committed):
+## Keys (flat, prefix `sen05:age:`)
 
-| User | Rights | Used by |
-|---|---|---|
-| `default` | off | — |
-| `age-admin` | `+@all ~*` | Owner, maintenance only |
-| `age-publisher` | `~sen05:age:* +@all -@dangerous` | publish/bootstrap command |
-| `age-session` | `%R~sen05:age:* ~sen05:age:sessions:* ~sen05:age:locks:* ~sen05:age:events +@read +@write -@dangerous` (read everything in the namespace, write only sessions, locks, events) | hooks, common CLI |
-| `age-reader` | `%R~sen05:age:* +@read +ping` | read-only tools |
+- `constitution`, `domain`, `system`, `roles`, `protocol` (bodies of L1–L5)
+- `registry:systems`, `registry:modules`, `registry:roles`
+- `card:SA`, `card:MA`, `card:IE`
+- `version`: JSON `{framework_version, commit, published_at, keys: {key: sha256}}`
 
-The `%R~` read-only key selector needs Redis 7 or later (8.0.5 is installed); the exact ACL lines are
-validated in Phase 2 with `ACL DRYRUN` before use.
+## Publish (atomic)
 
-Under option B every agent can read `users.acl`; the users still prevent accidental writes from tools that
-only hold the reader secret. AOF: off by default; enable only if session/event history must survive a
-restart (not required by v1.1).
+- One command: `redis-cli --user age-writer EVAL "for i=1,#KEYS do redis.call('SET', KEYS[i], ARGV[i]) end return #KEYS" <n> <keys…> <values…>`; `version` is the last key.
+- Each value must be under 100 KB (the largest today is about 11 KB); above that, stop.
+- Then read back and compare SHA-256.
+- Old keys not listed in `version.keys` are ignored by readers; no delete logic.
 
-## 4. Unit draft (option B)
+## Read (consistent)
 
-```ini
-# ~/.config/systemd/user/age-redis.service  (Phase 2; not installed)
-[Unit]
-Description=AGE runtime Redis (port 6381, loopback only)
-[Service]
-Type=notify
-ExecStart=/usr/bin/redis-server %h/.config/sen05_age/redis6381.conf
-ExecStartPost=/usr/bin/python3 -I %h/Desktop/sen05_age/tools/age_bootstrap.py
-Restart=on-failure
-[Install]
-WantedBy=default.target
-```
+- One command: `redis-cli --user age-reader --json MGET sen05:age:version <keys…>`.
+- Check the SHA-256 of every value against `version.keys`; a mismatch means Redis is treated as unavailable.
 
-## 5. Phase 2 acceptance tests
+## `tools/age_redis.py` (Phase 2; stdlib + redis-cli)
 
-1. 6379 and 6380 unchanged: same `run_id`, keyspace counts within normal drift, no config change.
-2. 6381 listens on 127.0.0.1 only; connection from another host's address is refused.
-3. `default` user disabled; reader cannot write; session user cannot touch governance keys.
-4. Publication of the Phase 1 commit: read-back manifest digest equals the git computation.
-5. `systemctl --user restart age-redis`: bootstrap restores the same release; readers never see a partial release.
-6. Redis stopped: tools fall back to files and label output "cached / not verified at runtime".
-7. Memory stays under `maxmemory`; no eviction.
+- `publish`: extract `released` (`git archive`) into a temporary directory, run `age_check.py` there, then EVAL
+  and read back.
+- `check`: compare Redis with `released`; exit 0 or 1.
+- `context --role <SA|MA|IE> [--task <TASK-id>] [--doc <key>]`: print the mandatory context:
+  - every role: version and commit, full text of L1 (constitution), L2 (domain), L4 (roles) and the role card;
+  - SA: also L3 (system);
+  - MA/IE with `--task`: also the task file and the module record from `registry/modules.yaml` (read from the
+    working tree and labelled `working tree`);
+  - `--doc` fetches more on demand;
+  - the output starts with `SOURCE: redis` or `SOURCE: files (Redis unavailable)` (read from `released` via
+    git) and the total number of characters.
 
-## 6. Open questions
+## Recovery
 
-- A or B (Owner).
-- Whether needrestart restarts user units on OG8 (test with a dry run; do not assume).
-- Who runs publication (Owner only, or SA with D2/D3 record) and with which credential.
+- Restart (including a package update): `ExecStartPost` publishes again.
+- Flush or corruption: run `publish`.
+- Redis stopped: `context` falls back to files, labelled.
+- Repository lost: the Owner's copy (RISK-017).
+
+## Phase 2 acceptance
+
+1. Listens only on 127.0.0.1:6381.
+2. The `default` user is refused.
+3. The reader cannot SET.
+4. `publish`, then `check` returns 0.
+5. `systemctl --user restart age-redis`, then `check` returns 0.
+6. `FLUSHALL`, `publish`, `check` returns 0.
+7. With Redis stopped, `context` is labelled `files`.
+8. `context --role IE --task <id>` contains the full L1, L2, L4, the IE card and the task.
+9. `redis-server` and `redis6380` keep the same MainPID and ActiveEnterTimestamp (`systemctl show`).
+
+Rollback: `systemctl --user disable --now age-redis`; delete the unit file, `~/.config/sen05_age` and
+`~/.local/state/sen05_age`. The repository is not affected.

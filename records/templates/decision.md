@@ -7,7 +7,7 @@ status: proposed              # proposed | approved | rejected | revoked | super
 module: null                  # module id from registry/modules.yaml, or null for system-wide
 proposer: {role: MA, instance: null, session: null, host: OG8}
 approver: {role: null, identity: null}            # Owner | SA | MA ; identity is a name, not proof
-provenance: {level: P0, evidence: null}           # P0 none | P1 attributed | P2 role-session record | P3 owner-signed
+provenance: {level: P0, evidence: null}           # P0 none | P1 Owner instruction recorded with date and quote (attributed, not authenticated). Agents never create approvals.
 subject_revision: {kind: null, value: null}       # git-commit | sha256 | none
 scope: ""                     # exactly what is approved; anything outside needs a new decision
 date_proposed: "YYYY-MM-DD"

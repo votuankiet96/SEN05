@@ -1,7 +1,7 @@
 # Registries
 
 Reference data about SEN05, kept as YAML so sessions and tools can read it. Records that change over time
-(decisions, tasks, risks, handoffs) live in `../records/` instead.
+(decisions, tasks, risks) live in `../records/` instead.
 
 | File | Schema id | Content |
 |---|---|---|

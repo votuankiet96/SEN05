@@ -3,6 +3,23 @@
 Governance text versions (`VERSION: version`) and repository formats (`VERSION: repo_schema`) are tracked
 separately. Entries describe what changed and who proposed it; they are not approvals.
 
+## 1.2 / repo_schema 0.2 — Phase 1 correction (TASK-20261207-002)
+
+Drafted by the SA session and implemented by the IE session (Sonnet); approved by the Owner in
+DEC-20261207-003 (attributed, not authenticated). Guided by Minimum Necessary Complexity, KISS, YAGNI, DRY and
+Proportional Reasoning. Awaiting Owner acceptance of the resulting commit.
+
+- Added: Governance v1.2 (systems thinking and simplicity in Level 3; External Architecture Advisor in Level 4;
+  direct-approval acceptance gate), `tools/age_split.py`, `tools/test_age_check.py`, role `Advisor`,
+  RISK-017, `design/approval_and_tasks.md`, a `## Handoff` section in the task template, an RDP access path.
+- Changed: v1.1 moved to `governance/source/history/`; levels regenerated from v1.2 (Levels 1–2 unchanged);
+  `VERSION` no longer stores approval state; validator checks that an approved decision binds an existing
+  commit or file digest; evidence labels of mixed registry entries lowered to INFERRED; role cards 0.2;
+  `design/redis_6381.md` rewritten as a flat-key, single-publisher design; README gains "Security reality".
+- Removed: signature-based approval and the two higher provenance levels, `state` and `owner_signed_release`, handoff records and
+  template, the per-release key scheme, `design/approval_and_decisions.md`, `design/task_management.md`,
+  `design/publication_and_bootstrap.md`, `design/phase2_plan.md`.
+
 ## [Unreleased] — Phase 1 Governance Foundation (2026-12-07)
 
 Proposed by the OG8 WE Claude Code session acting under the Owner's Phase 1 request (not as SA).

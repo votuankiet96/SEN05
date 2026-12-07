@@ -30,3 +30,4 @@ Recorded only. Phase 4 (knowledge migration) archives and classifies, preserving
 ## Log
 
 - 2026-12-07: recorded during Phase 1 by the OG8 WE Claude Code session (no AGE role).
+- 2026-12-07: WE auto-memory also holds an outdated AGE note (v1.0, 'CHƯA làm gì', written 05:39 UTC). Not changed by AGE; for Phase 4 migration.

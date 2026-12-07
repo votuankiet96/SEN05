@@ -4,6 +4,7 @@ written_by: "OG8 WE Claude Code session (Phase 1 draft; not SA)"
 note: >
   Roles, authority and decision classes are taken from Level 4 (governance/levels/L4_roles.md). Role
   identity, not model capability or host, grants authority. Instances below are PLANNED: none is running.
+  Pilot: the Owner approves D2 and D3 directly; the SA reviews D2 and recommends (Level 4, Approval provenance).
 
 decision_classes:
   D1: {approver: MA, scope: "Local research and development, isolated strategy experiments, internal fixes or optimization within approved boundaries"}
@@ -47,6 +48,15 @@ roles:
     responsibilities: ["Implement and test the approved task", "Report evidence, failures and blockers", "Challenge flawed plans"]
     must_not: ["Change goals or architecture", "Work without an approved task", "Self-approve"]
     card: roles/cards/IE.md
+  - id: Advisor
+    name: External Architecture Advisor
+    kind: ai
+    scope: advisory to the Owner
+    default_model: null
+    approves: []
+    responsibilities: ["Advise the Owner on architecture and governance"]
+    must_not: ["Approve decisions", "Execute changes"]
+    card: null
 
 instances:
   - id: SA-OG8

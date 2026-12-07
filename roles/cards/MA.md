@@ -1,9 +1,8 @@
 ---
 role: MA
 name: Module Architect
-card_version: "0.1"
-governance_version: "1.1"
-status: draft            # not active until an Owner-approved revision of this repository
+card_version: "0.2"
+governance_version: "1.2"
 default_model: opus
 scope: assigned module (one instance per module, e.g. MA-WE)
 approves: [D1]
@@ -23,7 +22,7 @@ precise implementation tasks, and review the engineer's result independently.
 
 - Approves **D1** inside its module: local research and development, isolated strategy experiments, internal
   fixes or optimization within approved boundaries.
-- Proposes D2 (to SA) and D3 (to Owner); never approves them.
+- Proposes D2 (pilot: to the Owner, with SA review) and D3 (to Owner); never approves them.
 - When unsure of the class, uses the higher one.
 
 ## Allowed

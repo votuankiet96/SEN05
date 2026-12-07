@@ -1,12 +1,11 @@
 ---
 id: AGE-GOV-TD
 title: "Technical design, rollout, acceptance gates, Phase 1 boundary"
-framework_version: "1.1"
-state: design-baseline  # NOT a signed or released governance version
-source: governance/source/SEN05_AGE_Governance_v1.1.md
-source_sha256: 61bc501616e4837f3676c3c9a43225ddffa5aba823e5bb804fe61562a329c649
-source_lines: "204-236"
-body_sha256: 2d6d2174077fde7767d8bd7400cc03ce4ec73b470a30b511b0691024750d3655
+framework_version: "1.2"
+source: governance/source/SEN05_AGE_Governance_v1.2.md
+source_sha256: 9648977463478042c30d4a529a64893088ea5879cbb60779a8dbf68d320cb419
+source_lines: "225-257"
+body_sha256: a426c0dd7ce9e97d53d697d212d2f0ec2a376eeca29cb2a315d33c14c43968c4
 verbatim: true  # body below this front matter is a byte-exact slice of the source; edit the source, never the slice
 ---
 ## Technical design — approved direction, not deployed
@@ -34,7 +33,7 @@ verbatim: true  # body below this front matter is a byte-exact slice of the sour
 
 - Published governance matches its verified source revision; a partial update must not be presented as a complete version. A clean Redis restart/reload restores the released baseline and durable records designated for recovery.
 - New sessions identify their actual execution host, role, module and assigned task. Changes are detected at supported boundaries without unnecessary context injection. Stale/unavailable authority blocks controlled mutations within supported enforcement paths.
-- Invalid or forged approval evidence is rejected in the implemented verifier; demonstrate limits of same-user guardrails. Do not claim security against a process with unrestricted shared-user access.
+- Approval records name the Owner's instruction, the exact revision and the scope; during the pilot they are attributed, not authenticated. Demonstrate the limits of same-user guardrails. Do not claim security against a process with unrestricted shared-user access.
 - Task ownership and isolation prevent conflicting edits in supported pilot workflows; concurrent activity or loss of coordination is reported, not silently ignored.
 - Original WE code, pending changes, existing Redis instances and production services remain unaffected by the AGE foundation and synthetic pilot. Existing trading processes do not require AGE to operate.
 - Tests report actual observations, evidence, failures and unverified items. The Owner approves progression between phases.

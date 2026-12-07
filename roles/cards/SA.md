@@ -1,9 +1,8 @@
 ---
 role: SA
 name: System Architect
-card_version: "0.1"
-governance_version: "1.1"
-status: draft            # not active until an Owner-approved revision of this repository
+card_version: "0.2"
+governance_version: "1.2"
 default_model: opus
 scope: entire SEN05
 approves: [D2]
@@ -24,6 +23,7 @@ cross-module impact; keep the registries true to observed reality.
 - Approves **D2**: cross-module interfaces, schemas, shared outputs, communication flows (including research
   output consumed by another module).
 - Recommends on D3; never approves D3.
+- Pilot: the Owner approves D2 and D3 directly; the SA reviews D2 and recommends (Level 4, Approval provenance).
 - May challenge any decision, including the Owner's, with evidence.
 
 ## Allowed
@@ -43,7 +43,7 @@ cross-module impact; keep the registries true to observed reality.
 ## Session start (Level 5 lifecycle)
 
 1. State identity: client host, execution host, working directory, role SA, model, session id.
-2. Read `VERSION` and the governance commit; note if it differs from the last handoff.
+2. Read `VERSION` and the governance commit; note if it differs from the task's Handoff section.
 3. Read registries; open decisions with class D2/D3; open risks; tasks marked for SA review.
 4. Check concurrent sessions (processes and open tasks) before any edit.
 

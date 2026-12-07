@@ -14,6 +14,7 @@ hosts:
     environment: infrastructure
     observed_activity:
       - "Open connections reading OG8 Redis :6379 (INFO, SCAN on db0, HSCAN on db15) and INFO on og18 Redis :6379 (VERIFIED 2026-12-07 via CLIENT LIST)."
+      - "RDP session into OG8 :3389 (VERIFIED 2026-12-07 via ss on OG8, established from 10.11.12.5)."
     verification: {status: INFERRED, observed: "2026-12-07", method: "Owner statement 2026-12-07 for role/OS; Redis CLIENT LIST for activity"}
     unknowns: ["Which program opens the Redis connections and why", "Hostname", "Which VMs it hosts"]
 
@@ -41,7 +42,8 @@ hosts:
       - "we-worker.service (systemd --user, active since 2026-12-06 06:56 UTC, unit file disabled)"
       - "WE dashboard Flask on 127.0.0.1:8517 (started with nohup, not a unit)"
       - "Redis :6379 redis-server.service and Redis :6380 redis6380.service (system units)"
-      - "Claude Code 2.1.325 runs on OG8 through the VS Code Remote extension; Codex processes also present"
+      - "Claude Code via the VS Code Remote extension; auto-updates (2.1.325 → 2.1.337 observed on 2026-12-07); recheck before hook work"
+      - "Codex processes also present"
     verification: {status: VERIFIED, observed: "2026-12-07", method: "hostname, /etc/os-release, nproc, free, ss -ltnp, systemctl, ps"}
     notes:
       - "All AI sessions run as the same Linux account (member of group sudo; sudo requires an interactive password)."
@@ -57,8 +59,10 @@ hosts:
     services:
       - "28-33 Redis connections to og18 :6380 (db0, db3, db4) (VERIFIED 2026-12-07 via ss and CLIENT LIST on og18)"
       - "order_engine\\oe_module with ctrader, metatrader, dashboard 127.0.0.1:8765, supervisor (INFERRED, notes 2026-12-02)"
-    verification: {status: VERIFIED, observed: "2026-12-07", method: "ssh key login running hostname and ver; Redis CLIENT LIST on og18"}
-    notes: ["OE components and their behaviour are INFERRED from notes; only identity and Redis connectivity were checked."]
+    verification: {status: INFERRED, observed: "2026-12-07", method: "ssh key login running hostname and ver; Redis CLIENT LIST on og18"}
+    notes:
+      - "OE components and their behaviour are INFERRED from notes; only identity and Redis connectivity were checked."
+      - "VERIFIED: identity (hostname and ver over ssh key login) and connections to og18 :6380 (ss and CLIENT LIST on og18). Entry status is the weakest part (INFERRED)."
 
   - id: og18
     ip: 10.11.12.18
@@ -70,7 +74,9 @@ hosts:
       - "de-publisher.service, de-runner@{combo,ma_cross,macd,sma20}.service, de-chart.service (all active; chart on 127.0.0.1:8518)"
       - "redis-server.service (:6379, AEN replica) and redis-server@oftrading.service (:6380, INFERRED mapping)"
       - "zerotier-one.service; interface ztubju6e66 10.222.21.7/16 with route to 10.222.10.1"
-    verification: {status: VERIFIED, observed: "2026-12-07", method: "ssh key login: systemctl --user, systemctl, ss, ip; DE config redis section (masked)"}
+    verification: {status: INFERRED, observed: "2026-12-07", method: "ssh key login: systemctl --user, systemctl, ss, ip; DE config redis section (masked)"}
+    notes:
+      - "VERIFIED: identity and active DE units (systemctl), listeners (ss), ZeroTier interface and route (ip). INFERRED: the mapping of :6380 to redis-server@oftrading.service. Entry status is the weakest part (INFERRED)."
 
   - id: BO20
     ip: 10.11.12.20
@@ -80,8 +86,10 @@ hosts:
     environment: research
     services:
       - "bo_workflow main.py CLI with JSON commands plan/start/status/cancel/summary/detail/purge (INFERRED from WE client code and notes)"
-    verification: {status: VERIFIED, observed: "2026-12-07", method: "ssh key login running hostname and ver"}
-    notes: ["Services and data stores are INFERRED; only identity and reachability were checked."]
+    verification: {status: INFERRED, observed: "2026-12-07", method: "ssh key login running hostname and ver"}
+    notes:
+      - "Services and data stores are INFERRED; only identity and reachability were checked."
+      - "VERIFIED: identity (hostname and ver over ssh key login) and reachability. Entry status is the weakest part (INFERRED)."
 
   - id: DEV22
     ip: 10.11.12.22
@@ -100,8 +108,10 @@ hosts:
     os: null
     function: "External live candle provider (AEN / Core); Redis master on :6688 replicated to og18 :6379"
     environment: external data provider
-    verification: {status: VERIFIED, observed: "2026-12-07", method: "INFO replication on og18 :6379 (master_host, master_port, link up)"}
-    notes: ["External system. AGE has no authority over it. Docs name it 'Core AEN'; Core is INFERRED to be AEN's candle writer."]
+    verification: {status: INFERRED, observed: "2026-12-07", method: "INFO replication on og18 :6379 (master_host, master_port, link up)"}
+    notes:
+      - "External system. AGE has no authority over it. Docs name it 'Core AEN'; Core is INFERRED to be AEN's candle writer."
+      - "VERIFIED: address, port and replication link state as seen from the og18 replica (INFO replication). Nothing was checked on AEN itself. Entry status is the weakest part (INFERRED)."
     unknowns: ["Hostname, OS", "Upstream data source", "Whether Core and AEN are separate processes or hosts"]
 
 redis_instances:
@@ -158,8 +168,10 @@ redis_instances:
       "3": "OE order records (INFERRED semantics; 9,952 keys)"
       "4": "OE configuration OE_CFG_* (INFERRED semantics; 29 keys)"
       "10": "144,122 keys, INFERRED leftover of an earlier DES run on og18"
-    verification: {status: VERIFIED, observed: "2026-12-07", method: "INFO keyspace, CLIENT LIST, DE config redis section"}
-    notes: ["DE outputs and OE state share one instance: a single failure domain for DE and OE."]
+    verification: {status: INFERRED, observed: "2026-12-07", method: "INFO keyspace, CLIENT LIST, DE config redis section"}
+    notes:
+      - "DE outputs and OE state share one instance: a single failure domain for DE and OE."
+      - "VERIFIED: databases and key counts (INFO keyspace), client connections (CLIENT LIST). INFERRED: the unit mapping and the meaning of db 3, 4 and 10. Entry status is the weakest part (INFERRED)."
 
   - id: AEN-6688
     host: AEN
@@ -199,6 +211,10 @@ access_paths:
     to: [OG8]
     mechanism: "SSH (VS Code Remote)"
     verification: {status: VERIFIED, observed: "2026-12-07", method: "ss on OG8"}
+  - from: HOST
+    to: [OG8]
+    mechanism: "RDP :3389"
+    verification: {status: VERIFIED, observed: "2026-12-07", method: "ss on OG8 (established from 10.11.12.5)"}
   - from: OG8
     to: [GitHub]
     mechanism: "global git credential.helper=store with a stored credential file (contents not read)"

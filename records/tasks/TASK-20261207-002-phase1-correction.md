@@ -4,10 +4,10 @@ type: task
 title: "Phase 1 correction (Governance v1.2, simplification)"
 module: AGE
 class: D3
-status: proposed
+status: review
 owner_role: Owner
 assignee: {role: IE, instance: "IE session (Sonnet)", session: null}
-approval: null
+approval: DEC-20261207-003
 workspace: {path: "~/Desktop/sen05_age", branch: main, base_revision: 6a2bb8560e78f62c779d6e9d73e4f412a8428727}
 scope:
   allowed:
@@ -28,7 +28,7 @@ acceptance_criteria:
   - "Không có thay đổi ngoài ~/Desktop/sen05_age; không remote, không tag; không có gì được triển khai."
 created: "2026-12-07"
 updated: "2026-12-07"
-related: [DEC-20261207-001, DEC-20261207-002, TASK-20261207-001]
+related: [DEC-20261207-001, DEC-20261207-002, DEC-20261207-003, TASK-20261207-001]
 ---
 
 ## Plan
@@ -71,6 +71,195 @@ Không thêm framework, quy trình, tài liệu hay tính năng ngoài các bư�
 3. Quy tắc phê duyệt và lịch sử quyết định
 Chỉ ghi phê duyệt mà Owner thực sự đưa ra, kèm ngày giờ và trích dẫn nguyên văn (provenance.level: P1, nghĩa là được ghi nhận, không xác thực).
 Không xóa, không đổi tên, không viết lại phần Context/Decision của record có sẵn. Thay đổi một record có sẵn = cập nhật trường front matter cần thiết (updated, status) và thêm một dòng ngày tháng dưới ## Log.
+DEC-20261207-001 và DEC-20261207-002 giữ nguyên hoàn toàn.
+4. Các bước
+T0 — Mở task và ghi phê duyệt
+Tạo records/tasks/TASK-20261207-002-phase1-correction.md theo records/templates/task.md (không có trường mode):
+module: AGE, class: D3, status: proposed, owner_role: Owner;
+assignee: {role: IE, instance: "IE session (Sonnet)", session: null}, approval: null;
+workspace: {path: "~/Desktop/sen05_age", branch: main, base_revision: 6a2bb8560e78f62c779d6e9d73e4f412a8428727};
+scope lấy từ mục 2; acceptance_criteria lấy từ mục 5;
+mục ## Plan: chép nguyên văn toàn bộ tin nhắn này, từ dòng phê duyệt của Owner đến hết.
+Commit X: "TASK-20261207-002 proposed (plan as given by the Owner)".
+Tạo records/decisions/DEC-20261207-003-approve-phase1-correction.md:
+class: D3, status: approved, module: AGE;
+proposer: {role: SA, instance: "SA session (Opus) on OG8", session: null, host: OG8};
+approver: {role: Owner, identity: "System Owner"};
+provenance.level: P1, provenance.evidence có hai trích dẫn:
+(a) "Tôi đồng ý về cơ bản với kế hoạch hiệu chỉnh Phase 1 và nội dung Governance v1.2 trong Phụ lục A." — Owner, trong SA session, 2026-12-07T08:48:43Z, được SA chuyển lại trong prompt này;
+(b) câu phê duyệt Owner viết ở dòng đầu tin nhắn này, kèm thời điểm bạn nhận được;
+subject_revision: {kind: git-commit, value: <X>};
+scope: "Phase 1 correction as specified in TASK-20261207-002 Plan, including governance v1.2 text (Appendix A). Excludes Phase 2 deployment.";
+related: [TASK-20261207-002, DEC-20261207-001, DEC-20261207-002].
+TASK-002: approval: DEC-20261207-003, status: in_progress, thêm dòng Log.
+T1 — Governance v1.2
+Tạo governance/source/SEN05_AGE_Governance_v1.2.md = bản sao v1.1 với đúng A1–A4 (Phụ lục A); ngoài ra giữ nguyên từng byte (UTF-8, LF).
+
+git mv governance/source/SEN05_AGE_Governance_v1.1.md governance/source/history/.
+
+Kiểm bằng Python:
+
+phần từ ## Level 1 đến trước ## Level 3 của v1.2 trùng từng byte với v1.1;
+diff v1.1 và v1.2 chỉ chứa A1–A4.
+Lưu kết quả làm bằng chứng.
+
+governance/source/SOURCES.md:
+
+giữ các dòng cũ, sửa path của v1.1 thành history/… và đánh dấu "superseded";
+thêm dòng v1.2 kèm SHA-256 và nguồn gốc: "Drafted by the SA session (Opus) in the Phase 1 correction plan; Owner approved Appendix A on 2026-12-07 (DEC-20261207-003). Attributed, not authenticated."
+VERSION:
+
+đặt version: "1.2", supersedes: "1.1", source, source_sha256, source_received: "2026-12-07", repo_schema: "0.2";
+xóa state và owner_signed_release;
+thêm comment: # Approval status is not stored in this file: see git branch 'released' and records/decisions/.
+Viết tools/age_split.py (stdlib + PyYAML, tất định, chỉ ghi vào governance/levels/):
+
+đọc nguồn trong VERSION;
+cắt tại các heading ## Level 1 … ## Level 5 và ## Technical design; phần trước ## Level 1 là preamble;
+ghi 7 file với tên và id/title như hiện tại;
+front matter gồm id, title, framework_version, source, source_sha256, source_lines, body_sha256, verbatim: true (không có state), rồi đến thân byte-exact.
+Chạy tool để sinh lại 7 file.
+
+governance/README.md:
+
+cập nhật bảng số dòng;
+mục Change process: dùng tools/age_split.py; một bản trở thành hiệu lực khi Owner duyệt đúng commit đó và branch released trỏ tới nó; bỏ câu về state;
+sửa thành "Levels 1–2 are identical in v1.0, v1.1 and v1.2".
+T2 — Vai trò và thẩm quyền
+registry/roles.yaml:
+thêm role:
+- id: Advisor
+  name: External Architecture Advisor
+  kind: ai
+  scope: advisory to the Owner
+  default_model: null
+  approves: []
+  responsibilities: ["Advise the Owner on architecture and governance"]
+  must_not: ["Approve decisions", "Execute changes"]
+  card: null
+thêm vào note: "Pilot: the Owner approves D2 and D3 directly; the SA reviews D2 and recommends (Level 4, Approval provenance)."
+roles/cards/SA.md:
+trong mục Authority thêm dòng: "Pilot: the Owner approves D2 and D3 directly; the SA reviews D2 and recommends (Level 4, Approval provenance).";
+MA.md mục Authority: "Proposes D2 (pilot: to the Owner, with SA review) and D3 (to Owner)…".
+roles/cards/IE.md mục Handoff: thay records/handoffs/ bằng "the ## Handoff section of the task file".
+Cả 3 thẻ: xóa dòng status: draft …, đặt card_version: "0.2".
+Thay "AI Architect" bằng "External Architecture Advisor" trong README.md, CHANGELOG.md (chỉ mục mới) và design/. Không sửa trong records/ và governance/source/.
+T3 — Records
+records/templates/decision.md: comment của provenance đổi thành # P0 none | P1 Owner instruction recorded with date and quote (attributed, not authenticated). Agents never create approvals.
+records/templates/task.md:
+xóa dòng mode;
+thêm mục ## Handoff (trạng thái, file chưa commit, việc tiếp theo, điều không được làm), đặt trước ## Log.
+Kiểm records/handoffs/ chỉ có .gitkeep, rồi xóa thư mục và records/templates/handoff.md.
+records/README.md:
+bỏ dòng handoff trong bảng và trong danh sách trạng thái;
+thay quy tắc 3 bằng: "Approvals: an agent records only an approval the Owner actually gave, with date and quote (provenance P1: attributed, not authenticated). Agents never create, edit or upgrade an Owner approval. Decisions are never deleted or rewritten; a later decision supersedes or revokes them.";
+thêm dòng: "Handoff: the ## Handoff section of the task file."
+TASK-20261207-001:
+giữ nguyên front matter (kể cả mode, là lịch sử) trừ updated;
+dưới ## Evidence
+
+All commands were run by the IE session on OG8 (vm-og) on 2026-12-07. Labels: VERIFIED = checked by the command shown.
+
+**Start conditions (VERIFIED, 09:04Z):** `git rev-parse HEAD` = 6a2bb8560e78f62c779d6e9d73e4f412a8428727;
+`git status --porcelain` empty; `python3 -I tools/age_check.py` exit 0 (791 checks). `pgrep -f 'claude|codex'`
+listed 4 processes: this session (pid 1184548, cwd AGE), another Claude Code session started 06:19Z with cwd AGE
+(pid 1180053), Codex app-server with cwd `/home/administrator` (pid 1179634), and a transient shell. That the
+pid 1180053 session is the read-only SA (Opus) session is INFERRED (model not observable); no sign of anyone
+editing the directory (clean `git status`).
+
+**Commits:** X = 2060153f4c094418bb15b48cc4a24a0179ec904f (task proposed). DEC-20261207-003 binds X.
+
+**T1 — v1.2 against v1.1 (VERIFIED, `verify_v12.py`, run before the rest of the work; output):**
+
+```text
+PASS v1.2 has LF only
+PASS v1.2 is valid UTF-8; ends with newline: True
+PASS v1.2 '## Level 1' .. before '## Level 3' is byte-identical to v1.1 (6892 bytes)
+hunk replace v1.1[1:1] -> v1.2[1:1]
+hunk replace v1.1[3:3] -> v1.2[3:3]
+hunk replace v1.1[5:5] -> v1.2[5:5]
+hunk insert  v1.1[90:89] -> v1.2[90:108]
+hunk insert  v1.1[153:152] -> v1.2[172:173]
+hunk replace v1.1[229:229] -> v1.2[250:250]
+PASS removed non-blank lines = exactly: v1.1 title, Status, Revision scope, 'Invalid or forged' bullet (4 lines)
+PASS all 19 added non-blank lines occur verbatim in the Owner text stored in TASK-002 Plan (A1-A4)
+PASS A2 heading added once
+PASS A3 paragraph added once
+PASS A4 bullet added once
+PASS A1 title added once
+v1.1 sha256 61bc501616e4837f3676c3c9a43225ddffa5aba823e5bb804fe61562a329c649
+v1.2 sha256 9648977463478042c30d4a529a64893088ea5879cbb60779a8dbf68d320cb419
+RESULT ALL PASS
+```
+
+**T1 — Levels 1–2 after regeneration with `tools/age_split.py` (VERIFIED):**
+
+```text
+L1_constitution.md body identical to Phase 1 file: True | body sha256 67edf37016b6a36432c1f2218d8fee7c09ac5d0c1ab99c1230e9fe0ae2d9bb74
+L2_domain.md body identical to Phase 1 file: True | body sha256 4327cc9aec34b11f6284176f73434c51e25e130331684fe2d94d05c97b1e8c9d
+L1+L2 bodies == v1.1 span '## Level 1'..'## Level 3': True
+```
+
+`age_split.py` run twice gives identical files (sha256 compared). Only the front matter of L1/L2 changed
+(`framework_version`, `source`, `source_sha256`, `state` removed); their bodies are byte-identical.
+
+**Validator, `python3 -I tools/age_check.py` (VERIFIED, exit 0):**
+
+```text
+[ok] governance
+[ok] registries
+[ok] records
+[ok] secrets
+passed checks: 841, failures: 0
+source_sha256: 9648977463478042c30d4a529a64893088ea5879cbb60779a8dbf68d320cb419
+HEAD: 2060153f4c094418bb15b48cc4a24a0179ec904f
+```
+
+**Tests, `python3 -I tools/test_age_check.py` (VERIFIED, 21 tests; includes `test_baseline` and `test_known_limit_consistent_rewrite_passes`):**
+
+```text
+----------------------------------------------------------------------
+Ran 21 tests in 8.056s
+
+OK
+```
+
+**Removed mechanisms (VERIFIED, `grep -rn` over the repository without `.git`):** no `released_commit`,
+`sen05:age:current`, `records/handoffs`, `state: design-baseline` or `owner-directed` outside `records/` and
+`governance/source/` (inside `records/` they remain only in the verbatim Plan above and as `mode: owner-directed`
+in TASK-20261207-001, kept as history). No `P2`/`P3` outside `records/decisions/`, the tests and the verbatim Plan.
+`design/` holds 3 files. `records/handoffs/` held only `.gitkeep` before it was removed.
+
+**Outside the AGE directory (this session's actions VERIFIED; effects of other actors UNKNOWN):**
+`git -C ~/Desktop/wisdom_engine --no-optional-locks status --porcelain | wc -l` = 61 (reference value given
+by the Owner: 61; recorded, not interpreted). `ss -ltn | grep 6381` empty (exit 1). No command was run against
+Redis 6379/6380, services, SSH or the network. `git remote -v` empty; `git tag` empty; branches: `main` only.
+
+## Open questions and blockers
+
+None block review. Choices the IE made that go slightly beyond the literal text; the Owner may reverse them:
+
+1. Role cards: `governance_version` set to "1.2" (the plan only named `card_version` and `status`).
+2. `registry/systems.yaml`: the OG8 Claude Code line was split in two; "Codex processes also present" kept as its own line.
+3. `records/README.md`: the sentence "Redis may cache these records" replaced by "Records are not published to Redis"
+   (consistent with `design/redis_6381.md`); `registry/README.md` and the SA card no longer mention handoff records.
+4. `tools/age_check.py`: a `git-commit` subject must be a full hex hash (guards the git call); a missing role card is
+   reported once instead of crashing the later checks.
+5. Dangling references in records that must not be rewritten: RISK-009 (design/task_management.md), RISK-011
+   (design/approval_and_decisions.md) and TASK-20261207-001 (design/phase2_plan.md) point to files removed from `design/`;
+   they remain readable in git at commit 6a2bb85.
+6. The "AI Architect" wording remains in the older CHANGELOG entries and in DEC-20261207-001, as instructed.
+7. DEC-20261207-003 evidence (b): the exact receipt time of the Owner's message was not recorded; it lies between
+   09:00:30Z (session start) and 09:04:41Z (first command).
+
+## Handoff
+
+Work is complete and committed in Y; nothing is left uncommitted. Next step: the Owner reviews commit Y and
+accepts or rejects it by hash. Do not: create DEC-20261207-004, create the branch `released`, mark TASK-20261207-001
+or TASK-20261207-002 `done`, or touch Redis, services or anything outside this directory before that approval.
+
+## Log
+
 DEC-20261207-001 và DEC-20261207-002 giữ nguyên hoàn toàn.
 4. Các bước
 T0 — Mở task và ghi phê duyệt
@@ -386,3 +575,5 @@ None recorded at creation.
 
 - 2026-12-07: created (proposed) by IE session (Sonnet) from the Owner's message, as given. Owner's approval
   is recorded separately in DEC-20261207-003 after this commit.
+- 2026-12-07: approved by the Owner, recorded in DEC-20261207-003 (P1, subject = commit 2060153); status set to in_progress by the IE session.
+- 2026-12-07: all steps T0–T8 done; evidence recorded; status set to review by the IE session. Awaiting Owner review of commit Y.

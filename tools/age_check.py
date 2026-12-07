@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Read-only validator for the AGE repository (Phase 1).
+"""Read-only validator for the AGE repository.
 
 Checks: governance source digest and byte-exact level slices; registry structure, identifiers, evidence
-labels and cross-references; record front matter, identifiers, vocabularies and references; absence of
-obvious secrets. No network, no Redis, no writes. Exit 0 = all checks passed.
+labels and cross-references; record front matter, identifiers, vocabularies and references (approved
+decisions must bind an existing git commit or file digest); absence of obvious secrets. It checks internal
+consistency only (see RISK-011). No network, no Redis, no writes (it runs read-only git commands).
+Exit 0 = all checks passed. The output ends with the source digest and the git HEAD.
 
 Usage:  python3 -I tools/age_check.py [repo_root]
 """
@@ -11,6 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -22,11 +25,10 @@ LEVEL_ORDER = ["00_preamble.md", "L1_constitution.md", "L2_domain.md", "L3_syste
 DECISION_STATUS = {"proposed", "approved", "rejected", "revoked", "superseded"}
 TASK_STATUS = {"proposed", "approved", "in_progress", "review", "done", "blocked", "cancelled"}
 RISK_STATUS = {"open", "mitigating", "accepted", "closed"}
-PROVENANCE = {"P0", "P1", "P2", "P3"}
-CLASS_APPROVERS = {"D1": {"MA", "SA", "Owner"}, "D2": {"SA", "Owner"}, "D3": {"Owner"}}
-ID_FORMAT = {"decision": r"DEC-\d{8}-\d{3}", "task": r"TASK-\d{8}-\d{3}", "risk": r"RISK-\d{3}",
-             "handoff": r"HO-\d{8}-\d{3}"}
-RECORD_DIRS = {"decisions": "decision", "tasks": "task", "risks": "risk", "handoffs": "handoff"}
+PROVENANCE = {"P0", "P1"}
+CLASS_APPROVERS = {"D1": {"MA", "Owner"}, "D2": {"SA", "Owner"}, "D3": {"Owner"}}
+ID_FORMAT = {"decision": r"DEC-\d{8}-\d{3}", "task": r"TASK-\d{8}-\d{3}", "risk": r"RISK-\d{3}"}
+RECORD_DIRS = {"decisions": "decision", "tasks": "task", "risks": "risk"}
 SECRET_PATTERNS = [
     re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
     re.compile(r"\bgh[pousr]_[A-Za-z0-9]{20,}"),
@@ -68,10 +70,6 @@ def check_governance(root: Path, rep: Report) -> None:
     data = src.read_bytes()
     src_sha = hashlib.sha256(data).hexdigest()
     rep.check(src_sha == version["source_sha256"], "VERSION source_sha256 does not match the source file")
-    rep.check(version.get("state") in {"design-baseline", "released"}, "VERSION state invalid")
-    if version.get("state") == "released":
-        rep.check(version.get("owner_signed_release") not in (None, "none"),
-                  "state 'released' requires an owner-signed release reference")
     rebuilt = b""
     for name in LEVEL_ORDER:
         path = root / "governance" / "levels" / name
@@ -85,11 +83,27 @@ def check_governance(root: Path, rep: Report) -> None:
                   f"{name}: framework_version differs from VERSION")
         rebuilt += body
     rep.check(rebuilt == data, "concatenated level bodies differ from the governance source")
-    for line in (root / "governance" / "source" / "SOURCES.md").read_text(encoding="utf-8").splitlines():
-        for path_txt, digest in re.findall(r"`([^`]+\.md)`[^`]*`([0-9a-f]{64})`", line):
-            target = root / "governance" / "source" / path_txt
-            rep.check(target.is_file() and hashlib.sha256(target.read_bytes()).hexdigest() == digest,
-                      f"SOURCES.md digest mismatch for {path_txt}")
+    source_dir = root / "governance" / "source"
+    rows = []
+    for line in (source_dir / "SOURCES.md").read_text(encoding="utf-8").splitlines():
+        rows += re.findall(r"`([^`]+\.md)`[^`]*`([0-9a-f]{64})`", line)
+    for path_txt, digest in rows:
+        target = source_dir / path_txt
+        rep.check(target.is_file() and hashlib.sha256(target.read_bytes()).hexdigest() == digest,
+                  f"SOURCES.md digest mismatch for {path_txt}")
+    documents = [p for p in source_dir.rglob("*.md") if p.name != "SOURCES.md"]
+    rep.check(len(rows) == len(documents),
+              f"SOURCES.md lists {len(rows)} digests but {len(documents)} source documents exist")
+
+
+def git(root: Path, *args: str) -> subprocess.CompletedProcess:
+    return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True)
+
+
+def tracked_digests(root: Path) -> set[str]:
+    listing = git(root, "ls-files", "-z")
+    names = [n for n in listing.stdout.split("\0") if n] if listing.returncode == 0 else []
+    return {hashlib.sha256((root / n).read_bytes()).hexdigest() for n in names if (root / n).is_file()}
 
 
 def check_verification(entry: dict, where: str, rep: Report) -> None:
@@ -140,9 +154,9 @@ def check_registries(root: Path, rep: Report) -> dict:
     for r in roles["roles"]:
         card = r.get("card")
         if card:
-            rep.check((root / card).is_file(), f"role {r['id']}: card file missing ({card})")
-            meta, _ = split_front_matter((root / card).read_bytes())
-            rep.check(meta.get("role") == r["id"], f"role {r['id']}: card front matter role differs")
+            if rep.check((root / card).is_file(), f"role {r['id']}: card file missing ({card})"):
+                meta, _ = split_front_matter((root / card).read_bytes())
+                rep.check(meta.get("role") == r["id"], f"role {r['id']}: card front matter role differs")
     for inst in roles.get("instances", []):
         rep.check(inst.get("role") in role_ids, f"instance {inst.get('id')}: unknown role")
         rep.check(inst.get("module") in (None, *module_ids), f"instance {inst.get('id')}: unknown module")
@@ -184,10 +198,16 @@ def check_records(root: Path, rep: Report, known: dict) -> None:
                 rep.check(role in CLASS_APPROVERS.get(cls, set()), f"{name}: approver role {role} not allowed for {cls}")
                 rep.check(prov.get("level") != "P0" and bool(prov.get("evidence")), f"{name}: approved without evidence")
                 rev = meta.get("subject_revision") or {}
-                rep.check(rev.get("kind") in {"git-commit", "sha256"} and bool(rev.get("value")),
-                          f"{name}: approved decision must bind a subject revision")
-                if prov.get("level") == "P3":
-                    rep.check(False, f"{name}: P3 claimed but no signature verifier exists in Phase 1")
+                kind, value = rev.get("kind"), str(rev.get("value") or "")
+                if rep.check(kind in {"git-commit", "sha256"} and bool(value),
+                             f"{name}: approved decision must bind a subject revision"):
+                    if kind == "sha256":
+                        rep.check(value in tracked_digests(root),
+                                  f"{name}: subject sha256 matches no file in git ls-files")
+                    else:
+                        rep.check(re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", value) is not None
+                                  and git(root, "cat-file", "-e", f"{value}^{{commit}}").returncode == 0,
+                                  f"{name}: subject is not a full commit hash existing in this repository")
         elif kind == "task":
             rep.check(meta.get("status") in TASK_STATUS, f"{name}: task status")
             rep.check(meta.get("module") in known["modules"], f"{name}: unknown module")
@@ -236,6 +256,13 @@ def main(argv: list[str]) -> int:
     print(f"passed checks: {rep.passes}, failures: {len(rep.failures)}")
     for failure in rep.failures:
         print("  -", failure)
+    try:
+        source = yaml.safe_load((root / "VERSION").read_text(encoding="utf-8"))["source"]
+        print("source_sha256:", hashlib.sha256((root / source).read_bytes()).hexdigest())
+    except Exception as exc:
+        print(f"source_sha256: unavailable ({type(exc).__name__})")
+    head = git(root, "rev-parse", "HEAD")
+    print("HEAD:", head.stdout.strip() if head.returncode == 0 else "unavailable")
     return 1 if rep.failures else 0
 
 

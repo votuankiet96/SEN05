@@ -1,11 +1,10 @@
 ---
 id: AGE-GOV-L5
 title: "Level 5 - Operating Protocol"
-framework_version: "1.1"
-state: design-baseline  # NOT a signed or released governance version
-source: governance/source/SEN05_AGE_Governance_v1.1.md
-source_sha256: 61bc501616e4837f3676c3c9a43225ddffa5aba823e5bb804fe61562a329c649
-source_lines: "173-203"
+framework_version: "1.2"
+source: governance/source/SEN05_AGE_Governance_v1.2.md
+source_sha256: 9648977463478042c30d4a529a64893088ea5879cbb60779a8dbf68d320cb419
+source_lines: "194-224"
 body_sha256: fd5a56f2ee1fed8c83b555115481001ad834c6445d93af39a6022088f8809a45
 verbatim: true  # body below this front matter is a byte-exact slice of the source; edit the source, never the slice
 ---

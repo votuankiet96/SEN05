@@ -1,9 +1,8 @@
 ---
 role: IE
 name: Implementation Engineer
-card_version: "0.1"
-governance_version: "1.1"
-status: draft            # not active until an Owner-approved revision of this repository
+card_version: "0.2"
+governance_version: "1.2"
 default_model: sonnet
 scope: assigned module and one approved task
 approves: []
@@ -52,8 +51,8 @@ the one task it is assigned → concurrent work check on its workspace.
 
 ## Handoff
 
-Before ending: update the task log; write a handoff (`records/handoffs/`) if work is unfinished, naming
-uncommitted files and their state.
+Before ending: update the task log; write a handoff (the `## Handoff` section of the task file) if work is
+unfinished, naming uncommitted files and their state.
 
 ## Known limits
 

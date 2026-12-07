@@ -1,12 +1,11 @@
 ---
 id: AGE-GOV-L4
 title: "Level 4 - Role Governance"
-framework_version: "1.1"
-state: design-baseline  # NOT a signed or released governance version
-source: governance/source/SEN05_AGE_Governance_v1.1.md
-source_sha256: 61bc501616e4837f3676c3c9a43225ddffa5aba823e5bb804fe61562a329c649
-source_lines: "141-172"
-body_sha256: 14af84a078342023c845afe68d573ee6ca18daa18bb3567f17640728ae716c52
+framework_version: "1.2"
+source: governance/source/SEN05_AGE_Governance_v1.2.md
+source_sha256: 9648977463478042c30d4a529a64893088ea5879cbb60779a8dbf68d320cb419
+source_lines: "160-193"
+body_sha256: ceb56ffe4a79a94e2a55a2684bb2a38750f8fda0f245cb4cddbdc6d88d1b1cff
 verbatim: true  # body below this front matter is a byte-exact slice of the source; edit the source, never the slice
 ---
 ## Level 4 — Role Governance
@@ -21,6 +20,8 @@ Principle: Right to know does not imply right to modify. Independent Reasoning, 
 | Implementation Engineer (IE) | Assigned module and approved task | Sonnet | Implement, test, verify, report evidence and blockers; challenge flawed plans; no unauthorized changes of goals or architecture |
 
 Target on OG8: separate SA, WE MA and WE IE sessions. The current WE Opus session is not automatically SA. Other internal modules follow the MA/IE model as needed; no requirement for continuous sessions. Role identity, not model capability, grants authority.
+
+The External Architecture Advisor advises the Owner on architecture and governance. It holds no approval or execution authority; its recommendations are inputs to Owner decisions.
 
 ### Decision authority
 

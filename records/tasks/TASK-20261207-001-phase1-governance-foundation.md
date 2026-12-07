@@ -44,6 +44,32 @@ related: [DEC-20261207-001, DEC-20261207-002]
 
 See the Phase 1 report delivered to the Owner on 2026-12-07 and the output of `python3 -I tools/age_check.py`.
 
+Added by the IE session (Sonnet) under TASK-20261207-002 on 2026-12-07, run on the corrected working tree
+before commit Y (git HEAD at that time = the commit of TASK-20261207-002 `proposed`).
+
+Validator, `python3 -I tools/age_check.py` (VERIFIED, exit 0):
+
+```text
+[ok] governance
+[ok] registries
+[ok] records
+[ok] secrets
+passed checks: 841, failures: 0
+source_sha256: 9648977463478042c30d4a529a64893088ea5879cbb60779a8dbf68d320cb419
+HEAD: 2060153f4c094418bb15b48cc4a24a0179ec904f
+```
+
+Tests, `python3 -I tools/test_age_check.py` (VERIFIED, all passed, including the known-limit test):
+
+```text
+----------------------------------------------------------------------
+Ran 21 tests in 8.056s
+
+OK
+```
+
+Boundary check: "SA review 2026-12-07: in 06:02–06:15 UTC the only files changed outside the AGE directory were the Phase 1 session scratchpad, the XFCE desktop icon cache and WE we_run.log (written by we-worker); method: file mtimes (INFERRED attribution)"
+
 ## Open questions and blockers
 
 Listed in `design/phase2_plan.md` (open questions) and the Phase 1 report.
@@ -51,3 +77,4 @@ Listed in `design/phase2_plan.md` (open questions) and the Phase 1 report.
 ## Log
 
 - 2026-12-07: created by the OG8 WE Claude Code session; status set to review after Phase 1 work.
+- 2026-12-07: evidence added by IE under TASK-20261207-002; mode field retired in repo_schema 0.2, kept here as history.

@@ -27,6 +27,11 @@ Decision classes D1-D3 cannot be verified technically. Pasted text can carry the
 
 Interim rule from Level 4: direct Owner approval for consequential changes, pilot limited to approved non-production tasks. Mechanism proposed in design/approval_and_decisions.md. Recording a risk does not authorize changing any live system.
 
+## Update 2026-12-07 (SA review)
+
+The validator checks internal consistency only. A session can rewrite governance text, slices and digests consistently and the validator still passes (tools/test_age_check.py, test_known_limit_consistent_rewrite_passes). The only check against what the Owner approved is the Owner comparing the SHA-256 printed by the validator with an Owner-held copy (RISK-017).
+
 ## Log
 
 - 2026-12-07: recorded during Phase 1 by the OG8 WE Claude Code session (no AGE role).
+- 2026-12-07: SA review recorded by the IE session under TASK-20261207-002: validator limit and Owner-held digest comparison (RISK-017).
