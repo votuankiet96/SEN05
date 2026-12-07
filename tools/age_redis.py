@@ -258,11 +258,12 @@ def hook_part(n: int, data: dict) -> str:
     version, values, source = load(keys)
     head = f"AGE CONTEXT part 4/4 — framework {version['framework_version']}, commit {version['commit']}, SOURCE {source}"
     tool = f'python3 -I "{ROOT}/tools/age_redis.py"'
+    role_tool = f'AGE_SESSION_ID={session_id} {tool}' if state_path(session_id) else tool
     if role:
         role_line = f"ROLE: {role} ({how}). This is settled for this session; do not ask the Owner again and do not infer a role from the model."
     else:
         role_line = (f"ROLE NOT SET: ask the Owner which role you hold (SA, MA or IE), never infer it from the model. Then run "
-                     f"`{tool} role <ROLE>`: it records the role for this session and prints its card. Read-only until then.")
+                     f"`{role_tool} role <ROLE>`: it records the role for this session and prints its card. Read-only until then.")
     task_id = os.environ.get("AGE_TASK") or state.get("task")
     summary = (task_summary(task_id) or f"TASK {task_id}: file not found") if task_id else None
     diff = subprocess.run(["git", "-C", str(ROOT), "diff", "--name-only", "released", "--", *DOCS.values()],
@@ -273,12 +274,8 @@ def hook_part(n: int, data: dict) -> str:
              f"- {ROOT}/records/ (decisions, tasks, risks), {ROOT}/design/, {ROOT}/governance/levels/TD_technical_direction.md\n"
              "- A new released version is announced by an \"AGE UPDATE\" message that includes the changed text.")
     if session_id:
-        write_state(session_id, {**state, "session_id": session_id, "role": role, "task": task_id, "source": data.get("source"),
+        write_state(session_id, {**state, "session_id": session_id, "role": role, "task": task_id, "source": data.get("source") or "prompt",
                                  "version": version, "recorded_at": datetime.datetime.now(datetime.timezone.utc).isoformat()})
-        env_file = os.environ.get("CLAUDE_ENV_FILE")
-        if env_file and state_path(session_id):
-            with open(env_file, "a", encoding="utf-8") as fh:
-                fh.write(f"export AGE_SESSION_ID={session_id}\n")
     blocks = [("head", head, head), ("role", role_line, role_line)]
     if role:
         blocks.append(("card", f"----- card:{role} -----\n{values[f'card:{role}'].rstrip()}", f"run: get card:{role}"))
@@ -291,15 +288,13 @@ def hook_update(data: dict) -> str:
     """UserPromptSubmit: if `released` moved since this session loaded it, inject the changed text that concerns it."""
     session_id = data.get("session_id", "")
     state = read_state(session_id)
+    old = state.get("version")
+    if not old:                                       # nothing was loaded for this session
+        return ""
     values = json.loads(cli("reader", "MGET", PREFIX + "version", as_json=True))
     if values[0] is None:
         return ""
     new = json.loads(values[0])
-    old = state.get("version")
-    if not old:
-        if state_path(session_id):
-            write_state(session_id, {**state, "session_id": session_id, "version": new})
-        return ""
     if new["commit"] == old["commit"]:
         return ""
     role, _ = session_role(state)
@@ -316,6 +311,20 @@ def hook_update(data: dict) -> str:
     return fit(blocks + ([("tail", tail, tail)] if tail else []))
 
 
+def fallback_due(n: int, data: dict) -> bool:
+    """UserPromptSubmit fallback for a session whose SessionStart hooks never ran (e.g. the VS Code panel process was
+    started before .claude/settings.json existed). True once per part and session; never when SessionStart ran."""
+    session_id = data.get("session_id", "")
+    if not state_path(session_id) or read_state(session_id).get("source") in ("startup", "resume", "clear", "compact"):
+        return False
+    STATE.mkdir(parents=True, exist_ok=True, mode=0o700)
+    try:
+        os.close(os.open(STATE / f"{session_id}.part{n}", os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))   # atomic claim
+    except FileExistsError:
+        return False
+    return True
+
+
 def hook(args: argparse.Namespace) -> int:
     """Always exit 0 and print one line on error: a failing hook must never block the session."""
     try:
@@ -323,7 +332,10 @@ def hook(args: argparse.Namespace) -> int:
     except ValueError:
         data = {}
     try:
-        out = hook_update(data) if args.update else hook_part(args.part, data)
+        if args.update:
+            out = hook_update(data)
+        else:
+            out = hook_part(args.part, data) if not args.fallback or fallback_due(args.part, data) else ""
         if out:
             print(out)
     except Exception as exc:  # noqa: BLE001
@@ -356,6 +368,7 @@ def main() -> int:
     group = hk.add_mutually_exclusive_group(required=True)
     group.add_argument("--part", type=int, choices=[1, 2, 3, 4])
     group.add_argument("--update", action="store_true")
+    hk.add_argument("--fallback", action="store_true", help="with --part: load only if SessionStart did not run")
     args = parser.parse_args()
     try:
         return {"publish": publish, "check": check, "context": lambda: context(args), "get": lambda: get(args.keys),
