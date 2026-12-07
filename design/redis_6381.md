@@ -80,8 +80,8 @@ maxmemory-policy noeviction, save "", appendonly no, dir `~/.local/state/sen05_a
 - `context --role <SA|MA|IE> [--task <TASK-id>] [--doc <key>]`: print the mandatory context:
   - every role: version and commit, full text of all five levels (L1 constitution, L2 domain, L3 system,
     L4 roles, L5 protocol) and the role card; L3 carries the system architecture, the registries are on demand;
-  - with `--task` (any role): also the task file and the module record from `registry/modules.yaml` (read from the
-    working tree and labelled `working tree`);
+  - with `--task` (any role): also a task summary (front matter, Handoff, module record from `registry/modules.yaml`,
+    at most 4,000 characters; read from the working tree and labelled `working tree`);
   - `--doc` fetches more on demand;
   - the output starts with `SOURCE: redis` or `SOURCE: files (Redis unavailable)` (read from `released` via
     git) and the total number of characters.

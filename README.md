@@ -1,7 +1,7 @@
 # AGE — AI Governance Engine (SEN05)
 
-Status: **Phase 1 accepted (DEC-20261207-004, branch `released`). Phase 2 pilot deployed: AGE Redis on 127.0.0.1:6381.**
-No hook or setting reads it yet (Phase 3). See `design/redis_6381.md` and `tools/age_redis.py`.
+Status: **Phase 1 accepted (DEC-20261207-004); Phase 2 accepted (DEC-20261207-005, `released` = 310d811); Phase 3 pilot built, awaiting Owner acceptance.**
+AGE Redis serves the released text on 127.0.0.1:6381; the project hooks in `.claude/settings.json` load it into sessions opened in this workspace. See `design/redis_6381.md` and `design/session_integration.md`.
 
 AGE distributes approved governance knowledge to AI sessions and keeps durable records of decisions,
 tasks and risks. It never produces trading signals, never executes orders, and no trading process may
@@ -30,7 +30,8 @@ depend on it.
 | `roles/cards/` | Role cards for SA, MA, IE |
 | `design/` | Three design documents: approval and tasks, Redis 6381 (Phase 2), session integration (Phase 3) |
 | `tools/age_check.py` | Read-only repository validator (no network, no Redis) |
-| `tools/age_redis.py` | Publishes `released` to AGE Redis; `check`; `context --role` for sessions |
+| `tools/age_redis.py` | Publishes `released` to AGE Redis; `check`, `context`, `get`, `role`; `hook` for Claude Code |
+| `.claude/settings.json` | Project hooks (SessionStart, UserPromptSubmit) that call `tools/age_redis.py hook` |
 | `tools/age_split.py` | Regenerates `governance/levels/` from the source named in `VERSION` |
 | `tools/test_age_check.py` | Tests for the validator (mutations of a temporary copy) |
 

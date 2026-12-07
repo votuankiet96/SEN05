@@ -10,6 +10,9 @@ Usage:
   python3 -I tools/age_redis.py publish
   python3 -I tools/age_redis.py check                       # exit 0 = Redis equals `released`
   python3 -I tools/age_redis.py context --role IE --task TASK-20261207-002 [--doc registry:systems]
+  python3 -I tools/age_redis.py get registry:systems card:IE         # only the keys asked for
+  python3 -I tools/age_redis.py role SA                              # record this session's role, print its card
+  python3 -I tools/age_redis.py hook --part N | --update             # Claude Code hooks (JSON on stdin)
 """
 from __future__ import annotations
 
@@ -34,6 +37,11 @@ DOCS = {k: f"governance/levels/{v}.md" for k, v in LEVELS.items()}          # le
 DOCS.update({f"registry:{n}": f"registry/{n}.yaml" for n in ("systems", "modules", "roles")})
 DOCS.update({f"card:{r}": f"roles/cards/{r}.md" for r in ("SA", "MA", "IE")})
 MANDATORY = list(LEVELS)                                                      # plus the role card
+ROLES = ("SA", "MA", "IE")
+STATE = Path.home() / ".local" / "state" / "sen05_age" / "sessions"
+HOOK_LIMIT = 9500          # Claude Code keeps at most 10,000 characters of one hook output
+TASK_LIMIT = 4000
+PARTS = {1: ["constitution", "domain"], 2: ["system"], 3: ["roles", "protocol"]}
 
 
 class Unavailable(Exception):
@@ -89,6 +97,40 @@ def read(user: str, keys: list[str]) -> tuple[dict, dict[str, str]]:
     return version, out
 
 
+def load(keys: list[str]) -> tuple[dict, dict[str, str], str]:
+    """(version, {key: text}, source label): Redis if it verifies, else the branch `released` read through git."""
+    try:
+        version, values = read("reader", keys)
+        return version, values, "redis"
+    except Unavailable as exc:
+        print(f"Redis unavailable ({exc}); reading branch `released` from git", file=sys.stderr)
+        commit, framework, docs = released()
+        return {"framework_version": framework, "commit": commit}, {k: docs[k] for k in keys}, "files (Redis unavailable)"
+
+
+def module_record(module: str) -> str:
+    modules = (ROOT / "registry" / "modules.yaml").read_text(encoding="utf-8")
+    entry = re.search(rf"(?ms)^  - id: {re.escape(module)}\n.*?(?=^  - id: |\Z)", modules)
+    return entry.group(0).rstrip() if entry else "no record found"
+
+
+def task_summary(task_id: str) -> str | None:
+    """Front matter, the Handoff section and the module record of a task (working tree), at most TASK_LIMIT chars."""
+    files = sorted((ROOT / "records" / "tasks").glob(f"{task_id}-*.md"))
+    if not files:
+        return None
+    rel = files[0].relative_to(ROOT)
+    text = files[0].read_text(encoding="utf-8")
+    front = text[:text.index("\n---\n", 4) + 5].rstrip()
+    handoffs = re.findall(r"(?ms)^## Handoff\n(.*?)(?=^## |\Z)", text)
+    module = re.search(r"(?m)^module:\s*(\S+)", text).group(1)
+    out = (f"task {task_id} (working tree). full file: {rel}\n{front}\n\n## Handoff\n"
+           f"{handoffs[-1].strip() if handoffs else '(none)'}\n\nmodule {module} (registry/modules.yaml, working tree):\n{module_record(module)}")
+    if len(out) > TASK_LIMIT:
+        out = out[:TASK_LIMIT - 60].rstrip() + f"\n[truncated to {TASK_LIMIT} characters; full file: {rel}]"
+    return out
+
+
 def publish() -> int:
     commit, framework, docs = released()
     with tempfile.TemporaryDirectory() as tmp:                      # the validator needs a repository with .git
@@ -139,32 +181,164 @@ def context(args: argparse.Namespace) -> int:
     if bad:
         print(f"unknown --doc {bad}; valid: {sorted(DOCS)}", file=sys.stderr)
         return 2
-    try:
-        version, values = read("reader", keys)
-        source = "redis"
-    except Unavailable as exc:
-        print(f"Redis unavailable ({exc}); reading branch `released` from git", file=sys.stderr)
-        commit, framework, docs = released()
-        version, values, source = {"framework_version": framework, "commit": commit}, {k: docs[k] for k in keys}, "files (Redis unavailable)"
+    version, values, source = load(keys)
     parts = [f"GOVERNANCE: framework {version['framework_version']}, commit {version['commit']}",
              f"ROLE: {args.role}" + (f", TASK: {args.task}" if args.task else "")]
-    for key in keys:
-        parts.append(f"----- {key} -----\n{values[key].rstrip()}")
+    parts += [f"----- {key} -----\n{values[key].rstrip()}" for key in keys]
     if args.task:
-        task_files = sorted((ROOT / "records" / "tasks").glob(f"{args.task}-*.md"))
-        if not task_files:
+        summary = task_summary(args.task)
+        if summary is None:
             print(f"task file not found: {args.task}", file=sys.stderr)
             return 2
-        text = task_files[0].read_text(encoding="utf-8")
-        parts.append(f"----- task {args.task} (working tree) -----\n{text.rstrip()}")
-        module = re.search(r"(?m)^module:\s*(\S+)", text).group(1)
-        modules = (ROOT / "registry" / "modules.yaml").read_text(encoding="utf-8")
-        entry = re.search(rf"(?ms)^  - id: {re.escape(module)}\n.*?(?=^  - id: |\Z)", modules)
-        parts.append(f"----- module {module} (registry/modules.yaml, working tree) -----\n"
-                     + (entry.group(0).rstrip() if entry else "no record found"))
+        parts.append(summary)
     body = "\n\n".join(parts)
     print(f"SOURCE: {source}\nCHARS: {len(body)} (after this header)\n\n{body}")
     return 0
+
+
+def get(keys: list[str]) -> int:
+    bad = [k for k in keys if k not in DOCS]
+    if bad:
+        print(f"unknown key {bad}; valid: {sorted(DOCS)}", file=sys.stderr)
+        return 2
+    _, values, source = load(keys)
+    print(f"SOURCE: {source}\n\n" + "\n\n".join(f"----- {k} -----\n{values[k].rstrip()}" for k in keys))
+    return 0
+
+
+# ---- session state and hooks -------------------------------------------------------------------------------
+
+def state_path(session_id: str) -> Path | None:
+    return STATE / f"{session_id}.json" if re.fullmatch(r"[A-Za-z0-9_-]+", session_id or "") else None
+
+
+def read_state(session_id: str) -> dict:
+    path = state_path(session_id)
+    try:
+        return json.loads(path.read_text(encoding="utf-8")) if path and path.is_file() else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def write_state(session_id: str, state: dict) -> None:
+    path = state_path(session_id)
+    if path:
+        STATE.mkdir(parents=True, exist_ok=True, mode=0o700)
+        path.write_text(json.dumps(state), encoding="utf-8")
+
+
+def session_role(state: dict) -> tuple[str | None, str]:
+    """The role is never inferred from the model: AGE_ROLE of this session, else the role recorded for it."""
+    if os.environ.get("AGE_ROLE") in ROLES:
+        return os.environ["AGE_ROLE"], "AGE_ROLE"
+    if state.get("role") in ROLES:
+        return state["role"], "recorded for this session"
+    return None, ""
+
+
+def fit(blocks: list[tuple[str, str, str]]) -> str:
+    """Join (name, text, fallback) blocks under HOOK_LIMIT; a block that does not fit is replaced, never cut."""
+    out = ""
+    for name, text, fallback in blocks:
+        block = text if len(out) + len(text) + 2 <= HOOK_LIMIT else fallback
+        out += ("\n\n" if out else "") + block
+    return out
+
+
+def hook_part(n: int, data: dict) -> str:
+    session_id = data.get("session_id", "")
+    state = read_state(session_id)
+    if n in PARTS:
+        version, values, source = load(PARTS[n])
+        head = f"AGE CONTEXT part {n}/4 — framework {version['framework_version']}, commit {version['commit']}, SOURCE {source}"
+        return fit([("head", head, head)] + [(k, f"----- {k} -----\n{values[k].rstrip()}",
+                                              f"----- {k} -----\nrun: get {k}  (too large to inject here)") for k in PARTS[n]])
+    role, how = session_role(state)
+    keys = [f"card:{role}"] if role else []
+    version, values, source = load(keys)
+    head = f"AGE CONTEXT part 4/4 — framework {version['framework_version']}, commit {version['commit']}, SOURCE {source}"
+    tool = f'python3 -I "{ROOT}/tools/age_redis.py"'
+    if role:
+        role_line = f"ROLE: {role} ({how}). This is settled for this session; do not ask the Owner again and do not infer a role from the model."
+    else:
+        role_line = (f"ROLE NOT SET: ask the Owner which role you hold (SA, MA or IE), never infer it from the model. Then run "
+                     f"`{tool} role <ROLE>`: it records the role for this session and prints its card. Read-only until then.")
+    task_id = os.environ.get("AGE_TASK") or state.get("task")
+    summary = (task_summary(task_id) or f"TASK {task_id}: file not found") if task_id else None
+    diff = subprocess.run(["git", "-C", str(ROOT), "diff", "--name-only", "released", "--", *DOCS.values()],
+                          capture_output=True, text=True).stdout.split()
+    unreleased = f"UNRELEASED (working tree differs from released, not in Redis): {', '.join(diff)}" if diff else "UNRELEASED: none"
+    guide = (f"AGE Redis: 127.0.0.1:6381 on OG8 (user unit age-redis; read-only user age-reader); it serves branch `released`.\n"
+             f"RETRIEVAL (on demand; do not reload what is above):\n- `{tool} get registry:systems registry:modules registry:roles card:<ROLE>`\n"
+             f"- {ROOT}/records/ (decisions, tasks, risks), {ROOT}/design/, {ROOT}/governance/levels/TD_technical_direction.md\n"
+             "- A new released version is announced by an \"AGE UPDATE\" message that includes the changed text.")
+    if session_id:
+        write_state(session_id, {**state, "session_id": session_id, "role": role, "task": task_id, "source": data.get("source"),
+                                 "version": version, "recorded_at": datetime.datetime.now(datetime.timezone.utc).isoformat()})
+        env_file = os.environ.get("CLAUDE_ENV_FILE")
+        if env_file and state_path(session_id):
+            with open(env_file, "a", encoding="utf-8") as fh:
+                fh.write(f"export AGE_SESSION_ID={session_id}\n")
+    blocks = [("head", head, head), ("role", role_line, role_line)]
+    if role:
+        blocks.append(("card", f"----- card:{role} -----\n{values[f'card:{role}'].rstrip()}", f"run: get card:{role}"))
+    if summary:
+        blocks.append(("task", summary, f"task {task_id}: too large to inject; read records/tasks/{task_id}-*.md"))
+    return fit(blocks + [("unreleased", unreleased, unreleased), ("guide", guide, guide)])
+
+
+def hook_update(data: dict) -> str:
+    """UserPromptSubmit: if `released` moved since this session loaded it, inject the changed text that concerns it."""
+    session_id = data.get("session_id", "")
+    state = read_state(session_id)
+    values = json.loads(cli("reader", "MGET", PREFIX + "version", as_json=True))
+    if values[0] is None:
+        return ""
+    new = json.loads(values[0])
+    old = state.get("version")
+    if not old:
+        if state_path(session_id):
+            write_state(session_id, {**state, "session_id": session_id, "version": new})
+        return ""
+    if new["commit"] == old["commit"]:
+        return ""
+    role, _ = session_role(state)
+    changed = [k for k, d in new["keys"].items() if old["keys"].get(k) != d]
+    relevant = [k for k in changed if k in MANDATORY or (role and k == f"card:{role}")]
+    version, texts = read("reader", relevant) if relevant else (new, {})   # one MGET: text and digests of one version
+    changed = [k for k, d in version["keys"].items() if old["keys"].get(k) != d]
+    others = [k for k in changed if k not in texts]
+    head = (f"AGE UPDATE: released {old['commit'][:7]} → {version['commit'][:7]} (framework {version['framework_version']}); "
+            f"changed keys: {changed or 'none'}. Your role stays {role or 'NOT SET'}. The text below replaces what you loaded earlier.")
+    tail = f"Changed but not injected (read when needed with `get`): {others}" if others else ""
+    blocks = [("head", head, head)] + [(k, f"----- {k} (new) -----\n{texts[k].rstrip()}", f"run: get {k}  (too large to inject here)") for k in texts]
+    write_state(session_id, {**state, "version": version})
+    return fit(blocks + ([("tail", tail, tail)] if tail else []))
+
+
+def hook(args: argparse.Namespace) -> int:
+    """Always exit 0 and print one line on error: a failing hook must never block the session."""
+    try:
+        data = json.load(sys.stdin) if not sys.stdin.isatty() else {}
+    except ValueError:
+        data = {}
+    try:
+        out = hook_update(data) if args.update else hook_part(args.part, data)
+        if out:
+            print(out)
+    except Exception as exc:  # noqa: BLE001
+        if not args.update:                      # an update check that fails stays silent
+            print(f"AGE hook error ({type(exc).__name__}): {exc}")
+    return 0
+
+
+def role_cmd(role: str) -> int:
+    session_id = os.environ.get("AGE_SESSION_ID", "")
+    if not state_path(session_id):
+        print("no session id (AGE_SESSION_ID unset): the role cannot be recorded; ask the Owner to open the session with AGE_ROLE", file=sys.stderr)
+        return 1
+    write_state(session_id, {**read_state(session_id), "session_id": session_id, "role": role})
+    return get([f"card:{role}"])
 
 
 def main() -> int:
@@ -176,9 +350,16 @@ def main() -> int:
     ctx.add_argument("--role", required=True, choices=["SA", "MA", "IE"])
     ctx.add_argument("--task")
     ctx.add_argument("--doc", action="append", default=[], help="extra key, e.g. registry:systems")
+    sub.add_parser("get").add_argument("keys", nargs="+")
+    sub.add_parser("role").add_argument("role", choices=ROLES)
+    hk = sub.add_parser("hook")
+    group = hk.add_mutually_exclusive_group(required=True)
+    group.add_argument("--part", type=int, choices=[1, 2, 3, 4])
+    group.add_argument("--update", action="store_true")
     args = parser.parse_args()
     try:
-        return {"publish": publish, "check": check}[args.cmd]() if args.cmd != "context" else context(args)
+        return {"publish": publish, "check": check, "context": lambda: context(args), "get": lambda: get(args.keys),
+                "role": lambda: role_cmd(args.role), "hook": lambda: hook(args)}[args.cmd]()
     except Unavailable as exc:
         print(f"Redis error: {exc}", file=sys.stderr)
         return 1
