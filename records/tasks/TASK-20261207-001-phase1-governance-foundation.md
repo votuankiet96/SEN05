@@ -78,3 +78,4 @@ Listed in `design/phase2_plan.md` (open questions) and the Phase 1 report.
 
 - 2026-12-07: created by the OG8 WE Claude Code session; status set to review after Phase 1 work.
 - 2026-12-07: evidence added by IE under TASK-20261207-002; mode field retired in repo_schema 0.2, kept here as history.
+- 2026-12-07: `design/phase2_plan.md`, cited above, was replaced by `design/redis_6381.md` (TASK-20261207-002); the old text is in git at 6a2bb85.

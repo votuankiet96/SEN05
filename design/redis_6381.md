@@ -71,8 +71,8 @@ maxmemory-policy noeviction, save "", appendonly no, dir `~/.local/state/sen05_a
 
 ## `tools/age_redis.py` (Phase 2; stdlib + redis-cli)
 
-- `publish`: extract `released` (`git archive`) into a temporary directory, run `age_check.py` there, then EVAL
-  and read back.
+- `publish`: clone the repository into a temporary directory and check out `released` (the validator needs the
+  `.git` directory), run `age_check.py` there, then EVAL and read back.
 - `check`: compare Redis with `released`; exit 0 or 1.
 - `context --role <SA|MA|IE> [--task <TASK-id>] [--doc <key>]`: print the mandatory context:
   - every role: version and commit, full text of L1 (constitution), L2 (domain), L4 (roles) and the role card;

@@ -30,3 +30,4 @@ Recorded only. Task ownership and worktree isolation are designed in design/task
 ## Log
 
 - 2026-12-07: recorded during Phase 1 by the OG8 WE Claude Code session (no AGE role).
+- 2026-12-07: `design/task_management.md`, cited above, was merged into `design/approval_and_tasks.md` (TASK-20261207-002); the old text is in git at 6a2bb85.

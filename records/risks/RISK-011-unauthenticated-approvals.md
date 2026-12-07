@@ -35,3 +35,4 @@ The validator checks internal consistency only. A session can rewrite governance
 
 - 2026-12-07: recorded during Phase 1 by the OG8 WE Claude Code session (no AGE role).
 - 2026-12-07: SA review recorded by the IE session under TASK-20261207-002: validator limit and Owner-held digest comparison (RISK-017).
+- 2026-12-07: `design/approval_and_decisions.md`, cited above, was merged into `design/approval_and_tasks.md` (TASK-20261207-002); the old text is in git at 6a2bb85.
