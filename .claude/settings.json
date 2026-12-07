@@ -21,7 +21,7 @@
           },
           {
             "type": "command",
-            "command": "python3 -I \"$CLAUDE_PROJECT_DIR/tools/age_redis.py\" hook --part 4",
+            "command": "python3 -I \"$CLAUDE_PROJECT_DIR/tools/age_redis.py\" hook --part 4 --module AGE",
             "timeout": 20
           }
         ]
@@ -47,7 +47,7 @@
           },
           {
             "type": "command",
-            "command": "python3 -I \"$CLAUDE_PROJECT_DIR/tools/age_redis.py\" hook --part 4 --fallback",
+            "command": "python3 -I \"$CLAUDE_PROJECT_DIR/tools/age_redis.py\" hook --part 4 --module AGE --fallback",
             "timeout": 20
           },
           {

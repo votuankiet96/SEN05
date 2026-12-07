@@ -1,6 +1,6 @@
 # Session integration (Phase 3 pilot, AGE workspace)
 
-Status: **pilot built, fixed after the Owner's first VS Code test (§5), awaiting Owner acceptance.** One project settings file (`.claude/settings.json`)
+Status: Phase 3 released (DEC-20261207-006). **Phase 4 AGE part built and tested in isolation (§7), awaiting Owner acceptance; not released.** One project settings file (`.claude/settings.json`)
 plus `tools/age_redis.py`. No CLAUDE.md, no global or local settings, no new script.
 
 ## 1. Claude Code facts used (CLI 2.1.337)
@@ -28,11 +28,28 @@ plus `tools/age_redis.py`. No CLAUDE.md, no global or local settings, no new scr
 - **UserPromptSubmit fallback** `hook --part N --fallback` (N = 1–4, same text as SessionStart): on the first prompt of a
   session whose state does not show a SessionStart (`source` startup/resume/clear/compact), each part claims a marker file
   `<session_id>.partN` and prints once. Silent when SessionStart ran and on later prompts. Role and state work as above.
+- **Phase 4 additions.** Part 4 always prints `conventions` (`roles/conventions.md`, all roles, also when no role is set).
+  `--module <ID>` (also `context --module`) adds that module's record from `registry:modules` **as released** with its
+  `dependencies`, and stores the module and one digest per record in the session state. Without `--module`: as before.
+  Part 4 also keeps a copy of `$CLAUDE_PROJECT_DIR/CLAUDE.md` in the state directory.
 - **UserPromptSubmit** `hook --update` (needs the state written by SessionStart or the fallback; otherwise silent): reads only `version`. If the commit differs from the one loaded, it prints one
   `AGE UPDATE` message with the changed text of the keys that concern the session (L1–L5 and its own card, within the
   limit) and lists other changed keys for `get`. Silent when nothing changed or on any error.
 - `get <key>…` prints only the keys asked for (digest-checked; falls back to `released` through git, labelled).
   `UNRELEASED` lists published files where the working tree differs from `released`; Redis never serves them.
+
+- **Module records in `--update`:** when `registry:modules` changed, record digests are compared: ids are listed as
+  modified, added or removed (a change of `dependencies` is a modification); the full new text is printed only for the
+  session's module and the modules in its `dependencies`. Without a module in the session: ids only.
+- **CLAUDE.md notice:** each prompt compares the project CLAUDE.md with the kept copy. If different: one
+  `PROJECT CLAUDE.md CHANGED since your session loaded it` message with the unified diff (≤ 6,000 chars, files > 100 KB
+  not diffed); longer: the headings added or removed and "re-read CLAUDE.md". The copy is then renewed. Errors: silent.
+- **Failures:** every hook exits 0. The release check is silent on success; if it fails (Redis or tool error) the AI gets
+  one `AGE WARNING` line (not repeated until a check succeeds), because it can no longer tell whether its knowledge is
+  current. A start from files (Redis down) now keeps digests, so later updates still work.
+- **Transition:** `conventions` is optional in an older `released`/Redis (the tool may be newer than the release):
+  part 4 says `conventions: not in the released version loaded here`; `check` and `publish` still work.
+- `AGE_REDIS_PORT` (default 6381) points the tool at a test instance; this is how candidates are tested before release.
 
 ## 3. Opening a session
 
@@ -42,7 +59,28 @@ plus `tools/age_redis.py`. No CLAUDE.md, no global or local settings, no new scr
 - **Terminal:** `C=$(ls -d ~/.vscode-server/extensions/anthropic.claude-code-*-linux-x64 | sort -V | tail -1)/resources/native-binary/claude`
   then `AGE_ROLE=SA "$C" --model opus -n SA` or `AGE_ROLE=IE AGE_TASK=<TASK-id> "$C" --model sonnet -n IE`.
 
-## 4. Test results (2026-12-07, all CLI sessions; transcripts compared byte for byte with `released`)
+**WE workspace** (`~/Desktop/wisdom_engine/.claude/settings.json`, written by the WE MA; merge with existing hooks): the
+AGE file with the absolute tool path and `--module WE`. A WE session also keeps a copy of its CLAUDE.md (about 900 KB)
+per session in the state directory.
+```json
+{"hooks": {
+  "SessionStart": [{"matcher": "startup|clear|compact", "hooks": [
+    {"type": "command", "command": "python3 -I \"/home/administrator/Desktop/sen05_age/tools/age_redis.py\" hook --part 1", "timeout": 20},
+    {"type": "command", "command": "python3 -I \"/home/administrator/Desktop/sen05_age/tools/age_redis.py\" hook --part 2", "timeout": 20},
+    {"type": "command", "command": "python3 -I \"/home/administrator/Desktop/sen05_age/tools/age_redis.py\" hook --part 3", "timeout": 20},
+    {"type": "command", "command": "python3 -I \"/home/administrator/Desktop/sen05_age/tools/age_redis.py\" hook --part 4 --module WE", "timeout": 20}
+  ]}],
+  "UserPromptSubmit": [{"hooks": [
+    {"type": "command", "command": "python3 -I \"/home/administrator/Desktop/sen05_age/tools/age_redis.py\" hook --part 1 --fallback", "timeout": 20},
+    {"type": "command", "command": "python3 -I \"/home/administrator/Desktop/sen05_age/tools/age_redis.py\" hook --part 2 --fallback", "timeout": 20},
+    {"type": "command", "command": "python3 -I \"/home/administrator/Desktop/sen05_age/tools/age_redis.py\" hook --part 3 --fallback", "timeout": 20},
+    {"type": "command", "command": "python3 -I \"/home/administrator/Desktop/sen05_age/tools/age_redis.py\" hook --part 4 --module WE --fallback", "timeout": 20},
+    {"type": "command", "command": "python3 -I \"/home/administrator/Desktop/sen05_age/tools/age_redis.py\" hook --update", "timeout": 5}
+  ]}]
+}}
+```
+
+## 4. Test results, Phase 3 (2026-12-07, all CLI sessions; transcripts compared byte for byte with `released`)
 
 | # | Test | Result |
 |---|---|---|
@@ -67,9 +105,23 @@ flags: file present at start, `startup` and `clear` fire; file created later, on
 fallback above. Known remaining gap: in such a process `/compact` is not followed by a reload (no SessionStart).
 
 ## 6. Known limits
+- A hook warning needs the hook to run: a session whose hooks never ran (no settings file, process older than the file and
+  fallback not configured) gets none. `/compact` in a stale process is not followed by a reload.
 - Parts are read separately: a publish during startup could mix commits. The header of each part shows it (none seen).
 - `/clear` starts a new session id (observed): the new session must be told its role again.
 - A task's Handoff can be stale (the AI noticed once); the role is guidance, not enforcement (RISK-001).
 
 ## Later (each needs evidence of need)
 - WE integration (Phase 4); Codex through `AGENTS.md`; `PreToolUse` hook; per-role permissions.
+
+## 7. Phase 4, AGE part: tests (2026-12-07; candidate = clone with its own `released` and a throwaway Redis on port 6391; production Redis and `released` untouched)
+
+| # | Test | Result |
+|---|---|---|
+| T1 | Parts 1–4, `--module WE`, with and without `AGE_TASK` | exit 0; 6,942 / 7,099 / 7,270 chars and part 4 6,777 (no task) / 6,865 characters (a task summary does not fit beside the WE record and card: it is replaced by `read records/tasks/…`, as designed), all < 9,500; part 4 has conventions, the WE record with notes and `DEPENDENCIES of WE: [DF, BO, OG8-6379]`, card, task |
+| T2 | Old digest of DE, session module DES (depends on DE) | full DE record printed; next prompt silent. Old digest of OE: id only. Real flow, v2 published to the test Redis: DES `dependencies` changed → DES record in full, new ZZ listed as added; v3: ZZ listed as removed. A session without module: ids only |
+| T2b | Redis down at start; down on a prompt; back; down again | files start keeps 12 digests; one `AGE WARNING`, silent while down, flag cleared on recovery, warns again on the next outage; no state or garbage input: silent, exit 0 |
+| T3 | CLAUDE.md ALPHA → BETA → line removed, `-p` and `--resume` | answers ALPHA / BETA / "removed"; transcript has two `CHANGED` notices with the diff. **Finding 1:** under the scratchpad (`/tmp/…`) Claude Code does not load CLAUDE.md natively (first attempt answered with no ALPHA), so the test ran in `~/.cache/age_p4_t3`. **Finding 2:** `--resume` re-reads CLAUDE.md itself, so this test does not prove the hook is needed |
+| T3d | One live process (stream-json, like the panel), CLAUDE.md edited between prompts | with the hook: ALPHA, BETA, "line removed"; control without hook: ALPHA, ALPHA, "line still there". The notice is what updates a running session |
+| T4 | New session in the candidate AGE workspace | 4 parts, one commit, byte-exact L1–L5 and conventions in the model request, AGE record with `dependencies: none`; `check` = 0 on the candidate |
+| T5 | No interference | global settings SHA-256 unchanged (`0d09cce7…a9e6`); no CLAUDE.md of mine written (WE CLAUDE.md mtime 17:01 is later than my baseline, content equals its commit, `git status` of WE unchanged: HEAD 9fbe52c, 59 lines, same hash: another session touched it); `redis-server` and `redis6380` units not restarted (since 2026-12-04); 6381 listens on 127.0.0.1 only |

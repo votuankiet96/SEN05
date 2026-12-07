@@ -125,9 +125,9 @@ redis_instances:
     persistence: "none (save '' and appendonly no)"
     owner_module: WE
     databases:
-      "0": "WE past signals L_PastSignal_{BRANCH}_{STRATEGY}_{SYMBOL}_{TF} (7,572,499 keys); read by BO20"
+      "0": "WE past signals L_PastSignal_{BRANCH}_{STRATEGY}_{SYMBOL}_{TF}; read by BO20"
       "10": "WE hot-config store L_CONFIG"
-      "11": "DFS replay candles (transient, empty when idle)"
+      "11": "DFS replay candles L_CANDLE_* and trading-hour schedules L_SCHEDULE_* read by DES (transient)"
       "12": "DES replay output and config (transient)"
       "15": "L_BO_* profiles for BO20 (transient)"
     pubsub: ["df:events:backfill (published by DF on DP6; one subscriber: we-worker)"]

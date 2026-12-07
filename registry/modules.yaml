@@ -49,10 +49,13 @@ modules:
     inputs: ["SQL DWH.Fact_OHLCV on DP6", "df:events:backfill", "BO20 CLI results and bo_research", "OE/DE data read over SSH"]
     outputs: ["OG8-6379 db0 past signals (read by BO20)", "OG8-6379 db10 config, db15 BO profiles", "runs/ artefacts on OG8"]
     dependencies: [DF, BO, OG8-6379]
-    deployment: "Repository ~/Desktop/wisdom_engine (branch og_program, last commit 2026-10-06, many uncommitted changes); we-worker as systemd --user unit; dashboard via nohup"
-    record_owner: "WE MA (not yet instantiated)"
+    deployment: "Repository ~/Desktop/wisdom_engine (branch og_program). Tracked since 2026-12-07: CLAUDE.md, catchup.md, docs/history/. Code in core_engine/ is untracked (RISK-007). we-worker is a systemd --user unit, disabled at boot; dashboard 8517 started by run_we.sh (nohup)."
+    record_owner: "WE MA (Opus session; role confirmed by the Owner 2026-12-07)"
     record_status: draft-from-OG8
-    verification: {status: VERIFIED, observed: "2026-12-07", method: "code, config, running processes and Redis on OG8"}
+    verification: {status: VERIFIED, observed: "2026-12-07", method: "MA-WE verification file ~/Desktop/wisdom_engine/docs/history/phase4_verification_2026-12-07.md"}
+    notes:
+      - "Source of truth for WE internals: CLAUDE.md of the WE repository; history in docs/history/."
+      - "Observed from WE code on 2026-12-07; INFERRED for the other module until it confirms (evidence ids in the WE verification file): BO20 CLI over SSH: plan, start, status, cancel, summary, detail, purge; one JSON per call; exit 0 ok, 2 bad request, 3 busy, 1 error (X06). BO20 treats an empty channel as an error, so WE never writes one (X08). Signal code 1 = BUY, 2 = SELL (cTrader ProtoOATradeSide) in OG8-6379 db0/db15 and in the DES ledger L_CHANNEL_*; the DES signal HASH for OE uses BUY/SELL text (X10, X13). Symbol aliases OE/DE/BO20 → WE: GER40→DE40, JP225→J225, XAUUSD→GOLD, FRA40→FR40, SPN35→SP35, suffixes such as .cash dropped (X17)."
 
   - id: DES
     name: Decision Engine Simulation

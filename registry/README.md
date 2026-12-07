@@ -15,6 +15,7 @@ Reference data about SEN05, kept as YAML so sessions and tools can read it. Reco
   or `UNKNOWN`. When an entry mixes levels, the entry status is the weakest one and `notes`/`unknowns`
   say which parts are stronger or weaker.
 - `observed` is the date of the observation (UTC). Values are point-in-time; recheck before acting.
+- Record durable facts only: counts, PIDs and start times go in observed/method or in the module's own log, not in values.
 - `method` says how the fact was obtained (command, file, note, Owner statement). An Owner statement in
   chat is recorded as `INFERRED` with `method: "Owner statement <date>"`: it is authoritative intent but
   not something an agent verified on the system.
