@@ -114,12 +114,12 @@ modules:
     name: AI Governance Engine
     hosts: [OG8]
     purpose: "Distribute approved governance knowledge to AI sessions and keep durable decision, task and risk records."
-    responsibilities: ["Governance text and registries (this repository)", "Planned: runtime distribution on OG8-6381 (Phase 2), session integration (Phase 3)"]
+    responsibilities: ["Governance text and registries (this repository)", "Runtime distribution of the released text on OG8-6381 (pilot, Phase 2): tools/age_redis.py publish, check, context", "Planned: session integration (Phase 3)"]
     boundaries: ["No trading signals or order execution", "No trading process may depend on it", "Not an approval authority by itself"]
     inputs: ["Owner-approved governance documents", "Records written by role sessions"]
-    outputs: ["Governance text, registries and records (files)", "Planned: Redis namespace sen05:age: on OG8-6381"]
+    outputs: ["Governance text, registries and records (files)", "Redis namespace sen05:age: on OG8-6381 (pilot, deployed 2026-12-07): levels, registries, role cards, version"]
     dependencies: []
-    deployment: "~/Desktop/sen05_age (local git, no remote); nothing running"
+    deployment: "~/Desktop/sen05_age (local git, no remote); age-redis.service (systemd --user) on 127.0.0.1:6381, republished from git branch `released` on start; no hook or setting reads it yet (Phase 3)"
     record_owner: "Owner (until an SA session exists)"
     record_status: draft-from-OG8
-    verification: {status: VERIFIED, observed: "2026-12-07", method: "created in Phase 1"}
+    verification: {status: VERIFIED, observed: "2026-12-07", method: "systemctl --user show age-redis, ss -ltn, tools/age_redis.py check; session integration not built yet"}

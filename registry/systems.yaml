@@ -42,6 +42,7 @@ hosts:
       - "we-worker.service (systemd --user, active since 2026-12-06 06:56 UTC, unit file disabled)"
       - "WE dashboard Flask on 127.0.0.1:8517 (started with nohup, not a unit)"
       - "Redis :6379 redis-server.service and Redis :6380 redis6380.service (system units)"
+      - "age-redis.service (systemd --user): AGE Redis on 127.0.0.1:6381, pilot, deployed 2026-12-07 (VERIFIED via systemctl --user and ss)"
       - "Claude Code via the VS Code Remote extension; auto-updates (2.1.325 → 2.1.337 observed on 2026-12-07); recheck before hook work"
       - "Codex processes also present"
     verification: {status: VERIFIED, observed: "2026-12-07", method: "hostname, /etc/os-release, nproc, free, ss -ltnp, systemctl, ps"}
@@ -183,9 +184,13 @@ redis_instances:
   - id: OG8-6381
     host: OG8
     port: 6381
-    role: "planned AGE runtime distribution layer (Phase 2); NOT deployed"
+    unit: "age-redis.service (systemd --user; config ~/.config/sen05_age/redis6381.conf)"
+    bind: [127.0.0.1]
+    version: "8.0.5"
+    persistence: "none (save '' and appendonly no); content is republished from git branch `released` on start"
+    role: "AGE runtime distribution layer (pilot, Phase 2): governance levels, registries and role cards, flat keys sen05:age:*"
     owner_module: AGE
-    verification: {status: VERIFIED, observed: "2026-12-07", method: "ss -ltn shows no listener on 6381"}
+    verification: {status: VERIFIED, observed: "2026-12-07", method: "systemctl --user show, ss -ltn (127.0.0.1:6381 only), redis-cli with ACL users age-writer and age-reader; tools/age_redis.py check"}
 
 networks:
   - id: LAN

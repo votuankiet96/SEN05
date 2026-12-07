@@ -1,7 +1,7 @@
 # AGE — AI Governance Engine (SEN05)
 
-Status: **Phase 1 — Governance Foundation, corrected (TASK-20261207-002); awaiting Owner acceptance.**
-Nothing in this repository is deployed. No runtime service, hook, Redis instance or setting reads it yet.
+Status: **Phase 1 accepted (DEC-20261207-004, branch `released`). Phase 2 pilot deployed: AGE Redis on 127.0.0.1:6381.**
+No hook or setting reads it yet (Phase 3). See `design/redis_6381.md` and `tools/age_redis.py`.
 
 AGE distributes approved governance knowledge to AI sessions and keeps durable records of decisions,
 tasks and risks. It never produces trading signals, never executes orders, and no trading process may
@@ -30,6 +30,7 @@ depend on it.
 | `roles/cards/` | Role cards for SA, MA, IE |
 | `design/` | Three design documents: approval and tasks, Redis 6381 (Phase 2), session integration (Phase 3) |
 | `tools/age_check.py` | Read-only repository validator (no network, no Redis) |
+| `tools/age_redis.py` | Publishes `released` to AGE Redis; `check`; `context --role` for sessions |
 | `tools/age_split.py` | Regenerates `governance/levels/` from the source named in `VERSION` |
 | `tools/test_age_check.py` | Tests for the validator (mutations of a temporary copy) |
 
