@@ -98,7 +98,7 @@ class AgeCheckTests(unittest.TestCase):
                                          "level: P1", "level: P0"), "approved without evidence")
 
     def test_random_subject_sha256_fails(self):
-        self.assert_fails(lambda r: edit(r, "records/decisions/DEC-20261207-001-adopt-v1.1-design-baseline.md",
+        self.assert_fails(lambda r: edit(r, "records/decisions/DEC-20261207-002-authorize-phase1.md",
                                          "61bc501616e4837f3676c3c9a43225ddffa5aba823e5bb804fe61562a329c649",
                                          secrets.token_hex(32)), "matches no file in git ls-files")
 

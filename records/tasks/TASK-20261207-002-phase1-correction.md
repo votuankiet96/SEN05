@@ -4,7 +4,7 @@ type: task
 title: "Phase 1 correction (Governance v1.2, simplification)"
 module: AGE
 class: D3
-status: review
+status: done
 owner_role: Owner
 assignee: {role: IE, instance: "IE session (Sonnet)", session: null}
 approval: DEC-20261207-003
@@ -456,6 +456,20 @@ Redis 6379/6380, services, SSH or the network. `git remote -v` empty; `git tag` 
 **Acceptance-review correction (see Log):** the Plan block above is byte-identical to the one committed in X; the
 first version of this section had been written into the middle of it by mistake.
 
+**Final verification after the Owner's acceptance, before the closing commit (VERIFIED, 2026-12-07):**
+
+- `python3 -I tools/age_check.py` on the working tree: exit 0, 859 checks, `source_sha256:
+  9648977463478042c30d4a529a64893088ea5879cbb60779a8dbf68d320cb419`, `HEAD: a4a6cebe29cbeefd2d16d770d891b50647d977db`.
+- The same validator on a clone of the repository with `released` checked out: exit 0, 841 checks, same
+  `source_sha256` and HEAD. `git rev-parse released` = a4a6cebe29cbeefd2d16d770d891b50647d977db.
+- `python3 -I tools/test_age_check.py`: 21 tests, OK. One test fixture changed in the closing commit: the "random
+  subject sha256" test now mutates DEC-20261207-002, because DEC-20261207-001 is `superseded` and the validator checks
+  subjects of approved decisions only.
+- Governance v1.2 and `VERSION` are unchanged between `released` and the closing commit; the Plan block is still
+  byte-identical to commit 2060153; DEC-20261207-001/002 Context and Decision are unchanged (DEC-001: status
+  `superseded` and one Log line only).
+- WE `status --porcelain | wc -l` = 61; `ss -ltn | grep 6381` empty; no tag, no remote.
+
 ## Open questions and blockers
 
 None block review. Choices the IE made that go slightly beyond the literal text; the Owner may reverse them:
@@ -475,9 +489,8 @@ None block review. Choices the IE made that go slightly beyond the literal text;
 
 ## Handoff
 
-Work is complete and committed in Y; nothing is left uncommitted. Next step: the Owner reviews commit Y and
-accepts or rejects it by hash. Do not: create DEC-20261207-004, create the branch `released`, mark TASK-20261207-001
-or TASK-20261207-002 `done`, or touch Redis, services or anything outside this directory before that approval.
+Phase 1 is closed: accepted by the Owner in DEC-20261207-004; the branch `released` points to commit a4a6cebe29cbeefd2d16d770d891b50647d977db (Governance v1.2). Nothing is left uncommitted after the closing commit.
+Next: Phase 2 (Redis 6381) needs a separate Owner D3 authorization, and the Owner's independent copy of the repository compared with the released commit and SHA-256 (RISK-017). Do not: deploy Redis 6381, move `released` without a new Owner approval, or change Governance v1.2.
 
 ## Log
 
@@ -486,3 +499,4 @@ or TASK-20261207-002 `done`, or touch Redis, services or anything outside this d
 - 2026-12-07: approved by the Owner, recorded in DEC-20261207-003 (P1, subject = commit 2060153); status set to in_progress by the IE session.
 - 2026-12-07: all steps T0–T8 done; evidence recorded; status set to review by the IE session. Awaiting Owner review of commit Y.
 - 2026-12-07: acceptance-review correction (Independent Acceptance Review by the SA, requirements 1–5), approved by the Owner in this session ("Tôi đồng ý, triển khai sửa lỗi nhé.", received by the IE session before 2026-12-07T12:51Z; P1, attributed, not authenticated). Done: (1) Plan block restored byte-for-byte from commit 2060153 with `git show`; (2) Evidence, Open questions and Handoff moved out of the Plan block to the end of the file; (3) `design/redis_6381.md` `publish` now clones the repository and checks out `released`; (4) one Log line each in RISK-009, RISK-011 and TASK-20261207-001. Status stays `review`; no new task or decision.
+- 2026-12-07: set to done. Owner approved commit a4a6cebe29cbeefd2d16d770d891b50647d977db and accepted Phase 1 (DEC-20261207-004, P1, attributed, not authenticated); branch `released` created at that commit; TASK-20261207-001 set to done.
