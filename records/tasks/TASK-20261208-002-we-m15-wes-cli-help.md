@@ -4,10 +4,10 @@ type: task
 title: "WE M15: correct the CLI help of wes_module/main.py (DES output db, config file, DFS --config default)"
 module: WE
 class: D1
-status: proposed
+status: approved
 owner_role: MA
 assignee: {role: IE, instance: null, session: null}
-approval: null
+approval: DEC-20261208-004
 workspace:
   path: /home/administrator/Desktop/wisdom_engine_worktrees/TASK-20261208-002
   branch: p5/TASK-20261208-002-m15
@@ -83,3 +83,8 @@ MA rebase lên `og_program` trong worktree của nó, rồi `git merge --ff-only
 ## Log
 
 - 2026-12-08: created (proposed) by MA-WE (Opus 5.5), session a4415442-ce36-4694-a823-d444834819ba.
+- 2026-12-08: approved (D1) by MA-WE in DEC-20261208-004 (P1, subject = AGE commit 0e6a4f8 with this task as proposed).
+- 2026-12-08: workspace ready (MA-WE): worktree at the path above, branch created from abf111a; status clean, 117 files,
+  no real config; core_engine imports resolve to the worktree; pytest --collect-only 1917 tests; main checkout status
+  and its 32 staged we_core/ entries unchanged. Python: ~/Desktop/wisdom_engine/.venv/bin/python (no .venv in the
+  worktree). Waiting for an IE session.
