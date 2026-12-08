@@ -666,3 +666,34 @@ Chưa có gì được thực hiện. Không có worktree, install, Redis, WE ha
 - 2026-12-08: IE-AGE session 55751893 (Sonnet 5.5) started. Checked: ie_prompt.md SHA-256 a0cb9ab7…9d12, status approved,
   approval DEC-20261208-009, base aa3268b, N1/N2 in this Log, no TASK-004 worktree, main @ 69f6419 clean. Windows command
   form (W0) not yet recorded.
+- 2026-12-08: W0 block 1 (revision 2) run by the Owner on BO20; output verbatim in
+  `records/evidence/TASK-20261208-004/w0_result_2026-12-08_block1.txt` (SHA-256 fb8433c2…). MA reading, Claude Code
+  2.1.339 bundled binary:
+  - Hook shell: **Git Bash** (VERIFIED: `$BASH_VERSION` 5.3.15 expanded, `%COMSPEC%` and `$PSVersionTable` not;
+    parent chain `python.exe <- bash.exe <- bash.exe <- claude.exe`). Git Bash is not on PATH; Claude Code finds it.
+  - Deny path: exit 2 denied (c2); missing interpreter and crash allowed without `|| exit 2` (c3, c5), denied with it
+    (c4, c6); **a hook that exceeds its timeout lets the tool run** (c7), so F2 fails the rule of Plan 4;
+    `timeout.exe 3 … || exit 2` on a hang denied (c8). c9 and a3/a4 (PowerShell syntax) fail in Bash, as expected.
+  - Allow path (N1): stdin JSON reaches Python for the raw form, F1 and the `|| exit 2` form (stdin_bytes 500-547,
+    json ok). **Windows exposes two shell tools: `Bash` and `PowerShell`** (haiku tried PowerShell first, then Bash);
+    both hit the `*` matcher.
+  - F1 parent chain stops at `timeout.exe <- timeout.exe` (claude.exe not visible); the plain form reaches claude.exe.
+  - BO workspace project settings: only key `hooks`; PreToolUse `Bash|Grep` and `Read|Glob` call
+    `graphify.EXE hook-guard`; no `disableAllHooks`. Not AGE; AGE does not touch them. How their output combines with
+    an AGE deny is UNKNOWN until [B] (a session without role must still be denied in the real BO workspace).
+  - Integrity values not printed: defect in the MA script (function `H` shadowed by the alias `h` = Get-History).
+    The script only reads those files. Block 2 prints them with size and modification time.
+- 2026-12-08: Provisional W0 decision (final after block 2 shows the same shell in the extension session and F1
+  denies a missing interpreter and an abort):
+  - Windows gate form **F1**: `"C:/Program Files/Git/usr/bin/timeout.exe" 10 "<py>" -I "<base>/current/age.py" hook --gate || exit 2`.
+    F2 rejected (c7); F3 not needed.
+  - Only the PreToolUse gate uses F1. The other hook events use the plain form `"<py>" -I "<base>/current/age.py" hook`,
+    as on Linux. The nested-Claude check runs in the designation hook (UserPromptSubmit), whose chain reaches
+    claude.exe in the plain form; it must never run under timeout.exe.
+  - The role command passes only with `tool_name == "Bash"` (unchanged). Because Windows also has the `PowerShell`
+    tool, the deny text before a role names the Bash tool for the role command. This is text inside the existing
+    rule, not a new mechanism.
+  - A nested designation on Windows (claude.exe under another claude.exe) is still unverified; it stays a [B]
+    criterion.
+- 2026-12-08: W0 block 2 issued: `w0_block2.ps1` (SHA-256 a927323d…): extension result, F1 with a missing
+  interpreter and with `os.abort()`, integrity values.
