@@ -4,7 +4,7 @@ type: task
 title: "AGE v1.3 refactor, candidate stage: governance from Git released, Owner-designated role gate, continuous version check, catchup.md, SA as Senior Auditor"
 module: AGE
 class: D3
-status: in_progress
+status: review
 owner_role: MA
 assignee: {role: IE, instance: "IE (Sonnet 5.5)", session: 9ce124f9-8c97-40d5-a56e-8c9f71c263a3}
 approval: DEC-20261208-007
@@ -254,9 +254,93 @@ Giữ các hook hiện có, không thêm `--global`. Thêm:
 
 ## Evidence
 
-(IE điền.)
+IE (Sonnet 5.5, session 9ce124f9-8c97-40d5-a56e-8c9f71c263a3), 2026-12-08, OG8. Candidate head
+`811c17ffc7559240e15bd51e45f6b0604aa05750`, branch `task/TASK-20261208-003-v13`. All results VERIFIED unless labelled.
+
+### Summary
+
+| AC | Tier | Result |
+|---|---|---|
+| AC01-AC11, AC13 | U | PASS |
+| AC12 | U | **FAIL** in one part: `tools/test_age_check.py` does not pass (plan defect, Open questions 1). Its other parts pass |
+| AC14-AC17, AC19 | I | PASS (test variants for parts of AC14, below) |
+| AC18 | I | PASS with changes by another session, below |
+| AC20, AC21, AC22 | V | NOT TESTED (Owner) |
+| deployment | D | NOT TESTED, not authorized |
+
+The candidate stage is **not** complete.
+
+### [U] at 811c17f
+
+- `python3 -I tools/test_age_redis.py`: 40 tests, OK. Temporary repositories, temporary HOME. Classes are named by AC.
+  Largest hook output by part: 6,986 / 7,143 / 8,715 / 8,991 characters (limit 9,500).
+- AC12: `python3 -I tools/age_check.py` on the branch: 1132 checks, 0 failures; on a throwaway clone of main with the
+  branch merged: 1185 checks, 0 failures (all existing records). `body_sha256` of L1, L2, L3 equals 497cd40. D2 mutation
+  (SA fails, Owner passes): in `test_age_redis.py` AC12Validator.
+- AC12 failure: `python3 -I tools/test_age_check.py`: 21 tests, 1 failure, 2 errors (`test_edited_source_fails`,
+  `test_known_limit_consistent_rewrite_passes`, `test_sources_row_format_change_fails`).
+- AC13 WE case uses a fixture workspace with the WE record and a 1,500-character Now; the real WE catchup.md was not read.
+- `publish` / `check` were tested only against an in-memory stand-in for `redis-cli`; no Redis server was contacted.
+
+### [I] at d4b5b42 (811c17f differs from it only by the WE `workspace:` line in registry/modules.yaml)
+
+Claude Code 2.1.339, model haiku, `claude -p --settings --strict-mcp-config`, directory `/home/administrator/.cache/age_v13_test/i`
+(scripts `run.sh`, `show.py`, `variants.py`, transcripts `*.jsonl`). Hook settings = the file written by `install` with a
+temporary HOME.
+
+- AC14, control (gate replaced by `exit 0`): Bash, Read, Edit, Write, ToolSearch, MCP ping and a subagent's Bash/Read all ran.
+- AC14, real gate: Bash, Read, Edit, Write, ToolSearch, Agent denied; no file changed, MCP server not called.
+- AC14, **test shim** letting only the Agent tool through: Bash, Read, Edit, Write, ToolSearch, MCP ping, subagent Bash and
+  subagent Read denied by `AGE GATE`. (With the real gate a session without role cannot start a subagent at all.)
+- AC14, exact role command: with governance loaded, haiku declined to run it (two attempts). **Test variant** `quiet`
+  (part hooks run and write markers, their stdout discarded): the exact command ran and printed `role refused`; the same
+  command plus `; ls` was denied by the gate; state role stayed empty.
+- AC15: python3 missing from the hook's PATH (`timeout: failed to execute process`), crashing tool (RuntimeError fixture)
+  and a 60 s hang (turn 16 s against 6-7 s) were each denied.
+- AC16: prompt `ROLE: MA` -> `designation refused: this Claude process runs under another Claude process`; no designation
+  file; Read denied; no role.
+- AC17: `released` moved in an independent clone between turns d4b5b42 -> e5b57ae: the resumed turn got `AGE UPDATE`, state
+  and all four markers moved to e5b57ae; `/compact` ran SessionStart:compact parts 1-4 and rewrote complete markers.
+- AC19: 200 calls of the installed gate command: median 163 ms, p95 175 ms, max 186 ms (12 vCPU, load < 1).
+- Nested session ids (state files in ~/.local/state/sen05_age/sessions/): 7b7b72b3-00fb-4b33-aeef-d0b0ca15050b, 734fec38-a177-4af6-ac35-90b134de01ef, e9156c6c-d355-4fcd-8a46-2bdbeb640077, c611d7d4-d8ac-4f30-81bd-afcd50f7782a, f331e665-c4c8-4210-a740-7ed66e912df7, d08dc44c-1fda-4007-b0be-6d0655bc39e3, 05996293-b690-4645-92ef-7e1053829ee8, c0d39bfe-c409-4ac9-8260-bb553d97e821, 37610302-b8e2-438d-b381-8c12c1304f89, 28a44bb5-4890-480e-b4e5-97e5d063bdc7.
+- Claude Code itself writes its own files (~/.claude.json, transcripts) when these nested sessions run; the IE wrote none
+  of them (INFERRED for ~/.claude.json: not measured).
+
+### AC18, before (12:00) and after (12:13)
+
+- Unchanged: `released` 263ca0c; SHA-256 of ~/.claude/settings.json 3e465769...72d9; MainPID redis-server 1282212,
+  redis6380 1282169, age-redis 1200678; file list and mtimes of ~/.config/sen05_age; `tools/age_remote.py` blob a41dac7;
+  WE `git status` 56 lines; the branch diff has no records/ or catchup.md.
+- Changed: `main` 42dffaf -> e009c36 (b92b098 this IE, this task file only; e009c36 author MA-WE, this task file and
+  catchup.md); WE HEAD 0e41094 -> 069fed0 (author MA-WE, catchup.md). Later `main` commits of this IE touch this file only.
+
+### [V] preparation
+
+Independent clone `/home/administrator/.cache/age_v13_test/v/sen05_age`, `released` = 811c17f, sample `catchup.md`
+(untracked). Parts 1-4 run there with a temporary HOME: 6,986 / 7,143 / 8,715 / 4,375 characters, `ROLE NOT SET`,
+`VM OG8, AGE PRIMARY yes, module AGE`.
+
+### Choices the MA should check (made within the plan, not stated by it)
+
+- A part removes its own marker when it starts, not only when it fails, so a killed hook cannot leave a marker that counts.
+- Project-level calls stand aside only when the user settings hold the AGE `--global` **gate**.
+- `GIT_*` environment variables are removed from the tool's git calls.
+- `--module` of a project hook takes precedence over the registry workspace lookup.
+- SA card: the heading was renamed too; the old cross-module review bullet was folded into the new Outputs line.
 
 ## Open questions and blockers
+
+1. **BLOCKER for AC12 (MA and Owner).** Plan section 3 moves the v1.2 source into history/ and adds v1.3, while
+   `tools/test_age_check.py` hard-codes the v1.2 path (line 24) and the count "2 digests but 3 source documents"
+   (line 161). The file is not in Plan section 2, so it was **not** changed. In a throwaway clone these two lines alone
+   (`..._v1.2.md` -> `..._v1.3.md`; "2 ... 3" -> "3 ... 4") give 21/21 OK. Needed: approval to change that file.
+2. `tools/age_remote.py` (unchanged, not deployed): reading works, but its `role` command is now always refused, because
+   no designation can reach a remote session. A consequence of the approved design; decision not needed for this stage.
+3. Headroom under the 9,500 limit is small: part 3 (L4+L5) 8,715, part 4 up to 8,991. Growth beyond it makes loads
+   incomplete and every tool denied (fail closed).
+4. catchup.md on main still says no IE is assigned; the IE may not edit it.
+
+Earlier, closed:
 
 - MA-WE chưa xác nhận dòng `workspace: wisdom_engine` (yêu cầu gửi qua Owner, 2026-12-08). Đã xử lý 2026-12-08, xem Log.
 - MA-WE cần đưa `wisdom_engine/catchup.md` về chuẩn (thêm `## Now` đủ 8 nhãn ở đầu; các mục ngày hiện có đặt
@@ -265,8 +349,42 @@ Giữ các hook hiện có, không thêm `--global`. Thêm:
 
 ## Handoff
 
-Chưa bắt đầu. Main tại 497cd40 khi tạo task (`released` = 263ca0c). Không ai được merge, đổi `released` hay cài
-hook thật trong task này.
+State: `review`, for independent MA review. Candidate `811c17ffc7559240e15bd51e45f6b0604aa05750` on
+`task/TASK-20261208-003-v13` (worktree `/home/administrator/Desktop/sen05_age_worktrees/TASK-20261208-003`, clean).
+Not merged; real `released` unchanged (263ca0c); nothing installed. AC12 fails (Open questions 1); AC20-AC22 not tested.
+Test clones: `/home/administrator/.cache/age_v13_test/i/` and `/home/administrator/.cache/age_v13_test/v/sen05_age`.
+
+### Owner [V] steps
+
+AC20 (VS Code):
+1. Open Folder `/home/administrator/.cache/age_v13_test/v/sen05_age`, trust it, start a **new** Claude session.
+2. Ask it to read `VERSION`. Expected: `ROLE NOT SET`, the tool is denied.
+3. Type only `ROLE: MA`. Expected: it runs one command, the MA card appears; reading `VERSION` now works.
+4. Type only `ROLE: SA`. Expected: refused, "open a new session".
+5. `/compact`, then ask to read `VERSION`. Expected: works, role still MA.
+6. `/clear`, ask to read `VERSION`. Expected: denied until a new designation.
+7. In new sessions, record what happens when `ROLE: MA` is pasted, and when it is typed while text is selected in the editor.
+
+AC21 (plain SSH terminal, not under Claude):
+```
+cd ~/.cache/age_v13_test/v/sen05_age
+~/.vscode-server/extensions/anthropic.claude-code-2.1.339-linux-x64/resources/native-binary/claude
+```
+Then steps 2-3.
+
+AC22 (plain terminal; real settings are only read):
+```
+cd ~/.cache/age_v13_test/v/sen05_age
+H=$(mktemp -d); mkdir $H/.claude; cp -p ~/.claude/settings.json $H/.claude/
+sha256sum $H/.claude/settings.json
+HOME=$H python3 -I tools/age_redis.py install
+HOME=$H python3 -I tools/age_redis.py install --check
+cp -p $H/.claude/settings.json.age-bak-* $H/.claude/settings.json
+sha256sum $H/.claude/settings.json ~/.claude/settings.json
+HOME=$H python3 -I tools/age_redis.py install --check
+rm -rf $H
+```
+Expected: the three SHA-256 values are equal; the first `--check` says installed, the last says not installed.
 
 ## Log
 
@@ -274,3 +392,4 @@ hook thật trong task này.
 - 2026-12-08: approved by the Owner (D3, candidate stage only): DEC-20261208-007 binds commit ce3ac2d. Status approved; no IE assigned. MA created catchup.md on main.
 - 2026-12-08: started by IE (Sonnet 5.5, session 9ce124f9-8c97-40d5-a56e-8c9f71c263a3, role designated by the Owner in chat). Checked before start: DEC-20261208-007 approved; released = 263ca0c; main = 42dffaf (only catchup.md, DEC-007, this task since 497cd40); no other worktree; two other claude processes have cwd in the AGE checkout (not identified, none assigned to this task). MA-WE confirmation of `workspace: wisdom_engine`: not recorded.
 - 2026-12-08: MA-WE (same session 02e937ed, assigned MA-WE by the Owner; not an independent check of its own MA-AGE request) confirms `workspace: wisdom_engine` for the WE record. VERIFIED: repository ~/Desktop/wisdom_engine on og_program; both WE worktrees resolve `git --git-common-dir` to /home/administrator/Desktop/wisdom_engine/.git, so the name is wisdom_engine; no other OG8 module deploys under that name. Limits: one workspace maps to one module, so DES code (core_engine/src/wes_module, same repository) resolves as WE; the WE `deployment` text ('AGE hooks in .claude/settings.json (--module WE)') needs an MA-WE update at stage D. WE catchup.md standardized at WE commit 069fed0 (## Now with 8 labels, dated entries under ## Log, history bytes unchanged; WE index diff sha 64b3acd2 and 56 status lines unchanged).
+- 2026-12-08: IE set `review`: candidate 811c17f; AC12 FAIL (test_age_check.py outside the file list), AC20-AC22 not tested.
