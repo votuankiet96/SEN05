@@ -21,7 +21,7 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = "governance/source/SEN05_AGE_Governance_v1.2.md"
+SOURCE = "governance/source/SEN05_AGE_Governance_v1.3.md"
 C01_SENTENCE = "Understand the actual problem and one's position in the system before acting."
 
 
@@ -158,7 +158,7 @@ class AgeCheckTests(unittest.TestCase):
         self.assert_fails(lambda r: edit(r, "governance/source/SOURCES.md",
                                          "`9648977463478042c30d4a529a64893088ea5879cbb60779a8dbf68d320cb419`",
                                          "9648977463478042c30d4a529a64893088ea5879cbb60779a8dbf68d320cb419"),
-                          "SOURCES.md lists 2 digests but 3 source documents exist")
+                          "SOURCES.md lists 3 digests but 4 source documents exist")
 
     # --- known limit ---
     def test_known_limit_consistent_rewrite_passes(self):
