@@ -116,6 +116,35 @@ Acceptance criteria:
 - VERIFIED: I did not edit the main checkout. At the end its og_program is still abf111a. UNKNOWN: its working tree shows modified research_notes/* files that are not mine (other sessions); I did not touch them and did not record the staged-entry hash (that is the IE-3 integration step).
 - UNKNOWN: the integration criteria (IE-3) and post-integration checks (MA); not part of this stage.
 
+MA-WE independent review (2026-12-08, session a4415442-ce36-4694-a823-d444834819ba; own commands, IE summary not used
+as evidence). Result: PASS for commit `a4d0883b4ddfb283673a161c63a45f3d5454f206`.
+- VERIFIED: branch tip = worktree HEAD = a4d0883, parent abf111a, one commit in abf111a..a4d0883, author
+  "IE-1 (Sonnet 5.5)"; no remote branch contains it (not pushed); worktree file equals the commit blob; worktree
+  `git status --porcelain --ignored` empty.
+- VERIFIED: `git diff --name-status abf111a a4d0883` = `M core_engine/src/we_module/redis_connector.py`, 1+/1-;
+  the only differing line is 16 (318 lines both), inside the module docstring node (lines 1-17); LF ending, no trailing
+  whitespace.
+- VERIFIED: AST without the module docstring equal (ast.dump), also with line/column attributes: no code moved.
+- VERIFIED: new sentence has no des_module/, no shared-store wording, no db number. Claims against code: WE parses
+  `redis.store` (we_module/configuration.py:197-216) and writes its store in ConfigFeed.start (:986); DES reads the
+  `des` block (wes_module/configuration.py:164-169), parses `redis.store` (:193-209) and writes its store in
+  upload_config (:227-240); same layout LIST key_prefix + HASH key_prefix:version field config
+  (we_module/redis_connector.py:293-317, wes_module/redis_connector.py:354-372). The DES file has no claim of a
+  store shared with WE.
+- VERIFIED (configs by key name with yaml.safe_load, values not printed): both store mappings have keys db,
+  keep_versions, key_prefix, server; resolved (host, port, db) differ (db differs, host string differs, port same);
+  key_prefix equal. Two separate stores under the current configs; separation rests on db/host, not on the prefix.
+- VERIFIED: ruff check --no-cache on the file: All checks passed, at a4d0883 and at abf111a (export of the base).
+- VERIFIED: pytest test_redis_connector.py + test_architecture.py: 78 passed at a4d0883 and 78 passed at abf111a
+  (git archive export in scratch); collect-only 1917 at both. Run with PYTHONDONTWRITEBYTECODE=1 -p no:cacheprovider;
+  imports resolved to the tree under test.
+- VERIFIED: main checkout at og_program = abf111a; its redis_connector.py blob = base blob 8dd48b82; 32 staged
+  entries, all we_core/ (SHA-256 of git diff --cached --binary starts 64b3acd23ebd851d); tracked modifications are the
+  same three research_notes/* files as at the start of this MA session (content not hashed then: content UNKNOWN);
+  worktree 002 still at abf111a. AGE commits e5a5d83 and 3863ce3 of IE-1 touch only this task file.
+- VERIFIED: we-worker MainPID 1106196, dashboard 8517 pid 1172749 (as before), /health ok.
+- INFERRED: the running Redis holds the two stores apart as configured (no Redis connection made).
+
 ## Open questions and blockers
 
 ## Handoff
@@ -123,6 +152,12 @@ Acceptance criteria:
 State: implementation done, status `review`. Commit `a4d0883b4ddfb283673a161c63a45f3d5454f206` on p5/TASK-20261208-001-m14 (worktree clean, nothing uncommitted). Evidence above.
 Next: independent MA-WE review. IE-1 does not review, integrate or set done. Integration rights: not granted (no `MA review PASS` in the Log, no INTEGRATE line).
 Do not: push, touch the main checkout, edit the worktree further without a new instruction. Note for the MA: the main checkout has unrelated modified research_notes/* files (not IE-1's), relevant to the IE-3 before/after `git status --porcelain` comparison.
+MA-WE (2026-12-08, session a4415442-ce36-4694-a823-d444834819ba): review PASS (Log). The only commit cleared for
+integration is `a4d0883b4ddfb283673a161c63a45f3d5454f206` (or its rebase with the same git patch-id --stable, per
+Plan step 3). IE-3 may integrate that commit, and no other, once the `INTEGRATE:` line below names its session.
+That line is not yet written: no IE-3 session id is known to the MA (none recorded in AGE). The MA writes it when the
+Owner opens IE-3; until then nobody integrates. Status stays `review`; only the MA sets `done`, after its own
+post-integration check.
 Owner instruction kept from before:
 
 Quyền tích hợp: chưa cấp. Chỉ MA ghi, sau dòng `MA review PASS, commit <hash>` trong Log, đúng một dòng:
@@ -152,3 +187,6 @@ vào `assignee.session`. Giai đoạn triển khai dừng ở `review`; IE-1 kh�
   80ddf2a5-e8a2-4917-a169-b770d617674b; assignee.instance = IE-1. Scope and criteria unchanged (DEC-20261208-005).
 - 2026-12-08: in_progress by IE-1 (Sonnet 5.5), session eadf4176-065a-4fa7-aeb4-1078e4381cea, after the Owner's explicit confirmation; four checks of approval_and_tasks.md section 4 passed (task approved and assigned, no overlapping task, no other process in the workspace, git status clean at abf111a).
 - 2026-12-08: review by IE-1 (Sonnet 5.5), session eadf4176-065a-4fa7-aeb4-1078e4381cea: docstring changed in commit a4d0883b4ddfb283673a161c63a45f3d5454f206; Evidence and Handoff filled; waiting for independent MA-WE review. No integration, not done.
+- 2026-12-08: MA review PASS, commit a4d0883b4ddfb283673a161c63a45f3d5454f206 (MA-WE, Opus 5.5, session
+  a4415442-ce36-4694-a823-d444834819ba; evidence in Evidence). Status stays review. INTEGRATE line pending the IE-3
+  session id.
