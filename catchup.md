@@ -4,14 +4,14 @@ Handoff note between sessions. `## Now` is replaced on each update (at most 1,50
 dated line per event, pointing to DEC/TASK/commit. Authoritative detail lives in `records/`; this file never copies it.
 
 ## Now
-- Updated: 2026-12-08 by MA-AGE session a1cbb2e0 (v1.3 accepted; TASK-20261208-003 done)
+- Updated: 2026-12-08 by MA-AGE session d8b728d9 (v1.4 clean-up and packaging proposed)
 - Scope: local (OG8 / vm-og, workspace sen05_age, primary AGE repository); system-wide claims cite DEC/TASK/RISK
 - Branch: released @ 4ee58af (framework 1.3); main = released + records only; task branch and worktree TASK-20261208-003 kept
-- State: AGE v1.3 in force on OG8, user hooks installed; no AGE task in progress
-- Done: TASK-20261208-003 done; [D] accepted by the Owner, no rollback (DEC-20261208-008 Log)
-- Approved: DEC-20261208-007, DEC-20261208-008 (both executed)
-- Pending: MA-WE items in TASK-20261208-003 Handoff (WE catchup Now, WE deployment text, first real WE session grading); open sessions need `ROLE:` again; [V] clone window PID 1356866 may be closed
-- Next: MA-AGE prepares the Clean-up & Portable Packaging proposal (discussion only); no implementation until the Owner approves it
+- State: AGE v1.3 in force on OG8; architecture direction for v1.4 approved by the Owner (package, no Redis); nothing implemented
+- Done: TASK-20261208-003; v1.4 exact diff, BO20 read-only check, TASK-20261208-004 and DEC-20261208-009 written (proposed)
+- Approved: DEC-20261208-007, DEC-20261208-008 (executed); DEC-20261208-009 proposed, not approved
+- Pending: Owner reviews the v1.4 diff and DEC-20261208-009; Owner runs the BO20 check (TASK-20261208-004 Plan 8); MA-WE items (TASK-20261208-004 Plan 9; WE hooks removal precedes [D-OG8]); open sessions need `ROLE:` again
+- Next: after Owner approval, MA sets base_revision and the IE starts the candidate stage; no worktree, install, Redis or WE change before that
 
 ## Log
 - 2026-12-08 Phase 5 complete (DEC-20261208-006)
@@ -28,3 +28,4 @@ dated line per event, pointing to DEC/TASK/commit. Authoritative detail lives in
 - 2026-12-08 Owner ran [D] (merge 4ee58af, released 1.3, hooks installed); MA post-deploy checks 1-5 PASS (TASK-20261208-003 Log)
 - 2026-12-08 MA re-measured [D] state: unchanged, criteria 1-5 PASS; awaiting Owner acceptance (TASK-20261208-003 Log)
 - 2026-12-08 Owner accepted v1.3 on OG8, no rollback; TASK-20261208-003 done; WE items handed to MA-WE (DEC-20261208-008 Log)
+- 2026-12-08 Owner approved the v1.4 architecture direction; TASK-20261208-004 and DEC-20261208-009 proposed, v1.4 diff in records/evidence/DEC-20261208-009
