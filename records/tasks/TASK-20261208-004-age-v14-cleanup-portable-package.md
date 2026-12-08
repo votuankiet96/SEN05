@@ -4,9 +4,9 @@ type: task
 title: "AGE v1.4: legacy clean-up and portable release package for Linux and Windows (candidate stage; acceptance on OG8, then BO20)"
 module: AGE
 class: D3
-status: approved
+status: in_progress
 owner_role: MA
-assignee: {role: IE, instance: null, session: null}
+assignee: {role: IE, instance: IE-AGE, session: 55751893-e741-4f2b-99c9-1f6311ee4831}
 approval: DEC-20261208-009
 workspace:
   path: /home/administrator/Desktop/sen05_age_worktrees/TASK-20261208-004
@@ -663,3 +663,6 @@ Chưa có gì được thực hiện. Không có worktree, install, Redis, WE ha
   approved form) with a real shell command; the extension session also records PreToolUse. The Owner's check found
   that revision 1 (c10_allow) did not read stdin. probe.py stdin handling tested on OG8; PowerShell syntax not
   machine-checked (no pwsh). The IE may start.
+- 2026-12-08: IE-AGE session 55751893 (Sonnet 5.5) started. Checked: ie_prompt.md SHA-256 a0cb9ab7…9d12, status approved,
+  approval DEC-20261208-009, base aa3268b, N1/N2 in this Log, no TASK-004 worktree, main @ 69f6419 clean. Windows command
+  form (W0) not yet recorded.
