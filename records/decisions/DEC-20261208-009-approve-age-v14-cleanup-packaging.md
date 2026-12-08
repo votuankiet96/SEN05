@@ -99,7 +99,10 @@ Status of the inputs (MA-AGE, 2026-12-08):
 
 - MA-WE items 1-3 are done and checked: WE 4d710bd and 06f78d2, WE worktrees removed, no `age_redis` reference left in
   WE (VERIFIED).
-- The BO20 survey results and the WE `deployment` text have not reached the MA (TASK Open questions 1 and 3).
+- The WE `deployment` text was received through the Owner and is in TASK Plan 3, verbatim with its SHA-256. MA-WE also
+  changed the WE MEMORY.md pointer, which was outside the original scope. The assessment of that single-session D1
+  work is in the TASK Evidence; the Owner decides on it.
+- The BO20 survey results have not reached the MA (TASK Open question 1).
 
 ## Options considered
 
@@ -182,3 +185,5 @@ Check: `patch` of the v1.3 source with the diff file gives SHA-256 508b03ec…85
 - 2026-12-08: the Owner accepted the SA Independent Architecture Review; scope and Context revised for B1, C1, C2 and
   the migration conditions by MA-AGE session d8b728d9 (TASK-20261208-004 Log). The v1.4 text is unchanged
   (SHA-256 508b03ec…85c5). Awaiting the SA's confirmation of B1, C1 and C2, then the Owner's decision.
+- 2026-12-08: the MA-WE migration report was verified, the WE deployment text added to the TASK Plan and the
+  preconditions widened (TASK-20261208-004 Log). Still proposed.

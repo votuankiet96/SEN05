@@ -164,7 +164,17 @@ lại cùng commit ra cùng bytes.
 - Registry:
   - `registry/modules.yaml`:
     - bản ghi AGE;
-    - câu `deployment` của WE, theo đúng chữ MA-WE gửi qua Owner;
+    - câu `deployment` của WE: thay nguyên giá trị hiện tại bằng đúng chuỗi dưới đây (MA-WE gửi qua Owner ngày
+      2026-12-08; 572 ký tự, UTF-8 SHA-256 `a6453f1117ab6be0236cf6d747ba83329ec1d793a26ede40ebd250fb1ed4b29e`; trong
+      chuỗi không có dấu `"`; đặt trong dấu nháy kép như các giá trị khác; IE kiểm digest trong Evidence):
+
+      ```text
+      Repository ~/Desktop/wisdom_engine (branch og_program). Code core_engine/ tracked since baseline 444897a (2026-12-08); the index keeps 32 staged we_core/ entries from an older layout (docs/history/staged_renames_2026-12-08.txt), so commits use --only. Real configs, core_engine/runs/ and logs/ are gitignored. we-worker is a systemd --user unit, disabled at boot; dashboard 8517 started by run_we.sh (nohup). No project-level AGE hooks (.claude/settings.json removed in 4d710bd, 2026-12-08); AGE governance reaches WE sessions only through the user-level AGE installation.
+      ```
+
+      Phần liên quan tới AGE (không còn hooks cấp project) đã được MA-AGE kiểm chứng. Các phần còn lại do MA-WE
+      chịu trách nhiệm, vì MA-WE giữ bản ghi của module mình. `verification` của bản ghi WE cập nhật theo
+      `observed: "2026-12-08"`, method nêu WE `4d710bd`;
     - `workspace:` của BO, chỉ khi khảo sát BO20 cho biết.
   - `registry/systems.yaml`:
     - bỏ `OG8-6381` và dòng service age-redis;
@@ -277,11 +287,20 @@ terminal thường, không chạy dưới Claude.
 
 **Điều kiện trước [D-OG8]:**
 - **Đóng mọi Claude session.** Script từ chối nếu còn tiến trình `claude`.
-- Không còn file settings nào ngoài AGE tham chiếu `tools/age_redis.py`.
-  - Ở WE đã làm xong (VERIFIED 2026-12-08: WE `4d710bd`, `06f78d2`; worktree WE đã gỡ).
-  - Còn lại `~/.claude/settings.json` (installer thay), `sen05_age/.claude/settings.json` (merge xóa), worktree
-    TASK-003 (cleanup).
-- Đã có câu `deployment` của WE trong release.
+- Không còn file settings, tài liệu bootstrap hay memory nào ngoài AGE tham chiếu `tools/age_redis.py` hoặc
+  `sen05_age/tools`. `preflight` quét lại các vị trí này ngay trước khi chuyển đổi:
+  - settings: `~/.claude/settings*.json`, `.claude/settings*.json` của mọi workspace và worktree đã biết;
+  - `CLAUDE.md` của từng workspace;
+  - `~/.claude/projects/*/memory/`;
+  - `~/.codex/AGENTS.md`.
+- Ở WE đã làm xong (VERIFIED 2026-12-08, Evidence):
+  - WE `4d710bd`: settings và CLAUDE.md;
+  - WE `06f78d2`: catchup;
+  - worktree WE đã gỡ;
+  - MEMORY.md của WE đã đổi con trỏ.
+- Còn lại `~/.claude/settings.json` (installer thay), `sen05_age/.claude/settings.json` (merge xóa), worktree
+  TASK-003 (cleanup).
+- Câu `deployment` của WE đã có trong release (mục 3).
 
 **Bảo toàn bằng chứng, trước mọi thay đổi (C1):**
 - `git bundle create` mọi ref của repo AGE, lưu vào `~/sen05_age_audit/`. Thư mục này nằm ngoài repo, ngoài
@@ -417,8 +436,10 @@ $ws = 'C:\CHANGE\ME'
    MA-AGE 2026-12-08).
 2. `CLAUDE.md` của WE trỏ tới dòng RETRIEVAL: **xong** (WE `4d710bd`; không còn `age_redis` hay `sen05_age/tools`).
 3. `## Now` trong catchup.md của WE: **xong** (WE `06f78d2`).
-4. Câu `deployment` của WE: MA-WE đã gửi Owner; MA-AGE **chưa nhận được**.
-5. Trước [D-OG8], MA-WE kiểm tra lại không có tham chiếu legacy mới nào trong WE.
+4. Câu `deployment` của WE: **đã nhận** qua Owner ngày 2026-12-08, ghi nguyên văn ở mục 3.
+5. MEMORY.md trong auto-memory của WE: con trỏ registry đổi sang dòng RETRIEVAL. **Đã thực hiện**, ngoài phạm vi ban đầu
+   (Evidence, đánh giá).
+6. Trước [D-OG8], MA-WE xác nhận lại không có tham chiếu legacy mới trong WE. `preflight` cũng quét lại.
 
 ## Evidence
 
@@ -429,13 +450,61 @@ $ws = 'C:\CHANGE\ME'
   - Trong memory của Claude projects, `~/.claude/CLAUDE.md` và `~/.codex/AGENTS.md`: không có tham chiếu.
   - File settings trên OG8 còn `age_redis`: `~/.claude/settings.json`, `sen05_age/.claude/settings.json`, worktree
     TASK-20261208-003.
+- 2026-12-08, MA-AGE xác minh báo cáo migration của MA-WE (chỉ đọc):
+  - VERIFIED, commit `4d710bd` (MA-WE, 16:41:34Z): chỉ xóa `.claude/settings.json` (62 dòng) và sửa 2 dòng CLAUDE.md (dòng 11,
+    151: đường dẫn `age_redis.py` thay bằng con trỏ tới dòng RETRIEVAL).
+  - VERIFIED, commit `06f78d2` (16:41:54Z): chỉ sửa catchup.md.
+  - VERIFIED: `git diff 069fed0 06f78d2` ngoài ba file đó không có gì; status WE 56 dòng (3 M, 21 ??, 32 AD), giống
+    trước.
+  - VERIFIED: không còn worktree WE; nhánh `p5/TASK-20261208-001-m14`, `p5/TASK-20261208-002-m15` được giữ. WE không còn
+    file `.claude/settings*.json`.
+  - VERIFIED, hooks toàn cục v1.3: `install --check` cho kết quả `installed`, released 4ee58af. SHA-256 của
+    `~/.claude/settings.json` là `3e0b383d…ca87`.
+  - VERIFIED, trading không bị ảnh hưởng: redis-server MainPID 1282212 và redis6380 1282169 (chạy từ 06:33Z, trước khi
+    MA-WE làm); we-worker 1106196; dashboard 8517 PID 1172749.
+  - VERIFIED, MEMORY.md (`~/.claude/projects/-home-administrator-Desktop-wisdom-engine/memory/MEMORY.md`, mtime
+    16:41:58Z):
+    - so với bản snapshot gần nhất (file-history của session `a4415442`, 06:51Z), có **hai** dòng khác;
+    - dòng 36: con trỏ "Registry AGE" đổi từ `python3 -I ~/Desktop/sen05_age/tools/age_redis.py get …` thành dòng
+      RETRIEVAL. Đây là phần MA-WE báo;
+    - dòng 22: con trỏ RISK-006 đổi "3 lần, lần cuối 04/12" thành "4 lần, lần cuối 08/12 (chưa khôi phục, Owner giữ)".
+      Nội dung khớp catchup WE. **Ai sửa dòng này và lúc nào là UNKNOWN**: mtime chỉ cho biết lần ghi cuối, và MA-WE
+      không báo dòng này.
+  - Không có record DEC/TASK nào cho phần việc WE này. Dấu vết chỉ gồm commit WE và catchup WE.
+- Đánh giá Governance của MA-AGE. Đây là ý kiến, không phải phê duyệt; MA-AGE không có thẩm quyền với WE.
+  - **Phân loại D1 về nội dung là phù hợp:**
+    - thay đổi cục bộ trong WE (config, tài liệu, memory);
+    - không đổi interface hay dữ liệu dùng chung;
+    - không có tác động vận hành, vì hooks project của WE đang im lặng khi hooks toàn cục v1.3 còn cài (hành vi đã kiểm
+      ở v1.3, AC11).
+  - **Về quy trình, có hai lệch:**
+    - Một session tự thiết kế, thực hiện và tự kiểm. L4 quy định Lightweight mode (một session làm việc D1) chỉ áp dụng
+      khi có thẩm quyền được cấp trước, và mode này chưa được kích hoạt. Standard mode yêu cầu MA và IE là hai session,
+      có review độc lập. Việc Owner có cấp quyền trực tiếp cho MA-WE hay không là UNKNOWN với MA-AGE (catchup WE ghi
+      "theo yêu cầu Owner").
+    - Chưa có record bền.
+
+    Prompt do MA-AGE soạn ("Phân loại, lập kế hoạch và thực hiện theo quy trình WE") đã góp phần gây mơ hồ.
+  - **MEMORY.md nằm ngoài phạm vi ban đầu, nhưng đúng mục tiêu:**
+    - đúng yêu cầu migration sau review SA ("xử lý toàn bộ hardcoded paths");
+    - nếu giữ con trỏ cũ, sau v1.4 nó sẽ trỏ vào file không còn tồn tại;
+    - memory không có Git, nên chỉ có thể truy vết qua snapshot và catchup;
+    - bản gốc trước Phase 4 vẫn còn trong `memory_2026-12-07.tar.gz`, đúng yêu cầu bảo toàn memory của L5.
+  - **Ảnh hưởng thực tế:** không có tác động vận hành nào; thay đổi đúng hướng; dễ hoàn tác (đã có snapshot).
+  - **Khuyến nghị:**
+    - Không rollback: rollback sẽ đưa lại đường dẫn legacy mà kế hoạch đòi gỡ.
+    - Không tự hợp thức hóa.
+    - Owner quyết định có chấp nhận việc thực hiện bằng một session như một sai lệch đã biết hay không. Nếu chấp nhận,
+      MA-WE lập record WE (D1, kèm bằng chứng ở trên) và cho biết ai sửa dòng 22.
 
 ## Open questions and blockers
 
 1. Kết quả khảo sát BO20 (mục 8): MA-AGE chưa nhận được. Phụ thuộc vào đó: Python (phiên bản, đường dẫn), workspace và
    module BO, key `age_bo20_pilot`, và bộ probe W0.
 2. Shell chạy hook của extension Claude Code trên Windows, và cách xử lý timeout: UNKNOWN, chờ W0.
-3. Câu `deployment` của WE (mục 9.4): chưa nhận.
+3. Đã đóng 2026-12-08: câu `deployment` của WE đã nhận, ghi ở mục 3.
+4. Phần việc WE làm bằng một session (Evidence, đánh giá): chờ Owner quyết định. Người sửa dòng 22 của MEMORY.md:
+   UNKNOWN.
 
 ## Handoff
 
@@ -444,7 +513,8 @@ $ws = 'C:\CHANGE\ME'
 Chờ:
 - SA xác nhận B1, C1, C2;
 - Owner duyệt DEC-20261208-009;
-- Owner gửi kết quả khảo sát BO20 và câu `deployment` của WE.
+- Owner gửi kết quả khảo sát BO20 (mục 8; MA-AGE vẫn chưa nhận được);
+- Owner quyết định về phần việc WE làm bằng một session (Open question 4).
 
 Chưa tạo worktree hay branch; chưa đổi gì ngoài records.
 
@@ -460,3 +530,12 @@ Chưa tạo worktree hay branch; chưa đổi gì ngoài records.
   paths, rollback until acceptance, full removal after acceptance, trading untouched). Plan, criteria and scope revised
   by MA-AGE session d8b728d9; MA-WE items 1-3 verified done; BO20 survey results and the WE deployment text not
   received.
+- 2026-12-08: MA-AGE session d8b728d9 verified the MA-WE migration report read only:
+  - WE 4d710bd and 06f78d2, worktrees removed, MEMORY.md pointer changed, v1.3 global hooks installed, no change to
+    trading, Redis or services (Evidence).
+  - A second MEMORY.md line (RISK-006 count) also changed; who changed it is UNKNOWN.
+  - Governance assessment recorded; the decision on the single-session D1 execution is left to the Owner.
+  - The WE `deployment` text from MA-WE (via the Owner) was put verbatim into Plan 3 for the candidate (SHA-256
+    a6453f11…b29e).
+  - The migration preconditions were widened to memory and bootstrap files, with a `preflight` re-scan.
+  - The BO20 survey results have still not been received.
