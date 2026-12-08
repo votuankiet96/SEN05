@@ -96,9 +96,7 @@ preserve_evidence() {          # C1, before any change
   local script_sha; script_sha=$(sha256sum "$V13_CACHE/age_v13_deploy.sh" | cut -d' ' -f1)
   [[ $script_sha == "$V13_SCRIPT_SHA_HEAD"*"$V13_SCRIPT_SHA_TAIL" ]] || die "age_v13_deploy.sh differs from the bound script"
   cp "$V13_CACHE/age_v13_deploy.sh" "$V13_CACHE/deploy.log" "$REPO/$EV3/"
-  local tests; tests=$(find "$HOME/.cache" -maxdepth 3 -name og8-local-tests-20261208.log -print -quit)
-  [ -n "$tests" ] || die "og8-local-tests-20261208.log not found under ~/.cache"
-  cp "$tests" "$REPO/$EV3/"
+  cp "$LEGACY_STATE/remote/og8-local-tests-20261208.log" "$REPO/$EV3/"
   "$PY" -I "$REPO/tools/age_check.py" "$REPO" >"$WORK/check.log" || { cat "$WORK/check.log"; die "validator (secret scan) failed; evidence not committed"; }
   g add -- "$EV3" "$EV4/legacy_session_roles.jsonl"
   g diff --cached --quiet || g "${GIT_ID[@]}" commit -q -m "TASK-20261208-004: legacy evidence preserved before deployment (C1)" \
