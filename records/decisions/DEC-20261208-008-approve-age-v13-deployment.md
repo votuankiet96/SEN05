@@ -146,3 +146,4 @@ Owner notes with the approval:
 
 - 2026-12-08: proposed by MA-AGE (session 02e937ed) after verifying C1 on 1d0f6a5 and testing the script.
 - 2026-12-08: approved by the Owner (statement quoted in provenance), recorded by MA-AGE session 02e937ed.
+- 2026-12-08: [D] run by the Owner (merge 4ee58af, released 4ee58af); MA-AGE session a1cbb2e0 checked criteria 1-5: PASS (TASK-20261208-003 Evidence). The Owner accepted the result, no rollback: "Owner chính thức chấp nhận kết quả triển khai AGE v1.3 trên OG8 theo DEC-20261208-008." (attributed, not authenticated). TASK-20261208-003 done.

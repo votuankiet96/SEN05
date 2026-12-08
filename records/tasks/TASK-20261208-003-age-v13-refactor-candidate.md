@@ -4,7 +4,7 @@ type: task
 title: "AGE v1.3 refactor, candidate stage: governance from Git released, Owner-designated role gate, continuous version check, catchup.md, SA as Senior Auditor"
 module: AGE
 class: D3
-status: review
+status: done
 owner_role: MA
 assignee: {role: IE, instance: "IE (Sonnet 5.5)", session: 9ce124f9-8c97-40d5-a56e-8c9f71c263a3}
 approval: DEC-20261208-007
@@ -399,6 +399,24 @@ Earlier, closed:
 
 ## Handoff
 
+**Closed `done` 2026-12-08: the Owner accepted the [D] result, no rollback (Log).** AGE v1.3 is in force on OG8:
+released 4ee58af, user hooks installed. The task branch `task/TASK-20261208-003-v13` and the worktree
+/home/administrator/Desktop/sen05_age_worktrees/TASK-20261208-003 are kept; removing them is part of the clean-up work.
+
+Open for MA-WE (WE records; MA-AGE does not edit WE):
+1. WE catchup.md `## Now` names og_program @ 0e41094; the measured HEAD is 069fed0. Its Pending line still treats
+   AGE v1.3 stage D as future; WE sessions now load governance through the `--global` hooks, and the WE project hooks
+   stay as a silent fallback.
+2. registry/modules.yaml, WE `deployment` text ("AGE hooks in .claude/settings.json (--module WE)") needs updating
+   for v1.3 (open question 6). This is a registry change in the AGE repository, so it goes through a later AGE release.
+3. The first real WE session after [D] is graded by the MA when the Owner opens one (DEC-20261208-008 criterion 4).
+4. Any open WE session started before 15:57Z must be designated again (`ROLE:`) before it does any work.
+
+Other follow-ups for a later release (DEC-20261208-008): the test_sources_row_format_change_fails nit and the MA card
+wording nit. Clean-up and packaging are a separate piece of work that needs its own approval.
+
+The text below is the earlier handover.
+
 **Stage [D] run and checked (2026-12-08).** The Owner ran the deploy script at 15:55-15:57Z; main = released = merge
 4ee58af; hooks installed. MA-AGE session a1cbb2e0 checked DEC-20261208-008 criteria 1-5: all PASS (Evidence, "[D]
 post-deploy checks"). Status stays `review` until the Owner accepts (`done`) or runs
@@ -486,3 +504,4 @@ Expected: the three SHA-256 values are equal; the first `--check` says installed
 - 2026-12-08: Owner approved DEC-20261208-008 ([D] on OG8 from 1d0f6a5 with the bound script), accepted the reported limits and moved the portability criterion to the later clean-up and packaging work on BO20; the publish to 6381 is transitional (DEC). Recorded by MA-AGE session 02e937ed. Not yet run.
 - 2026-12-08: Owner ran the bound deploy script (SHA-256 478ae593...5875) from a terminal not under Claude (the script checks this), 15:55:55Z-15:57:30Z: merge 4ee58af on main, released -> 4ee58af, publish/check, install, restore drill, second install (deploy.log). MA-AGE (Opus 5.5, session a1cbb2e0-8068-42bc-8e95-cb0e3752fb56, new session after reload, role MA designated by the Owner) ran the post-deploy checks: DEC-20261208-008 criteria 1-5 PASS (Evidence "[D] post-deploy checks"). Observations: old session 02e937ed must be designated again (enforced by valid_role); [V] clone window PID 1356866 not reloaded; WE catchup Now has a stale HEAD (MA-WE). Status stays `review` for the Owner's acceptance.
 - 2026-12-08: Owner asked MA-AGE (session a1cbb2e0) for the [D] post-deploy checks and acceptance report (no clean-up or packaging). MA re-measured after commit 1640913: released 4ee58af (main 1640913, records only), checkout clean; `install --check` rc 0; Redis `check` OK (4ee58af); settings sha256 3e0b383d... unchanged; script sha256 478ae593... unchanged, no rollback.log; WE HEAD 069fed0 / 56 status lines; MainPIDs 1282212 / 1282169 / 1200678; age_remote.py blob a41dac77. Since deploy, new session state only for a1cbb2e0 and the nested test d9993694; no real WE session yet (its grading stays open, per the DEC). MA acceptance checks complete: criteria 1-5 PASS. Owner acceptance (`done`) not yet given; the MA does not set it.
+- 2026-12-08: Owner to MA-AGE session a1cbb2e0 (attributed, not authenticated): "Owner chính thức chấp nhận kết quả triển khai AGE v1.3 trên OG8 theo DEC-20261208-008. Cho phép đóng TASK-20261208-003, chuyển sang done và cập nhật catchup.md. Ghi nhận các vấn đề còn tồn tại liên quan đến WE để MA-WE xử lý theo đúng thẩm quyền. Không rollback." MA-AGE set status `done`; the WE items are listed in Handoff for MA-WE.
