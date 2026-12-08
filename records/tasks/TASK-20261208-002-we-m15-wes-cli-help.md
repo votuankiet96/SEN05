@@ -4,10 +4,10 @@ type: task
 title: "WE M15: correct the CLI help of wes_module/main.py (DES output db, config file, DFS --config default)"
 module: WE
 class: D1
-status: proposed
+status: approved
 owner_role: MA
 assignee: {role: IE, instance: null, session: null}
-approval: null
+approval: DEC-20261208-005
 workspace:
   path: /home/administrator/Desktop/wisdom_engine_worktrees/TASK-20261208-002
   branch: p5/TASK-20261208-002-m15
@@ -127,3 +127,5 @@ Owner chưa cho phép IE nào bắt đầu task này (2026-12-08).
   the commit; rebase allowed only with an unchanged git patch-id; git merge --ff-only into og_program;
   post-integration criteria; the MA sets done only after its own check. Status back to proposed: DEC-20261208-004
   covers only the revision at AGE commit 0e6a4f8.
+- 2026-12-08: approved (D1) by MA-WE in DEC-20261208-005 (P1, subject = AGE commit 32b61f3 with this task as
+  revised), superseding DEC-20261208-003/004. No IE has started; the Owner has not yet allowed one to start.

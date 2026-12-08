@@ -3,7 +3,7 @@ id: DEC-20261208-004
 type: decision
 title: "Approve TASK-20261208-002 (WE M15) at AGE commit 0e6a4f8"
 class: D1
-status: approved
+status: superseded
 module: WE
 proposer: {role: MA, instance: "MA-WE (Opus 5.5) on OG8", session: a4415442-ce36-4694-a823-d444834819ba, host: OG8}
 approver: {role: MA, identity: "MA-WE session a4415442-ce36-4694-a823-d444834819ba (Opus 5.5)"}
@@ -25,7 +25,7 @@ scope: >
 date_proposed: "2026-12-08"
 date_decided: "2026-12-08"
 supersedes: []
-related: [TASK-20261208-002, RISK-007, RISK-016]
+related: [TASK-20261208-002, DEC-20261208-005, RISK-007, RISK-016]
 ---
 
 ## Context
@@ -54,3 +54,5 @@ Approved by the MA of WE as stated above.
 ## Log
 
 - 2026-12-08: recorded as approved (P1) by MA-WE, session a4415442-ce36-4694-a823-d444834819ba.
+- 2026-12-08: superseded by DEC-20261208-005 (task revised at AGE commit 32b61f3: integration by IE-3 after MA
+  review PASS and a Handoff naming its session and the commit); recorded by MA-WE, session 80ddf2a5-e8a2-4917-a169-b770d617674b.
