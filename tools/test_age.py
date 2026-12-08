@@ -332,17 +332,12 @@ class AC03Install(Base):
         base = r"C:\Users\Administrator\AppData\Local\sen05_age"
         run = ('"C:/Users/Administrator/AppData/Local/Programs/Python/Python312/python.exe" -I '
                '"C:/Users/Administrator/AppData/Local/sen05_age/current/age.py" hook')
-        want = {"F1": (f'"C:/Program Files/Git/usr/bin/timeout.exe" 10 {run} --gate || exit 2', f"{run} --part 1"),
-                "F2cmd": (f"{run} --gate || exit 2", f"{run} --part 1"),
-                "F2ps": (f"& {{ try {{ & {run} --gate; if ($LASTEXITCODE -ne 0) {{ exit 2 }} }} catch {{ exit 2 }} }}",
-                         f"& {run} --part 1")}
-        for form, (gate_command, part) in want.items():
-            entries = age.age_entries(base, py, "win32", form)
-            self.assertEqual(entries[2][2][0]["command"], gate_command, form)
-            self.assertEqual(entries[0][2][0]["command"], part, form)
-            self.assertEqual([len(e[2]) for e in entries], [4, 5, 1])
-        for bad in (None, "F3"):
-            self.assertRaises(age.Refused, age.age_entries, base, py, "win32", bad)
+        entries = age.age_entries(base, py, "win32")
+        self.assertEqual(entries[2][2][0]["command"],
+                         f'"C:/Program Files/Git/usr/bin/timeout.exe" 10 {run} --gate || exit 2')
+        self.assertEqual(entries[0][2][0]["command"], f"{run} --part 1")
+        self.assertEqual(entries[1][2][4]["command"], f"{run} --update")          # designation: never under timeout.exe
+        self.assertEqual([len(e[2]) for e in entries], [4, 5, 1])
         self.assertRaises(age.Refused, age.age_entries, base, py, "darwin")
         self.assertRaises(age.Refused, age.age_entries, "/a$b", "/usr/bin/python3", "linux")
         linux = age.age_entries("/h/.local/share/sen05_age", "/usr/bin/python3", "linux")
@@ -351,22 +346,18 @@ class AC03Install(Base):
                 self.assertRegex(h["command"], r'^(/usr/bin/timeout 10 )?"/usr/bin/python3" -I "/h/')
         self.assertEqual([e[2][0]["timeout"] for e in linux], [20, 20, 30])
 
-    def test_windows_install_needs_the_form(self):
+    def test_windows_install(self):
         age = import_file(self.unzip(self.pkg) / "age.py")
         args = (str(self.pkg["zip"]), self.pkg["zip_sha"], self.pkg["manifest_sha"], self.pkg["commit"])
-        python = "C:/Python312/python.exe"
-        self.assertIsNone(age.WINDOWS_GATE_FORM)
-        self.assertRaises(age.Refused, age.install, *args, platform="win32", python=python)
-        self.assertFalse(self.settings.exists())
         base = self.home / "AppData" / "Local" / "sen05_age"
-        for form in age.WINDOWS_FORMS:
-            with mock.patch.object(age, "WINDOWS_GATE_FORM", form), redirect_stdout(io.StringIO()):
-                self.assertEqual(age.install(*args, platform="win32", python=python), 0)
-            self.assertTrue((base / "current" / "MANIFEST.json").is_file())
-            text = self.settings.read_text()
-            self.assertIn(f'-I \\"{base}/current/age.py\\" hook --gate', text)
-            self.assertEqual(json.loads((base / "install.json").read_text())["windows_gate_form"], form)
-            self.assertEqual(len(age.hooks_of(json.loads(text), lambda h: True)), 10)
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(age.install(*args, platform="win32", python="C:/Python312/python.exe"), 0)
+        self.assertTrue((base / "current" / "MANIFEST.json").is_file())
+        settings = json.loads(self.settings.read_text())
+        self.assertEqual(len(age.hooks_of(settings, lambda h: True)), 10)
+        self.assertEqual(settings["hooks"]["PreToolUse"][0]["hooks"][0]["command"],
+                         f'"C:/Program Files/Git/usr/bin/timeout.exe" 10 "C:/Python312/python.exe" -I "{base}/current/age.py" '
+                         "hook --gate || exit 2")
 
     def test_install_scripts(self):
         folder = self.unzip(self.pkg)

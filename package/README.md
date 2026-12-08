@@ -1,7 +1,7 @@
 # AGE release package
 
-One package for Linux and Windows. It installs once per user account. Needs Python 3.9 or newer (and coreutils
-`timeout` on Linux); nothing else is installed. Loading governance needs no Redis, Git or network.
+One package for Linux and Windows. It installs once per user account. Needs Python 3.9 or newer, plus coreutils
+`timeout` (Linux) or Git for Windows in `C:\Program Files\Git` (Windows); nothing else is installed. Loading governance needs no Redis, Git or network.
 
 The Owner approves three values for a package: `source_commit`, the SHA-256 of `MANIFEST.json` and the SHA-256 of
 the zip file. The same zip file is used on every host.

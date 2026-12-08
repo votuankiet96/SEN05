@@ -11,7 +11,7 @@ hooks; no CLAUDE.md and no project settings are written. Test evidence is in the
 | Hooks of one event run in parallel; `resume` keeps the session id; `/clear` starts a new one | VERIFIED (2.1.337) |
 | A running process takes SessionStart hooks only from the settings as they were when it started; UserPromptSubmit is re-read | VERIFIED (2.1.337) |
 | PreToolUse with exit 2 blocks the tool; a crash, a missing interpreter or a hook timeout would let it run, hence an outer time limit and `\|\| exit 2` | VERIFIED (2.1.339, Linux) |
-| Which shell runs hooks on Windows, and its handling of a hook over its timeout | UNKNOWN until the W0 probe on BO20 |
+| On Windows hooks run in Git Bash (CLI binary and VS Code extension), a hook over its timeout lets the tool run, and both a `Bash` and a `PowerShell` tool exist | VERIFIED (2.1.339, W0 on BO20 run by the Owner, TASK-20261208-004) |
 
 ## 2. Release and install
 
@@ -36,7 +36,8 @@ hooks; no CLAUDE.md and no project settings are written. Test evidence is in the
   when a role is confirmed) and prints the command `"<python>" -I "<base>/current/age.py" role <R> <session_id>`.
 - **Gate** (PreToolUse, all tools, including subagents): installed release verifiable, load complete and current; then a
   confirmed role, or the exact role command in the `Bash` tool. Denied in all of: no role, interpreter not starting,
-  crash, hang (watchdog inside Python, `timeout` outside on Linux; the Windows form is chosen from W0).
+  crash, hang (watchdog inside Python; outside it `timeout` on Linux and the `timeout.exe` of Git for Windows on
+  Windows). Windows needs Git for Windows at its default path.
 
 ## Limits
 

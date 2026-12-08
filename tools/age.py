@@ -55,10 +55,8 @@ PACKAGE = {"age.py": "tools/age.py", "install.sh": "package/install.sh", "instal
            **{f"governance/levels/{n}.md": f"governance/levels/{n}.md" for n in ("00_preamble", "TD_technical_direction")}}
 MANIFEST = "MANIFEST.json"
 MANIFEST_SCHEMA = "age.manifest/1"
-# Windows gate command form, fixed by the MA from the W0 probe: "F1" (Git Bash), "F2cmd" or "F2ps" (PowerShell 5.1).
-# None = not fixed: install on Windows is refused.
-WINDOWS_GATE_FORM = None
-WINDOWS_FORMS = ("F1", "F2cmd", "F2ps")
+# Claude Code on Windows runs hooks in Git Bash, and a hook over its Claude timeout lets the tool run (W0 on BO20):
+# the gate therefore runs under the timeout.exe of Git for Windows.
 GIT_TIMEOUT_EXE = "C:/Program Files/Git/usr/bin/timeout.exe"
 GATE_SECONDS = 10          # outer limit (coreutils timeout) and the watchdog inside Python
 HOOK_LIMIT = 9500          # Claude Code keeps at most 10,000 characters of one hook output
@@ -882,27 +880,17 @@ def user_settings() -> Path:
     return Path.home() / ".claude" / "settings.json"
 
 
-def age_entries(base: str | Path, python: str, platform: str, form: str | None = None,
+def age_entries(base: str | Path, python: str, platform: str,
                 timeout: str = "/usr/bin/timeout") -> list[tuple[str, str, list[dict]]]:
-    """(event, matcher, hooks) that `install` puts into the user settings."""
+    """(event, matcher, hooks) that `install` puts into the user settings. `timeout` is used on Linux only."""
+    if platform not in ("linux", "win32"):
+        raise Refused(f"platform {platform} is not supported")
     python, age = posix(python), f"{posix(base)}/current/age.py"
     if any(c in python + age for c in '"$`%\n'):
         raise Refused("the interpreter or install path holds a character that cannot be quoted in a hook command")
     run = f'"{python}" -I "{age}" hook'
-    if platform == "linux":
-        gate_command = f'{posix(timeout)} {GATE_SECONDS} {run} --gate || exit 2'
-    elif platform == "win32":
-        if form not in WINDOWS_FORMS:
-            raise Refused("the Windows gate command form is not fixed (W0)")
-        if form == "F1":
-            gate_command = f'"{GIT_TIMEOUT_EXE}" {GATE_SECONDS} {run} --gate || exit 2'
-        elif form == "F2cmd":
-            gate_command = f"{run} --gate || exit 2"
-        else:
-            gate_command = f"& {{ try {{ & {run} --gate; if ($LASTEXITCODE -ne 0) {{ exit 2 }} }} catch {{ exit 2 }} }}"
-            run = f"& {run}"
-    else:
-        raise Refused(f"platform {platform} is not supported")
+    limit = posix(timeout) if platform == "linux" else f'"{GIT_TIMEOUT_EXE}"'
+    gate_command = f"{limit} {GATE_SECONDS} {run} --gate || exit 2"
 
     def h(command: str, seconds: int) -> dict:
         return {"type": "command", "command": command, "timeout": seconds}
@@ -976,8 +964,7 @@ def write_settings(path: Path, data: bytes) -> None:
 
 
 def expected_entries(base: Path, record: dict) -> list[str]:
-    entries = age_entries(base, record["interpreter"], record["platform"], record.get("windows_gate_form"),
-                          record.get("timeout") or "")
+    entries = age_entries(base, record["interpreter"], record["platform"], record.get("timeout") or "")
     return sorted(json.dumps((e, m, h), sort_keys=True) for e, m, hooks in entries for h in hooks)
 
 
@@ -1001,22 +988,21 @@ def install(zip_path: str, zip_sha: str, manifest_sha: str, commit: str, platfor
     settings = read_settings(path)
     base = default_base(platform)
     python = python or sys.executable
-    form = WINDOWS_GATE_FORM if platform == "win32" else None
     timeout = None
     if platform == "linux":
         timeout = shutil.which("timeout")
         if not timeout or not os.path.isabs(timeout):
             raise Refused("coreutils `timeout` was not found")
-    elif platform == "win32" and form == "F1" and sys.platform == "win32" and not Path(GIT_TIMEOUT_EXE).is_file():
+    elif platform == "win32" and sys.platform == "win32" and not Path(GIT_TIMEOUT_EXE).is_file():
         raise Refused(f"{GIT_TIMEOUT_EXE} does not exist")
-    entries = age_entries(base, python, platform, form, timeout or "")
+    entries = age_entries(base, python, platform, timeout or "")
     old = read_json(base / "install.json")
     if old is None:
         raise Refused(f"{base / 'install.json'} is unreadable")
     triple = {"source_commit": commit, "manifest_sha256": manifest_sha, "zip_sha256": zip_sha}
     framework = json.loads(members[MANIFEST])["framework"]
     record = {**triple, "schema": "age.install/1", "framework": framework, "interpreter": posix(python),
-              "platform": platform, "windows_gate_form": form, "timeout": timeout}
+              "platform": platform, "timeout": timeout}
     same_release = all(old.get(k) == v for k, v in triple.items()) and release_ok(base / "current", manifest_sha)
     package = lambda h: is_package_hook(h, base)                                                   # noqa: E731
     wanted = sorted(json.dumps((e, m, h), sort_keys=True) for e, m, hooks in entries for h in hooks)
