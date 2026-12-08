@@ -158,6 +158,10 @@ Plan step 3). IE-3 may integrate that commit, and no other, once the `INTEGRATE:
 That line is not yet written: no IE-3 session id is known to the MA (none recorded in AGE). The MA writes it when the
 Owner opens IE-3; until then nobody integrates. Status stays `review`; only the MA sets `done`, after its own
 post-integration check.
+MA-WE (2026-12-08): IE-3 session id given by the Owner and checked in AGE (session record: role IE, module WE,
+recorded 2026-12-08T05:54:52Z; transcript under the task worktree); commit a4d0883 is the branch tip. Integration
+right granted by the line below (scope and criteria unchanged, DEC-20261208-005):
+INTEGRATE: IE-3 session 275402ea-e962-488d-b82c-8cc8a12570b2, commit a4d0883b4ddfb283673a161c63a45f3d5454f206; MA-WE session a4415442-ce36-4694-a823-d444834819ba, 2026-12-08
 Owner instruction kept from before:
 
 Quyền tích hợp: chưa cấp. Chỉ MA ghi, sau dòng `MA review PASS, commit <hash>` trong Log, đúng một dòng:
@@ -190,3 +194,5 @@ vào `assignee.session`. Giai đoạn triển khai dừng ở `review`; IE-1 kh�
 - 2026-12-08: MA review PASS, commit a4d0883b4ddfb283673a161c63a45f3d5454f206 (MA-WE, Opus 5.5, session
   a4415442-ce36-4694-a823-d444834819ba; evidence in Evidence). Status stays review. INTEGRATE line pending the IE-3
   session id.
+- 2026-12-08: INTEGRATE line written in Handoff by MA-WE, session a4415442-ce36-4694-a823-d444834819ba: IE-3 session
+  275402ea-e962-488d-b82c-8cc8a12570b2 may integrate commit a4d0883b4ddfb283673a161c63a45f3d5454f206. Status stays review.
