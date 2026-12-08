@@ -4,7 +4,7 @@ type: task
 title: "WE M15: correct the CLI help of wes_module/main.py (DES output db, config file, DFS --config default)"
 module: WE
 class: D1
-status: review
+status: done
 owner_role: MA
 assignee: {role: IE, instance: IE-2, session: bb8335f9-ede7-4a88-a2b0-690b34d23e24}
 approval: DEC-20261208-005
@@ -301,6 +301,41 @@ the Evidence above not used as evidence). Result: PASS for commit `f70b531512b08
   /health = {"redis":true,"status":"ok"}. Không restart, không ghi Redis.
 - Chưa làm (thuộc MA): kiểm độc lập sau tích hợp và chuyển done.
 
+MA-WE post-integration review (2026-12-08, session a4415442-ce36-4694-a823-d444834819ba; own commands, IE-3 evidence
+not used as evidence). Result: PASS.
+- VERIFIED: main checkout on og_program, HEAD = og_program = 0e41094c9ae1b0346e7d6d1c8e54ef5c3cba218d; reflog
+  `og_program@{2026-12-08 06:43:17 +0000}: merge 0e41094…: Fast-forward`, previous entry a4d0883 (05:59:19); a4d0883..og_program
+  = exactly one commit (0e41094, parent a4d0883), 0 merge commits.
+- VERIFIED: `git patch-id --stable` f70b531 = 0e41094 = e57d0096c393e0f6254aa64ad2a67bd5dad38dc6 (the value recorded at
+  MA review); `git range-diff abf111a..f70b531 a4d0883..0e41094` = `1: f70b531 = 1: 0e41094`; main.py blob c900ee77 in
+  f70b531, 0e41094 and the main checkout; `git diff f70b531 0e41094` touches only we_module/redis_connector.py (the M14
+  base change), so 0e41094 = reviewed change on top of a4d0883.
+- VERIFIED: `git diff --name-status a4d0883 og_program` = `M core_engine/src/wes_module/main.py`, numstat 5/5;
+  we_module/redis_connector.py at og_program = a4d0883 blob (M14 intact). Since 06:40Z the only file changed in the
+  repository (outside .git, .venv, logs, runs) is that main.py.
+- VERIFIED: index 32 entries, all `A we_core/`; SHA-256 of `git diff --cached --binary`
+  64b3acd23ebd851dda777658c023b9568d4e1f8536d5392cc2920d9681906402, same as at the MA review and at TASK-20261208-001;
+  `git status --porcelain` 56 lines (3 ` M` research_notes/*, 21 `??`, 32 `AD`); the three research_notes/* files have
+  the same SHA-256 as at the MA review (ef356514…, 3c7af5cb…, 5793f404…), mtimes 2026-11-29/2026-12-02.
+- VERIFIED: we-worker MainPID 1106196 (ActiveEnterTimestamp 2026-12-06 06:56:41 UTC), dashboard 8517 pid 1172749,
+  /health ok: no restart of WE services. No push (no remote branch contains a4d0883 or 0e41094).
+- VERIFIED: worktrees and branches kept: TASK-20261208-002 worktree and p5/TASK-20261208-002-m15 at 0e41094 (rebased
+  in place); TASK-20261208-001 at a4d0883. No cleanup done.
+- VERIFIED: AGE commit 5a0a079 of IE-3 touches only this task file; Evidence and Log written by IE-3 itself.
+- Deviations (no effect on the criteria):
+  (a) the rebased commit 0e41094 has committer `Codex <codex@local>` (repository default identity used by git rebase;
+      author stays IE-2). The IE-3 session is identified by this record, not by the committer field.
+  (b) IE-3 left core_engine/tests/__pycache__/ (one conftest .pyc, 06:43:03, an ignored file) in the task worktree
+      from its pytest run; not removed by the MA (another session's file, outside this review).
+  (c) the Log says "after Owner's go-ahead" without quoting it.
+- Incident outside the task, VERIFIED: redis-server (6379) and redis6380 were restarted by systemd at 2026-12-08
+  06:33:04Z, right after unattended-upgrade upgraded libzstd1/zstd (06:32:47-50) and systemd re-executed (06:33:02);
+  10 minutes before the integration (06:43), not caused by it. Read-only DBSIZE (credentials from config, not printed):
+  6379 db0, db10, db11, db12, db15 all 0 keys, uptime 798 s at check time. WE past signals (db0) and the WE config store
+  (db10) are lost; we-worker logged nothing after 06:33 (heartbeat 06:42 counts cells in memory). Recovery = worker
+  restart (reloads from SQL), which needs the Owner's approval; not done here. IE-3 recorded redis-server PID 1282212
+  as unchanged before/after: true for its window, which began after the restart.
+
 ## Open questions and blockers
 
 1. **Tiêu chí AST với `include_attributes=True`** (prompt giai đoạn 2, bước 3): chuỗi mới dài hơn nên `end_col_offset` của
@@ -400,3 +435,7 @@ INTEGRATE: IE-3 session 1945f297-09ea-439a-92b8-c5745b93edfb, commit f70b531512b
   go-ahead. Rebased f70b531 -> 0e41094c9ae1b0346e7d6d1c8e54ef5c3cba218d (patch-id --stable e57d0096… both), tests 58 passed, 1917
   collected, git merge --ff-only into og_program (a4d0883 -> 0e41094); snapshots and service PIDs unchanged (Evidence). Status stays
   review; waiting for the MA-WE post-integration check. Worktree and branch kept.
+- 2026-12-08: post-integration review PASS and done by MA-WE (Opus 5.5), session a4415442-ce36-4694-a823-d444834819ba
+  (evidence in Evidence; deviations a-c recorded, none affecting the criteria). Worktree and branch
+  p5/TASK-20261208-002-m15 kept; removal needs its own authority. Separate incident reported to the Owner: OG8 Redis
+  6379/6380 restarted by unattended-upgrade at 06:33:04Z, 6379 empty; worker restart pending Owner approval.
