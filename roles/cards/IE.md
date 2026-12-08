@@ -2,7 +2,7 @@
 role: IE
 name: Implementation Engineer
 card_version: "0.2"
-governance_version: "1.2"
+governance_version: "1.3"
 default_model: sonnet
 scope: assigned module and one approved task
 approves: []
