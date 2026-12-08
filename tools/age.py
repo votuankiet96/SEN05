@@ -667,7 +667,7 @@ def designate(data: dict) -> str:
     if current:
         return f"AGE: designation refused: this session already has the role {current}; to change the role, open a new session."
     write_atomic(STATE / f"{session_id}.designation", json.dumps({"role": role, "at": time.time()}).encode("utf-8"))
-    return (f"AGE: the Owner designated the role {role} for this session. Run exactly this command and nothing else:\n"
+    return (f"AGE: the Owner designated the role {role} for this session. Run exactly this command with the Bash tool and nothing else:\n"
             f"{role_command(session_id, role)}")
 
 
@@ -734,7 +734,7 @@ def gate(data: dict) -> str | None:
     if data.get("tool_name") == "Bash" and command in [role_command(session_id, r) for r in ROLES]:
         return None
     return ("no confirmed role. Do no work: ask the Owner to send a message containing only `ROLE: SA`, `ROLE: MA` or "
-            "`ROLE: IE`, then run exactly the command the hook prints")
+            "`ROLE: IE`, then run exactly the command the hook prints, with the Bash tool")
 
 
 def read_stdin() -> str:

@@ -505,7 +505,9 @@ class AC05Kept(Base):
             self.assertEqual(run.returncode, 2, command)
             self.assertIn("AGE GATE", run.stderr)
         for name in ("Read", "Edit", "Write", "ToolSearch", "Agent", "PowerShell", "mcp__x__y"):
-            self.assertEqual(self.gate(name, {"command": good}).returncode, 2, name)
+            run = self.gate(name, {"command": good})
+            self.assertEqual(run.returncode, 2, name)
+            self.assertIn("with the Bash tool", run.stderr)
         self.assertEqual(self.run_tool("hook", "--gate", data="not json").returncode, 2)
         self.assertEqual(self.run_tool("hook", "--gate", data="[]").returncode, 2)
         self.assertEqual(self.gate(sid="../x").returncode, 2)
