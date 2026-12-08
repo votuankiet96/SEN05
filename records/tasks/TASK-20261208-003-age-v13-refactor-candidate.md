@@ -1,0 +1,273 @@
+---
+id: TASK-20261208-003
+type: task
+title: "AGE v1.3 refactor, candidate stage: governance from Git released, Owner-designated role gate, continuous version check, catchup.md, SA as Senior Auditor"
+module: AGE
+class: D3
+status: proposed
+owner_role: MA
+assignee: {role: IE, instance: null, session: null}
+approval: null
+workspace:
+  path: /home/administrator/Desktop/sen05_age_worktrees/TASK-20261208-003
+  branch: task/TASK-20261208-003-v13
+  base_revision: 497cd405bb292b32e288c1f0f443ea572bdf9c70
+scope:
+  allowed:
+    - "git worktree add of the workspace path above with the new branch above from base_revision; commits only on that branch (author 'IE (Sonnet 5.5)')"
+    - "In the branch: create, modify or move exactly the files listed in Plan section 2, and nothing else"
+    - "Create independent test repositories (git clone --no-local of the branch into the IE session scratchpad or ~/.cache/age_v13_test/); inside those clones only: create and move `released`, edit files, open them as Claude workspaces"
+    - "Unit tests with HOME set to a temporary directory; `install` only with HOME set to a temporary directory"
+    - "Isolated integration tests: nested `claude -p` (Claude Code 2.1.339) with `--settings <file inside a test directory>`, `--strict-mcp-config` with a local test MCP server, working directory inside a test directory; model haiku is enough"
+    - "Nested test sessions may create their own files in ~/.local/state/sen05_age/sessions/; list their session ids in Evidence"
+    - "Read-only: the real AGE repository, its refs and state directory listing; WE (git status/rev-parse only); systemctl --user show / systemctl show for MainPID of redis-server, redis6380, age-redis; sha256sum of ~/.claude/settings.json"
+    - "In the main checkout ~/Desktop/sen05_age: edit only this task file (status, assignee, Evidence, Open questions, Handoff, Log) and commit it with git commit --only <this file>"
+  forbidden:
+    - "Any change of refs `main` or `released` in the real repository or in any repository sharing its refs (its worktrees): git branch -f, update-ref, merge, reset, rebase, stash, push, any --force, gc --prune"
+    - "Tests that create or move `released` anywhere except an independent clone"
+    - "Writing ~/.claude/settings.json, ~/.claude/settings.local.json, ~/.claude.json, managed settings, or any .claude/settings*.json outside the branch and test directories; running `install` with the real HOME"
+    - "Changing state files of sessions other than its own nested test sessions"
+    - "Redis: any write, `publish`, the age-redis unit, ~/.config/sen05_age; Redis 6379/6380; tools/age_remote.py; the WE repository and worktrees; trading services; SSH; network beyond Claude Code itself"
+    - "Editing governance/levels/* by hand (only via tools/age_split.py from the v1.3 source); any change of the bodies of L1, L2, L3"
+    - "records/** or catchup.md in the branch (those live on main only)"
+    - "Anything not in Plan: no new subcommand other than `install`, no new hook event, no environment variable or file that bypasses a check, no new role, no sync mechanism"
+    - "Starting the deployment stage (Plan section 6): merge, real `released`, real install"
+acceptance_criteria:
+  - "Tiers are reported separately: [U] unit, [I] isolated integration, [V] Owner in VS Code or a plain terminal on an independent test clone, [D] deployment stage (not authorized by the approving decision). Candidate stage is complete only when every [U], [I] and [V] criterion passes; no criterion is reported as passed on inference"
+  - "AC01 [U] Governance only from refs/heads/released; a clone without the local branch, a broken ref or git missing from PATH gives `AGE GOVERNANCE NOT LOADED`, hook exit 0, no load marker; session paths never call Redis (HOME without credentials, PATH without redis-cli: output byte-identical to git show released:)"
+  - "AC02 [U] Load completeness: a load is complete only when parts 1-4 of the same load succeeded from one commit equal to refs/heads/released and the mandatory set (L1-L5, conventions, and the role card once a role is confirmed) was injected in full; a failed part, a part replaced by `run: get`, mixed commits or a stale marker leave it incomplete and the gate denies; `--update` that cannot inject a changed mandatory key in full leaves it incomplete and says to /compact or open a new session"
+  - "AC03 [U] Gate allows, before a confirmed role, only a Bash command equal to one of the three role commands of the hook's own session id and this tool's resolved path; denied: `; ls`, `&& ls`, newline, `$(...)`, backticks, `| cat`, extra or missing spaces, another session id, another tool path (copy, symlink, relative), /usr/bin/python3, `role Owner`, any non-Bash tool"
+  - "AC04 [U] Designation only when the whole prompt, trimmed, equals `ROLE: SA`, `ROLE: MA` or `ROLE: IE`; not inside a longer prompt, a multi-line paste or a <task-notification>; refused for a nested Claude process (process chain injected in the test); after a confirmed role a new designation is refused with `open a new session`"
+  - "AC05 [U] `role`: refused without designation, on mismatch, on an incomplete load or a version mismatch, and when a role is confirmed; success records the role with its designation evidence and prints the card from released"
+  - "AC06 [U] Legacy state with a role but no designation evidence counts as no role; corrupt state JSON counts as no role and no load; both are denied"
+  - "AC07 [U] Loaded commit different from refs/heads/released: gate denies with `governance changed X->Y`; the next prompt's `--update` loads the change and marks the load complete again"
+  - "AC08 [U] catchup.md of the main checkout (also for worktrees): missing file -> `CATCHUP UNKNOWN`; missing labels (Updated, Scope, Branch, State, Done, Approved, Pending, Next) listed; `## Now` over 1,500 characters -> pointer; unregistered workspace -> `WORKSPACE UNKNOWN`; live facts printed beside it (hostname, VM, workspace, module, branch, HEAD, changed-file count, role)"
+  - "AC09 [U] VM identity from registry/systems.yaml hostname: vm-og -> OG8, AGE PRIMARY yes; unknown hostname -> VM UNKNOWN, AGE PRIMARY no"
+  - "AC10 [U] install (temporary HOME): non-Linux platform refused with its reason and nothing written; foreign keys and foreign hooks kept by value; second run changes nothing; byte-exact backup; atomic write; `--check` reports installed / not installed / wrong path / missing python3, git, timeout or released; `cp -p <backup>` restores the original SHA-256 and `--check` then reports not installed"
+  - "AC11 [U] Project-level calls (no --global) are silent, and the project-level gate allows, when user settings hold AGE --global hooks; otherwise they work as before plus the gate"
+  - "AC12 [U] age_check exit 0 on the branch; body_sha256 of L1, L2, L3 equal to v1.2; mutation: an approved D2 decision with approver SA fails, with Owner passes; all existing records pass; tools/test_age_check.py passes"
+  - "AC13 [U] Every hook output under 9,500 characters for AGE, WE (fixture with the WE record and a 1,500-character Now), a worktree and an unregistered workspace"
+  - "AC14 [I] Nested session without role: Bash, Read, Edit, Write, ToolSearch, a local MCP tool and a subagent's Bash and Read are denied by the gate; only the exact role command executes (and refuses, nested)"
+  - "AC15 [I] With the wrapper, python3 missing from PATH, a crashing tool (fault fixture in the test clone) and a hang longer than the inner timeout are all denied"
+  - "AC16 [I] A nested session whose prompt is exactly `ROLE: MA` gets no designation and stays denied"
+  - "AC17 [I] In an independent clone, moving `released` between turns: the resumed turn shows AGE UPDATE and the state commit follows; `/compact` reloads parts 1-4 with a complete load marker"
+  - "AC18 [I] No interference, before/after: real main and released hashes, SHA-256 of ~/.claude/settings.json, WE HEAD and git status line count, MainPID of redis-server, redis6380, age-redis, ~/.config/sen05_age file list and mtimes, tools/age_remote.py blob; branch diff has no records/ or catchup.md"
+  - "AC19 [I] Gate latency p95 under 300 ms over at least 50 calls"
+  - "AC20 [V] Owner, VS Code, top-level session in a test clone opened as folder (project fallback hooks): ROLE NOT SET, tools denied; typed `ROLE: MA` -> role command -> card; later `ROLE: SA` refused; pasted `ROLE: MA` and a prompt with an IDE selection recorded as observed (only an exact typed message may count); /compact keeps the role; /clear needs a new designation"
+  - "AC21 [V] Owner, plain terminal (not under Claude), `claude` in the test clone: the same designation success path"
+  - "AC22 [V] Owner, plain terminal: restore drill with HOME set to a temporary directory holding a copy of the real settings.json: install, then `cp -p <backup>` restores the SHA-256; real settings untouched"
+  - "[D] (next Owner decision): real install and --check; user-level hooks in VS Code (CLAUDE_PROJECT_DIR, no trust dependency, project fallback silent); WE workspace and WE worktree inject once with the WE record and WE catchup Now; real restore drill then reinstall; copy to a second VM end to end"
+created: "2026-12-08"
+updated: "2026-12-08"
+related: [DEC-20261208-006, RISK-001, RISK-010, RISK-011, RISK-017]
+---
+
+## Plan
+
+Nguồn: kế hoạch refactor AGE v1.3 do MA-AGE (session 02e937ed-aaee-417e-8639-4b8ddb89f7bb) trình Owner ngày
+2026-12-08, gồm kế hoạch cuối đã được SA kiểm định (CONDITIONAL PASS), quyết định Q1–Q6, blocker B1–B5 và gói
+triển khai. Ba điều kiện bắt buộc trong thông điệp phê duyệt của Owner được đưa vào AC02, phạm vi (forbidden) và
+dòng tiêu chí đầu tiên. Không có gì khác được thêm vào.
+
+### 1. Mục tiêu
+
+Mọi Claude session của user đã cài AGE (Q1):
+- nạp Governance từ `refs/heads/released` mà không cần Redis hay mạng;
+- chỉ làm việc khi có role do Owner chỉ định bằng một tin nhắn riêng;
+- giữ một role suốt vòng đời session;
+- kiểm tra trước mỗi thao tác rằng phiên bản Governance đã nạp khớp với `released`;
+- đọc `catchup.md` để biết trạng thái và bước tiếp theo.
+
+Trong v1.3, SA là Senior Auditor. L1, L2, L3 giữ nguyên.
+
+### 2. Danh sách file trong branch (đầy đủ; ngoài danh sách này không được sửa)
+
+| File | Hành động |
+|---|---|
+| `governance/source/SEN05_AGE_Governance_v1.3.md` | Thêm: bản sao v1.2, áp đúng các thay đổi ở mục 3 |
+| `governance/source/SEN05_AGE_Governance_v1.2.md` | `git mv` vào `governance/source/history/` |
+| `governance/source/SOURCES.md`, `VERSION` | Sửa: version 1.3, supersedes 1.2, đường dẫn nguồn, sha256, ngày nhận |
+| `governance/levels/*` | Sinh lại bằng `python3 -I tools/age_split.py`; không sửa tay |
+| `tools/age_redis.py` | Sửa theo mục 4 |
+| `.claude/settings.json` | Sửa theo mục 5 (fallback) |
+| `roles/cards/SA.md` | Sửa: `name: Senior Auditor`, `approves: []`, `card_version: "0.3"`, `governance_version: "1.3"`; Mission và Authority theo mô hình kiểm định (mục 3, L4); Outputs: "Review and audit notes; D2 decisions are approved by the Owner after SA review (pilot)" |
+| `registry/roles.yaml` | Sửa: SA `name: Senior Auditor`, `approves: []`, responsibilities theo L4 mới, must_not thêm "Approve decisions in the pilot"; `decision_classes.D2.approver: "Owner (pilot), after SA review"` |
+| `registry/modules.yaml` | Sửa: record AGE (deployment và outputs không còn nạp qua Redis; 6381 là bản sao pilot); thêm `workspace: sen05_age` vào record AGE; thêm `workspace: wisdom_engine` vào record WE **chỉ sau khi MA-WE xác nhận** (Log của task này) |
+| `tools/age_check.py` | Sửa đúng một dòng: `CLASS_APPROVERS["D2"] = {"Owner"}` |
+| `design/approval_and_tasks.md` | Sửa hai chỗ: dòng P1 ("the Owner, or an SA/MA session for D2/D1" → "the Owner, or an MA session for D1"), câu Pilot approvers ("D2 and D3 the Owner, after SA review for D2") |
+| `tools/test_age_redis.py` | Thêm: các test [U] |
+| `README.md`, `design/session_integration.md`, `CHANGELOG.md` | Sửa: bỏ dòng Status cũ của README; cài đặt (`install`), copy sang VM, mở session và chỉ định role; luồng mới; mục changelog 1.3 |
+
+Không có trong branch: `records/**`, `catchup.md` (chỉ trên main), `tools/age_remote.py`, `roles/cards/MA.md`,
+`roles/cards/IE.md`, `roles/conventions.md`, `registry/systems.yaml`, `design/redis_6381.md`.
+
+### 3. Thay đổi Governance v1.3 (đúng nguyên văn Owner đã duyệt; mỗi chuỗi cũ xuất hiện đúng một lần trong v1.2, MA đã kiểm)
+
+Preamble:
+- `# SEN05 — AI Governance Framework v1.2` → `# SEN05 — AI Governance Framework v1.3`
+- Dòng `Status: …` → `Status: Governance text for the AGE pilot. Supersedes v1.2. Levels 1, 2 and 3 are unchanged. Approval is given directly by the System Owner and recorded as attributed, not cryptographically authenticated.`
+- Dòng `Revision scope: …` → `Revision scope: sessions load governance from the Git branch `released` without Redis or network; the Owner designates each session's role; governance applies continuously and the loaded version is checked before actions; the SA is the Senior Auditor; each SEN05 workspace keeps `catchup.md`. Linux only; multi-VM synchronization is deferred.`
+
+L4:
+- Dòng `| System Architect (SA) | … |` → `| Senior Auditor (SA) | Entire SEN05 | Opus | Independent audit of principles, assumptions, design, quality, risk and system-wide impact; challenges any decision with evidence; no implementation and no approval authority in the pilot |`
+- Dòng D2: cột Approval `SA` → `Owner (pilot), after SA review`
+- `MA reviews IE output; SA reviews cross-module impact; Owner approves production deployment.` → `MA designs, plans and reviews IE output independently; IE implements, tests and reports evidence; SA audits independently, including system-wide impact; the Owner supervises, decides finally and approves production deployment.`
+- Sau `Role identity, not model capability, grants authority.` thêm: `Only the System Owner designates a session's role, by a separate message that contains only the designation. A session without a confirmed role does no work. A confirmed role holds for the life of the session; the session never assigns, changes or raises its own role, and no session designates a role for another.`
+
+L5:
+- `Use a persistent, version-controlled source of truth for governance; Redis distributes it at runtime. Redis may be volatile provided the baseline can be reloaded.` → `Sessions load approved governance directly from the local Git branch `released`; loading needs no Redis, network service or other VM. Governance applies continuously: at start, on each prompt, before each tool action, after compaction or resume, and at handover. Before an action, the session's loaded version must equal `released`; if it differs or cannot be read, the action stops until the current version is loaded. During the pilot only the primary AGE repository on OG8 holds authoritative records; copies on other VMs use governance read-only and create no records.`
+- Bước 1: `identify client host, execution host, repository, module, role, model, environment and session ID;` → `identify client host, execution host (hostname/VM), repository, workspace, branch, module, role designated by the Owner, model, environment and session ID;`
+- Bước 3 → `3. Situational awareness: read the workspace `catchup.md` and check it against Git and actual state — current state, completed work, approved decisions, pending work and the next permitted step; label local state as local. If the file or required information is missing, report UNKNOWN and stop the affected work until the Owner clarifies. Load relevant decisions and tasks; check concurrent work.`
+- Bước 6 → `6. Handover: record outcomes, open questions, blockers and next steps so a new session can resume; update `catchup.md`: replace `## Now`, add dated lines to `## Log`.`
+- `Do not change global Claude settings.` → `Do not change global Claude settings, except to install the Owner-approved AGE hooks.`
+
+TD:
+- Ngay dưới `## Technical design — approved direction, not deployed` thêm đoạn: `v1.3 note: sessions read governance from the Git branch `released`, not from Redis (Level 5). Statements below about Redis describe the Phase 2 pilot mirror on 6381, on which no session depends. Multi-VM synchronization is deferred. This revision supports Linux only.`
+- Dòng `- If AGE is unavailable or governance version cannot be verified: … Existing trading services continue independently.` → `- If the released governance cannot be read or the loaded version cannot be verified, the session performs no action until the current version is loaded. Existing trading services continue independently.`
+
+Kiểm sau khi sinh lại levels: `body_sha256` của L1, L2, L3 bằng giá trị trong v1.2 (front matter của chúng đổi
+`source_sha256`, `framework_version`; điều đó là bắt buộc và được phép).
+
+### 4. `tools/age_redis.py`
+
+Giữ nguyên tên, đường dẫn và các subcommand/cờ hiện có (`hook --part N [--module] [--fallback]`, `hook --update`,
+`get`, `role`, `context`, `publish`, `check`), vì WE và `age_remote.py` đang dùng. `publish` và `check` giữ nguyên
+code Redis (6381 vẫn là bản sao). Thay đổi:
+
+1. **Nguồn.** Mọi đường nạp của session (`load`, `get`, `context`, hook, `role`) đọc qua `git show` từ
+   `refs/heads/released` (resolve tường minh, không theo DWIM sang `origin/released` hay tag). Nhãn
+   `SOURCE released <commit>`. Mọi lỗi kể cả `SystemExit` đều bị bắt: hook in `AGE GOVERNANCE NOT LOADED: <lý do>`
+   rồi thoát 0, và không ghi load marker.
+2. **Load marker (Owner, điều kiện 1).**
+   - Mỗi part 1–4 nạp thành công (SessionStart hoặc fallback) ghi nguyên tử `<sid>.load/partN` =
+     `{commit, at, mandatory_full: bool}`.
+   - Part thất bại thì xóa marker của chính nó.
+   - Load hoàn tất khi và chỉ khi đủ 4 marker, cùng commit, commit đó bằng `refs/heads/released`, cả 4 có
+     `mandatory_full = true`, và `max(at) - min(at) ≤ 120 s`.
+   - Tập bắt buộc: L1–L5, conventions, và card khi role đã được xác nhận.
+   - `--update`:
+     - nếu nạp đủ toàn văn các khóa bắt buộc đã đổi: cập nhật commit và thời điểm của cả bốn marker;
+     - nếu không: ghi load chưa hoàn tất và in "gõ /compact hoặc mở session mới".
+3. **Cờ `--global`.** Có mặt trong các lệnh do `install` ghi vào user settings. Lời gọi không có `--global` (project
+   settings của AGE và WE) sẽ im lặng, và với `--gate` thì cho qua (thoát 0), khi `~/.claude/settings.json` đã có hook
+   AGE `--global`.
+4. **Chỉ định role.**
+   - `--update` coi là chỉ định khi `prompt.strip()` bằng đúng `ROLE: SA`, `ROLE: MA` hoặc `ROLE: IE`. Khi đó ghi
+     nguyên tử `<sid>.designation` = `{role, at}` và in đúng lệnh cần chạy.
+   - Từ chối, kèm lời nhắn, khi:
+     - tiến trình Claude của hook có một tiến trình `claude` khác trong chuỗi cha (`/proc`, Q2);
+     - session đã có role hợp lệ ("đổi role phải mở session mới").
+   - Hàm đọc chuỗi tiến trình nhận tham số để unit test thay thế được. Không có biến môi trường nào vượt qua được.
+5. **`role R`** (cần `AGE_SESSION_ID`). Lệnh chỉ thành công khi đủ ba điều kiện:
+   - load đã hoàn tất và đúng phiên bản;
+   - `<sid>.designation.role == R`;
+   - session chưa có role hợp lệ.
+
+   Khi thành công, lệnh ghi `role`, `designated_at`, `confirmed_at` vào state rồi in card từ `released`.
+   Role hợp lệ nghĩa là có `designated_at` (B3); state cũ không có trường này thì coi như chưa có role.
+   Bỏ hẳn hỗ trợ `AGE_ROLE`.
+6. **`hook --gate`** (PreToolUse). Đọc JSON từ stdin; lỗi đọc thì thoát 2. Theo thứ tự:
+   1. `refs/heads/released` đọc được;
+   2. state đọc được;
+   3. load hoàn tất và commit đã nạp bằng `released` (nếu khác: `governance changed X→Y; stop and tell the Owner; the next message reloads`);
+   4. có role hợp lệ → cho qua (thoát 0);
+   5. nếu không có role: cho qua chỉ khi `tool_name == "Bash"` và `tool_input.command` **bằng đúng chuỗi**
+      `AGE_SESSION_ID=<sid của hook> python3 -I "<ROOT thực của tool>/tools/age_redis.py" role <SA|MA|IE>`.
+
+   Mọi trường hợp khác: thoát 2 kèm hướng dẫn.
+7. **Part 4** in ra:
+   - dòng role;
+   - dòng thực tại đo trực tiếp: hostname, VM (theo `systems.yaml`), `AGE PRIMARY yes/no` (VM nằm trong `hosts` của
+     record AGE), workspace, module, branch, HEAD, số file đang thay đổi;
+   - `## Now` của `catchup.md` ở main checkout (thư mục cha của `git --git-common-dir`; nếu không phải git thì là thư
+     mục dự án), cùng các kiểm tra ở AC08.
+
+   Module lấy theo `workspace` của registry, so với tên thư mục main checkout. Bỏ dòng "AGE Redis 6381".
+8. **`install [--check]`** (chỉ chạy trên Linux, nếu không thì từ chối và nêu lý do):
+   - Ghi vào `~/.claude/settings.json` (thiếu file thì coi như `{}`):
+     - SessionStart (`startup|clear|compact`): `python3 -I "<ROOT>/tools/age_redis.py" hook --part N --global`, N = 1–4, timeout 20;
+     - UserPromptSubmit: 4 lệnh fallback có `--global --fallback`, cộng `hook --update --global` (timeout 5);
+     - PreToolUse, matcher `*`: `timeout 10 python3 -I "<ROOT>/tools/age_redis.py" hook --gate --global || exit 2`, timeout 30.
+   - Sao lưu nguyên byte sang `~/.claude/settings.json.age-bak-<UTC>`.
+   - Xóa các mục AGE `--global` cũ rồi thêm mục mới; giữ mọi khóa và mọi hook khác; ghi nguyên tử.
+   - In đường dẫn bản sao lưu và sha256 trước/sau.
+   - `--check` không ghi gì; báo đã cài, sai đường dẫn, và sự có mặt của python3, git, `timeout`, `released`.
+
+### 5. `.claude/settings.json` của AGE (fallback)
+
+Giữ các hook hiện có, không thêm `--global`. Thêm:
+
+```
+"PreToolUse": [{"matcher": "*", "hooks": [{"type": "command", "command": "timeout 10 python3 -I \"$CLAUDE_PROJECT_DIR/tools/age_redis.py\" hook --gate || exit 2", "timeout": 30}]}]
+```
+
+### 6. Các giai đoạn và thẩm quyền
+
+- **Ứng viên** (DEC phê duyệt task này): IE triển khai trong worktree, chạy [U] và [I], chuẩn bị bản clone thử
+  cho [V], chuyển `review`.
+  - MA review độc lập và tự chạy lại các kiểm thử chính.
+  - Owner chạy [V].
+  - MA chuyển kết quả cho SA kiểm định phần đã làm so với kế hoạch được duyệt.
+  - Owner quyết định giai đoạn triển khai.
+- **Triển khai [D]: cần một DEC D3 mới của Owner.**
+  - Điều kiện trước: MA-WE đã đưa `catchup.md` của WE về chuẩn.
+  - Trình tự:
+    1. ghi sha256 của `~/.claude/settings.json`;
+    2. merge thường vào main (không rebase, không reset);
+    3. fast-forward `released`;
+    4. `publish`;
+    5. `install` rồi `install --check`;
+    6. Owner reload các cửa sổ;
+    7. chạy các kiểm thử [D].
+  - Sau `install`, mọi session cũ phải được Owner chỉ định role lại (B3).
+- **Rollback (từ terminal thường):**
+  1. `cp -p ~/.claude/settings.json.age-bak-<ts> ~/.claude/settings.json`, so sha256;
+  2. `git revert --no-edit <các commit>` trên main, Owner duyệt, rồi fast-forward `released` tới commit revert, chạy `publish`;
+  3. reload. State do code mới ghi vẫn tương thích với code cũ.
+
+### 7. Hướng dẫn cho IE (Sonnet)
+
+1. Đọc toàn bộ task này. Kiểm tra trước khi bắt đầu:
+   - DEC phê duyệt có trong `approval`, status `approved`;
+   - HEAD của main và `released` không đổi so với Handoff;
+   - không có worktree hay session khác đang làm task này;
+   - đã có xác nhận của MA-WE về `workspace: wisdom_engine` (nếu chưa có thì làm mọi phần khác, dòng WE để sau
+     cùng và ghi vào Open questions).
+2. Chạy `git worktree add <path> -b <branch> <base_revision>`. Ghi `assignee.session`, status `in_progress` vào task
+   file trên main.
+3. Thực hiện theo thứ tự: mục 3 (nguồn, `age_split`, `age_check`) → các file role/registry/validator/approval →
+   `age_redis.py` → `.claude/settings.json` → test → README/design/CHANGELOG. Mỗi bước một commit nhỏ.
+4. Kiểm thử:
+   - **[U]:** HOME tạm.
+   - **[I]:** chạy trong clone độc lập, với `--settings` trỏ tới file hook trong thư mục test.
+     - Muốn có đối chứng, chạy một lần với hook luôn cho phép.
+     - Ghi lại số phiên bản Claude Code.
+     - Đường chỉ định thành công không làm được trong session lồng nhau (Q2); đó là phần của [V].
+   - **[V]:**
+     - chuẩn bị một clone độc lập có `released` = HEAD ứng viên và có một `catchup.md` mẫu;
+     - viết hướng dẫn từng bước cho Owner vào Handoff.
+5. Ghi bằng chứng vào Evidence theo ba nhóm **[U] / [I] / [V-chuẩn bị]**: lệnh đã chạy, kết quả, nhãn
+   VERIFIED/INFERRED/UNKNOWN. Không gộp các nhóm và không ghi PASS dựa trên suy luận. Chạy AC18 trước và sau.
+6. Kế hoạch sai hoặc không làm được thì dừng lại, ghi vào Open questions và báo MA. Không tự đổi thiết kế.
+7. Khi xong: status `review`, Handoff có commit cuối của branch, danh sách session test, đường dẫn các clone thử và
+   các bước [V].
+
+## Evidence
+
+(IE điền.)
+
+## Open questions and blockers
+
+- MA-WE chưa xác nhận dòng `workspace: wisdom_engine` (yêu cầu gửi qua Owner, 2026-12-08).
+- MA-WE cần đưa `wisdom_engine/catchup.md` về chuẩn (thêm `## Now` đủ 8 nhãn ở đầu; các mục ngày hiện có đặt
+  dưới `## Log`, hạ `## YYYY-MM-DD` thành `### YYYY-MM-DD`, không viết lại nội dung) trong một task WE riêng, theo
+  thẩm quyền của MA-WE, **trước giai đoạn triển khai [D]**. Không thuộc task này.
+
+## Handoff
+
+Chưa bắt đầu. Main tại 497cd40 khi tạo task (`released` = 263ca0c). Không ai được merge, đổi `released` hay cài
+hook thật trong task này.
+
+## Log
+
+- 2026-12-08: created (proposed) by MA-AGE (Opus 5.5, session 02e937ed-aaee-417e-8639-4b8ddb89f7bb), transcribing the plan and package the Owner approved in that session.
