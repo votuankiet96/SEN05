@@ -4,7 +4,7 @@ type: task
 title: "WE M14: correct the config-store docstring of we_module/redis_connector.py (WE and DES do not share one store)"
 module: WE
 class: D1
-status: review
+status: done
 owner_role: MA
 assignee: {role: IE, instance: IE-1, session: eadf4176-065a-4fa7-aeb4-1078e4381cea}
 approval: DEC-20261208-005
@@ -145,6 +145,36 @@ as evidence). Result: PASS for commit `a4d0883b4ddfb283673a161c63a45f3d5454f206`
 - VERIFIED: we-worker MainPID 1106196, dashboard 8517 pid 1172749 (as before), /health ok.
 - INFERRED: the running Redis holds the two stores apart as configured (no Redis connection made).
 
+Integration by IE-3 (session 275402ea-e962-488d-b82c-8cc8a12570b2): IE-3 wrote nothing in this file; it reported to
+the Owner in its session (final message 2026-12-08T05:59:36Z) and left its before-merge records in its scratchpad
+(status_before.txt, cached_names_before.txt, rn_before.txt, 05:59:11Z). Its report: og_program at abf111a, no
+rebase (so no patch-id), `git merge --ff-only a4d0883…` at 05:59:18Z, before/after identical. The MA did not use that
+report as evidence; the checks below are the MA's own.
+
+MA-WE post-integration review (2026-12-08, session a4415442-ce36-4694-a823-d444834819ba). Result: PASS.
+- VERIFIED: main checkout on og_program, HEAD = og_program = a4d0883b4ddfb283673a161c63a45f3d5454f206; reflog
+  `og_program@{2026-12-08 05:59:19 +0000}: merge a4d0883…: Fast-forward`, previous entry abf111a; abf111a..og_program
+  = exactly one commit (a4d0883, parent abf111a), 0 merge commits; og_program tree = a4d0883 tree. No rebase: the
+  integrated commit is the reviewed commit itself.
+- VERIFIED: `git diff --name-status abf111a og_program` = `M core_engine/src/we_module/redis_connector.py`, 1+/1-
+  (the reviewed docstring line); the file in the main checkout = og_program blob 606eda7c. Since 05:59:00Z the only
+  file changed in the repository (outside .git, .venv, logs, runs) is that file.
+- VERIFIED: index: 32 entries, all `A we_core/` (shown AD in status); SHA-256 of `git diff --cached --binary` =
+  64b3acd23ebd851dda777658c023b9568d4e1f8536d5392cc2920d9681906402, same as the MA's pre-integration value (prefix in
+  the review above).
+- VERIFIED: `git status --porcelain` now = IE-3's status_before.txt byte for byte (3 modified research_notes/*, 21
+  untracked, 32 AD); before-merge capture is IE-3's (attributed), the comparison is the MA's.
+- VERIFIED: the three research_notes/* files preserved: SHA-256 now ef356514…, 3c7af5cb…, 5793f404… = IE-3's
+  rn_before.txt (05:59:11Z); mtimes 2026-11-29/2026-12-02, older than the merge; their blobs at abf111a and
+  og_program are equal (the merge did not touch them).
+- VERIFIED: we-worker MainPID 1106196 (ActiveEnterTimestamp 2026-12-06 06:56:41 UTC), dashboard 8517 pid 1172749,
+  /health ok: no restart. The running worker still has the old docstring in memory; no effect (text only).
+- VERIFIED: no push (no remote branch contains a4d0883). Worktrees and branches kept: TASK-20261208-001 worktree at
+  a4d0883 on p5/TASK-20261208-001-m14, TASK-20261208-002 at abf111a on p5/TASK-20261208-002-m15, both clean; no
+  cleanup done (not in scope).
+- Process gap (no effect on the result): Plan step 4 asks IE-3 to fill Evidence and Log; IE-3 left that to avoid
+  editing a file the MA was committing. Recorded here by the MA instead.
+
 ## Open questions and blockers
 
 ## Handoff
@@ -162,6 +192,9 @@ MA-WE (2026-12-08): IE-3 session id given by the Owner and checked in AGE (sessi
 recorded 2026-12-08T05:54:52Z; transcript under the task worktree); commit a4d0883 is the branch tip. Integration
 right granted by the line below (scope and criteria unchanged, DEC-20261208-005):
 INTEGRATE: IE-3 session 275402ea-e962-488d-b82c-8cc8a12570b2, commit a4d0883b4ddfb283673a161c63a45f3d5454f206; MA-WE session a4415442-ce36-4694-a823-d444834819ba, 2026-12-08
+State 2026-12-08 (MA-WE): done. og_program = a4d0883 (fast-forward by IE-3); the INTEGRATE right above is used up.
+Open: worktree ~/Desktop/wisdom_engine_worktrees/TASK-20261208-001 and branch p5/TASK-20261208-001-m14 remain;
+removing them needs its own authority (not granted by DEC-20261208-005).
 Owner instruction kept from before:
 
 Quyền tích hợp: chưa cấp. Chỉ MA ghi, sau dòng `MA review PASS, commit <hash>` trong Log, đúng một dòng:
@@ -196,3 +229,8 @@ vào `assignee.session`. Giai đoạn triển khai dừng ở `review`; IE-1 kh�
   session id.
 - 2026-12-08: INTEGRATE line written in Handoff by MA-WE, session a4415442-ce36-4694-a823-d444834819ba: IE-3 session
   275402ea-e962-488d-b82c-8cc8a12570b2 may integrate commit a4d0883b4ddfb283673a161c63a45f3d5454f206. Status stays review.
+- 2026-12-08: integrated by IE-3, session 275402ea-e962-488d-b82c-8cc8a12570b2: git merge --ff-only a4d0883 into
+  og_program at 05:59:18Z, no rebase (from IE-3's session report and the og_program reflog; IE-3 did not edit this file).
+- 2026-12-08: post-integration review PASS and done by MA-WE (Opus 5.5), session
+  a4415442-ce36-4694-a823-d444834819ba (evidence in Evidence). Worktree and branch p5/TASK-20261208-001-m14 kept;
+  their removal is not in this task's scope and needs its own authority.
