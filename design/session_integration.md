@@ -34,13 +34,13 @@ plus `tools/age_redis.py`. No CLAUDE.md, no global or local settings, no new scr
   Part 4 also keeps a copy of `$CLAUDE_PROJECT_DIR/CLAUDE.md` in the state directory.
 - **UserPromptSubmit** `hook --update` (needs the state written by SessionStart or the fallback; otherwise silent): reads only `version`. If the commit differs from the one loaded, it prints one
   `AGE UPDATE` message with the changed text of the keys that concern the session (L1–L5 and its own card, within the
-  limit) and lists other changed keys for `get`. Silent when nothing changed or on any error.
+  limit) and lists other changed keys for `get`. Silent when nothing changed. A failing check is not silent (see Failures below).
 - `get <key>…` prints only the keys asked for (digest-checked; falls back to `released` through git, labelled).
   `UNRELEASED` lists published files where the working tree differs from `released`; Redis never serves them.
 
 - **Module records in `--update`:** when `registry:modules` changed, record digests are compared: ids are listed as
   modified, added or removed (a change of `dependencies` is a modification); the full new text is printed only for the
-  session's module and the modules in its `dependencies`. Without a module in the session: ids only.
+  session's module and the modules in its `dependencies`. Without a module in the session (no record digests kept), `registry:modules` is only named in the list of changed keys that were not injected; read it with `get`.
 - **CLAUDE.md notice:** each prompt compares the project CLAUDE.md with the kept copy. If different: one
   `PROJECT CLAUDE.md CHANGED since your session loaded it` message with the unified diff (≤ 6,000 chars, files > 100 KB
   not diffed); longer: the headings added or removed and "re-read CLAUDE.md". The copy is then renewed. Errors: silent.
@@ -60,8 +60,9 @@ plus `tools/age_redis.py`. No CLAUDE.md, no global or local settings, no new scr
   then `AGE_ROLE=SA "$C" --model opus -n SA` or `AGE_ROLE=IE AGE_TASK=<TASK-id> "$C" --model sonnet -n IE`.
 
 **WE workspace** (`~/Desktop/wisdom_engine/.claude/settings.json`, written by the WE MA; merge with existing hooks): the
-AGE file with the absolute tool path and `--module WE`. A WE session also keeps a copy of its CLAUDE.md (about 900 KB)
-per session in the state directory.
+AGE file with the absolute tool path and `--module WE`. A WE session also keeps a copy of its CLAUDE.md per session in
+the state directory. Size: 14,734 bytes at WE commit 9fbe52c (VERIFIED 2026-12-08); the 896 KB reported on 2026-12-07
+(RISK-008) is a historical figure, not the current state.
 ```json
 {"hooks": {
   "SessionStart": [{"matcher": "startup|clear|compact", "hooks": [
@@ -119,7 +120,7 @@ fallback above. Known remaining gap: in such a process `/compact` is not followe
 | # | Test | Result |
 |---|---|---|
 | T1 | Parts 1–4, `--module WE`, with and without `AGE_TASK` | exit 0; 6,942 / 7,099 / 7,270 chars and part 4 6,777 (no task) / 6,865 characters (a task summary does not fit beside the WE record and card: it is replaced by `read records/tasks/…`, as designed), all < 9,500; part 4 has conventions, the WE record with notes and `DEPENDENCIES of WE: [DF, BO, OG8-6379]`, card, task |
-| T2 | Old digest of DE, session module DES (depends on DE) | full DE record printed; next prompt silent. Old digest of OE: id only. Real flow, v2 published to the test Redis: DES `dependencies` changed → DES record in full, new ZZ listed as added; v3: ZZ listed as removed. A session without module: ids only |
+| T2 | Old digest of DE, session module DES (depends on DE) | full DE record printed; next prompt silent. Old digest of OE: id only. Real flow, v2 published to the test Redis: DES `dependencies` changed → DES record in full, new ZZ listed as added; v3: ZZ listed as removed. A session without module: only the key name `registry:modules` in the not-injected list, no module ids |
 | T2b | Redis down at start; down on a prompt; back; down again | files start keeps 12 digests; one `AGE WARNING`, silent while down, flag cleared on recovery, warns again on the next outage; no state or garbage input: silent, exit 0 |
 | T3 | CLAUDE.md ALPHA → BETA → line removed, `-p` and `--resume` | answers ALPHA / BETA / "removed"; transcript has two `CHANGED` notices with the diff. **Finding 1:** under the scratchpad (`/tmp/…`) Claude Code does not load CLAUDE.md natively (first attempt answered with no ALPHA), so the test ran in `~/.cache/age_p4_t3`. **Finding 2:** `--resume` re-reads CLAUDE.md itself, so this test does not prove the hook is needed |
 | T3d | One live process (stream-json, like the panel), CLAUDE.md edited between prompts | with the hook: ALPHA, BETA, "line removed"; control without hook: ALPHA, ALPHA, "line still there". The notice is what updates a running session |
