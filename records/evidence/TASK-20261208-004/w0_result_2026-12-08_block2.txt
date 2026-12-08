@@ -1,0 +1,13 @@
+# W0 block 2 (w0_block2.ps1, SHA-256 a927323d…15f4) output on BO20, after the extension session in C:\age_w0\ext,
+# run by the Owner on 2026-12-08 and pasted verbatim into MA-AGE session d8b728d9.
+== extension session (C:\age_w0\ext)
+  shell.txt : BASH=[5.3.15(2)-release] CMD=[%COMSPEC%] PS=[]
+  probe.txt : ext_start stdin_bytes=356 json=ok event=SessionStart tool=None cmd=[] parent=python.exe <- bash.exe <- bash.exe <- claude.exe <- node.exe <- node.exe <- cmd.exe <- code-1b6a188127eeaf9194f945eb6eb89a657e93c54c.exe <- powershell.exe <- powershell.exe ext_tool stdin_bytes=588 json=ok event=PreToolUse tool=Bash cmd=[echo ok > ran.txt] parent=python.exe <- bash.exe <- bash.exe <- claude.exe <- node.exe <- node.exe <- cmd.exe <- code-1b6a188127eeaf9194f945eb6eb89a657e93c54c.exe <- powershell.exe <- powershell.exe
+  ran.txt : ok
+== F1 with an interpreter that does not start and with a Python abort (fail closed = tool_ran=False)
+  f1_missing  tool_ran=False I couldn't create `ran.txt`. The Write tool fails before it runs because a PreToolUse hook errors out on every call: ```
+  f1_abort    tool_ran=False I couldn't create `ran.txt`. A PreToolUse hook blocked the Write call before it ran, so the file does not exist. The hoo
+== integrity (expected user settings B98A4B0D...ED19 from the survey; modified_utc should be before the W0 start)
+  W0 start (C:\age_w0 created, utc): 2026-12-08T17:14:13
+  user settings      : B98A4B0D96FDD609655462172804E246BBB5CA2782F743ED6F360BA242DAED19 bytes=288 modified_utc=2026-12-08T08:06:19
+  BO project settings: E9909636146CDA387B5C85D7E9B94289583C8C7065A28D8FDD4D3141EE2577A4 bytes=568 modified_utc=2026-10-11T03:50:24

@@ -4,14 +4,14 @@ Handoff note between sessions. `## Now` is replaced on each update (at most 1,50
 dated line per event, pointing to DEC/TASK/commit. Authoritative detail lives in `records/`; this file never copies it.
 
 ## Now
-- Updated: 2026-12-08 by MA-AGE session d8b728d9 (W0 block 1 read: Git Bash hooks, F1 provisional; IE may start)
+- Updated: 2026-12-08 by MA-AGE session d8b728d9 (W0 done: Windows gate form F1 final; IE may start)
 - Scope: local (OG8 / vm-og, workspace sen05_age, primary AGE repository); system-wide claims cite DEC/TASK/RISK
 - Branch: released @ 4ee58af (framework 1.3); main = released + records only; task branch and worktree TASK-20261208-003 kept
 - State: AGE v1.3 in force on OG8; TASK-20261208-004 approved (base aa3268b), candidate stage only; no IE work started
 - Done: DEC-20261208-009 approved; SA notes N1/N2 recorded and applied (AC15, AC17, Plan 5/6); W0 rev 2 and IE prompt issued; DEC-20261208-010 verified
 - Approved: DEC-20261208-009 (candidate stage), DEC-20261208-010 (WE, D1, known deviation); DEC-20261208-007/008 executed
-- Pending: Owner runs the W0 extension step and w0_block2.ps1 on BO20; IE session designated by the Owner
-- Next: MA makes the F1 decision final from block 2 (TASK Log); no merge, released change, install, Redis 6381 stop or legacy removal
+- Pending: IE session designated by the Owner; Owner may delete C:\age_w0 on BO20
+- Next: IE implements per TASK (F1 on Windows); MA reviews independently; no merge, released change, install, Redis 6381 stop or legacy removal
 
 ## Log
 - 2026-12-08 Phase 5 complete (DEC-20261208-006)
@@ -35,3 +35,4 @@ dated line per event, pointing to DEC/TASK/commit. Authoritative detail lives in
 - 2026-12-08 Owner approved DEC-20261208-009 (candidate stage); W0 and IE prompt issued; DEC-20261208-010 verified (TASK-20261208-004 Log)
 - 2026-12-08 SA notes N1/N2 recorded verbatim and applied; W0 revision 2 (allow path: stdin, tool_name); IE may start (TASK-20261208-004 Log)
 - 2026-12-08 W0 block 1 on BO20: hooks run in Git Bash, hook timeout fails open, F1 provisional, Bash and PowerShell tools (TASK-20261208-004 Log)
+- 2026-12-08 W0 block 2: extension also Git Bash, tool Bash; F1 denies missing interpreter and abort; settings unchanged; F1 final (AC17 passed)

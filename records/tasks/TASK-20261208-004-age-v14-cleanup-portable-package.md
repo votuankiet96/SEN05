@@ -578,13 +578,14 @@ $ws = 'C:\CHANGE\ME'
     - AGE chạy được trong workspace không có Git.
     - Không phụ thuộc `claude` hay `bash` trên PATH, không cài thêm dependency.
     - Không ghi settings cấp project.
-    - Dạng lệnh gate trên Windows chờ W0.
+    - Dạng lệnh gate trên Windows: F1, chốt sau W0 (Log 2026-12-08).
 
 ## Open questions and blockers
 
 1. Đã đóng 2026-12-08: kết quả khảo sát BO20 đã nhận (Evidence).
-2. Shell chạy hook của extension Claude Code trên Windows, cách xử lý hook vượt timeout, và nội dung
-   `Robots\.claude\settings.json` (có hook hay `disableAllHooks` không): UNKNOWN, chờ W0.
+2. Đã đóng 2026-12-08 bằng W0 (Log): hook chạy trong Git Bash, cả binary lẫn extension; hook vượt timeout thì tool
+   vẫn chạy; `Robots\.claude\settings.json` chỉ có hook graphify, không có `disableAllHooks`. Cách kết hợp với deny
+   của AGE kiểm ở [B].
 3. Đã đóng 2026-12-08: câu `deployment` của WE đã nhận, ghi ở mục 3.
 4. Đã đóng 2026-12-08 (DEC-20261208-010): Owner giữ nguyên migration của WE, coi là sai lệch quy trình đã biết, không phải tiền lệ.
    MA-WE bổ sung record D1 theo đúng trình tự thực tế, không ghi phê duyệt hồi tố. Người sửa dòng 22 của
@@ -697,3 +698,25 @@ Chưa có gì được thực hiện. Không có worktree, install, Redis, WE ha
     criterion.
 - 2026-12-08: W0 block 2 issued: `w0_block2.ps1` (SHA-256 a927323d…): extension result, F1 with a missing
   interpreter and with `os.abort()`, integrity values.
+- 2026-12-08: W0 block 2 run by the Owner on BO20; output verbatim in
+  `records/evidence/TASK-20261208-004/w0_result_2026-12-08_block2.txt` (SHA-256 73dd1677…):
+  - Extension session (VS Code, Claude Code 2.1.339): hooks in **Git Bash** (`$BASH_VERSION` 5.3.15), same as the
+    bundled binary; stdin JSON reaches Python for SessionStart and PreToolUse; the shell command ran with
+    `tool_name` **Bash**. Chain `python.exe <- bash.exe <- bash.exe <- claude.exe <- node.exe <- node.exe <- cmd.exe
+    <- code-….exe`: one claude.exe, so a normal extension session is not seen as nested.
+  - F1 with an interpreter that does not start, and with `os.abort()`: tool denied (both `tool_ran=False`).
+  - Integrity: user settings SHA-256 B98A4B0D…ED19, 288 bytes, modified 2026-12-08T08:06:19Z, before the W0 start
+    17:14:13Z: unchanged. BO project settings SHA-256 E9909636146CDA387B5C85D7E9B94289583C8C7065A28D8FDD4D3141EE2577A4,
+    568 bytes, modified 2026-10-11: unchanged; baseline for [B].
+- 2026-12-08: **W0 decision, final (MA, under Plan 4 and 5; AC17 [W0] passed).** On Windows:
+  - The PreToolUse gate uses F1:
+    `"C:/Program Files/Git/usr/bin/timeout.exe" 10 "<py>" -I "<base>/current/age.py" hook --gate || exit 2`.
+    Fail closed for all five Plan 4 cases: role check (by the gate), interpreter missing (f1_missing), crash
+    (f1_abort; c6), hang before the watchdog (c8), and hang after it (watchdog exit 2, as on Linux).
+  - The other hook events use the plain form `"<py>" -I "<base>/current/age.py" hook`. The nested-Claude check never runs
+    under timeout.exe, which hides the chain above it.
+  - The role command passes only with `tool_name == "Bash"`. The deny text before a role tells the AI to run it with
+    the Bash tool, because Windows also has the PowerShell tool.
+  - F2 rejected (c7: a hook timeout lets the tool run); F3 not needed.
+  - The IE sets the single Windows constant to F1 and keeps the F2 code only if removing it is no simpler.
+  - The Owner may delete C:\age_w0 on BO20: the outputs are recorded here.
