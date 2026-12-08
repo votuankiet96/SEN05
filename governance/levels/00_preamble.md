@@ -1,16 +1,16 @@
 ---
 id: AGE-GOV-00
 title: "Title, status and revision scope"
-framework_version: "1.3"
-source: governance/source/SEN05_AGE_Governance_v1.3.md
-source_sha256: f7293d90471a4f87b0476ef2cff3579de1ae25e1c4e42f3f0cd5eb16044cd709
+framework_version: "1.4"
+source: governance/source/SEN05_AGE_Governance_v1.4.md
+source_sha256: 508b03eccc702bc6d94ba198724500b10e9ced8b70999ebe07f3834c173e85c5
 source_lines: "1-6"
-body_sha256: ad0703e63b487a58d912b721951c90b5ad9c714e7a7b25d1614db977edd16234
+body_sha256: 455d89ba6fca6a07b3fcc2512075741ec394516b6b8a8ca157e752285c9252f9
 verbatim: true  # body below this front matter is a byte-exact slice of the source; edit the source, never the slice
 ---
-# SEN05 — AI Governance Framework v1.3
+# SEN05 — AI Governance Framework v1.4
 
-Status: Governance text for the AGE pilot. Supersedes v1.2. Levels 1, 2 and 3 are unchanged. Approval is given directly by the System Owner and recorded as attributed, not cryptographically authenticated.
+Status: Governance text for the AGE pilot. Supersedes v1.3. Levels 1, 2, 3 and 4 are unchanged. Approval is given directly by the System Owner and recorded as attributed, not cryptographically authenticated.
 
-Revision scope: sessions load governance from the Git branch `released` without Redis or network; the Owner designates each session's role; governance applies continuously and the loaded version is checked before actions; the SA is the Senior Auditor; each SEN05 workspace keeps `catchup.md`. Linux only; multi-VM synchronization is deferred.
+Revision scope: sessions load governance from an installed AGE release package, built from the Git branch `released` and identified by a digest the Owner approves; loading needs no Redis, Git or network. One package and one installation method serve Linux and Windows. The Redis pilot mirror is retired; AGE has no cross-host synchronization.
 

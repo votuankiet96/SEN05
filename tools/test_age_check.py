@@ -21,7 +21,7 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = "governance/source/SEN05_AGE_Governance_v1.3.md"
+SOURCE = "governance/source/SEN05_AGE_Governance_v1.4.md"
 C01_SENTENCE = "Understand the actual problem and one's position in the system before acting."
 
 
@@ -155,10 +155,10 @@ class AgeCheckTests(unittest.TestCase):
 
     # --- SOURCES.md ---
     def test_sources_row_format_change_fails(self):
-        self.assert_fails(lambda r: edit(r, "governance/source/SOURCES.md",
-                                         "`9648977463478042c30d4a529a64893088ea5879cbb60779a8dbf68d320cb419`",
-                                         "9648977463478042c30d4a529a64893088ea5879cbb60779a8dbf68d320cb419"),
-                          "SOURCES.md lists 3 digests but 4 source documents exist")
+        """The digest row of the current source, written without backticks, is no longer read."""
+        digest = hashlib.sha256((ROOT / SOURCE).read_bytes()).hexdigest()
+        self.assert_fails(lambda r: edit(r, "governance/source/SOURCES.md", f"`{digest}`", digest),
+                          "SOURCES.md lists 4 digests but 5 source documents exist")
 
     # --- known limit ---
     def test_known_limit_consistent_rewrite_passes(self):

@@ -3,7 +3,19 @@
 Governance text versions (`VERSION: version`) and repository formats (`VERSION: repo_schema`) are tracked
 separately. Entries describe what changed and who proposed it; they are not approvals.
 
-## 1.3 — candidate (TASK-20261208-003; not merged, not released, not installed)
+## 1.4 — candidate (TASK-20261208-004; not merged, not released, not installed)
+
+Plan by MA-AGE, audited by the SA, approved by the Owner for the candidate stage only (DEC-20261208-009; attributed,
+not authenticated). Levels 1 to 4 are unchanged.
+
+- Governance: sessions load from an installed release package built from `released` and approved by its digest; the
+  Redis pilot mirror is retired; one package for Linux and Windows.
+- Tool: `tools/age_redis.py` became `tools/age.py` (Python stdlib): `build`, `install`, `verify`, `rollback`,
+  `uninstall`, `export-evidence`; gate watchdog; Windows process check; state in the install folder. Removed: `publish`,
+  `check`, `context`, `AGE_TASK`, `--global`, `--module`, loading through git.
+- Added `package/`, `tools/age_deploy.sh`. Removed `tools/age_remote.py`, `.claude/settings.json`, `design/redis_6381.md`.
+
+## 1.3 — released 2026-12-08 (TASK-20261208-003; DEC-20261208-008)
 
 Plan by MA-AGE, audited by the SA, approved by the Owner for the candidate stage only (DEC-20261208-007; attributed,
 not authenticated). Levels 1, 2 and 3 are unchanged.

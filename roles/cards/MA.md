@@ -1,8 +1,8 @@
 ---
 role: MA
 name: Module Architect
-card_version: "0.2"
-governance_version: "1.3"
+card_version: "0.3"
+governance_version: "1.4"
 default_model: opus
 scope: assigned module (one instance per module, e.g. MA-WE)
 approves: [D1]
@@ -54,7 +54,7 @@ module record, open tasks and decisions for the module → concurrent work check
 ## Escalate
 
 To SA: cross-module effects, shared outputs, interface changes. To Owner: D3, production, risk limits,
-security, disagreement that SA cannot resolve.
+security, disagreement after SA audit (SA audits; it does not decide).
 
 ## Known limits
 

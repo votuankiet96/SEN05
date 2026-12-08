@@ -1,16 +1,16 @@
 ---
 id: AGE-GOV-TD
 title: "Technical design, rollout, acceptance gates, Phase 1 boundary"
-framework_version: "1.3"
-source: governance/source/SEN05_AGE_Governance_v1.3.md
-source_sha256: f7293d90471a4f87b0476ef2cff3579de1ae25e1c4e42f3f0cd5eb16044cd709
+framework_version: "1.4"
+source: governance/source/SEN05_AGE_Governance_v1.4.md
+source_sha256: 508b03eccc702bc6d94ba198724500b10e9ced8b70999ebe07f3834c173e85c5
 source_lines: "225-259"
-body_sha256: 891a6d7d2db0ed4e79117ad07ddd816de27a5cda3f008ba26f00d86581a22609
+body_sha256: 8f159a6952a8c19babd95abf3ebe7f51bb756fb68a9b8bb89749326efa919c74
 verbatim: true  # body below this front matter is a byte-exact slice of the source; edit the source, never the slice
 ---
 ## Technical design — approved direction, not deployed
 
-v1.3 note: sessions read governance from the Git branch `released`, not from Redis (Level 5). Statements below about Redis describe the Phase 2 pilot mirror on 6381, on which no session depends. Multi-VM synchronization is deferred. This revision supports Linux only.
+v1.4 note: governance reaches sessions as an installed release package built from the Git branch `released` and approved by its digest (Level 5); one package and one installer serve Linux and Windows. The Redis pilot mirror on 6381 is retired: statements below about Redis, the central Redis rollout step and the Redis acceptance gate are historical and describe no current component. AGE uses no Redis, SSH or cross-host synchronization; a host receives a new release only when the Owner installs the approved package there.
 
 - Module name: **AGE — AI Governance Engine**.
 - Host: OG8, `10.11.12.8`.

@@ -2,7 +2,7 @@
 
 ## Files
 
-| File | Content | Source lines (v1.2) |
+| File | Content | Source lines (v1.4) |
 |---|---|---|
 | `levels/00_preamble.md` | Title, status, revision scope | 1–6 |
 | `levels/L1_constitution.md` | Level 1 — AI Constitution (C01–C08, operating cycle) | 7–34 |
@@ -10,15 +10,15 @@
 | `levels/L3_system.md` | Level 3 — Governance principles, registries baseline, data flows, observations | 77–159 |
 | `levels/L4_roles.md` | Level 4 — Roles, decision authority D1–D3, work modes, approval provenance | 160–193 |
 | `levels/L5_protocol.md` | Level 5 — Knowledge vs state, session lifecycle, coordination, concurrency, security boundaries | 194–224 |
-| `levels/TD_technical_direction.md` | Technical design direction, rollout, acceptance gates, Phase 1 boundary | 225–257 |
+| `levels/TD_technical_direction.md` | Technical design direction, rollout, acceptance gates, Phase 1 boundary | 225–259 |
 
 Each file starts with YAML front matter (`id`, `source_sha256`, `source_lines`, `body_sha256`, `verbatim`)
-followed by a byte-exact slice of `source/SEN05_AGE_Governance_v1.2.md`. Concatenating the bodies in the
+followed by a byte-exact slice of `source/SEN05_AGE_Governance_v1.4.md`. Concatenating the bodies in the
 order above reproduces the source exactly; `tools/age_check.py` enforces this.
 
 ## Change process
 
-1. A change is proposed as a new source document version (e.g. `source/SEN05_AGE_Governance_v1.3.md`)
+1. A change is proposed as a new source document version (e.g. `source/SEN05_AGE_Governance_v1.5.md`)
    with a decision record (`records/decisions/`, class D3 for Constitution or governance revisions).
 2. Regenerate the level files with `python3 -I tools/age_split.py`. Slices are never edited by hand.
 3. `VERSION` and `CHANGELOG.md` are updated in the same commit.
@@ -27,7 +27,7 @@ order above reproduces the source exactly; `tools/age_check.py` enforces this.
 
 ## Interpretation rules
 
-- Levels 1–2 are identical in v1.0, v1.1 and v1.2.
+- Levels 1–2 are identical in v1.0 to v1.4.
 - If derived material (registries, role cards, design notes) conflicts with the level text, the level
   text wins and the conflict is reported as a deviation.
 - Observations quoted in Level 3 are point-in-time evidence from the OG8 review on 2026-12-07, not

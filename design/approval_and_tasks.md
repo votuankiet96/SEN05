@@ -25,7 +25,7 @@ Ask in order; the first "yes" sets the class. When unsure, use the higher class.
 | Restart we-worker FULL (db0 cleared and rebuilt) | D2 | Shared output availability |
 | Re-synchronise DES with a new DE engine | D2 | Cross-module code dependency |
 | Any change to DE code/config on og18 or to OE | D3 | Production |
-| Deploy Redis 6381, add a service or SSH key | D3 | Infrastructure authority |
+| Add a Redis instance, a service or an SSH key | D3 | Infrastructure authority |
 | Edit `governance/source/*` or level text | D3 | Governance revision |
 
 ## 2. Decision records and approvals

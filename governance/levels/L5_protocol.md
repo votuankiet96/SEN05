@@ -1,18 +1,18 @@
 ---
 id: AGE-GOV-L5
 title: "Level 5 - Operating Protocol"
-framework_version: "1.3"
-source: governance/source/SEN05_AGE_Governance_v1.3.md
-source_sha256: f7293d90471a4f87b0476ef2cff3579de1ae25e1c4e42f3f0cd5eb16044cd709
+framework_version: "1.4"
+source: governance/source/SEN05_AGE_Governance_v1.4.md
+source_sha256: 508b03eccc702bc6d94ba198724500b10e9ced8b70999ebe07f3834c173e85c5
 source_lines: "194-224"
-body_sha256: a551fa489d7eeec8e0561b85ada14cff42b2d82e2f83378043ffef0a90a59d3e
+body_sha256: 388e352974c26a7cc612e74e21d4fd55aa90a650a4c7141c2966ae9149fb2de8
 verbatim: true  # body below this front matter is a byte-exact slice of the source; edit the source, never the slice
 ---
 ## Level 5 — Operating Protocol
 
 ### Shared knowledge and operating state
 
-Separate approved Governance Knowledge (Constitution, Domain, System, Roles, Protocol) from Operational State (decisions, tasks, sessions, communications). Sessions load approved governance directly from the local Git branch `released`; loading needs no Redis, network service or other VM. Governance applies continuously: at start, on each prompt, before each tool action, after compaction or resume, and at handover. Before an action, the session's loaded version must equal `released`; if it differs or cannot be read, the action stops until the current version is loaded. During the pilot only the primary AGE repository on OG8 holds authoritative records; copies on other VMs use governance read-only and create no records. Decisions and tasks requiring recovery also need a durable record; do not treat a disposable Redis instance as their only copy.
+Separate approved Governance Knowledge (Constitution, Domain, System, Roles, Protocol) from Operational State (decisions, tasks, sessions, communications). Approved governance is the Git branch `released` of the primary AGE repository. It reaches sessions as a release package built from that branch, identified by a digest the Owner approves and installed once per user account on each host; installation checks the package against the approved digest. Sessions load governance from the installed release and verify it against that digest; loading needs no Redis, Git, network service or other host. Governance applies continuously: at start, on each prompt, before each tool action, after compaction or resume, and at handover. Before an action, the session's loaded version must equal the installed release; if it differs or cannot be read or verified, the action stops until the current version is loaded. During the pilot only the primary AGE repository on OG8 holds authoritative records; installations on other hosts use governance read-only and create no records. Decisions and tasks requiring recovery also need a durable record; do not treat a disposable Redis instance as their only copy.
 
 ### Session lifecycle
 

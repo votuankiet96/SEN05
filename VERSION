@@ -1,9 +1,9 @@
 # Governance version manifest (read by tools/age_check.py and tools/age_split.py). YAML.
 # Approval status is not stored in this file: see git branch 'released' and records/decisions/.
 framework: "SEN05 AGE Governance Framework"
-version: "1.3"
-supersedes: "1.2"
-source: governance/source/SEN05_AGE_Governance_v1.3.md
-source_sha256: f7293d90471a4f87b0476ef2cff3579de1ae25e1c4e42f3f0cd5eb16044cd709
+version: "1.4"
+supersedes: "1.3"
+source: governance/source/SEN05_AGE_Governance_v1.4.md
+source_sha256: 508b03eccc702bc6d94ba198724500b10e9ced8b70999ebe07f3834c173e85c5
 source_received: "2026-12-08"
 repo_schema: "0.2"              # version of registry/record formats in this repository
