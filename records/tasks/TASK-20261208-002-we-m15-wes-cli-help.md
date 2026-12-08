@@ -4,9 +4,9 @@ type: task
 title: "WE M15: correct the CLI help of wes_module/main.py (DES output db, config file, DFS --config default)"
 module: WE
 class: D1
-status: approved
+status: in_progress
 owner_role: MA
-assignee: {role: IE, instance: IE-2, session: null}
+assignee: {role: IE, instance: IE-2, session: bb8335f9-ede7-4a88-a2b0-690b34d23e24}
 approval: DEC-20261208-005
 workspace:
   path: /home/administrator/Desktop/wisdom_engine_worktrees/TASK-20261208-002
@@ -140,3 +140,11 @@ assignee.session và sửa main.py chỉ sau khi Owner xác nhận riêng.
   a4415442-ce36-4694-a823-d444834819ba; assignee.instance = IE-2. Status stays approved: the Owner's permission
   covers starting the session and the preflight only (no code change, no in_progress until the Owner confirms
   separately). Scope and criteria unchanged (DEC-20261208-005).
+- 2026-12-08: IE-2 (Sonnet 5.5), session bb8335f9-ede7-4a88-a2b0-690b34d23e24: preflight PASS (4 checks of
+  approval_and_tasks.md section 4; handoff matches record and git: HEAD abf111ad08ba19bb65b9febfe006e43321f75dbd,
+  worktree clean, AGE HEAD ed73d66). Owner then gave the separate implementation permission, verbatim: "Tôi cấp quyền
+  riêng cho session IE-2 (`bb8335f9-ede7-4a88-a2b0-690b34d23e24`) bắt đầu Giai đoạn 2 theo đúng phạm vi và tiêu chí đã
+  được phê duyệt trong DEC-20261208-005." (steps: record session id and in_progress; edit only the 5 literals; run the
+  checks and record Evidence/Handoff/Log in this file; commit --only; set review; no rebase, merge, integration,
+  restart or scope extension; stop and report anything outside the approved scope). assignee.session set, status
+  in_progress.
