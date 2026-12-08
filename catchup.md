@@ -4,14 +4,14 @@ Handoff note between sessions. `## Now` is replaced on each update (at most 1,50
 dated line per event, pointing to DEC/TASK/commit. Authoritative detail lives in `records/`; this file never copies it.
 
 ## Now
-- Updated: 2026-12-08 by MA-AGE session 02e937ed ([D] approved, not yet run)
+- Updated: 2026-12-08 by MA-AGE session a1cbb2e0 ([D] run and checked)
 - Scope: local (OG8 / vm-og, workspace sen05_age, primary AGE repository); system-wide claims cite DEC/TASK/RISK
-- Branch: main (records only since 497cd40); released @ 263ca0c (framework 1.2); task/TASK-20261208-003-v13 @ 1d0f6a5 (not merged)
-- State: v1.3 final candidate 1d0f6a5 confirmed (SA C1 met); [D] approved, deploy script not yet run
-- Done: v1.3 candidate, [U]/[I]/[V], SA audit, C1 (TASK-20261208-003 Log)
-- Approved: DEC-20261208-007 (candidate stage); DEC-20261208-008 ([D] on OG8, bound to 1d0f6a5 and the script SHA-256)
-- Pending: Owner runs the deploy script; MA post-deploy checks; Owner acceptance
-- Next: Owner runs the deploy script from a VS Code terminal, reloads windows, opens a new session `ROLE: MA` for the post-deploy checks (TASK Handoff). Later, not started (needs its own approval): final refactor removing legacy parts and every Redis dependency, portable package with installer (Linux, Windows), install test on BO20.
+- Branch: main = released @ 4ee58af (framework 1.3, merge of 1d0f6a5); task/TASK-20261208-003-v13 @ 1d0f6a5 (merged)
+- State: AGE v1.3 deployed on OG8; user hooks installed (~/.claude/settings.json); TASK-20261208-003 `review`
+- Done: [D] by the Owner's script; MA post-deploy checks, criteria 1-5 PASS (TASK-20261208-003 Evidence)
+- Approved: DEC-20261208-007 (candidate stage); DEC-20261208-008 ([D] on OG8)
+- Pending: Owner acceptance (`done`) or rollback; open sessions need `ROLE:` again; [V] clone window (PID 1356866) may be closed; MA-WE: WE catchup Now and WE `deployment` text
+- Next: Owner accepts or rolls back. Later, not started (needs its own approval): final refactor removing legacy parts and every Redis dependency, portable package with installer (Linux, Windows), install test on BO20.
 
 ## Log
 - 2026-12-08 Phase 5 complete (DEC-20261208-006)
@@ -25,3 +25,4 @@ dated line per event, pointing to DEC/TASK/commit. Authoritative detail lives in
 - 2026-12-08 SA final audit of e39c0ec: CONDITIONAL PASS, accepted by the Owner; conditions C1-C6 before [D] (TASK-20261208-003 Log)
 - 2026-12-08 MA confirmed final candidate 1d0f6a5 (C1); [D] proposed as DEC-20261208-008 with a tested deploy script (TASK-20261208-003 Log)
 - 2026-12-08 Owner approved [D]: DEC-20261208-008 (TASK-20261208-003 Log)
+- 2026-12-08 Owner ran [D] (merge 4ee58af, released 1.3, hooks installed); MA post-deploy checks 1-5 PASS (TASK-20261208-003 Log)

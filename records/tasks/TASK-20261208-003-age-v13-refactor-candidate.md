@@ -335,6 +335,51 @@ Parts 1-4 with a temporary HOME: 6,986 / 7,143 / 8,715 / 4,375 characters, commi
 - `--module` of a project hook takes precedence over the registry workspace lookup.
 - SA card: the heading was renamed too; the old cross-module review bullet was folded into the new Outputs line.
 
+### [D] post-deploy checks (DEC-20261208-008 criteria 1-5)
+
+MA-AGE (Opus 5.5, session a1cbb2e0-8068-42bc-8e95-cb0e3752fb56, claude-vscode 2.1.339, role MA designated by the
+Owner), 2026-12-08 ~16:00Z, OG8. VERIFIED unless labelled.
+
+1. **Script run** (~/.cache/age_v13_deploy/deploy.log, state): script SHA-256 478ae593...5875 (150 lines) = the bound
+   value. 15:55:55Z-15:57:30Z: preflight main be356a1, released 263ca0c, settings 3b016ecd...; throwaway merge
+   age_check 1209/0, test_age_check 21/21, test_age_redis 40/40, parts max {1: 6986, 2: 7143, 3: 8715, 4: 8991}; merge
+   4ee58af (parents be356a1, 1d0f6a5); released fast-forwarded to 4ee58af, released MA card 1.3; publish 12 keys +
+   version, check OK; install, --check installed; restore drill sha256 = 3b016ecd..., not installed; second install,
+   --check installed, non-hook keys unchanged. Backup ~/.claude/settings.json.age-bak-20261208T155730015294Z. No
+   rollback.log. Now: main = released = 4ee58af, checkout clean; `install --check` rc 0; Redis `check` OK (4ee58af);
+   settings sha256 3e0b383d... = the install result (mtime 15:58:06, 36 s after install, same content: written by Claude
+   Code at window reload, INFERRED). PASS.
+2. **User-level hooks in VS Code**: this session (transcript
+   ~/.claude/projects/-home-administrator-Desktop-sen05-age/a1cbb2e0-...jsonl): SessionStart parts 1-4 once each, all
+   from `hook --part N --global` (6,985 / 7,142 / 8,714 / 5,035 characters, framework 1.3, commit 4ee58af); no output
+   attachment from the project hooks (silent); typed `ROLE: MA` -> one UserPromptSubmit message with the exact role
+   command; `role MA` confirmed, card `governance_version: "1.3"`; state designated_at/confirmed_at set. PASS.
+3. **Gate under the real user settings**: nested `claude -p` (2.1.339, haiku, `--strict-mcp-config`,
+   `--allowedTools "Bash Read"`) in the scratch directory, session d9993694-ff12-40eb-884d-4f6f78036c61: parts 1-4 from
+   --global; Bash `echo` and Read of a scratch file both denied by `hook --gate --global`: "AGE GATE: no confirmed role".
+   PASS.
+4. **WE workspace and worktrees** (dry run of the exact commands, cwd and stdin cwd = WE, TASK-20261208-001 and -002
+   worktrees; synthetic ids age-d-we1/2/3-*; the three WE settings files are identical, sha256 67c7556a...): WE project
+   SessionStart parts 1-4 (`--module WE`), UserPromptSubmit `--fallback` and `--update`: rc 0, 0 characters (silent).
+   `--global` parts 1-4: 6,986 / 7,143 / 8,715 / 6,261-6,274 characters; part 4 has REALITY workspace wisdom_engine,
+   module WE with each checkout's own branch/HEAD/status count, WE catchup `## Now`, the WE registry record and its
+   dependencies. PASS. The first real WE session is graded when the Owner opens one (DEC).
+5. **No interference** (before and after checks 2-4): WE HEAD 069fed0 and 56 status lines (= AC18 baseline); MainPID
+   redis-server 1282212, redis6380 1282169, age-redis 1200678 (= AC18 baseline); tools/age_remote.py blob a41dac77 (=
+   be356a1 and HEAD). PASS.
+
+Observations (not criteria):
+
+- C6: an open session keeps no role across the deploy. `valid_role` requires `designated_at`, which state written by
+  the earlier tool lacks (code read: tools/age_redis.py valid_role, gate). Session 02e937ed is resumed in a reloaded
+  window (process started 15:58:02, `--resume=02e937ed...`). Its state is from 15:31 (role MA, no designated_at, commit
+  263ca0c, no load markers), so it needs the Owner's `ROLE:` again before any tool.
+- One Claude process was not reloaded: PID 1356866, started 14:20:48, cwd ~/.cache/age_v13_test/v/sen05_age (the [V]
+  clone window). It runs that clone's project hooks (e39c0ec). The [V] stage is over; the Owner may close that window.
+- WE catchup `## Now` says "og_program @ 0e41094"; the measured HEAD is 069fed0 (WE record, MA-WE's to correct), and its
+  Pending line still describes stage D as future.
+- Synthetic state from check 4 is left in ~/.local/state/sen05_age/sessions/ (3 ids `age-d-*`, 6 entries, test only).
+
 ## Open questions and blockers
 
 1. Closed 2026-12-08: `tools/test_age_check.py` was outside Plan section 2; the Owner allowed the two lines (Log). The MA
@@ -353,6 +398,15 @@ Earlier, closed:
   thẩm quyền của MA-WE, **trước giai đoạn triển khai [D]**. Không thuộc task này. Đã xử lý 2026-12-08 (WE 069fed0), xem Log.
 
 ## Handoff
+
+**Stage [D] run and checked (2026-12-08).** The Owner ran the deploy script at 15:55-15:57Z; main = released = merge
+4ee58af; hooks installed. MA-AGE session a1cbb2e0 checked DEC-20261208-008 criteria 1-5: all PASS (Evidence, "[D]
+post-deploy checks"). Status stays `review` until the Owner accepts (`done`) or runs
+`bash ~/.cache/age_v13_deploy/age_v13_deploy.sh rollback` from a plain terminal. After acceptance: MA-WE corrects the
+WE catchup `## Now` and the WE `deployment` text (open question 6); the follow-up records listed in DEC-20261208-008
+go to a later release.
+
+The text below is the earlier handover, before [D] was run.
 
 **Stage [D] approved (DEC-20261208-008, approved 2026-12-08; proposed by MA-AGE session 02e937ed).** Ready for the Owner's step 1. MA confirmed 1d0f6a5 as
 the final candidate (C1 met; Log). Nothing merged, `released` 263ca0c, nothing installed until the Owner approves.
@@ -430,3 +484,4 @@ Expected: the three SHA-256 values are equal; the first `--check` says installed
 - 2026-12-08: Owner to the IE session 9ce124f9 (attributed, not authenticated) allowed the final adjustment per the SA audit: only `governance_version` "1.2" -> "1.3" in roles/cards/MA.md and IE.md on the task branch, commit, checks, Handoff; no merge, `released` or global hooks. IE committed 1d0f6a57e0870d91408dee956c250e5824d06462 (C1) and ran the checks in Handoff.
 - 2026-12-08: MA-AGE (session 02e937ed) confirmed 1d0f6a5 independently (own `--no-local` clone): `git diff e39c0ec 1d0f6a5` = roles/cards/IE.md and MA.md, one line each, `governance_version: "1.2"` -> `"1.3"` (card_version "0.2" unchanged); parent e39c0ec; age_check 1132/0, merged `--no-ff` into main 8df8e6f 1185/0; test_age_check 21/21; test_age_redis 40/40; parts max {1: 6986, 2: 7143, 3: 8715, 4: 8991}; `revert -m 1` gives the main tree, rc 128 without. SA conditions: C1 met; C2 and C3 are written into DEC-20261208-008 (proposed); C4 is the sequence of ~/.cache/age_v13_deploy/age_v13_deploy.sh (SHA-256 478ae593...5875, bound in the DEC; it refuses to run under Claude and checks the released MA card before publish); C5 and C6 are in the DEC Consequences and the Owner steps. Script tested on independent clones with HOME and Redis (port 16381) temporary: deploy PASS (merge, released, publish/check, install, --check, restore drill, reinstall); second deploy refused; rollback PASS (main tree = 8df8e6f, settings SHA-256 = original, Redis framework 1.2); deploy stopped at a failed publish then rollback PASS; refused under Claude and with the real repository in test mode. The [D] criterion "copy to a second VM" is proposed to move to the Owner's later packaging/portability work (BO20, Windows); not started. Status stays `review` until the DEC is approved and [D] is checked.
 - 2026-12-08: Owner approved DEC-20261208-008 ([D] on OG8 from 1d0f6a5 with the bound script), accepted the reported limits and moved the portability criterion to the later clean-up and packaging work on BO20; the publish to 6381 is transitional (DEC). Recorded by MA-AGE session 02e937ed. Not yet run.
+- 2026-12-08: Owner ran the bound deploy script (SHA-256 478ae593...5875) from a terminal not under Claude (the script checks this), 15:55:55Z-15:57:30Z: merge 4ee58af on main, released -> 4ee58af, publish/check, install, restore drill, second install (deploy.log). MA-AGE (Opus 5.5, session a1cbb2e0-8068-42bc-8e95-cb0e3752fb56, new session after reload, role MA designated by the Owner) ran the post-deploy checks: DEC-20261208-008 criteria 1-5 PASS (Evidence "[D] post-deploy checks"). Observations: old session 02e937ed must be designated again (enforced by valid_role); [V] clone window PID 1356866 not reloaded; WE catchup Now has a stale HEAD (MA-WE). Status stays `review` for the Owner's acceptance.
