@@ -37,7 +37,7 @@ dates. Status: `proposed`, `approved`, `rejected`, `revoked`, `superseded`.
 | Level | Meaning | It is not |
 |---|---|---|
 | P0 | No evidence | — |
-| P1 | An agent recorded the approval statement of the role entitled for the class (the Owner, or an SA/MA session for D2/D1), with date, quote and, for a session, its role and session id | Proof of identity |
+| P1 | An agent recorded the approval statement of the role entitled for the class (the Owner, or an MA session for D1), with date, quote and, for a session, its role and session id | Proof of identity |
 
 Rules:
 - An agent records only an approval actually given by the entitled role, with date and the approver's words quoted:
@@ -48,7 +48,7 @@ Rules:
 - An approval is bound to its `subject_revision` and `scope`; a change to either needs a new approval.
 - Existing records are never deleted, renamed or rewritten in Context/Decision. A change is a front matter
   update (`updated`, `status`) plus a dated line under `## Log`; a later decision supersedes or revokes.
-- Pilot approvers: D1 the MA; D2 and D3 the Owner (the SA reviews D2 and recommends). The validator checks that
+- Pilot approvers: D1 the MA; D2 and D3 the Owner, after SA review for D2. The validator checks that
   an approved decision names an allowed approver role, evidence, and an existing commit or file digest.
 
 ## 3. Task lifecycle

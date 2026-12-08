@@ -2,7 +2,7 @@
 role: MA
 name: Module Architect
 card_version: "0.2"
-governance_version: "1.2"
+governance_version: "1.3"
 default_model: opus
 scope: assigned module (one instance per module, e.g. MA-WE)
 approves: [D1]

@@ -57,6 +57,18 @@
           }
         ]
       }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "timeout 10 python3 -I \"$CLAUDE_PROJECT_DIR/tools/age_redis.py\" hook --gate || exit 2",
+            "timeout": 30
+          }
+        ]
+      }
     ]
   }
 }

@@ -1,9 +1,9 @@
 ---
 id: AGE-GOV-L3
 title: "Level 3 - System Governance"
-framework_version: "1.2"
-source: governance/source/SEN05_AGE_Governance_v1.2.md
-source_sha256: 9648977463478042c30d4a529a64893088ea5879cbb60779a8dbf68d320cb419
+framework_version: "1.3"
+source: governance/source/SEN05_AGE_Governance_v1.3.md
+source_sha256: f7293d90471a4f87b0476ef2cff3579de1ae25e1c4e42f3f0cd5eb16044cd709
 source_lines: "77-159"
 body_sha256: 4ed0a590930f6be1afe90f053b5d71a94a124f090f80423145182c21ada8a6b3
 verbatim: true  # body below this front matter is a byte-exact slice of the source; edit the source, never the slice

@@ -1,88 +1,50 @@
-# Session integration (Phases 3 and 4 pilot, AGE and WE workspaces)
+# Session integration (Claude Code)
 
-Status: Phase 3 released (DEC-20261207-006); Phase 4 AGE part released (DEC-20261207-007; tests in §7). The WE part is
-not covered here. One project settings file (`.claude/settings.json`) plus `tools/age_redis.py`. No CLAUDE.md is written
-(a project CLAUDE.md is only read and copied, §2), no global or local settings, no new script.
+Status: v1.3 candidate (TASK-20261208-003), not released and not installed. Sections 4-7 of the earlier pilot are test
+history of the v1.2 tool. Linux only. `tools/age_redis.py` plus Claude Code hooks; no CLAUDE.md is written.
 
-## 1. Claude Code facts used (CLI 2.1.337)
+## 1. Claude Code facts used
 
 | Fact | Label |
 |---|---|
-| SessionStart and UserPromptSubmit stdout is added to the model context; one hook output is limited to 10,000 characters | VERIFIED (documentation; measured: 7,270-char outputs arrive whole) |
-| SessionStart `source` (startup, resume, clear, compact, fork) is filtered by the matcher; resume keeps the session id; `-p` runs hooks | VERIFIED |
-| Hooks of one event run in parallel: parts arrive in any order (observed 3, 1, 2, 4) | VERIFIED |
-| A running Claude process reads `.claude/settings.json` hooks for `UserPromptSubmit` on every prompt, but takes the `SessionStart` hooks only from the file as it was **when the process started**: a new conversation (`/clear`, new panel session) in a process started earlier fires no SessionStart | VERIFIED by experiment (§5) |
-| `CLAUDE_ENV_FILE` exists only for SessionStart, so the session id is passed inline to the `role` command instead | VERIFIED |
+| SessionStart and UserPromptSubmit stdout is added to the model context; one hook output is limited to 10,000 characters | VERIFIED (2.1.337: documentation and measurement) |
+| Hooks of one event run in parallel; `resume` keeps the session id; `/clear` starts a new one | VERIFIED (2.1.337) |
+| A running process takes SessionStart hooks only from the settings as they were when it started; UserPromptSubmit is re-read | VERIFIED (2.1.337) |
+| PreToolUse with exit 2 blocks the tool; a crash, a missing interpreter or a timeout would let it run, hence `timeout 10 ... \|\| exit 2` | VERIFIED (2.1.339) |
 
 ## 2. What it does
 
-- **SessionStart** (`startup|clear|compact`, not `resume`: the transcript keeps the earlier text): four hooks, each
-  under 9,500 characters, headed `AGE CONTEXT part N/4 — framework, commit, SOURCE`.
-  1 = L1+L2; 2 = L3; 3 = L4+L5; 4 = role line, `conventions`, role card, module record with dependencies (`--module`), task
-  summary, `UNRELEASED` line, retrieval help.
-  A key that does not fit is replaced by `run: get <key>`, never cut.
-- **Role** (never inferred from the model): `AGE_ROLE` if set, else the role recorded for this session in
-  `~/.local/state/sen05_age/sessions/<session_id>.json`, else part 4 says `ROLE NOT SET`: the AI asks the Owner once,
-  then runs `AGE_SESSION_ID=<id> age_redis.py role <SA|MA|IE>` (the id is printed in the message), which records the role and prints the card. After resume or compaction the
-  recorded role is restored and nobody asks again. Each session has its own file.
-- **Task** (`AGE_TASK`): front matter, `## Handoff`, the module record from the working tree (left out when it is the
-  session's `--module`, whose released record is injected instead), at most 4,000 characters, with the file path.
-  `context --task` uses the same summary.
-- **UserPromptSubmit fallback** `hook --part N --fallback` (N = 1–4, same text as SessionStart): on the first prompt of a
-  session whose state does not show a SessionStart (`source` startup/resume/clear/compact), each part claims a marker file
-  `<session_id>.partN` and prints once. Silent when SessionStart ran and on later prompts. Role and state work as above.
-- **Phase 4 additions.** Part 4 always prints `conventions` (`roles/conventions.md`, all roles, also when no role is set).
-  `--module <ID>` (also `context --module`) adds that module's record from `registry:modules` **as released** with its
-  `dependencies`, and stores the module and one digest per record in the session state. Without `--module`: as before.
-  Part 4 also keeps a copy of `$CLAUDE_PROJECT_DIR/CLAUDE.md` in the state directory.
-- **UserPromptSubmit** `hook --update` (needs the state written by SessionStart or the fallback; otherwise silent): reads
-  `version`; only if the commit differs from the one loaded does it read more. It then prints one `AGE UPDATE` message
-  with the changed text of the keys that concern the session (L1–L5, `conventions` and its own card, within the limit)
-  and lists other changed keys for `get`; the CLAUDE.md notice (below) is independent of it. Silent when nothing changed. A failing check is not silent (see Failures below).
-- `get <key>…` prints only the keys asked for (digest-checked; falls back to `released` through git, labelled).
-  `UNRELEASED` lists published files where the working tree differs from `released`; Redis never serves them.
-- **Module records in `--update`:** when `registry:modules` changed, record digests are compared: ids are listed as
-  modified, added or removed (a change of `dependencies` is a modification); the full new text is printed only for the
-  session's module and the modules in its `dependencies`. Without a module in the session (no record digests kept), `registry:modules` is only named in the list of changed keys that were not injected; read it with `get`.
-- **CLAUDE.md notice:** each prompt compares the project CLAUDE.md with the kept copy. If different: one
-  `PROJECT CLAUDE.md CHANGED since your session loaded it` message with the unified diff (≤ 6,000 chars, files > 100 KB
-  not diffed); longer: the headings added or removed and "re-read CLAUDE.md". The copy is then renewed. Errors: silent.
-- **Failures:** every hook exits 0. The release check is silent on success; if it fails (Redis or tool error) the AI gets
-  one `AGE WARNING` line (not repeated until a check succeeds), because it can no longer tell whether its knowledge is
-  current. A start from files (Redis down) now keeps digests, so later updates still work.
-- **Transition:** `conventions` is optional in an older `released`/Redis (the tool may be newer than the release):
-  part 4 says `conventions: not in the released version loaded here`; `check` and `publish` still work.
-- `AGE_REDIS_PORT` (default 6381) points the tool at a test instance; this is how candidates are tested before release.
+- **Source.** Everything is read with `git show` from `refs/heads/released` of the AGE repository. No Redis, no network.
+  On any failure a part prints `AGE GOVERNANCE NOT LOADED: <reason>` and exits 0; the gate then denies.
+- **Parts** (SessionStart `startup|clear|compact`, with a once-per-session UserPromptSubmit fallback): 1 = L1+L2,
+  2 = L3, 3 = L4+L5, 4 = role line, measured facts (hostname, VM, AGE PRIMARY, workspace, module, branch, HEAD, changed
+  files, role), conventions, role card, `## Now` of `catchup.md` in the main checkout, module record, retrieval help.
+- **Load markers.** A load counts only when the four parts succeeded from one commit equal to `released`, with L1-L5,
+  conventions and the card in full, at most 120 s apart. `--update` renews them only if every changed mandatory text
+  fits in its message; otherwise it says to `/compact` or open a new session.
+- **Role.** `--update` records a designation when the whole prompt is `ROLE: SA|MA|IE` (refused under a nested Claude
+  process, or when a role is already confirmed) and prints the command. `role <R>` succeeds only with that designation
+  and a complete current load. A state without designation evidence counts as no role.
+- **Gate** (PreToolUse, all tools, including subagents): released readable, state readable, load complete and current;
+  then a confirmed role, or the exact role command. Everything else is denied.
+- **Workspace and module** come from `workspace:` in `registry/modules.yaml`, matched with the folder name of the main
+  checkout (`--module` of a project hook overrides). Unregistered: `WORKSPACE UNKNOWN`.
+- **Global and project hooks.** `install` writes the hooks with `--global`. A call without `--global` (project settings
+  of AGE or WE) does nothing when the user settings hold the `--global` gate.
+- `AGE_TASK` adds a task summary to part 4. The CLAUDE.md change notice works as before.
 
-## 3. Opening a session
+## 3. Install and open a session
 
-- **VS Code panel:** open a session in the AGE workspace. No role is set; the AI asks. Answer "You are SA". If the
-  window was opened before `.claude/settings.json` last changed, SessionStart may not fire; the fallback loads the same
-  context on the first prompt. Reload the window (Developer: Reload Window) to get SessionStart again.
-- **Terminal:** `C=$(ls -d ~/.vscode-server/extensions/anthropic.claude-code-*-linux-x64 | sort -V | tail -1)/resources/native-binary/claude`
-  then `AGE_ROLE=SA "$C" --model opus -n SA` or `AGE_ROLE=IE AGE_TASK=<TASK-id> "$C" --model sonnet -n IE`.
+See `README.md`. The AGE project settings (`.claude/settings.json`) work without `install`, in this folder only.
 
-**WE workspace** (`~/Desktop/wisdom_engine/.claude/settings.json`, written by the WE MA; merge with existing hooks): the
-AGE file with the absolute tool path and `--module WE`. A WE session also keeps a copy of its CLAUDE.md per session in
-the state directory. Size: 14,734 bytes at WE commit 9fbe52c (VERIFIED 2026-12-08); the 896 KB reported on 2026-12-07
-(RISK-008) is a historical figure, not the current state.
-```json
-{"hooks": {
-  "SessionStart": [{"matcher": "startup|clear|compact", "hooks": [
-    {"type": "command", "command": "python3 -I \"/home/administrator/Desktop/sen05_age/tools/age_redis.py\" hook --part 1", "timeout": 20},
-    {"type": "command", "command": "python3 -I \"/home/administrator/Desktop/sen05_age/tools/age_redis.py\" hook --part 2", "timeout": 20},
-    {"type": "command", "command": "python3 -I \"/home/administrator/Desktop/sen05_age/tools/age_redis.py\" hook --part 3", "timeout": 20},
-    {"type": "command", "command": "python3 -I \"/home/administrator/Desktop/sen05_age/tools/age_redis.py\" hook --part 4 --module WE", "timeout": 20}
-  ]}],
-  "UserPromptSubmit": [{"hooks": [
-    {"type": "command", "command": "python3 -I \"/home/administrator/Desktop/sen05_age/tools/age_redis.py\" hook --part 1 --fallback", "timeout": 20},
-    {"type": "command", "command": "python3 -I \"/home/administrator/Desktop/sen05_age/tools/age_redis.py\" hook --part 2 --fallback", "timeout": 20},
-    {"type": "command", "command": "python3 -I \"/home/administrator/Desktop/sen05_age/tools/age_redis.py\" hook --part 3 --fallback", "timeout": 20},
-    {"type": "command", "command": "python3 -I \"/home/administrator/Desktop/sen05_age/tools/age_redis.py\" hook --part 4 --module WE --fallback", "timeout": 20},
-    {"type": "command", "command": "python3 -I \"/home/administrator/Desktop/sen05_age/tools/age_redis.py\" hook --update", "timeout": 5}
-  ]}]
-}}
-```
+## Limits
+
+- Application guardrail under one shared Linux account (RISK-001): state files and settings can be edited by a session
+  that has a role; the nested-process refusal can be bypassed with `setsid` or a double fork.
+- A session whose hooks never run is not gated.
+- `age_remote.py` cannot confirm a role (no designation reaches a remote session).
+
+# History: pilot tests of the v1.2 tool
 
 ## 4. Test results, Phase 3 (2026-12-07, all CLI sessions; transcripts compared byte for byte with `released`)
 
@@ -127,4 +89,4 @@ fallback above. Known remaining gap: in such a process `/compact` is not followe
 | T5 | No interference | global settings SHA-256 unchanged (`0d09cce7…a9e6`); no CLAUDE.md of mine written (WE CLAUDE.md mtime 17:01 is later than my baseline, content equals its commit, `git status` of WE unchanged: HEAD 9fbe52c, 59 lines, same hash: another session touched it); `redis-server` and `redis6380` units not restarted (since 2026-12-04); 6381 listens on 127.0.0.1 only |
 
 ## Later (each needs evidence of need)
-- WE part of Phase 4 (hooks in the WE workspace, by the WE MA, with the template in §3); Codex through `AGENTS.md`; `PreToolUse` hook; per-role permissions.
+- Codex through `AGENTS.md`; per-role permissions; multi-VM synchronization.
