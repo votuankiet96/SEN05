@@ -27,7 +27,7 @@ Windows. Phạm vi là **giai đoạn ứng viên**, được Owner phê duyệt
 ## Kiểm tra trước khi bắt đầu
 
 - TASK có `status: approved`, `approval: DEC-20261208-009`, `base_revision: aa3268b…`.
-- **Log của TASK có văn bản N1 và N2.** Nếu chưa có: dừng, báo Owner, không làm gì thêm.
+- **Log của TASK có văn bản N1 và N2.** Nếu chưa có: dừng, báo Owner, không làm gì thêm. (Đã ghi ngày 2026-12-08.)
 - `git -C /home/administrator/Desktop/sen05_age worktree list` chưa có worktree TASK-20261208-004.
 - Ghi `in_progress`, assignee (session id của bạn) và một dòng Log vào file TASK trên main, rồi
   `git commit --only <file TASK>`.
@@ -79,6 +79,7 @@ git -C /home/administrator/Desktop/sen05_age worktree add -b task/TASK-20261208-
    - Cards: `governance_version: "1.4"`; sửa câu chữ thẻ MA, `card_version` "0.3".
    - Xóa `tools/age_remote.py`, `.claude/settings.json`, `design/redis_6381.md`.
 7. **`tools/age_deploy.sh`** (`preflight`, `deploy`, `verify`, `rollback`, `cleanup`), theo Plan 6 và 7:
+   - `preflight` có kiểm tra N2 (Plan 6, AC15);
    - chỉ **diễn tập** trên clone với HOME tạm (AC15);
    - không bao giờ chạy trên môi trường thật.
 8. **[I] trên OG8** (AC11–AC16):

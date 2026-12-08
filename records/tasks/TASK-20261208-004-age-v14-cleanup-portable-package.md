@@ -49,9 +49,9 @@ acceptance_criteria:
   - "AC12 [I] Handoff: session A writes `## Now` of a test workspace catchup.md; a new independent session B shows that text in part 4"
   - "AC13 [I] Tokens: first-request usage (input + cache_creation + cache_read, as in WE catchup 2026-12-08) of nested sessions in one test folder, without AGE, with v1.3 (test clone) and with the v1.4 package; the difference and the share of each part reported; no part injected twice in one session (transcript check)"
   - "AC14 [I] Gate latency p95 under 300 ms over at least 50 calls"
-  - "AC15 [I] Deployment rehearsal on an independent clone with a temporary HOME holding a copy of the real settings.json and a copy of the legacy state: deploy (install before merge), verify --repo after the merge, rollback at each step back to the v1.3 settings bytes and tree, then deploy again; the script refuses while a `claude` process runs"
+  - "AC15 [I] Deployment rehearsal on an independent clone with a temporary HOME holding a copy of the real settings.json and a copy of the legacy state: deploy (install before merge), verify --repo after the merge, rollback at each step back to the v1.3 settings bytes and tree, then deploy again; the script refuses while a `claude` process runs; preflight refuses when `git diff <base_revision> main` over the whitelist source paths is not empty (SA note N2)"
   - "AC16 [I] No interference, before/after: real main and released hashes, SHA-256 of ~/.claude/settings.json, WE HEAD and status line count, MainPID of redis-server, redis6380 and age-redis, ~/.config/sen05_age list and mtimes, listing of ~/.local/state/sen05_age; branch diff has no records/ or catchup.md"
-  - "AC17 [W0] Real BO20, scratch folder only, the Claude Code 2.1.339 binary bundled in the VS Code extension called by its absolute path (no claude, bash or pwsh on PATH needed) plus one session in the extension UI: the shell that runs hooks is identified from the probe output, not inferred from ComSpec or the PowerShell version, and the extension session gives the same answer as the bundled binary; the key names and hook commands of the BO workspace project .claude/settings.json are read (no disableAllHooks or conflicting hooks, else reported); the real user settings SHA-256 stays B98A4B0D…ED19; Claude Code's handling of a PreToolUse hook that exceeds its timeout, of an interpreter that does not start and of exit code 2 is observed; the MA fixes the Windows command form against the rule of Plan section 4 and records it, or stops and reports to the Owner when no form meets the rule"
+  - "AC17 [W0] Real BO20, scratch folder only, the Claude Code 2.1.339 binary bundled in the VS Code extension called by its absolute path (no claude, bash or pwsh on PATH needed) plus one session in the extension UI: the shell that runs hooks is identified from the probe output, not inferred from ComSpec or the PowerShell version, and the extension session gives the same answer as the bundled binary; the key names and hook commands of the BO workspace project .claude/settings.json are read (no disableAllHooks or conflicting hooks, else reported); the real user settings SHA-256 stays B98A4B0D…ED19; Claude Code's handling of a PreToolUse hook that exceeds its timeout, of an interpreter that does not start and of exit code 2 is observed; on the allow path, for each candidate gate form, the hook's stdin JSON reaches Python and the tool_name of the shell tool that runs a shell command is recorded, also in the extension session (SA note N1); the MA fixes the Windows command form against the rule of Plan section 4 and records it, or stops and reports to the Owner when no form meets the rule"
   - "Package: the IE builds the candidate zip from the final candidate commit; the MA rebuilds it independently from the same commit and gets the same zip SHA-256 and manifest digest; the three values (source_commit, manifest digest, zip SHA-256) go to the deployment decision"
   - "[D-OG8] (later Owner decision): every Claude session closed; preconditions of Plan section 6 met; install of the approved zip with the three values; verify passes; merge and verify --repo shows released equal to the manifest; Owner sessions in VS Code: governance once, REALITY right, role flow, handoff between two sessions, /compact, resume of an old session; WE workspace shows the WE record and WE catchup; tokens measured on the real install; Redis 6379/6380 MainPIDs unchanged; after Owner acceptance the clean-up of Plan section 6 is done and checked"
   - "[B] (same later decision, after OG8 acceptance): every Claude session on BO20 closed (the survey saw one running); user settings SHA-256 B98A4B0D…ED19 and the BO workspace project settings SHA-256 recorded before; the same zip (same SHA-256) with install.cmd, no new dependency installed; verify passes; REALITY in C:\\Users\\Administrator\\Documents\\cAlgo\\Sources\\Robots shows BO20 / VM-BO20, workspace Robots, module BO, `not a git repository`, and CATCHUP UNKNOWN with the creation hint (catchup.md is not created by AGE; creating it in the BO workspace is the Owner's decision); handoff is tested in a scratch workspace; the BO workspace project settings SHA-256 is unchanged after install, rollback and uninstall; gate latency p95 measured; on the real Windows Claude Code extension: a session without role denied, interpreter not starting denied, crash denied, hang after and before the watchdog denied, role assignment works and a nested designation is refused; /compact and resume; handoff between two sessions; tokens; rollback and uninstall keep non-AGE settings identical and uninstall restores SHA-256 B98A4B0D…ED19; no Redis or SSH used; the SSH pilot remnants (age_bo20_pilot, age_bo20_pilot.pub, known_hosts_age_pilot) are removed by the Owner, the private key is never copied, the public key fingerprint is recorded. Any failure of a mandatory [B] criterion: uninstall on BO20, report to the Owner, and no record or registry entry may say that AGE governs BO20"
@@ -300,11 +300,14 @@ update (so digest từng key với manifest đã cài), catchup block, REALITY, 
        - P4: Python crash (`os.abort()`, `SystemExit(1)`), có và không có `|| exit 2`.
        - P5: hook ngủ 30 giây với `timeout` 5 giây → tool có chạy không.
        - P6: `C:/Program Files/Git/usr/bin/timeout.exe` có không; F1 với một lệnh treo.
+       - P7 (N1), đường cho phép: mỗi dạng F1, F2-cmd, F2-PS 5.1 gọi `probe.py` thay cho `age.py`, với một lệnh shell
+         thật. Probe ghi JSON stdin có tới Python không và `tool_name` của tool chạy lệnh shell. Nếu tool đó không
+         phải `Bash`, MA báo Owner, vì gate chỉ cho lệnh `role` qua khi `tool_name == "Bash"`.
     3. In SHA-256 của user settings trước và sau (phải là `B98A4B0D…ED19`), và tên khóa cùng lệnh hook của
        `Robots\.claude\settings.json`.
   - Xác nhận bằng extension: Owner mở `C:\age_w0\ext` trong VS Code và gửi một prompt bất kỳ. Hook P1 của thư mục
     đó ghi `shell.txt`. Kết quả phải giống P1 của binary; nếu khác thì kết quả của extension được dùng và báo MA.
-  - Khối W0 đã giao: `records/evidence/TASK-20261208-004/w0_probe.ps1` (SHA-256 `fe693a025ff6e91145fe3f6896d8be2d82acf334fcf7dfe882d980a0aa3f8d1a`). Khối thứ hai, đọc kết quả của
+  - Khối W0 đã giao: `records/evidence/TASK-20261208-004/w0_probe.ps1`, bản 2 có P7 (SHA-256 `065ce5e101731e2a0c12e24532796ca8995331854dcbfe2255cd5d993b979541`; bản 1 `fe693a02…` thay thế, chưa chạy). Khối thứ hai, đọc kết quả của
     extension, đi kèm trong lần giao (Log 2026-12-08). Kết quả do Owner gửi được lưu cạnh file đó.
   - MA chốt dạng lệnh (F1/F2/F3, mục 4) theo kết quả, ghi vào Log và báo Owner. IE cài đặt dạng lệnh đó. SA xem lại
     lựa chọn này khi audit bản ứng viên.
@@ -335,6 +338,9 @@ terminal thường, không chạy dưới Claude.
 - Còn lại `~/.claude/settings.json` (installer thay), `sen05_age/.claude/settings.json` (merge xóa), worktree
   TASK-003 (cleanup).
 - Câu `deployment` của WE đã có trong release (mục 3).
+- **N2:** `preflight` từ chối khi `git diff <base_revision> main -- <các đường dẫn nguồn của whitelist>` không rỗng
+  (`main` đã sửa registry, role card hay governance sau base). Khi đó MA đưa thay đổi đó vào ứng viên, và zip phải
+  được build và duyệt lại.
 
 **Bảo toàn bằng chứng, trước mọi thay đổi (C1):**
 - `git bundle create` mọi ref của repo AGE, lưu vào `~/sen05_age_audit/`. Thư mục này nằm ngoài repo, ngoài
@@ -589,11 +595,10 @@ $ws = 'C:\CHANGE\ME'
 **Đã duyệt** (DEC-20261208-009, 2026-12-08), chỉ cho giai đoạn ứng viên. `base_revision` aa3268b.
 
 Bước tiếp theo:
-1. Owner gửi văn bản N1 và N2. Owner đã chấp nhận hai bổ sung này trong phạm vi đã duyệt, nhưng MA chưa nhận được
-   nội dung. MA ghi nguyên văn vào Log. **IE không bắt đầu trước khi việc này xong.**
+1. Đã xong: N1 và N2 đã ghi nguyên văn trong Log (2026-12-08), áp dụng vào AC15, AC17, Plan 5 (P7) và Plan 6.
 2. Owner chỉ định một session IE (`ROLE: IE`), rồi gửi prompt `records/evidence/TASK-20261208-004/ie_prompt.md`
-   (SHA-256 `deee5dc98d2988f8b748b39ecb1a6df5df7d82d54e0d9aeff40f192408575c9c`).
-3. Owner chạy W0 trên BO20 (`w0_probe.ps1`, rồi bước trong extension và khối kết quả). MA chốt dạng lệnh Windows
+   (SHA-256 `a0cb9ab775b66d072ad7c2279e5861c19a2ce7c5ed0eb6d7a8d8cb37dd499d12`).
+3. Owner chạy W0 trên BO20 (`w0_probe.ps1` bản 2, rồi bước trong extension và khối kết quả). MA chốt dạng lệnh Windows
    và ghi vào Log.
 4. IE làm [U] và [I], build zip. MA review độc lập và build lại. SA xác nhận. Owner quyết định triển khai.
 
@@ -643,3 +648,18 @@ Chưa có gì được thực hiện. Không có worktree, install, Redis, WE ha
 - 2026-12-08: DEC-20261208-010 (MA-WE, AGE 2b72341, WE a61f44b) verified read only: subject digest matches, no
   retroactive approval, line 22 UNKNOWN. Plan 9 item 5 and the WE migration pending item closed. No further WE
   investigation.
+- 2026-12-08: SA notes N1 and N2 (SA report confirming baseline aa3268b), verbatim as given by the Owner, who accepted
+  both within the approved scope:
+  > **N1. Trước khi giao khối W0 cho Owner (trong phạm vi W0 đã duyệt):** W0 hiện chỉ thử các đường *từ chối* (P2–P6). Nên thêm **một case cho đường cho phép**, chạy với dạng lệnh sẽ chọn:
+  > - JSON từ stdin của hook phải tới được Python. Cụ thể, với dạng PowerShell 5.1 F2, chưa chắc process con nhận được stdin.
+  > - Cần biết tool nào chạy lệnh shell trên Windows. Gate chỉ cho lệnh `role` đi qua khi `tool_name == "Bash"`.
+  >
+  > Nếu thiếu case này, cả hai lỗi đều vẫn fail-closed, nhưng chỉ lộ ra ở [B], sau khi OG8 đã triển khai, và lúc đó phải sửa lại dạng lệnh.
+  >
+  > **N2. Kiểm khi ra quyết định triển khai (preflight):** `verify --repo` chỉ phát hiện sau khi đã merge nếu `main` có sửa file thuộc whitelist (registry, role card, governance) sau `base_revision`. Ví dụ: SA được phép sửa registry trên main. Lúc đó đã phải `git revert`. Nên để `preflight` kiểm `git diff <base_revision> main -- <các đường dẫn whitelist>` rỗng trước bước install, hoặc giữ nguyên các đường dẫn đó trên main cho tới khi merge.
+- 2026-12-08: N1 and N2 applied, nothing else changed: AC17 and Plan 5 (P7, allow path), AC15 and Plan 6 (preflight
+  check). W0 revision 2 (SHA-256 065ce5e1…): probe.py reads the hook's stdin (3 s limit) and records event, tool_name,
+  command and parent chain; cases a0 (raw), a1 (F1), a2 (F2 cmd), a3 (F2 PS 5.1), a4 (`$input |`, data only, not an
+  approved form) with a real shell command; the extension session also records PreToolUse. The Owner's check found
+  that revision 1 (c10_allow) did not read stdin. probe.py stdin handling tested on OG8; PowerShell syntax not
+  machine-checked (no pwsh). The IE may start.
