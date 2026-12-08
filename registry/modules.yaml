@@ -39,6 +39,7 @@ modules:
   - id: WE
     name: Wisdom Engine
     hosts: [OG8]
+    workspace: wisdom_engine
     purpose: "Strategy research laboratory: past signals from SQL history, backtest coordination with BO20, audits of live behaviour."
     responsibilities:
       - "Compute past signals (we-worker) into OG8-6379 db0, refreshed on DF backfill notices"
