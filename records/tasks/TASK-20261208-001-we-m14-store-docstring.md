@@ -4,10 +4,10 @@ type: task
 title: "WE M14: correct the config-store docstring of we_module/redis_connector.py (WE and DES do not share one store)"
 module: WE
 class: D1
-status: approved
+status: proposed
 owner_role: MA
 assignee: {role: IE, instance: null, session: null}
-approval: DEC-20261208-003
+approval: null
 workspace:
   path: /home/administrator/Desktop/wisdom_engine_worktrees/TASK-20261208-001
   branch: p5/TASK-20261208-001-m14
@@ -22,9 +22,17 @@ scope:
       and core_engine/tests/test_architecture.py; pytest --collect-only on core_engine/tests"
     - "Commit in the task branch with git commit --only core_engine/src/we_module/redis_connector.py"
     - "Fill Evidence, Handoff and Log of this task file; set status in_progress and review"
+    - "Integration stage, only the IE-3 session named in Handoff (see Plan): in the task worktree, git rebase onto
+      og_program when the designated commit cannot fast-forward, git rebase --abort if it stops, git patch-id --stable
+      of the reviewed and the rebased commit, the pytest and collect-only commands above on a rebased commit; in the
+      main checkout ~/Desktop/wisdom_engine, read-only git status/diff/log/ls-files and one git merge --ff-only of
+      that commit into og_program; fill Evidence and Log of this task file"
   forbidden:
     - "Any change to code, identifiers, other docstrings or comments, other files, tests, configs"
-    - "Edits in the main checkout ~/Desktop/wisdom_engine; merge into og_program (the MA integrates after review)"
+    - "Edits in the main checkout ~/Desktop/wisdom_engine other than the one git merge --ff-only of the integration stage"
+    - "Integration (rebase for integration, merge into og_program) before the Log has `MA review PASS, commit <hash>`
+      and the Handoff names the IE-3 session id and that commit; by any other session; of any other commit, or of a
+      rebase whose git patch-id --stable differs from the reviewed commit; a merge that is not a fast-forward"
     - "git stash, git reset, git add -A/., git rm --cached, git checkout -- <path>, git push, git config changes"
     - "Running the whole test suite; running any CLI main(); restarting services; writing Redis; SSH to other hosts"
     - "Hard-coding db numbers in the new text (they come from config); printing or storing secret values"
@@ -39,6 +47,15 @@ acceptance_criteria:
   - "ruff check --no-cache on the file: no findings (base: none)"
   - "pytest test_redis_connector.py and test_architecture.py pass (same counts as at base); collect-only 1917 tests"
   - "One commit on branch p5/TASK-20261208-001-m14, author naming the IE role; no push; main checkout untouched"
+  - "Integration (IE-3): og_program moves by fast-forward only, by exactly one commit, from the tip recorded before the
+    merge; that commit is the designated commit, or its rebase onto og_program with the same git patch-id --stable
+    (both ids in Evidence); after a rebase, pytest test_redis_connector.py and test_architecture.py and collect-only give the same counts
+    on the rebased commit"
+  - "Integration (IE-3): the diff og_program before..after touches only core_engine/src/we_module/redis_connector.py; in the main
+    checkout that file equals its blob at og_program; git status --porcelain, git diff --cached --name-status (32
+    staged we_core/ entries) and the SHA-256 of git diff --cached --binary are the same before and after; no push"
+  - "Post-integration (MA): the MA checks the two integration criteria itself (not from the IE-3 summary) and that
+    we-worker and dashboard 8517 kept their PIDs (no restart); only then the MA sets status done"
 created: "2026-12-08"
 updated: "2026-12-08"
 related: [RISK-007, RISK-016]
@@ -61,14 +78,32 @@ Các bước của IE:
    hai kho riêng, mỗi config tự chỉ kho của mình, và trỏ đúng file DES. Không ghi số db.
 3. Kiểm theo tiêu chí; ghi bằng chứng (lệnh và kết quả) vào Evidence; commit `--only`; chuyển `review`.
 
-Tích hợp (MA, sau review): từ checkout chính `git merge --ff-only p5/TASK-20261208-001-m14` (đường này đã diễn tập
-khi lập baseline 444897a: index 32 mục `we_core/` không đổi).
+Tích hợp (IE-3, sau MA review; điều chỉnh 2026-12-08 theo Owner và phương án SA, thay cho "MA tích hợp" ở commit
+AGE 0e6a4f8). Đường `git merge --ff-only` từ checkout chính đã diễn tập khi lập baseline 444897a: index 32 mục
+`we_core/` không đổi.
+1. MA review độc lập. Khi đạt: MA ghi vào Log `MA review PASS, commit <hash>` và ghi dòng `INTEGRATE: …` vào Handoff
+   (session id của IE-3, commit được phép tích hợp). Thiếu một trong hai: không có quyền tích hợp.
+2. IE-3 (đúng session id trong Handoff) kiểm: Handoff hợp lệ; checkout chính ở `og_program`. Ghi lại trước khi merge:
+   tip `og_program`, `git status --porcelain`, `git diff --cached --name-status`, SHA-256 của `git diff --cached --binary`.
+3. Nếu commit được chỉ định không fast-forward được (nhánh M15 đã vào trước): trong worktree của task, rebase nhánh lên
+   `og_program`; so `git patch-id --stable` của commit đã review và của commit sau rebase (phải bằng nhau); chạy lại
+   pytest hai file trong phạm vi và collect-only trên commit mới. Rebase dừng vì xung đột hoặc patch-id khác:
+   `git rebase --abort`, chuyển `blocked`, báo MA.
+4. Từ checkout chính: `git merge --ff-only <commit>` (commit được chỉ định hoặc bản rebase ở bước 3). Ghi lại các giá trị
+   của bước 2 sau merge và so sánh; ghi bằng chứng vào Evidence và Log. Trạng thái giữ `review`.
+5. MA tự kiểm kết quả tích hợp theo tiêu chí, rồi mới chuyển `done`.
 
 ## Evidence
 
 ## Open questions and blockers
 
 ## Handoff
+
+Quyền tích hợp: chưa cấp. Chỉ MA ghi, sau dòng `MA review PASS, commit <hash>` trong Log, đúng một dòng:
+`INTEGRATE: IE-3 session <session id>, commit <40 hex>; MA-WE session <session id>, <ngày>`.
+Không có dòng đó, hoặc commit/session khác với dòng đó: không ai được tích hợp.
+
+Owner chưa cho phép IE nào bắt đầu task này (2026-12-08).
 
 ## Log
 
@@ -78,3 +113,8 @@ khi lập baseline 444897a: index 32 mục `we_core/` không đổi).
   no real config; core_engine imports resolve to the worktree; pytest --collect-only 1917 tests; main checkout status
   and its 32 staged we_core/ entries unchanged. Python: ~/Desktop/wisdom_engine/.venv/bin/python (no .venv in the
   worktree). Waiting for an IE session.
+- 2026-12-08: revised by MA-WE (Opus 5.5), session 80ddf2a5-e8a2-4917-a169-b770d617674b, on the Owner's instruction (SA's proposal):
+  integration by IE-3 after `MA review PASS, commit <hash>` in the Log and a Handoff line naming its session id and
+  the commit; rebase allowed only with an unchanged git patch-id; git merge --ff-only into og_program;
+  post-integration criteria; the MA sets done only after its own check. Status back to proposed: DEC-20261208-003
+  covers only the revision at AGE commit 0e6a4f8.
