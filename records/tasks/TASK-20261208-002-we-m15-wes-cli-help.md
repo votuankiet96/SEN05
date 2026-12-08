@@ -4,7 +4,7 @@ type: task
 title: "WE M15: correct the CLI help of wes_module/main.py (DES output db, config file, DFS --config default)"
 module: WE
 class: D1
-status: in_progress
+status: review
 owner_role: MA
 assignee: {role: IE, instance: IE-2, session: bb8335f9-ede7-4a88-a2b0-690b34d23e24}
 approval: DEC-20261208-005
@@ -104,7 +104,152 @@ AGE 0e6a4f8). Hai nhánh M14 và M15 cùng gốc `abf111a` và sửa hai file kh
 
 ## Evidence
 
+Tác giả: IE-2 (Sonnet 5.5), session bb8335f9-ede7-4a88-a2b0-690b34d23e24, 2026-12-08. Nhãn: VERIFIED = đo hoặc đọc trực
+tiếp trong phiên này; INFERRED = suy ra; UNKNOWN = chưa kiểm. Mọi lệnh chạy từ gốc cây đang đo, bằng
+`~/Desktop/wisdom_engine/.venv/bin/{python,ruff}`, `PYTHONDONTWRITEBYTECODE=1`, `-p no:cacheprovider`. Bản base để đo:
+`git archive abf111a core_engine` giải nén vào scratchpad (`.../scratchpad/base`); bản HEAD: `git archive HEAD core_engine`
+(`cmp` với file trong worktree: bằng nhau). Script đo (ngoài repo): `.../scratchpad/tools/{measure,ast_check}.py`.
+
+### Commit (VERIFIED)
+
+- commit `f70b531512b08cf5933bde34c321f8b69ced76c4`, nhánh `p5/TASK-20261208-002-m15`, parent
+  `abf111ad08ba19bb65b9febfe006e43321f75dbd` (= base_revision). `git rev-list --count abf111a..HEAD` = 1.
+- author = committer = `IE-2 (Sonnet 5.5) <ie-2@sen05.invalid>` (biến môi trường, không sửa git config); message kết thúc bằng
+  `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`. Lệnh: `git commit --only core_engine/src/wes_module/main.py`.
+- Chưa amend sau khi ghi hash này. Worktree sau commit: `git status --porcelain --ignored` = 0 dòng.
+
+### Tiêu chí nghiệm thu
+
+| # | Tiêu chí | Lệnh và kết quả | Nhãn |
+|---|---|---|---|
+| 1 | Diff chỉ chạm main.py, chỉ 5 literal | `git diff --name-status abf111a HEAD` → một dòng `M core_engine/src/wes_module/main.py`; `git diff --numstat` → `5 5`; `git diff -U0 abf111a HEAD \| grep '^@@'` → `@@ -64 +64`, `@@ -67,3 +67,3`, `@@ -100 +100` (không dòng nào khác, dòng 101 nguyên vẹn) | VERIFIED |
+| 2 | AST bằng nhau sau khi chuẩn hoá 5 hằng | `ast_check.py base head`: (a) đi song song hai cây AST nguyên bản: cấu trúc giống hệt (cùng số nút, cùng kiểu nút), đúng 5 nút `Constant` khác giá trị, ở dòng 64, 67, 68, 69, 100; (b) thay giá trị của đúng 5 keyword (`description=` dòng 64, `help=` dòng 67, 68, 69, 100) bằng một hằng chung ở cả hai cây: `ast.dump` bằng nhau với `include_attributes=False` (True); (c) với `include_attributes=True` KHÔNG bằng nhau, và không thể bằng khi độ dài chuỗi đổi: 18 nút (`Call`, `Constant`, `Expr`, `keyword`) khác `col_offset`/`end_col_offset`, mọi nút đều nằm trên 5 dòng sửa (64, 67, 68, 69, 100); đặt `col_offset`/`end_col_offset` = 0 cho nút nằm trên 5 dòng đó thì `include_attributes=True` bằng nhau (True). Kết luận: không có thay đổi code; chênh duy nhất là vị trí cột do chuỗi dài hơn. Xem Open questions mục 1 | VERIFIED (có ghi chú về `include_attributes=True`) |
+| 3 | Văn bản mới đúng với code hiện hành | Bảng trích file:line bên dưới | VERIFIED |
+| 4 | Help in qua parser mới; tên tuỳ chọn, default không đổi | `parse_args(["--help"])` và `_parser().parse_args(["plan","--help"])` (bắt `SystemExit`, mã 0 cả hai; không gọi `main()`): help mới ở mục "Help trước và sau". `option_strings`, `dest`, `default`, `nargs`, `required`, `type`, `choices`, lớp action của mọi `_actions` (parser DES: 6 action; parser DFS `plan`: 7 action kèm các subparser) bằng nhau trước và sau (True, True). Help của `run`, `status`, `stop`, `clean` cũng đổi (cùng `--config` qua `parents=[common]`) | VERIFIED |
+| 5 | ruff cùng thống kê với base (1 SIM115) | `ruff check --no-cache --statistics core_engine/src/wes_module/main.py`, chạy từ gốc từng cây. Base: `1 SIM115 open-file-with-context-handler`, `Found 1 error.` HEAD: `1 SIM115 open-file-with-context-handler`, `Found 1 error.` | VERIFIED |
+| 6 | pytest hai file đạt, cùng số với base; collect-only 1917 | `python -m pytest -p no:cacheprovider -q core_engine/tests/test_cli.py core_engine/tests/test_wes_architecture.py`: base `58 passed`, HEAD `58 passed`. `pytest --collect-only -q -p no:cacheprovider core_engine/tests`: base `1917 tests collected`, HEAD `1917 tests collected`. `core_engine.src.wes_module.main.__file__` in từ đúng cây đang test (kiểm bằng `python -c` từ gốc từng cây). Không chạy test nào khác | VERIFIED |
+| 7 | Một commit, tác giả nêu vai IE, không push, checkout chính nguyên vẹn | Một commit (xem trên), tác giả `IE-2 (Sonnet 5.5)`. Không chạy `git push`; không có remote-tracking ref nào cho nhánh task và nhánh không cấu hình remote (`git branch -r --list '*TASK-20261208-002*'` = 0). Checkout chính: nhánh `og_program`, HEAD `a4d0883b4ddfb283673a161c63a45f3d5454f206`, `git status --porcelain` = 21 `??`, 32 `AD`, 3 ` M` (cùng số với lúc preflight); tôi chỉ chạy lệnh đọc ở đó. Không có ảnh chụp nội dung các file ` M` trước lúc bắt đầu để so từng byte | VERIFIED (số đếm và HEAD); INFERRED (nội dung 3 file ` M` không đổi: không lệnh ghi nào của tôi chạm checkout chính) |
+| 8 | Integration (IE-3): ff-only một commit | Không thuộc giai đoạn này | UNKNOWN |
+| 9 | Integration (IE-3): diff og_program chỉ main.py; trạng thái checkout chính trước và sau | Không thuộc giai đoạn này | UNKNOWN |
+| 10 | Post-integration (MA) | Không thuộc giai đoạn này | UNKNOWN |
+
+### Tiêu chí 3: từng ý của văn bản mới và nguồn trong code (cây abf111a = HEAD cho các file này, VERIFIED)
+
+Đường dẫn gốc `core_engine/src/wes_module/`; `C` = `configuration.py`, `M` = `main.py`.
+
+1. **`--runner` ghi kết quả vào db của `des.redis.output`** (không phải db0 của DE). `build_module_job` dựng `sink` từ
+   `output = plan.output` (C:875): `host/port/password/db` lấy từ `output` (C:888-889), `key_prefix` là `strategy_prefix` hoặc
+   `trend_prefix` (C:890). `plan.output` do `_output` đọc từ khoá `redis.output` (C:458-481, `db` ở C:474) và gán vào Plan
+   (C:784, C:801). `_run_module_forever` ghi bằng `ModuleWriter(**job.sink)` (C:1280).
+2. **`--publisher` đọc kết quả module từ db đó và ghi tín hiệu cuối vào db đó**. `build_decision_job` (C:915): `strategy_source`
+   và `trend_source` dùng `host/port/password/db` của `output` (C:925-933); `sink` dùng `host/port/password/db` của `output` kèm
+   `channel_prefix`, `key_prefix = signal_prefix` (C:935-937). Nến lấy từ nguồn khác (`candle_source`, C:923) nên mô tả
+   "đọc kết quả module và nến" giữ nguyên.
+3. **Nguồn config là khối `des` của `wes_config.yaml`**. `CONFIG_PATH = .../wes_config.yaml` (C:93); `_load_yaml` trả
+   `_read_yaml(path).get("des")` (C:164-170, `.get("des")` ở C:166). `_serve` (khung chung của runner/publisher, C:1343-1370; `run_runner` C:1373, `run_publisher` C:1378) gọi
+   `load_bootstrap()` (C:1347; định nghĩa C:212-214, mặc định `CONFIG_PATH`) rồi `upload_config(...)` (C:1352-1353) rồi
+   `fetch_plan` đọc phiên bản mới nhất từ kho. `--runner` và `--publisher` giữ nguyên chữ "của config" trong help vì config chạy
+   là bản trên kho, nạp từ khối `des` ngay khi khởi động.
+4. **`--load-config` nạp phần chia sẻ của khối `des` lên kho `des.redis.store` rồi thoát**. M:85-86 → `run_load_config`
+   (C:1383-1391) → `upload_config(...)` (C:1386). `upload_config` (C:227-243): `_load_yaml(path)` (C:230), `shared_config`
+   (C:234; định nghĩa C:217-220: bỏ `redis.servers` và `redis.store`, giữ phần còn lại của khối `des`), `parse_plan` kiểm
+   (C:235), `store = local["store"]` (C:237) và `_store_client(store)` (C:238), `write_config(... key_prefix=store["key_prefix"],
+   keep_versions=...)` (C:240). `local["store"]` là `redis.store` do `_bootstrap` đọc (C:193-209, `db` ở C:205). Hàm kết thúc
+   bằng mã thoát (M:86 `return`), không vào vòng lặp.
+5. **`--config` của họ lệnh DFS: mặc định là `configuration.CONFIG_PATH`, file đọc khối `dfs`**. M:100 khai `--config` trong
+   `common`, cha (`parents=[common...]`) của mọi lệnh con: `plan` M:119, `run` M:122, `status` M:123, `stop` M:124, `clean` M:126; `_main_dfs` gọi
+   `load_config(args.config)` (M:211); `load_config` dùng `(Path(path) if path else CONFIG_PATH).resolve()` (C:1609-1611) và
+   đọc `.get("dfs")` (C:1615). `CONFIG_PATH` = `Path(__file__).resolve().parent / "wes_config.yaml"` (C:93) =
+   `core_engine/src/wes_module/wes_config.yaml`.
+6. **Khoá có thật trong `wes_config.yaml`** (chỉ `yaml.safe_load`, in tên khoá, không in giá trị, không cat/grep file):
+   khoá gốc `des`, `dfs`; `des.redis` có `candles`, `output`, `servers`, `store`; `des.redis.output` có `channel_prefix`, `db`,
+   `retention_max_entries`, `retention_seconds`, `server`, `signal_prefix`, `strategy_prefix`, `trend_prefix`;
+   `des.redis.store` có `db`, `keep_versions`, `key_prefix`, `server`; `dfs` có `app`, `pacing`, `redis`, `replay`.
+7. Văn bản mới không ghi số db nào và không có ký tự `%` (argparse định dạng help bằng `%`).
+
+### Help trước và sau (năm literal; giữ ngôn ngữ gốc từng chuỗi)
+
+Dòng 64, `description` (tiếng Anh):
+- trước: `DE: candles -> module results in Redis db0 (--runner), module results -> final signals in Redis db0 (--publisher), de_config.yaml -> Redis (--load-config).`
+- sau: `DES: candles -> module results in the db of des.redis.output in wes_config.yaml (--runner), module results -> final signals in the same db (--publisher), the des block of wes_config.yaml -> the config store des.redis.store (--load-config).`
+
+Dòng 67, `--runner` (tiếng Việt):
+- trước: `chạy MỘT chiến lược hoặc MỘT yếu tố trend (khoá ở strategies: hoặc trends: của config) và ghi kết quả vào db0 của DE`
+- sau: `chạy MỘT chiến lược hoặc MỘT yếu tố trend (khoá ở strategies: hoặc trends: của config) và ghi kết quả vào db của des.redis.output trong wes_config.yaml`
+
+Dòng 68, `--publisher` (tiếng Việt):
+- trước: `đọc kết quả module và nến, ra tín hiệu cuối vào db0 của DE và báo kênh`
+- sau: `đọc kết quả module và nến, ra tín hiệu cuối vào db của des.redis.output trong wes_config.yaml và báo kênh`
+
+Dòng 69, `--load-config` (tiếng Việt):
+- trước: `nạp de_config.yaml lên Redis (phiên bản mới nếu nội dung đổi) rồi thoát`
+- sau: `nạp phần chia sẻ của khối des trong wes_config.yaml lên kho des.redis.store (phiên bản mới nếu nội dung đổi) rồi thoát`
+
+Dòng 100, `--config` của `_parser()` (tiếng Anh):
+- trước: `path to config.yaml (default: dfs/config.yaml)`
+- sau: `path to wes_config.yaml, whose dfs block is read (default: core_engine/src/wes_module/wes_config.yaml)`
+
+Help in ra (`COLUMNS=200`), bản mới, `parse_args(["--help"])`:
+
+```
+usage: core_engine.src.wes_module.main [-h] (--runner | --publisher | --load-config) [--lane LANE] [--profile FILE]
+
+DES: candles -> module results in the db of des.redis.output in wes_config.yaml (--runner), module results -> final signals in the same db (--publisher), the des block of wes_config.yaml -> the
+config store des.redis.store (--load-config).
+
+options:
+  -h, --help      show this help message and exit
+  --runner        chạy MỘT chiến lược hoặc MỘT yếu tố trend (khoá ở strategies: hoặc trends: của config) và ghi kết quả vào db của des.redis.output trong wes_config.yaml
+  --publisher     đọc kết quả module và nến, ra tín hiệu cuối vào db của des.redis.output trong wes_config.yaml và báo kênh
+  --load-config   nạp phần chia sẻ của khối des trong wes_config.yaml lên kho des.redis.store (phiên bản mới nếu nội dung đổi) rồi thoát
+  --lane LANE     runner: tên module (vd ma_cross, macd)
+  --profile FILE  file JSON mô tả MỘT profile (dashboard ghi): thay chiến lược, yếu tố trend và nguồn nến của config bằng profile đó
+```
+
+Dòng `--config` trong `_parser().parse_args(["plan","--help"])`, bản mới (phần còn lại của help giống base từng chữ):
+
+```
+  --config CONFIG       path to wes_config.yaml, whose dfs block is read (default: core_engine/src/wes_module/wes_config.yaml)
+```
+
+Bản base của hai dòng trên: xem cặp "trước" ở trên; các dòng còn lại của hai help (`--lane`, `--profile`, `--redis-*`, `--start`, ...)
+giống nhau từng chữ.
+
+### ruff (cả hai cây, cùng lệnh, VERIFIED)
+
+```
+base: (cd <scratchpad>/base && ruff check --no-cache --statistics core_engine/src/wes_module/main.py)
+      1	SIM115	open-file-with-context-handler
+      Found 1 error.
+HEAD: (cd <worktree> && ruff check --no-cache --statistics core_engine/src/wes_module/main.py)
+      1	SIM115	open-file-with-context-handler
+      Found 1 error.
+```
+
+### Chỗ ngoài phạm vi còn lại trong `core_engine/src/wes_module/*.py` (chỉ liệt kê, KHÔNG sửa; văn bản chép từ DE, RISK-016; VERIFIED)
+
+Đếm theo dòng, bằng `re` trên các file `.py` (không đọc `wes_config.yaml`):
+- `de_config.yaml`: 67 dòng, tất cả trong `configuration.py`: 5, 93, 99, 116, 124, 142, 145, 148, 152, 165, 176, 179, 188, 202, 213,
+  218, 228, 333, 370, 465, 468, 488, 497, 502, 518, 522, 526, 530, 538, 544, 546, 550, 561, 569, 575, 579, 590, 592, 604, 608,
+  614, 617, 620, 636, 640, 647, 650, 655, 657, 663, 675, 682, 685, 689, 692, 703, 712, 716, 725, 730, 732, 734, 751, 756, 758,
+  1344, 1384. Gồm docstring, comment và thông báo lỗi (nhiều thông báo `ConfigError`/`ValueError` mở bằng `de_config.yaml: ...`).
+  Dòng 93 (comment của `CONFIG_PATH`) nói "hình dạng de_config.yaml của DE" và đúng nghĩa.
+- `db0 của DE`: 4 dòng: `configuration.py` 834 và 1293 (docstring); `data_engine.py` 3 (docstring đầu file) và 75 (docstring).
+- `config.yaml` trần (không có tiền tố `de_`/`we_`/`wes_`): 3 dòng: `main.py:101` (`--redis-host`, đã nêu ở scope là ngoài
+  phạm vi), `configuration.py:1417` (docstring `ConfigError`) và `configuration.py:1610` (docstring `load_config`).
+- Ghi thêm (không thuộc ba mẫu trên nhưng cùng loại văn bản chép từ DE): `configuration.py:333`, thông báo `RuntimeError` còn
+  hướng dẫn `python -m de.src.main --load-config` (đường dẫn module của DE, không còn tồn tại ở WE).
+
 ## Open questions and blockers
+
+1. **Tiêu chí AST với `include_attributes=True`** (prompt giai đoạn 2, bước 3): chuỗi mới dài hơn nên `end_col_offset` của
+   `Constant`, `keyword`, `Call`, `Expr` trên 5 dòng sửa không thể bằng base; `ast.dump(include_attributes=True)` sau khi thay 5
+   hằng vẫn khác (18 nút, chỉ cột, chỉ trên 5 dòng sửa). Đã chứng minh code không đổi bằng (a) `include_attributes=False` bằng
+   nhau, (b) đúng 5 `Constant` khác, (c) bằng nhau cả với `include_attributes=True` khi đặt cột = 0 trên 5 dòng đó. Đây là cách
+   đo, không phải thay đổi ngoài 5 literal; MA xem xét khi review. Không chặn.
+2. Danh sách chỗ ngoài phạm vi ở Evidence là sự thật quan sát, không phải việc xin làm thêm; nếu muốn sửa, cần task và quyết
+   định riêng (RISK-016). Không chặn.
+3. Không có blocker. Không có việc nào ngoài phạm vi đã duyệt cần dừng.
 
 ## Handoff
 
@@ -120,6 +265,25 @@ quyền khởi động session và thực hiện preflight. IE-2 chưa được 
 sẽ được tôi xác nhận riêng sau khi xem kết quả Prompt A."
 Vậy IE-2 chỉ được đọc và chạy bốn bước kiểm (giai đoạn 1 của Prompt A), rồi báo Owner. Chuyển in_progress, ghi
 assignee.session và sửa main.py chỉ sau khi Owner xác nhận riêng.
+
+Cập nhật của IE-2 (Sonnet 5.5), session bb8335f9-ede7-4a88-a2b0-690b34d23e24, 2026-12-08, sau khi Owner xác nhận riêng quyền
+triển khai (nguyên văn ở Log):
+- Trạng thái: `review`. Phần việc của IE-2 xong; chờ MA-WE review độc lập.
+- Commit cần review: `f70b531512b08cf5933bde34c321f8b69ced76c4` trên nhánh `p5/TASK-20261208-002-m15`, parent
+  `abf111ad08ba19bb65b9febfe006e43321f75dbd`; chỉ `core_engine/src/wes_module/main.py` (5 dòng đổi: 64, 67-69, 100). Không amend.
+  Worktree sạch, không có thay đổi chưa commit.
+- Đã làm: sửa 5 literal, đo mọi tiêu chí 1-7 (Evidence, nhãn VERIFIED; hai chỗ cần MA lưu ý ở Open questions mục 1 và ở
+  tiêu chí 7). Hash commit AGE chứa Evidence này nằm trong báo cáo của IE-2 gửi Owner (`git -C ~/Desktop/sen05_age log -- records/tasks/TASK-20261208-002-we-m15-wes-cli-help.md`).
+- Chưa làm (không thuộc IE-2): review của MA; dòng `MA review PASS, commit <hash>` trong Log; dòng `INTEGRATE: ...` ở trên;
+  tích hợp (tiêu chí Integration và Post-integration, nhãn UNKNOWN); xử lý các chuỗi `de_config.yaml` / `db0 của DE` /
+  `config.yaml` còn lại (RISK-016, cần task riêng).
+- Nhánh này KHÔNG fast-forward được vào `og_program`: `og_program` đang ở `a4d0883` (M14 đã tích hợp), còn nhánh này đi từ
+  `abf111a`. IE-3 vì vậy phải theo Plan bước 3: trong worktree của task, rebase nhánh lên `og_program`; so
+  `git patch-id --stable` của commit đã review và của commit sau rebase (phải bằng nhau); chạy lại pytest hai file
+  (`test_cli.py`, `test_wes_architecture.py`) và `pytest --collect-only core_engine/tests` trên commit mới (cùng số với
+  Evidence: 58 passed, 1917 tests). Xung đột hoặc patch-id khác: `git rebase --abort`, chuyển `blocked`, báo MA. IE-2 không
+  rebase, merge, tích hợp, không đụng checkout chính.
+- Không được làm: sửa thêm bất kỳ chuỗi nào ngoài 5 literal; sửa file này ngoài phần của vai mình; tự review hay chuyển `done`.
 
 ## Log
 
@@ -148,3 +312,9 @@ assignee.session và sửa main.py chỉ sau khi Owner xác nhận riêng.
   checks and record Evidence/Handoff/Log in this file; commit --only; set review; no rebase, merge, integration,
   restart or scope extension; stop and report anything outside the approved scope). assignee.session set, status
   in_progress.
+- 2026-12-08: IE-2 (Sonnet 5.5), session bb8335f9-ede7-4a88-a2b0-690b34d23e24: implementation done. Commit
+  f70b531512b08cf5933bde34c321f8b69ced76c4 on p5/TASK-20261208-002-m15 (parent abf111ad08ba19bb65b9febfe006e43321f75dbd),
+  only core_engine/src/wes_module/main.py, 5 literals (lines 64, 67-69, 100). Criteria 1-7 measured, see Evidence (VERIFIED;
+  notes: AST include_attributes=True differs by column offsets only; main-checkout file contents INFERRED unchanged);
+  Integration and Post-integration criteria UNKNOWN (not this phase). Out-of-scope DE-copy strings only listed, not edited.
+  Status review; waiting for the independent MA-WE review. No rebase, merge, integration, push or service restart.
