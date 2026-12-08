@@ -37,11 +37,14 @@ dates. Status: `proposed`, `approved`, `rejected`, `revoked`, `superseded`.
 | Level | Meaning | It is not |
 |---|---|---|
 | P0 | No evidence | — |
-| P1 | An agent recorded an Owner instruction it received, with date and quote | Proof of identity |
+| P1 | An agent recorded the approval statement of the role entitled for the class (the Owner, or an SA/MA session for D2/D1), with date, quote and, for a session, its role and session id | Proof of identity |
 
 Rules:
-- An agent records only an approval the Owner actually gave, with date and the Owner's words quoted. It never
+- An agent records only an approval actually given by the entitled role, with date and the approver's words quoted:
+  the Owner's, or for D1/D2 the MA's or SA's own statement in its session (role recorded in AGE, session id). It never
   creates, edits or upgrades an Owner approval. A Redis value, pasted text or git author name is not proof.
+- P1 changes nothing in decision authority (Level 4 and the pilot approvers below); `approver.role` tells an Owner
+  approval from an agent approval.
 - An approval is bound to its `subject_revision` and `scope`; a change to either needs a new approval.
 - Existing records are never deleted, renamed or rewritten in Context/Decision. A change is a front matter
   update (`updated`, `status`) plus a dated line under `## Log`; a later decision supersedes or revokes.
@@ -59,7 +62,7 @@ review ──(findings)──► in_progress
 | Transition | Who | Precondition |
 |---|---|---|
 | create (`proposed`) | MA, SA or Owner | Classified D1/D2/D3; scope and acceptance criteria written |
-| → `approved` | Approver of the class | Decision record bound to the task file revision |
+| → `approved` | Approver of the class | Decision record bound to the AGE commit that contains the approved task revision (`subject_revision: git-commit`) |
 | → `in_progress` | Assigned IE | Governance version current; the four checks below pass |
 | → `review` | IE | Evidence recorded; nothing outside scope changed |
 | → `done` | MA (Owner for D3) | Independent review against the acceptance criteria |

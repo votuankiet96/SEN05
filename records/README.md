@@ -20,8 +20,9 @@ Handoff: the `## Handoff` section of the task file.
    line under `## Log`. Never delete a record; use status `rejected`, `revoked`, `cancelled` or `closed`.
 2. **Bind approvals to revisions.** A decision names the exact revision it approves
    (`subject_revision`: git commit or SHA-256 of a file). Changing that subject requires a new approval.
-3. **Approvals:** an agent records only an approval the Owner actually gave, with date and quote
-   (provenance P1: attributed, not authenticated). Agents never create, edit or upgrade an Owner approval.
+3. **Approvals:** an agent records only an approval actually given by the role entitled for the class (the Owner;
+   for D1/D2 also the MA/SA session itself), with date, quote and, for a session, role and session id (provenance P1:
+   attributed, not authenticated). Agents never create, edit or upgrade an Owner approval.
    Decisions are never deleted or rewritten; a later decision supersedes or revokes them.
 4. **Evidence labels** (`VERIFIED`, `INFERRED`, `UNKNOWN`) apply to facts in risks and task evidence.
 5. **No secrets.** Records must not contain credentials, tokens, cookies or private data.
