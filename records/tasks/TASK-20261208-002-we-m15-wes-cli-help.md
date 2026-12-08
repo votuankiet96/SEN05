@@ -240,6 +240,47 @@ HEAD: (cd <worktree> && ruff check --no-cache --statistics core_engine/src/wes_m
 - Ghi thêm (không thuộc ba mẫu trên nhưng cùng loại văn bản chép từ DE): `configuration.py:333`, thông báo `RuntimeError` còn
   hướng dẫn `python -m de.src.main --load-config` (đường dẫn module của DE, không còn tồn tại ở WE).
 
+MA-WE independent review (2026-12-08, session a4415442-ce36-4694-a823-d444834819ba; own commands, IE-2 report and
+the Evidence above not used as evidence). Result: PASS for commit `f70b531512b08cf5933bde34c321f8b69ced76c4`.
+- VERIFIED: branch tip = worktree HEAD = f70b531, parent abf111a, one commit in abf111a..f70b531, author = committer
+  "IE-2 (Sonnet 5.5)"; no remote branch contains it; worktree file = commit blob.
+- VERIFIED: `git diff --name-status abf111a f70b531` = `M core_engine/src/wes_module/main.py`, numstat 5/5, hunks
+  @@ -64 @@, @@ -67,3 @@, @@ -100 @@; line count 233 both; differing lines exactly 64, 67, 68, 69, 100 (101 unchanged).
+- VERIFIED (AST): 1785 nodes both, node types equal in walk order; exactly 5 Constant values differ, owned by
+  `description` (64) and `help` (67, 68, 69, 100); the `action=` constants on 67-69 are unchanged. With those 5 values
+  normalised, ast.dump equal (no attributes). Source locations: lineno and end_lineno equal on every node; col_offset
+  equal on every node; only end_col_offset differs, on 18 nodes, all starting and ending on lines 64/67/68/69/100
+  (the longer strings). Note: the IE-2 Evidence says "col_offset/end_col_offset"; only end_col_offset differs. Not a
+  defect: the criterion (normalised AST equal) holds; the location difference is bounded to the edited lines.
+- VERIFIED (help, built by parse_args / _parser in each tree, not main(); exit code 0): actions equal before/after
+  (type, option_strings, dest, default, nargs, required, type, choices; DES parser 6 actions, DFS parser 7 actions
+  with subparsers). Changed help lines: DES description and --runner/--publisher/--load-config; DFS `--config` line
+  in plan, run, status, stop, clean (shared `common` parent); nothing else.
+- VERIFIED (text against code): --runner sink db = plan.output db (configuration.py:875, 888-890), plan.output from
+  `redis.output` of the des block (:458-476, :784); --publisher reads module results from and writes final signals to
+  that db (:915-937); runner/publisher upload the des block at start (_serve :1343-1356); --load-config ->
+  run_load_config -> upload_config to `redis.store` of the des block (main.py:85-86, configuration.py:1383-1386,
+  :227-240); DFS --config default CONFIG_PATH = wes_config.yaml, block `dfs` (main.py:211, configuration.py:93,
+  1611-1615). Real config, key names only (yaml.safe_load): top keys des, dfs; des.redis has output and store, both
+  with db. New text has no db number.
+- VERIFIED: ruff --statistics on main.py: 1 SIM115 at abf111a (git archive export) and at f70b531. pytest
+  test_cli.py + test_wes_architecture.py: 58 passed at both; collect-only 1917 at both.
+- VERIFIED: out-of-scope list of IE-2 reproduced: de_config.yaml 67 lines, all configuration.py; "db0 của DE" 4
+  (configuration.py:834, 1293; data_engine.py:3, 75); bare config.yaml 3 (configuration.py:1417, 1610; main.py:101);
+  `de.src.main` at configuration.py:333.
+- VERIFIED: main checkout og_program = a4d0883, its main.py = base blob c158cc4b; 32 staged entries, all we_core/,
+  SHA-256 of git diff --cached --binary 64b3acd23ebd851dda777658c023b9568d4e1f8536d5392cc2920d9681906402 (same as
+  at TASK-20261208-001 integration); the three research_notes/* files have the same SHA-256 as then (ef356514…,
+  3c7af5cb…, 5793f404…); 21 untracked. AGE commits 36a1b47 and 6c5b723 of IE-2 touch only this task file.
+- VERIFIED: we-worker MainPID 1106196, dashboard 8517 pid 1172749, /health ok.
+- For IE-3: `git patch-id --stable` of f70b531 = e57d0096c393e0f6254aa64ad2a67bd5dad38dc6. og_program (a4d0883)
+  differs from abf111a only in core_engine/src/we_module/redis_connector.py, so the rebase is expected to apply
+  without conflict (INFERRED until done).
+- MA incident during this review, fixed: one check ran `python -I`, which ignores PYTHONDONTWRITEBYTECODE, and
+  created core_engine/src/we_module/__pycache__ and core_engine/src/wes_module/__pycache__ (ignored files, 06:32:58-59)
+  in the task worktree. The MA removed exactly these two folders (all files in them were newer than 06:32:50);
+  `git status --porcelain --ignored` is empty again, HEAD unchanged.
+
 ## Open questions and blockers
 
 1. **Tiêu chí AST với `include_attributes=True`** (prompt giai đoạn 2, bước 3): chuỗi mới dài hơn nên `end_col_offset` của
@@ -285,6 +326,11 @@ triển khai (nguyên văn ở Log):
   rebase, merge, tích hợp, không đụng checkout chính.
 - Không được làm: sửa thêm bất kỳ chuỗi nào ngoài 5 literal; sửa file này ngoài phần của vai mình; tự review hay chuyển `done`.
 
+MA-WE (2026-12-08, session a4415442-ce36-4694-a823-d444834819ba): review PASS (Log). The only commit cleared for
+integration is `f70b531512b08cf5933bde34c321f8b69ced76c4`, by its rebase onto og_program with the same
+git patch-id --stable (e57d0096c393e0f6254aa64ad2a67bd5dad38dc6), per Plan step 3. The `INTEGRATE:` line is not
+yet written: no IE-3 session id has been given for this task. Until it is, nobody integrates. Status stays `review`.
+
 ## Log
 
 - 2026-12-08: created (proposed) by MA-WE (Opus 5.5), session a4415442-ce36-4694-a823-d444834819ba.
@@ -318,3 +364,6 @@ triển khai (nguyên văn ở Log):
   notes: AST include_attributes=True differs by column offsets only; main-checkout file contents INFERRED unchanged);
   Integration and Post-integration criteria UNKNOWN (not this phase). Out-of-scope DE-copy strings only listed, not edited.
   Status review; waiting for the independent MA-WE review. No rebase, merge, integration, push or service restart.
+- 2026-12-08: MA review PASS, commit f70b531512b08cf5933bde34c321f8b69ced76c4 (MA-WE, Opus 5.5, session
+  a4415442-ce36-4694-a823-d444834819ba; evidence in Evidence). Status stays review. INTEGRATE line pending the IE-3
+  session id.
