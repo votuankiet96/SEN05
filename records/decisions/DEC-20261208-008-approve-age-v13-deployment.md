@@ -3,13 +3,22 @@ id: DEC-20261208-008
 type: decision
 title: "Deploy AGE v1.3 on OG8 (TASK-20261208-003 stage [D]) from final commit 1d0f6a5 with the bound deployment script"
 class: D3
-status: proposed
+status: approved
 module: AGE
 proposer: {role: MA, instance: "MA-AGE (Opus 5.5) on OG8", session: 02e937ed-aaee-417e-8639-4b8ddb89f7bb, host: OG8}
 approver: {role: Owner, identity: "System Owner"}
 provenance:
-  level: P0
-  evidence: "Proposed by the MA; no Owner approval yet."
+  level: P1
+  evidence: >
+    Owner statement to the MA-AGE session 02e937ed-aaee-417e-8639-4b8ddb89f7bb, 2026-12-08, after the MA's [D]
+    proposal (commit a5e36e3). Attributed, not authenticated.
+    "Owner chính thức phê duyệt DEC-20261208-008 (D3), triển khai SEN05 AGE v1.3 trên OG8 từ commit
+    1d0f6a57e0870d91408dee956c250e5824d06462, bằng script đã được ràng buộc SHA-256 và kiểm thử."
+    "Owner chấp nhận các giới hạn kỹ thuật đã được MA và SA báo cáo, đồng thời đồng ý chuyển tiêu chí kiểm thử
+    portability sang đợt clean-up và packaging tiếp theo trên BO20."
+    "Việc publish lên Redis 6381 trong lần triển khai này chỉ mang tính chuyển tiếp, không phải yêu cầu của kiến
+    trúc đích."
+    "Chưa thực hiện các công việc clean-up và packaging trong lần triển khai này."
 subject_revision: {kind: git-commit, value: 1d0f6a57e0870d91408dee956c250e5824d06462}
 scope: >
   Stage [D] of TASK-20261208-003 on OG8 only, run by the Owner from a plain terminal (not under Claude) with
@@ -28,6 +37,7 @@ scope: >
   Not approved: any change to WE files, settings or services; Redis 6379/6380; credentials; tools/age_remote.py;
   other VMs or multi-VM synchronization; trading services; the follow-up work named in Context.
 date_proposed: "2026-12-08"
+date_decided: "2026-12-08"
 supersedes: []
 related: [TASK-20261208-003, DEC-20261208-007, RISK-001, RISK-010, RISK-011, RISK-017]
 ---
@@ -63,7 +73,7 @@ Follow-up direction from the Owner, after [D] and not in this decision:
 - an installer that detects the environment;
 - a portability test on BO20 (Windows).
 
-## Decision (proposed)
+## Decision
 
 Approve stage [D] as scoped above. The SA conditions map as follows:
 
@@ -122,6 +132,17 @@ The [D] criteria are:
 
   These go to a later release, not this deployment.
 
+Owner notes with the approval:
+- The `publish` to Redis 6381 in this deployment is transitional, not a requirement of the target architecture.
+- After [D] is accepted on OG8, a final refactor is planned, not started and needing its own approval:
+  - remove the legacy parts no longer needed;
+  - remove every Redis dependency of AGE, including `publish` and the mirror;
+  - keep one current governance architecture;
+  - preserve Git history and audit evidence;
+  - keep continuous compliance, roles, session awareness, catchup.md, handoff and token economy;
+  - package AGE with an automatic installer for Linux and Windows, and test the install on BO20.
+
 ## Log
 
 - 2026-12-08: proposed by MA-AGE (session 02e937ed) after verifying C1 on 1d0f6a5 and testing the script.
+- 2026-12-08: approved by the Owner (statement quoted in provenance), recorded by MA-AGE session 02e937ed.
