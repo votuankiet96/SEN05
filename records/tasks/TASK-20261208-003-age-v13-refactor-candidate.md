@@ -4,9 +4,9 @@ type: task
 title: "AGE v1.3 refactor, candidate stage: governance from Git released, Owner-designated role gate, continuous version check, catchup.md, SA as Senior Auditor"
 module: AGE
 class: D3
-status: approved
+status: in_progress
 owner_role: MA
-assignee: {role: IE, instance: null, session: null}
+assignee: {role: IE, instance: "IE (Sonnet 5.5)", session: 9ce124f9-8c97-40d5-a56e-8c9f71c263a3}
 approval: DEC-20261208-007
 workspace:
   path: /home/administrator/Desktop/sen05_age_worktrees/TASK-20261208-003
@@ -272,3 +272,4 @@ hook thật trong task này.
 
 - 2026-12-08: created (proposed) by MA-AGE (Opus 5.5, session 02e937ed-aaee-417e-8639-4b8ddb89f7bb), transcribing the plan and package the Owner approved in that session.
 - 2026-12-08: approved by the Owner (D3, candidate stage only): DEC-20261208-007 binds commit ce3ac2d. Status approved; no IE assigned. MA created catchup.md on main.
+- 2026-12-08: started by IE (Sonnet 5.5, session 9ce124f9-8c97-40d5-a56e-8c9f71c263a3, role designated by the Owner in chat). Checked before start: DEC-20261208-007 approved; released = 263ca0c; main = 42dffaf (only catchup.md, DEC-007, this task since 497cd40); no other worktree; two other claude processes have cwd in the AGE checkout (not identified, none assigned to this task). MA-WE confirmation of `workspace: wisdom_engine`: not recorded.
