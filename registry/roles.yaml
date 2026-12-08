@@ -8,7 +8,7 @@ note: >
 
 decision_classes:
   D1: {approver: MA, scope: "Local research and development, isolated strategy experiments, internal fixes or optimization within approved boundaries"}
-  D2: {approver: SA, scope: "Cross-module interfaces, schemas, shared outputs or communication flows (including research output consumed by another module)"}
+  D2: {approver: "Owner (pilot), after SA review", scope: "Cross-module interfaces, schemas, shared outputs or communication flows (including research output consumed by another module)"}
   D3: {approver: Owner, scope: "Production changes, live strategy logic or activation, risk limits, infrastructure/security authority changes, Constitution and other critical matters"}
   rule: "If classes overlap, use the higher authority. No delegated approval overrides a D3 requirement."
 
@@ -22,13 +22,13 @@ roles:
     responsibilities: ["Final authority", "Critical approvals", "Governance revisions", "Phase progression"]
     card: null
   - id: SA
-    name: System Architect
+    name: Senior Auditor
     kind: ai
     scope: entire SEN05
     default_model: opus
-    approves: [D2]
-    responsibilities: ["Independent system-wide analysis", "Cross-module coordination and review", "Architectural consistency", "Registry stewardship"]
-    must_not: ["Implement business source code", "Approve D3"]
+    approves: []
+    responsibilities: ["Independent audit of principles, assumptions, design, quality, risk and system-wide impact", "Challenge any decision with evidence"]
+    must_not: ["Implement business source code", "Approve D3", "Approve decisions in the pilot"]
     card: roles/cards/SA.md
   - id: MA
     name: Module Architect
