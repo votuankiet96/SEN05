@@ -4,10 +4,10 @@ type: task
 title: "AGE v1.3 refactor, candidate stage: governance from Git released, Owner-designated role gate, continuous version check, catchup.md, SA as Senior Auditor"
 module: AGE
 class: D3
-status: proposed
+status: approved
 owner_role: MA
 assignee: {role: IE, instance: null, session: null}
-approval: null
+approval: DEC-20261208-007
 workspace:
   path: /home/administrator/Desktop/sen05_age_worktrees/TASK-20261208-003
   branch: task/TASK-20261208-003-v13
@@ -59,7 +59,7 @@ acceptance_criteria:
   - "[D] (next Owner decision): real install and --check; user-level hooks in VS Code (CLAUDE_PROJECT_DIR, no trust dependency, project fallback silent); WE workspace and WE worktree inject once with the WE record and WE catchup Now; real restore drill then reinstall; copy to a second VM end to end"
 created: "2026-12-08"
 updated: "2026-12-08"
-related: [DEC-20261208-006, RISK-001, RISK-010, RISK-011, RISK-017]
+related: [DEC-20261208-007, DEC-20261208-006, RISK-001, RISK-010, RISK-011, RISK-017]
 ---
 
 ## Plan
@@ -271,3 +271,4 @@ hook thật trong task này.
 ## Log
 
 - 2026-12-08: created (proposed) by MA-AGE (Opus 5.5, session 02e937ed-aaee-417e-8639-4b8ddb89f7bb), transcribing the plan and package the Owner approved in that session.
+- 2026-12-08: approved by the Owner (D3, candidate stage only): DEC-20261208-007 binds commit ce3ac2d. Status approved; no IE assigned. MA created catchup.md on main.
