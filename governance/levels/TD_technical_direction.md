@@ -1,14 +1,16 @@
 ---
 id: AGE-GOV-TD
 title: "Technical design, rollout, acceptance gates, Phase 1 boundary"
-framework_version: "1.2"
-source: governance/source/SEN05_AGE_Governance_v1.2.md
-source_sha256: 9648977463478042c30d4a529a64893088ea5879cbb60779a8dbf68d320cb419
-source_lines: "225-257"
-body_sha256: a426c0dd7ce9e97d53d697d212d2f0ec2a376eeca29cb2a315d33c14c43968c4
+framework_version: "1.3"
+source: governance/source/SEN05_AGE_Governance_v1.3.md
+source_sha256: f7293d90471a4f87b0476ef2cff3579de1ae25e1c4e42f3f0cd5eb16044cd709
+source_lines: "225-259"
+body_sha256: 891a6d7d2db0ed4e79117ad07ddd816de27a5cda3f008ba26f00d86581a22609
 verbatim: true  # body below this front matter is a byte-exact slice of the source; edit the source, never the slice
 ---
 ## Technical design — approved direction, not deployed
+
+v1.3 note: sessions read governance from the Git branch `released`, not from Redis (Level 5). Statements below about Redis describe the Phase 2 pilot mirror on 6381, on which no session depends. Multi-VM synchronization is deferred. This revision supports Linux only.
 
 - Module name: **AGE — AI Governance Engine**.
 - Host: OG8, `10.11.12.8`.
@@ -16,7 +18,7 @@ verbatim: true  # body below this front matter is a byte-exact slice of the sour
 - Candidate namespace `sen05:age:`: `constitution`, `domain`, `system`, `roles`, `protocol`, `version`, `decisions:*`, `tasks:*`, `sessions:*`, `events`. Detailed key schemas, atomic version publishing, access rules and recovery mechanism still require design and review.
 - Source of truth: independent AGE Git repository on OG8, outside the WE working tree. Candidate path `~/Desktop/sen05_age` (verify it is safe and unused). Redis is the runtime distribution layer from the start of the technical pilot, not the authoritative approval store. Bootstrap reloads verified released governance after restart. Persist decisions, tasks and other records requiring recovery outside Redis; AOF is optional, subject to recovery requirements and implementation review.
 - Claude Code integration: investigate `SessionStart`, `UserPromptSubmit`, `PreToolUse`, `Stop`, `SessionEnd` hooks; verify support and payloads against installed version. Load relevant context and version; check the version at prompt boundaries and inject only relevant changes. Recheck before controlled mutations. Do not assume Redis changes automatically alter a running model's context. Use technical permission controls for enforcement; hooks are not a substitute for OS/network permissions.
-- If AGE is unavailable or governance version cannot be verified: read-only analysis may proceed on clearly labeled cached information; no new controlled mutations until authority and current version are verified. Existing trading services continue independently.
+- If the released governance cannot be read or the loaded version cannot be verified, the session performs no action until the current version is loaded. Existing trading services continue independently.
 - Access should be least privilege: approved policies writable only through authorized publication, module/task writes constrained, no credentials in shared context. Detailed ACL, network, locking and approval verification design pending. Initially bind to loopback only; evaluate a dedicated user service versus a system service, without assuming immunity to package restarts. Network exposure and cross-VM authentication require a separate reviewed design.
 - Avoid concurrent editing of the same working tree; propose a safe isolation/coordination mechanism before pilot. OG8 report recorded an already-dirty tree and another active AI; do not overwrite, stash, commit or reset those changes without explicit authorization.
 
