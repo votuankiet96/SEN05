@@ -6,7 +6,7 @@ module: WE
 class: D1
 status: approved
 owner_role: MA
-assignee: {role: IE, instance: null, session: null}
+assignee: {role: IE, instance: IE-1, session: null}
 approval: DEC-20261208-005
 workspace:
   path: /home/administrator/Desktop/wisdom_engine_worktrees/TASK-20261208-001
@@ -103,7 +103,9 @@ Quyền tích hợp: chưa cấp. Chỉ MA ghi, sau dòng `MA review PASS, commi
 `INTEGRATE: IE-3 session <session id>, commit <40 hex>; MA-WE session <session id>, <ngày>`.
 Không có dòng đó, hoặc commit/session khác với dòng đó: không ai được tích hợp.
 
-Owner chưa cho phép IE nào bắt đầu task này (2026-12-08).
+Owner cho phép IE-1 bắt đầu task này (2026-12-08): "Cho phép MA-WE soạn prompt và khởi động TASK-20261208-001 cho
+IE-1." IE-1 là một session IE mới mở trong worktree của task; khi chuyển `in_progress`, IE-1 ghi session id của mình
+vào `assignee.session`. Giai đoạn triển khai dừng ở `review`; IE-1 không tích hợp.
 
 ## Log
 
@@ -120,3 +122,5 @@ Owner chưa cho phép IE nào bắt đầu task này (2026-12-08).
   covers only the revision at AGE commit 0e6a4f8.
 - 2026-12-08: approved (D1) by MA-WE in DEC-20261208-005 (P1, subject = AGE commit 32b61f3 with this task as
   revised), superseding DEC-20261208-003/004. No IE has started; the Owner has not yet allowed one to start.
+- 2026-12-08: start allowed for IE-1 by the Owner (quote in Handoff), recorded by MA-WE, session
+  80ddf2a5-e8a2-4917-a169-b770d617674b; assignee.instance = IE-1. Scope and criteria unchanged (DEC-20261208-005).
