@@ -6,7 +6,7 @@ module: WE
 class: D1
 status: approved
 owner_role: MA
-assignee: {role: IE, instance: null, session: null}
+assignee: {role: IE, instance: IE-2, session: null}
 approval: DEC-20261208-005
 workspace:
   path: /home/administrator/Desktop/wisdom_engine_worktrees/TASK-20261208-002
@@ -113,6 +113,13 @@ Quyền tích hợp: chưa cấp. Chỉ MA ghi, sau dòng `MA review PASS, commi
 Không có dòng đó, hoặc commit/session khác với dòng đó: không ai được tích hợp.
 
 Owner chưa cho phép IE nào bắt đầu task này (2026-12-08).
+Owner cho phép IE-2 khởi động preflight (2026-12-08), nguyên văn: "Tôi đồng ý với kế hoạch và hai prompt cho
+TASK-20261208-002 (M15). [...] Sau đó, tôi cho phép bạn: - Ghi assignee.instance = IE-2. - Ghi nguyên văn sự cho phép
+của Owner vào Log. - Giữ TASK ở trạng thái approved. Tôi sẽ mở session Sonnet mới và gửi Prompt A. Lưu ý: Đây mới là
+quyền khởi động session và thực hiện preflight. IE-2 chưa được phép sửa code hoặc chuyển in_progress. Quyền triển khai
+sẽ được tôi xác nhận riêng sau khi xem kết quả Prompt A."
+Vậy IE-2 chỉ được đọc và chạy bốn bước kiểm (giai đoạn 1 của Prompt A), rồi báo Owner. Chuyển in_progress, ghi
+assignee.session và sửa main.py chỉ sau khi Owner xác nhận riêng.
 
 ## Log
 
@@ -129,3 +136,7 @@ Owner chưa cho phép IE nào bắt đầu task này (2026-12-08).
   covers only the revision at AGE commit 0e6a4f8.
 - 2026-12-08: approved (D1) by MA-WE in DEC-20261208-005 (P1, subject = AGE commit 32b61f3 with this task as
   revised), superseding DEC-20261208-003/004. No IE has started; the Owner has not yet allowed one to start.
+- 2026-12-08: IE-2 preflight allowed by the Owner (quote in Handoff), recorded by MA-WE (Opus 5.5), session
+  a4415442-ce36-4694-a823-d444834819ba; assignee.instance = IE-2. Status stays approved: the Owner's permission
+  covers starting the session and the preflight only (no code change, no in_progress until the Owner confirms
+  separately). Scope and criteria unchanged (DEC-20261208-005).
