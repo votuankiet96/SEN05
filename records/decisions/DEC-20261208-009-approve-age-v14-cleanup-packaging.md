@@ -3,12 +3,20 @@ id: DEC-20261208-009
 type: decision
 title: "AGE v1.4: legacy clean-up and portable release package (TASK-20261208-004 candidate stage) and the governance v1.4 text"
 class: D3
-status: proposed
+status: approved
 module: AGE
 proposer: {role: MA, instance: "MA-AGE (Opus 5.5) on OG8", session: d8b728d9-fadf-4ec5-a16e-ad2fac0f9880, host: OG8}
-approver: {role: null, identity: null}
-provenance: {level: P0, evidence: null}
-subject_revision: {kind: none, value: null}
+approver: {role: Owner, identity: "System Owner"}
+provenance:
+  level: P1
+  evidence: >
+    Owner statement to the MA-AGE session d8b728d9-fadf-4ec5-a16e-ad2fac0f9880, 2026-12-08 (attributed, not
+    authenticated): "Owner chính thức phê duyệt DEC-20261208-009 (D3) và TASK-20261208-004, theo baseline
+    aa3268bff7eb4c3dcbbb35481b726540e8f0fa69 và kết quả Independent Architecture Review PASS của SA."
+    "Chấp nhận bổ sung N1 và N2 trong phạm vi đã duyệt." "Cho phép bắt đầu giai đoạn ứng viên AGE v1.4 Clean-up &
+    Portable Packaging." "Phê duyệt này chỉ áp dụng cho giai đoạn ứng viên. Chưa cho phép triển khai chính thức,
+    thay đổi released, dừng Redis 6381 hoặc xóa thành phần legacy trên môi trường đang vận hành."
+subject_revision: {kind: git-commit, value: aa3268bff7eb4c3dcbbb35481b726540e8f0fa69}
 scope: >
   Proposed. On approval the subject is bound to (a) the commit on main that contains this record and
   TASK-20261208-004 as reviewed by the Owner, and (b) the governance v1.4 source text with SHA-256
@@ -30,7 +38,7 @@ scope: >
   SHA-256 of the zip file itself and the SHA-256 of tools/age_deploy.sh; OG8 and BO20 then install that same zip,
   and no package is rebuilt during deployment.
 date_proposed: "2026-12-08"
-date_decided: null
+date_decided: "2026-12-08"
 supersedes: []
 related: [TASK-20261208-004, DEC-20261208-008, DEC-20261208-007, TASK-20261208-003, RISK-001, RISK-010, RISK-011, RISK-017]
 ---
@@ -217,3 +225,10 @@ Check: `patch` of the v1.3 source with the diff file gives SHA-256 508b03ec…85
   preconditions widened (TASK-20261208-004 Log). Still proposed.
 - 2026-12-08: revised with the Owner's decision on the WE migration and the BO20 survey; baseline table for the SA's
   confirmation of B1, C1 and C2 added (TASK-20261208-004 Log). Still proposed.
+- 2026-12-08: approved by the Owner (statement quoted in provenance), recorded by MA-AGE session d8b728d9.
+  - Subject: baseline aa3268b, which contains TASK-20261208-004 at SHA-256 f7da95e5…f5b, and the v1.4 text
+    508b03ec…85c5.
+  - SA Independent Architecture Review: PASS, as stated by the Owner; no SA record in this repository.
+  - N1 and N2 were accepted by the Owner within the approved scope. Their text has not reached the MA, so they will
+    be recorded verbatim in the TASK Log when received; the IE does not start before that.
+  - Candidate stage only.

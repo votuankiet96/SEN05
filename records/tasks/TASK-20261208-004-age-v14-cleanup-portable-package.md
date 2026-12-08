@@ -4,14 +4,14 @@ type: task
 title: "AGE v1.4: legacy clean-up and portable release package for Linux and Windows (candidate stage; acceptance on OG8, then BO20)"
 module: AGE
 class: D3
-status: proposed
+status: approved
 owner_role: MA
 assignee: {role: IE, instance: null, session: null}
-approval: null                # DEC-20261208-009 once the Owner approves it
+approval: DEC-20261208-009
 workspace:
   path: /home/administrator/Desktop/sen05_age_worktrees/TASK-20261208-004
   branch: task/TASK-20261208-004-v14
-  base_revision: null         # main at the approval commit of DEC-20261208-009; set by the MA at approval
+  base_revision: aa3268bff7eb4c3dcbbb35481b726540e8f0fa69   # the baseline the Owner approved (DEC-20261208-009)
 scope:
   allowed:
     - "git worktree add of the workspace path above with the new branch above from base_revision; commits only on that branch (author 'IE (Sonnet 5.5)')"
@@ -304,6 +304,8 @@ update (so digest từng key với manifest đã cài), catchup block, REALITY, 
        `Robots\.claude\settings.json`.
   - Xác nhận bằng extension: Owner mở `C:\age_w0\ext` trong VS Code và gửi một prompt bất kỳ. Hook P1 của thư mục
     đó ghi `shell.txt`. Kết quả phải giống P1 của binary; nếu khác thì kết quả của extension được dùng và báo MA.
+  - Khối W0 đã giao: `records/evidence/TASK-20261208-004/w0_probe.ps1` (SHA-256 `fe693a025ff6e91145fe3f6896d8be2d82acf334fcf7dfe882d980a0aa3f8d1a`). Khối thứ hai, đọc kết quả của
+    extension, đi kèm trong lần giao (Log 2026-12-08). Kết quả do Owner gửi được lưu cạnh file đó.
   - MA chốt dạng lệnh (F1/F2/F3, mục 4) theo kết quả, ghi vào Log và báo Owner. IE cài đặt dạng lệnh đó. SA xem lại
     lựa chọn này khi audit bản ứng viên.
 - **Ứng viên:**
@@ -476,6 +478,9 @@ $ws = 'C:\CHANGE\ME'
 4. Câu `deployment` của WE: **đã nhận** qua Owner ngày 2026-12-08, ghi nguyên văn ở mục 3.
 5. MEMORY.md trong auto-memory của WE: con trỏ registry đổi sang dòng RETRIEVAL. **Đã thực hiện**, ngoài phạm vi ban đầu
    (Evidence, đánh giá).
+   **Đã đóng:** DEC-20261208-010 (D1, WE; AGE main `2b72341`; WE catchup `a61f44b`) ghi lại việc này là sai lệch quy
+   trình đã biết, giữ nguyên, không phải tiền lệ. MA-AGE đã kiểm: subject SHA-256 khớp file evidence, không có
+   phê duyệt hồi tố, dòng 22 ghi UNKNOWN.
 6. Trước [D-OG8], MA-WE xác nhận lại không có tham chiếu legacy mới trong WE. `preflight` cũng quét lại.
 
 ## Evidence
@@ -575,22 +580,24 @@ $ws = 'C:\CHANGE\ME'
 2. Shell chạy hook của extension Claude Code trên Windows, cách xử lý hook vượt timeout, và nội dung
    `Robots\.claude\settings.json` (có hook hay `disableAllHooks` không): UNKNOWN, chờ W0.
 3. Đã đóng 2026-12-08: câu `deployment` của WE đã nhận, ghi ở mục 3.
-4. Đã đóng 2026-12-08: Owner giữ nguyên migration của WE, coi là sai lệch quy trình đã biết, không phải tiền lệ.
+4. Đã đóng 2026-12-08 (DEC-20261208-010): Owner giữ nguyên migration của WE, coi là sai lệch quy trình đã biết, không phải tiền lệ.
    MA-WE bổ sung record D1 theo đúng trình tự thực tế, không ghi phê duyệt hồi tố. Người sửa dòng 22 của
    MEMORY.md: UNKNOWN. Bằng chứng sẵn có (snapshot trong file-history) không cho biết; không điều tra thêm.
 
 ## Handoff
 
-Đã đề xuất (proposed), đã sửa theo B1, C1, C2 và các yêu cầu migration mà Owner chấp nhận từ review của SA.
+**Đã duyệt** (DEC-20261208-009, 2026-12-08), chỉ cho giai đoạn ứng viên. `base_revision` aa3268b.
 
-Chờ:
-- SA xác nhận B1, C1, C2;
-- Owner duyệt DEC-20261208-009;
-- MA-WE lập record D1 về migration của WE (quyết định của Owner, Log).
+Bước tiếp theo:
+1. Owner gửi văn bản N1 và N2. Owner đã chấp nhận hai bổ sung này trong phạm vi đã duyệt, nhưng MA chưa nhận được
+   nội dung. MA ghi nguyên văn vào Log. **IE không bắt đầu trước khi việc này xong.**
+2. Owner chỉ định một session IE (`ROLE: IE`), rồi gửi prompt `records/evidence/TASK-20261208-004/ie_prompt.md`
+   (SHA-256 `deee5dc98d2988f8b748b39ecb1a6df5df7d82d54e0d9aeff40f192408575c9c`).
+3. Owner chạy W0 trên BO20 (`w0_probe.ps1`, rồi bước trong extension và khối kết quả). MA chốt dạng lệnh Windows
+   và ghi vào Log.
+4. IE làm [U] và [I], build zip. MA review độc lập và build lại. SA xác nhận. Owner quyết định triển khai.
 
-Sau khi duyệt, MA đặt `base_revision` và giao Owner khối W0.
-
-Chưa tạo worktree hay branch; chưa đổi gì ngoài records.
+Chưa có gì được thực hiện. Không có worktree, install, Redis, WE hay BO20 nào bị thay đổi.
 
 ## Log
 
@@ -627,3 +634,12 @@ Chưa tạo worktree hay branch; chưa đổi gì ngoài records.
   - BO20 SSH pilot remnants removed in [B];
   - BO `workspace: Robots` for the registry.
   Final baseline for the SA's confirmation of B1, C1 and C2.
+- 2026-12-08: Owner approved DEC-20261208-009 (D3) and this TASK on baseline aa3268b after the SA Independent
+  Architecture Review PASS. N1 and N2 were accepted within scope; their text has not been received, and the IE starts
+  only after it is recorded here. Candidate stage only. Status approved, base_revision aa3268b, recorded by MA-AGE
+  session d8b728d9.
+- 2026-12-08: W0 block (w0_probe.ps1, SHA-256 fe693a02…) and IE prompt (ie_prompt.md, SHA-256 deee5dc9…) issued.
+  The PowerShell syntax was not machine-checked: no pwsh on OG8.
+- 2026-12-08: DEC-20261208-010 (MA-WE, AGE 2b72341, WE a61f44b) verified read only: subject digest matches, no
+  retroactive approval, line 22 UNKNOWN. Plan 9 item 5 and the WE migration pending item closed. No further WE
+  investigation.

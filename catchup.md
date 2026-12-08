@@ -4,14 +4,14 @@ Handoff note between sessions. `## Now` is replaced on each update (at most 1,50
 dated line per event, pointing to DEC/TASK/commit. Authoritative detail lives in `records/`; this file never copies it.
 
 ## Now
-- Updated: 2026-12-08 by MA-AGE session d8b728d9 (v1.4 final baseline for SA confirmation)
+- Updated: 2026-12-08 by MA-AGE session d8b728d9 (DEC-20261208-009 approved; candidate stage open)
 - Scope: local (OG8 / vm-og, workspace sen05_age, primary AGE repository); system-wide claims cite DEC/TASK/RISK
 - Branch: released @ 4ee58af (framework 1.3); main = released + records only; task branch and worktree TASK-20261208-003 kept
-- State: AGE v1.3 in force on OG8; v1.4 plan final baseline (B1, C1, C2, BO20 survey); nothing implemented
-- Done: TASK-20261208-004 and DEC-20261208-009 revised (proposed); MA-WE migration verified, kept by the Owner (known deviation); BO20 survey recorded
-- Approved: DEC-20261208-007, DEC-20261208-008 (executed); DEC-20261208-009 proposed, not approved
-- Pending: SA confirms B1, C1, C2 on the baseline; Owner decides DEC-20261208-009; MA-WE D1 record of the WE migration
-- Next: after approval, MA sets base_revision and hands the W0 block to the Owner; IE starts; no worktree, install, Redis, WE or BO20 change before that
+- State: AGE v1.3 in force on OG8; TASK-20261208-004 approved (base aa3268b), candidate stage only; no IE work started
+- Done: DEC-20261208-009 approved; W0 block and IE prompt issued (records/evidence/TASK-20261208-004/); DEC-20261208-010 (WE migration) verified, WE pending closed
+- Approved: DEC-20261208-009 (candidate stage), DEC-20261208-010 (WE, D1, known deviation); DEC-20261208-007/008 executed
+- Pending: N1/N2 text from the Owner (IE starts only after it is in the TASK Log); Owner runs W0 on BO20; IE session designated by the Owner
+- Next: MA records N1/N2, then fixes the Windows gate form from W0; no merge, released change, install, Redis 6381 stop or legacy removal
 
 ## Log
 - 2026-12-08 Phase 5 complete (DEC-20261208-006)
@@ -32,3 +32,4 @@ dated line per event, pointing to DEC/TASK/commit. Authoritative detail lives in
 - 2026-12-08 Owner accepted the SA review; TASK-20261208-004 and DEC-20261208-009 revised for B1, C1, C2 and migration (still proposed)
 - 2026-12-08 MA-WE migration verified read only; WE deployment text recorded for the candidate (TASK-20261208-004 Log)
 - 2026-12-08 Owner kept the WE migration (known deviation); BO20 survey recorded; v1.4 final baseline for SA (TASK-20261208-004 Log)
+- 2026-12-08 Owner approved DEC-20261208-009 (candidate stage); W0 and IE prompt issued; DEC-20261208-010 verified (TASK-20261208-004 Log)
