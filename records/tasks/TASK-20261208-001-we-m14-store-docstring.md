@@ -4,9 +4,9 @@ type: task
 title: "WE M14: correct the config-store docstring of we_module/redis_connector.py (WE and DES do not share one store)"
 module: WE
 class: D1
-status: approved
+status: in_progress
 owner_role: MA
-assignee: {role: IE, instance: IE-1, session: null}
+assignee: {role: IE, instance: IE-1, session: eadf4176-065a-4fa7-aeb4-1078e4381cea}
 approval: DEC-20261208-005
 workspace:
   path: /home/administrator/Desktop/wisdom_engine_worktrees/TASK-20261208-001
@@ -124,3 +124,4 @@ vào `assignee.session`. Giai đoạn triển khai dừng ở `review`; IE-1 kh�
   revised), superseding DEC-20261208-003/004. No IE has started; the Owner has not yet allowed one to start.
 - 2026-12-08: start allowed for IE-1 by the Owner (quote in Handoff), recorded by MA-WE, session
   80ddf2a5-e8a2-4917-a169-b770d617674b; assignee.instance = IE-1. Scope and criteria unchanged (DEC-20261208-005).
+- 2026-12-08: in_progress by IE-1 (Sonnet 5.5), session eadf4176-065a-4fa7-aeb4-1078e4381cea, after the Owner's explicit confirmation; four checks of approval_and_tasks.md section 4 passed (task approved and assigned, no overlapping task, no other process in the workspace, git status clean at abf111a).
