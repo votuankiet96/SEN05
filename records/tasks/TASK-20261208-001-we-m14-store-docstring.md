@@ -4,7 +4,7 @@ type: task
 title: "WE M14: correct the config-store docstring of we_module/redis_connector.py (WE and DES do not share one store)"
 module: WE
 class: D1
-status: in_progress
+status: review
 owner_role: MA
 assignee: {role: IE, instance: IE-1, session: eadf4176-065a-4fa7-aeb4-1078e4381cea}
 approval: DEC-20261208-005
@@ -95,9 +95,35 @@ AGE 0e6a4f8). Đường `git merge --ff-only` từ checkout chính đã diễn t
 
 ## Evidence
 
+Commit under review: `a4d0883b4ddfb283673a161c63a45f3d5454f206` (branch p5/TASK-20261208-001-m14, parent abf111a, author "IE-1 (Sonnet 5.5)", not pushed). Commands run from the workspace root with ~/Desktop/wisdom_engine/.venv/bin/python.
+
+New sentence (line 16 of the module docstring): "Cùng khuôn với DES (core_engine/src/wes_module/redis_connector.py) nhưng là hai kho RIÊNG: WE ghi kho của ``redis.store`` trong we_config.yaml, DES ghi kho của ``des.redis.store`` trong wes_config.yaml; mỗi config tự chỉ kho của mình." No db number, no secret.
+
+Claims and proof:
+- VERIFIED: WE store = `redis.store` of we_config.yaml. yaml.safe_load by key name: keys server, db, key_prefix, keep_versions present; key_prefix `L_CONFIG`, server name `events`. Parser: we_module/configuration.py:197-216 (store_cfg from `redis.store`).
+- VERIFIED: DES store = `des.redis.store` of wes_config.yaml, same method: key_prefix `L_CONFIG`, server name `wes`. The two server names differ and the two configs list different servers (`events` vs `wes`); the two db values differ (not repeated here). Parser: wes_module/configuration.py:194-209.
+- VERIFIED: same layout. WE: we_module/redis_connector.py:293-317 (LIST `key_prefix` via lindex, HASH `{key_prefix}:{version}`, field `config`). DES: wes_module/redis_connector.py:354-372 (same keys and field).
+- VERIFIED: DES file is core_engine/src/wes_module/redis_connector.py; `des_module/` does not exist (`ls core_engine/src`: bo_run, dashboard, we_module, wes_module); `grep des_module core_engine/src` hits only the old sentence at base.
+- VERIFIED: after the edit the sentence has no reference to des_module/ or to a shared store.
+- INFERRED (not tested at runtime): the two stores are separate instances/dbs in the running system. Config values say so; I did not connect to Redis (forbidden).
+
+Acceptance criteria:
+- VERIFIED: `git diff --name-only abf111a HEAD` = core_engine/src/we_module/redis_connector.py only; `1 insertion, 1 deletion`, inside the module docstring (line 16).
+- VERIFIED: AST of base (git show abf111a:...) and of HEAD equal after removing the module docstring (ast.dump comparison: True).
+- VERIFIED: `ruff check --no-cache core_engine/src/we_module/redis_connector.py` from the workspace root: All checks passed.
+- VERIFIED: pytest test_redis_connector.py + test_architecture.py: 78 passed. INFERRED: "same counts as at base" (I did not run the base; the AST is equal, so the tests are the same code). `pytest --collect-only -q core_engine/tests`: 1917 tests collected (matches).
+- VERIFIED: one commit on the branch, author names the IE role (identity given by GIT_AUTHOR_*/GIT_COMMITTER_* environment variables, because the AGE repo has no user identity and git config changes are forbidden; in the worktree the repo config says Codex). No push. `git status --porcelain` of the workspace clean after the commit.
+- VERIFIED: I did not edit the main checkout. At the end its og_program is still abf111a. UNKNOWN: its working tree shows modified research_notes/* files that are not mine (other sessions); I did not touch them and did not record the staged-entry hash (that is the IE-3 integration step).
+- UNKNOWN: the integration criteria (IE-3) and post-integration checks (MA); not part of this stage.
+
 ## Open questions and blockers
 
 ## Handoff
+
+State: implementation done, status `review`. Commit `a4d0883b4ddfb283673a161c63a45f3d5454f206` on p5/TASK-20261208-001-m14 (worktree clean, nothing uncommitted). Evidence above.
+Next: independent MA-WE review. IE-1 does not review, integrate or set done. Integration rights: not granted (no `MA review PASS` in the Log, no INTEGRATE line).
+Do not: push, touch the main checkout, edit the worktree further without a new instruction. Note for the MA: the main checkout has unrelated modified research_notes/* files (not IE-1's), relevant to the IE-3 before/after `git status --porcelain` comparison.
+Owner instruction kept from before:
 
 Quyền tích hợp: chưa cấp. Chỉ MA ghi, sau dòng `MA review PASS, commit <hash>` trong Log, đúng một dòng:
 `INTEGRATE: IE-3 session <session id>, commit <40 hex>; MA-WE session <session id>, <ngày>`.
@@ -125,3 +151,4 @@ vào `assignee.session`. Giai đoạn triển khai dừng ở `review`; IE-1 kh�
 - 2026-12-08: start allowed for IE-1 by the Owner (quote in Handoff), recorded by MA-WE, session
   80ddf2a5-e8a2-4917-a169-b770d617674b; assignee.instance = IE-1. Scope and criteria unchanged (DEC-20261208-005).
 - 2026-12-08: in_progress by IE-1 (Sonnet 5.5), session eadf4176-065a-4fa7-aeb4-1078e4381cea, after the Owner's explicit confirmation; four checks of approval_and_tasks.md section 4 passed (task approved and assigned, no overlapping task, no other process in the workspace, git status clean at abf111a).
+- 2026-12-08: review by IE-1 (Sonnet 5.5), session eadf4176-065a-4fa7-aeb4-1078e4381cea: docstring changed in commit a4d0883b4ddfb283673a161c63a45f3d5454f206; Evidence and Handoff filled; waiting for independent MA-WE review. No integration, not done.
