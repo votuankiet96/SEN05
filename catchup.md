@@ -6,7 +6,7 @@ dated line per event, pointing to DEC/TASK/commit. Authoritative detail lives in
 ## Now
 - Updated: 2026-12-08 by MA-AGE session a1cbb2e0 ([D] checked and re-measured; awaiting Owner acceptance)
 - Scope: local (OG8 / vm-og, workspace sen05_age, primary AGE repository); system-wide claims cite DEC/TASK/RISK
-- Branch: main = released @ 4ee58af (framework 1.3, merge of 1d0f6a5); task/TASK-20261208-003-v13 @ 1d0f6a5 (merged)
+- Branch: released @ 4ee58af (framework 1.3, merge of 1d0f6a5); main = released + records only; task/TASK-20261208-003-v13 @ 1d0f6a5 (merged)
 - State: AGE v1.3 deployed on OG8; user hooks installed (~/.claude/settings.json); TASK-20261208-003 `review`
 - Done: [D] by the Owner's script; MA post-deploy checks, criteria 1-5 PASS, re-measured unchanged (TASK-20261208-003 Evidence, Log)
 - Approved: DEC-20261208-007 (candidate stage); DEC-20261208-008 ([D] on OG8)
