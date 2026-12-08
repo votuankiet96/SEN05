@@ -16,39 +16,45 @@ scope:
   allowed:
     - "git worktree add of the workspace path above with the new branch above from base_revision; commits only on that branch (author 'IE (Sonnet 5.5)')"
     - "In the branch: create, modify, move or delete exactly the files listed in Plan section 3, and nothing else"
-    - "Independent test repositories (git clone --no-local of the branch) in the IE session scratchpad or ~/.cache/age_v14_test/; inside them only: create and move `released`, build packages"
+    - "Independent test repositories (git clone --no-local of the branch) in the IE session scratchpad or ~/.cache/age_v14_test/; inside them only: create and move refs, build packages, rehearse the deployment script"
     - "Unit tests with HOME (and LOCALAPPDATA in Windows-path tests) set to a temporary directory; `install`, `rollback`, `uninstall` only with such a temporary HOME"
     - "Isolated integration tests on OG8: nested `claude -p` (Claude Code 2.1.339) with `--setting-sources project,local` and `--settings <file inside a test directory>`, working directory inside a test directory, `--strict-mcp-config` with a local test MCP server; model haiku is enough. The real user hooks (v1.3) must not run in these sessions; the IE proves it in Evidence"
     - "Nested test sessions keep their state only inside the temporary install directory of the test"
+    - "Build of the candidate package (Plan section 2) from the final candidate commit, into ~/.cache/age_v14_test/dist/"
     - "Read only: the real AGE repository, its refs and the listing of ~/.local/state/sen05_age; WE (git rev-parse, git --no-optional-locks status only); systemctl --user show / systemctl show for MainPID of redis-server, redis6380, age-redis; sha256sum of ~/.claude/settings.json; ss -ltn"
     - "In the main checkout ~/Desktop/sen05_age: edit only this task file (status, assignee, Evidence, Open questions, Handoff, Log) and commit it with git commit --only <this file>"
+    - "W0 on BO20 (Plan section 5): only the probe kit the MA hands to the Owner, run by the Owner in a scratch folder; no change of the real Claude settings on BO20"
   forbidden:
     - "Any change of refs `main` or `released` in the real repository or in any repository sharing its refs (its worktrees): git branch -f, update-ref, merge, reset, rebase, stash, push, any --force, gc --prune"
     - "Writing ~/.claude/settings.json, ~/.claude/settings.local.json, ~/.claude.json, managed settings, or any .claude/settings*.json outside the branch and test directories; running install, rollback or uninstall with the real HOME; writing ~/.local/share/sen05_age"
     - "Stopping, starting or editing age-redis.service; any Redis command; ~/.config/sen05_age; Redis 6379/6380; writing or deleting ~/.local/state/sen05_age, ~/.cache/age_v13_*, the TASK-20261208-003 worktree or branch"
-    - "The WE repository, its worktrees and its settings (MA-WE items, Plan section 9); trading data and services; SSH; BO20; network beyond Claude Code itself"
+    - "The WE repository and its settings; trading data and services; SSH; any BO20 action other than W0; network beyond Claude Code itself"
     - "Editing governance/levels/* by hand (only tools/age_split.py from the v1.4 source); any change of the bodies of L1-L4; a v1.4 source other than the bytes with SHA-256 508b03ec…85c5"
     - "records/** or catchup.md in the branch (those live on main only)"
     - "Anything not in the Plan: no command beyond those of Plan section 4, no hook event beyond SessionStart, UserPromptSubmit and PreToolUse, no environment variable or file that bypasses a check, no new role, no service, no database, no sync or remote mechanism"
-    - "Starting the deployment stage (Plan section 6)"
+    - "Starting the deployment stage (Plan section 6); building a package for deployment other than the one candidate build"
 acceptance_criteria:
-  - "Tiers are reported separately: [U] unit, [I] isolated integration on OG8, [D-OG8] deployment on OG8, [B] BO20. The candidate stage is complete when every [U] and [I] criterion passes; [D-OG8] and [B] need a later Owner decision. No criterion is reported as passed on inference"
+  - "Tiers are reported separately: [U] unit, [I] isolated integration on OG8, [W0] Windows probe on BO20, [D-OG8] deployment on OG8, [B] BO20. The candidate stage is complete when every [U], [I] and [W0] criterion passes and the candidate package is built and independently rebuilt; [D-OG8] and [B] need a later Owner decision. No criterion is reported as passed on inference"
   - "AC01 [U] Governance only from the installed release: with git absent from PATH and no AGE repository, parts 1-4, `get` and `role` work and inject the package files' bodies byte for byte; tools/age.py contains no Redis client, credential path, port 6381, ssh or age_remote reference (grep in Evidence)"
   - "AC02 [U] Integrity: an installed file changed, missing or not in the manifest's list, or a manifest whose SHA-256 differs from the digest recorded at install, gives `AGE GOVERNANCE NOT LOADED`, no load marker, and the gate denies"
-  - "AC03 [U] install: refused without `--expect <sha256>` or when the package's manifest digest differs, nothing written; refused when settings.json is not a JSON object; foreign keys and foreign hooks kept by value (JSON compare before/after without AGE entries); the v1.3 entries (tools/age_redis.py, with or without --global) replaced; a second run changes nothing; byte-exact timestamped backup; atomic write; the generated commands are correct for Linux and for Windows (platform and paths injected: forward slashes, quoted interpreter path, `|| exit 2` on the gate only)"
-  - "AC04 [U] rollback swaps current and previous and the recorded digest follows; without previous it changes nothing and prints how the first switch is undone (Plan section 7); uninstall removes only AGE entries, keeps a backup and the state; verify then reports not installed; verify exits 0 only when files, manifest, digest, hooks and interpreter are all in order"
+  - "AC03 [U] install takes the zip itself: refused, with nothing written, unless the zip's SHA-256, the manifest digest and the manifest's source_commit all equal the values given, unless the running age.py equals the zip's age.py byte for byte, or when settings.json is not a JSON object; installs only from the zip's members; foreign keys and foreign hooks kept by value (JSON compare before/after without AGE entries); the v1.3 entries (tools/age_redis.py, with or without --global) replaced; a second run changes nothing; byte-exact timestamped backup; atomic write; install.json records source_commit, manifest digest and zip SHA-256; the generated commands are correct for Linux and for the Windows form fixed after W0 (platform and paths injected)"
+  - "AC04 [U] rollback swaps current and previous and the recorded digests follow; without previous it changes nothing and prints how the first switch is undone (Plan section 7); uninstall removes only AGE entries, keeps a backup, the state and the role log; verify then reports not installed; verify exits 0 only when files, manifest, digests, hooks and interpreter are all in order; `verify --repo <path>` compares every whitelist file of refs/heads/released (by source path) with the installed manifest and names each difference"
   - "AC05 [U] Kept behaviour, ported from tools/test_age_redis.py: load completeness over parts 1-4 of one load; gate allows before a role only the exact role command of its own session id (new form `<python> -I <age.py> role <ROLE> <session_id>`) and denies the variants of TASK-20261208-003 AC03; designation exactness, nested-Claude refusal with the process chain injected for Linux (/proc) and Windows (Toolhelp32 snapshot); `role`; legacy and corrupt state; version change gives AGE UPDATE; every hook output under 9,500 characters for AGE, WE (fixture), a worktree and an unregistered workspace, with the v1.4 text"
   - "AC06 [U] Reality: hostname matched case-insensitively (vm-og -> OG8, VM-BO20 -> BO20); git missing -> branch, HEAD and changed files UNKNOWN; a folder that is not a repository says so; a worktree reads catchup.md of its main checkout; missing catchup.md -> CATCHUP UNKNOWN plus how to create it (Plan section 4), and no file is written"
-  - "AC07 [U] In the AGE repository workspace, part 4 says when refs/heads/released differs from the installed release commit (information only, never a load source)"
-  - "AC08 [U] State lives under the install directory; every prompt touches the session's state file; files untouched for 30 days are pruned at SessionStart; a file touched within 30 days is never removed; ~/.local/state/sen05_age is never read or written"
-  - "AC09 [U] build: refuses unless the validator passes on a clean clone of `released`; two builds of one commit give the same MANIFEST.json and zip bytes; the zip holds exactly the whitelist of Plan section 2; the package digest is SHA-256 of MANIFEST.json. age_check exit 0 on the branch; tools/test_age_check.py passes with the nit fixed; v1.4 source SHA-256 508b03ec…85c5; L1-L4 bodies byte-identical to v1.3"
-  - "AC10 [I] Nested sessions with the test package (real user hooks excluded and shown to be excluded): without a role Bash, Read, Edit, Write, a local MCP tool and a subagent's Bash and Read are denied; the exact role command runs and refuses (nested); missing interpreter, a crashing tool and a hang inside the tool are denied; /compact reloads parts 1-4 with a complete load; a session id with no state (old session resumed) gets parts 1-4 through the prompt fallback and ROLE NOT SET; reinstalling a newer test package between turns gives AGE UPDATE"
-  - "AC11 [I] Handoff: session A writes `## Now` of a test workspace catchup.md; a new independent session B shows that text in part 4"
-  - "AC12 [I] Tokens: input plus cache-creation tokens from Claude Code usage of nested sessions in one test folder, without AGE, with v1.3 (test clone) and with the v1.4 package; the difference and the share of each part reported; no part injected twice in one session (transcript check)"
-  - "AC13 [I] Gate latency p95 under 300 ms over at least 50 calls"
-  - "AC14 [I] No interference, before/after: real main and released hashes, SHA-256 of ~/.claude/settings.json, WE HEAD and status line count, MainPID of redis-server, redis6380 and age-redis, ~/.config/sen05_age list and mtimes, listing of ~/.local/state/sen05_age; branch diff has no records/ or catchup.md"
-  - "[D-OG8] (later Owner decision): preconditions of Plan section 6 met; install from the approved zip with `--expect`; verify passes; Owner sessions in VS Code: governance once, REALITY right, role flow, handoff between two sessions, /compact, resume of an old session; WE workspace shows the WE record and WE catchup; tokens measured on the real install; Redis 6379/6380 MainPIDs unchanged; after Owner acceptance the clean-up of Plan section 6 is done and checked (no 6381 listener, no age-redis unit, no ~/.config/sen05_age, no tools/age_redis.py reference in any settings file)"
-  - "[B] (same later decision, after OG8 acceptance): the same zip and digest on BO20 with install.cmd; verify passes; REALITY shows BO20 / VM-BO20 and the workspace; role flow; missing interpreter, crash and hang denied by the real Windows Claude Code (test settings through --settings and --setting-sources in a scratch folder, real settings untouched); /compact and resume; handoff between two sessions; tokens; rollback and uninstall keep non-AGE settings identical; no Redis or SSH used"
+  - "AC07 [U] In the AGE repository workspace, part 4 says when refs/heads/released differs from the installed source_commit (information only, never a load source)"
+  - "AC08 [U] State lives under the install directory; every prompt touches the session's state file; files untouched for 30 days are pruned at SessionStart; a file touched within 30 days is never removed; a confirmed role appends one line to state/roles.jsonl (fields of Plan section 4 only), which is never pruned; ~/.local/state/sen05_age is never read or written by the runtime"
+  - "AC09 [U] build --commit <sha>: refuses unless the validator passes on a clean clone of that commit; two builds of one commit give the same MANIFEST.json and zip bytes; the zip holds exactly the whitelist of Plan section 2; the manifest names source_commit; age_check exit 0 on the branch; tools/test_age_check.py passes with the nit fixed; v1.4 source SHA-256 508b03ec…85c5; L1-L4 bodies byte-identical to v1.3"
+  - "AC10 [U] export-evidence: from a copy of the legacy state directory, writes only the fields of Plan section 6 (C1) for every session, never context, credentials, CLAUDE.md copies or digests; counts match the source files"
+  - "AC11 [I] Nested sessions with the test package (real user hooks excluded and shown to be excluded): without a role Bash, Read, Edit, Write, a local MCP tool and a subagent's Bash and Read are denied; the exact role command runs and refuses (nested); interpreter missing, a crash, a hang after the watchdog starts and a hang before it starts (fixture that sleeps before any import) are all denied; /compact reloads parts 1-4 with a complete load; a session id with no state (old session resumed) gets parts 1-4 through the prompt fallback and ROLE NOT SET; installing a newer test package between turns gives AGE UPDATE"
+  - "AC12 [I] Handoff: session A writes `## Now` of a test workspace catchup.md; a new independent session B shows that text in part 4"
+  - "AC13 [I] Tokens: first-request usage (input + cache_creation + cache_read, as in WE catchup 2026-12-08) of nested sessions in one test folder, without AGE, with v1.3 (test clone) and with the v1.4 package; the difference and the share of each part reported; no part injected twice in one session (transcript check)"
+  - "AC14 [I] Gate latency p95 under 300 ms over at least 50 calls"
+  - "AC15 [I] Deployment rehearsal on an independent clone with a temporary HOME holding a copy of the real settings.json and a copy of the legacy state: deploy (install before merge), verify --repo after the merge, rollback at each step back to the v1.3 settings bytes and tree, then deploy again; the script refuses while a `claude` process runs"
+  - "AC16 [I] No interference, before/after: real main and released hashes, SHA-256 of ~/.claude/settings.json, WE HEAD and status line count, MainPID of redis-server, redis6380 and age-redis, ~/.config/sen05_age list and mtimes, listing of ~/.local/state/sen05_age; branch diff has no records/ or catchup.md"
+  - "AC17 [W0] Real BO20, Claude Code VS Code extension, scratch folder only: the shell that runs hooks is identified; Claude Code's handling of a PreToolUse hook that exceeds its timeout, of an interpreter that does not start and of exit code 2 is observed; the MA fixes the Windows command form against the rule of Plan section 4 and records it, or stops and reports to the Owner when no form meets the rule"
+  - "Package: the IE builds the candidate zip from the final candidate commit; the MA rebuilds it independently from the same commit and gets the same zip SHA-256 and manifest digest; the three values (source_commit, manifest digest, zip SHA-256) go to the deployment decision"
+  - "[D-OG8] (later Owner decision): every Claude session closed; preconditions of Plan section 6 met; install of the approved zip with the three values; verify passes; merge and verify --repo shows released equal to the manifest; Owner sessions in VS Code: governance once, REALITY right, role flow, handoff between two sessions, /compact, resume of an old session; WE workspace shows the WE record and WE catchup; tokens measured on the real install; Redis 6379/6380 MainPIDs unchanged; after Owner acceptance the clean-up of Plan section 6 is done and checked"
+  - "[B] (same later decision, after OG8 acceptance): every Claude session on BO20 closed; the same zip (same SHA-256) with install.cmd; verify passes; REALITY shows BO20 / VM-BO20 and the workspace; on the real Windows Claude Code extension: a session without role denied, interpreter not starting denied, crash denied, hang after and before the watchdog denied, role assignment works and a nested designation is refused; /compact and resume; handoff between two sessions; tokens; rollback and uninstall keep non-AGE settings identical; no Redis or SSH used. Any failure of a mandatory [B] criterion: uninstall on BO20, report to the Owner, and no record or registry entry may say that AGE governs BO20"
 created: "2026-12-08"
 updated: "2026-12-08"
 related: [DEC-20261208-009, DEC-20261208-008, TASK-20261208-003, RISK-001, RISK-010, RISK-011, RISK-017]
@@ -56,19 +62,36 @@ related: [DEC-20261208-009, DEC-20261208-008, TASK-20261208-003, RISK-001, RISK-
 
 ## Plan
 
-Nguồn: chỉ thị Owner "AGE Clean-up & Portable Packaging" (2026-12-08), khảo sát của MA-AGE session d8b728d9
-(DEC-20261208-009 Context), và phê duyệt định hướng của Owner cùng ngày (4 câu trả lời và các yêu cầu bổ sung). Đây
-là kế hoạch đề xuất. Chưa được phê duyệt triển khai.
+Nguồn:
+- chỉ thị Owner "AGE Clean-up & Portable Packaging" (2026-12-08);
+- khảo sát của MA-AGE session d8b728d9 (DEC-20261208-009 Context);
+- phê duyệt định hướng của Owner cùng ngày;
+- các điều kiện B1, C1, C2 và yêu cầu migration từ Independent Architecture Review của SA, đã được Owner chấp nhận
+  (Log 2026-12-08).
+
+Đây là kế hoạch đề xuất. Chưa được phê duyệt triển khai.
 
 ### 1. Mục tiêu
 
 Copy → Install → Open Claude → Assign Role → Work → Handoff, giống nhau trên OG8 (Linux) và BO20 (Windows).
-Không làm suy giảm năng lực đã kiểm chứng của v1.3: nạp L1–L5 đầy đủ, áp dụng liên tục, role do Owner chỉ định,
-gate trước mọi tool, REALITY, catchup.md, kiểm tra version, SessionStart/resume/compact, fail-closed, tiết kiệm token.
 
-### 2. Package và cài đặt
+Đích đến: một AGE độc lập, một package, một kiến trúc vận hành.
 
-Tên file: `sen05_age-<version>-<commit7>.zip`. Chỉ chứa các file trong whitelist sau, lấy từ cây của `released`:
+Không làm suy giảm năng lực đã kiểm chứng của v1.3:
+- nạp L1–L5 đầy đủ và áp dụng liên tục;
+- role do Owner chỉ định, gate trước mọi tool;
+- REALITY, catchup.md, kiểm tra version;
+- SessionStart/resume/compact;
+- fail-closed, tiết kiệm token.
+
+### 2. Package và phê duyệt artifact (B1)
+
+**Build:**
+- `age.py build --commit <sha>` build từ **commit ứng viên** (ngọn của task branch).
+- Lệnh này clone sạch commit đó, chạy validator, rồi chỉ đóng gói whitelist.
+- File ra: `sen05_age-<version>-<commit7>.zip`.
+
+**Whitelist** (lấy từ cây của commit ứng viên):
 
 | Trong package | Nguồn trong repo |
 |---|---|
@@ -80,22 +103,38 @@ Tên file: `sen05_age-<version>-<commit7>.zip`. Chỉ chứa các file trong whi
 | `registry/{systems,modules,roles}.yaml` | giống vậy |
 | `MANIFEST.json` | sinh ra khi build |
 
-- `MANIFEST.json` có schema, framework, `source_sha256`, `released_commit` và `{path: sha256}` của mọi file kể trên.
-  Khóa được sắp xếp và không có thời điểm build, nên build lại vẫn ra cùng bytes.
-- **Package digest** là SHA-256 của `MANIFEST.json`. Owner phê duyệt giá trị này và nhập nó khi cài.
-- Thư mục cài cho từng tài khoản: Linux dùng `~/.local/share/sen05_age/`, Windows dùng `%LOCALAPPDATA%\sen05_age\`.
-  Bên trong có:
-  - `current/` và `previous/`;
-  - `state/` (session);
-  - `install.json`: digest đã duyệt, đường dẫn interpreter, thời điểm cài, file backup settings, digest trước đó,
-    và backup của lần chuyển đổi đầu tiên nếu có.
-- `install.sh`: tìm `python3` (≥ 3.9), chạy `age.py install "$@"`.
-  `install.cmd`: thử `py -3` rồi `python`, chạy `age.py install %*`.
-  Owner chạy `sh install.sh --expect <digest>` hoặc `install.cmd --expect <digest>`.
-- Các lệnh hook dùng đường dẫn tuyệt đối của interpreter đã chạy installer (Windows dùng dấu `/`):
-  - SessionStart `startup|clear|compact`: `"<py>" -I "<base>/current/age.py" hook --part N`, N = 1–4, timeout 20 giây.
-  - UserPromptSubmit: `… hook --part N --fallback` (N = 1–4) và `… hook --update`.
-  - PreToolUse `*`: `"<py>" -I "<base>/current/age.py" hook --gate || exit 2`, timeout 30 giây.
+**`MANIFEST.json`** chứa: schema, framework, `source_sha256`, `source_commit`, và `{đường dẫn trong package: [đường dẫn
+nguồn, sha256]}`. Khóa được sắp xếp, không có thời điểm build. Zip có thứ tự entry và mốc thời gian cố định, nên build
+lại cùng commit ra cùng bytes.
+
+**Ba giá trị được phê duyệt:** `source_commit`, manifest digest (SHA-256 của `MANIFEST.json`) và SHA-256 của file zip.
+- IE build. MA build lại độc lập từ cùng commit và phải ra cùng hai digest.
+- Quyết định triển khai ràng buộc cả ba giá trị.
+- OG8 và BO20 dùng **đúng file zip đó**. Không build lại trong lúc triển khai.
+
+**Cài đặt:**
+- Owner giải nén zip rồi chạy:
+  - Linux: `sh install.sh <zip> <zip_sha256> <manifest_sha256> <source_commit>`
+  - Windows: `install.cmd <zip> <zip_sha256> <manifest_sha256> <source_commit>`
+- `install.sh` tìm `python3` (≥ 3.9). `install.cmd` dùng interpreter đã xác định qua khảo sát BO20.
+- Installer kiểm tra trước khi ghi:
+  - zip SHA-256 khớp;
+  - manifest digest và `source_commit` khớp;
+  - `age.py` đang chạy giống hệt `age.py` trong zip.
+- Installer chỉ cài từ các member của zip.
+
+**Thư mục cài** cho từng tài khoản: Linux `~/.local/share/sen05_age/`, Windows `%LOCALAPPDATA%\sen05_age\`. Bên trong có:
+- `current/` và `previous/`;
+- `state/` (session và `roles.jsonl`);
+- `install.json`: ba giá trị đã duyệt, interpreter, thời điểm cài, backup settings, bộ ba giá trị của bản trước, và
+  backup của lần chuyển đổi đầu tiên.
+
+**Lệnh hook trên Linux:**
+- SessionStart `startup|clear|compact`: `"<py>" -I "<base>/current/age.py" hook --part N`, N = 1–4, timeout 20 giây.
+- UserPromptSubmit: `… hook --part N --fallback` và `… hook --update`.
+- PreToolUse `*`: `timeout 10 "<py>" -I "<base>/current/age.py" hook --gate || exit 2`, timeout 30 giây.
+
+**Lệnh hook trên Windows:** chốt sau W0 (mục 5) theo quy tắc ở mục 4.
 
 ### 3. File trong branch (đầy đủ; ngoài danh sách là cấm)
 
@@ -103,38 +142,38 @@ Tên file: `sen05_age-<version>-<commit7>.zip`. Chỉ chứa các file trong whi
   - Thêm `governance/source/SEN05_AGE_Governance_v1.4.md`, đúng bytes của
     `records/evidence/DEC-20261208-009/SEN05_AGE_Governance_v1.4.md`.
   - `git mv` bản v1.3 sang `governance/source/history/`.
-  - Sửa `VERSION` (1.4, supersedes 1.3, source, sha256, received 2026-12-08), `governance/source/SOURCES.md`, và
-    `governance/README.md` (bảng hiện còn ghi v1.2).
+  - Sửa `VERSION`, `governance/source/SOURCES.md`, `governance/README.md` (bảng hiện còn ghi v1.2).
   - Sinh lại `governance/levels/*` bằng `tools/age_split.py`.
 - Tools:
   - `git mv tools/age_redis.py tools/age.py`, rồi sửa theo mục 4.
   - `git mv tools/test_age_redis.py tools/test_age.py`, rồi sửa.
-  - Xóa `tools/age_remote.py`.
-  - `tools/test_age_check.py`: sửa nit, test `test_sources_row_format_change_fails` phải sửa dòng digest của nguồn
-    hiện hành, không phải dòng của bản đã bị thay.
-  - `tools/age_check.py` và `tools/age_split.py` chỉ sửa nếu cần cho v1.4 hoặc các registry dưới đây; phải ghi lý do.
+  - Xóa `tools/age_remote.py` (SSH pilot).
+  - Thêm `tools/age_deploy.sh`, script triển khai ở mục 6. Chỉ được chạy thật khi có quyết định triển khai.
+  - `tools/test_age_check.py`: sửa nit, `test_sources_row_format_change_fails` phải sửa dòng digest của nguồn hiện hành.
+  - `tools/age_check.py` và `tools/age_split.py` chỉ sửa nếu cần; phải ghi lý do.
 - Package: thêm `package/install.sh`, `package/install.cmd`, `package/README.md` (cài, verify, rollback, uninstall,
   cách khởi tạo catchup.md).
 - Xóa:
   - `.claude/settings.json` (hooks cấp project bị trùng);
   - `design/redis_6381.md`.
 - Tài liệu:
-  - Viết lại `design/session_integration.md` theo kiến trúc package.
+  - Viết lại `design/session_integration.md`.
   - `design/approval_and_tasks.md`: chỉ sửa những dòng coi Redis của AGE là thành phần hiện hành.
   - `README.md`, `CHANGELOG.md`.
   - `.gitignore`: thêm `dist/`.
 - Registry:
   - `registry/modules.yaml`:
-    - bản ghi AGE (responsibilities, outputs, deployment, verification);
-    - câu `deployment` của WE, theo đúng chữ MA-WE cung cấp qua Owner;
-    - `workspace:` của BO, chỉ khi kết quả kiểm tra BO20 cho biết.
+    - bản ghi AGE;
+    - câu `deployment` của WE, theo đúng chữ MA-WE gửi qua Owner;
+    - `workspace:` của BO, chỉ khi khảo sát BO20 cho biết.
   - `registry/systems.yaml`:
-    - bỏ instance `OG8-6381` và dòng service age-redis của OG8;
-    - BO20 chỉ thêm dữ kiện đã được kiểm tra.
+    - bỏ `OG8-6381` và dòng service age-redis;
+    - BO20 chỉ thêm dữ kiện đã kiểm.
+  - Không mục nào được ghi rằng AGE quản trị BO20 trước khi [B] đạt.
 - Role cards:
   - `roles/cards/{SA,MA,IE}.md`: `governance_version: "1.4"`.
-  - MA card, sửa nit: "disagreement that SA cannot resolve" thành "disagreement after SA audit (SA audits; it does
-    not decide)". Đổi `card_version` của MA thành "0.3".
+  - MA card, sửa nit: "disagreement that SA cannot resolve" thành "disagreement after SA audit (SA audits; it does not
+    decide)". `card_version` của MA thành "0.3".
 
 ### 4. `tools/age.py`
 
@@ -142,126 +181,176 @@ Tên file: `sen05_age-<version>-<commit7>.zip`. Chỉ chứa các file trong whi
 - `hook --part N [--fallback] | --update | --gate`
 - `role <SA|MA|IE> <session_id>`
 - `get <key>…`
-- `build [--out DIR]` (chỉ chạy trong repo AGE)
-- `install --expect <sha256>`
+- `build --commit <sha> [--out DIR]` (chỉ trong repo)
+- `install <zip> <zip_sha256> <manifest_sha256> <source_commit>`
 - `verify [--repo PATH]`
 - `rollback`
 - `uninstall`
+- `export-evidence <legacy state dir> <out file>` (chỉ dùng một lần, cho C1)
 
 **Bỏ:**
 - `publish`, `check`, `cli`, `read`, `Unavailable`, `CONF`, `PREFIX`, `MAX_VALUE`;
 - `context`, `task_summary`, `AGE_TASK`;
-- `--global`, `global_installed`, `--module` (module lấy từ registry theo workspace);
+- `--global`, `global_installed`, `--module`;
 - đọc governance qua `git show released:`;
-- lệnh `role` có tiền tố `AGE_SESSION_ID=…`.
+- tiền tố `AGE_SESSION_ID=…`.
 
-**Giữ nguyên logic:** load markers, load completeness, `fit`, designation, gate, role, CLAUDE.md notice,
-release update (so digest của từng key với manifest đã cài), catchup block, REALITY, fallback.
+**Giữ nguyên logic:** load markers, load completeness, `fit`, designation, gate, role, CLAUDE.md notice, release
+update (so digest từng key với manifest đã cài), catchup block, REALITY, fallback.
 
 **Mới hoặc sửa:**
-- Đọc governance từ `<base>/current`. Mỗi part kiểm tra SHA-256 các file nó dùng với manifest, và digest manifest với
-  `install.json`. Gate chỉ so digest đã nạp với digest đã cài, không băm lại toàn bộ file.
-- Ngay sau khi import, gate bật một watchdog (thread) thoát với mã 2 sau 10 giây. Mọi lỗi của gate đều thoát với mã 2.
-  `|| exit 2` lo trường hợp interpreter không chạy được. Bỏ `timeout` của coreutils.
+- Đọc governance từ `<base>/current`. Mỗi part kiểm tra SHA-256 các file nó dùng với manifest, và manifest digest với
+  `install.json`. Gate chỉ so bộ digest đã nạp với bộ đã cài.
+- **Quy tắc fail-closed của gate (C2), trên mọi nền tảng.** Tool bị từ chối trong cả năm trường hợp:
+  1. chưa có role;
+  2. interpreter không khởi động được;
+  3. Python crash;
+  4. treo sau khi watchdog đã chạy;
+  5. treo trước khi watchdog kịp chạy.
+
+  Cách đạt quy tắc:
+  - Trong Python: watchdog (thread) thoát với mã 2 sau 10 giây; mọi lỗi đều thoát với mã 2.
+  - Ngoài Python: một giới hạn thời gian độc lập với Python.
+    - Linux dùng `timeout 10` của coreutils.
+    - Windows chọn sau W0, theo thứ tự:
+      - nếu hook chạy trong Git Bash thì dùng cùng dạng lệnh như Linux (Git for Windows có `timeout`);
+      - nếu không, chỉ dựa vào timeout của Claude Code khi W0 cho thấy hook quá timeout thì tool bị từ chối;
+      - nếu không có cách nào đạt quy tắc thì dừng và báo Owner. Không khai báo BO20 được quản trị.
 - Kiểm tra Claude lồng nhau:
-  - Linux: dùng `/proc` như cũ.
-  - Windows: duyệt tiến trình cha bằng `ctypes` (CreateToolhelp32Snapshot), tên exe `claude.exe`.
-  - Không đọc được chuỗi tiến trình thì coi là lồng nhau, như cũ.
-- stdout và stderr dùng UTF-8.
-- Hostname so khớp không phân biệt hoa thường.
+  - Linux: `/proc`.
+  - Windows: `ctypes` CreateToolhelp32Snapshot, tên exe `claude.exe`.
+  - Không đọc được thì coi là lồng nhau.
+- stdout và stderr dùng UTF-8. Hostname so khớp không phân biệt hoa thường.
 - Git chỉ dùng cho REALITY:
   - không có git hoặc git lỗi → `UNKNOWN`;
   - không phải repo → `not a git repository`.
 - Thiếu catchup.md:
-  - Báo `CATCHUP UNKNOWN`, rồi một dòng hướng dẫn: "with the Owner's consent, the session of the module's role
-    creates catchup.md in the main checkout with `## Now` (Updated, Scope, Branch, State, Done, Approved, Pending,
-    Next) and `## Log`; never overwrite an existing file".
+  - Báo `CATCHUP UNKNOWN`, rồi một dòng hướng dẫn: "with the Owner's consent, the session of the module's role creates
+    catchup.md in the main checkout with `## Now` (Updated, Scope, Branch, State, Done, Approved, Pending, Next) and
+    `## Log`; never overwrite an existing file".
   - Hook không bao giờ ghi file này.
-- Trong workspace là repo AGE:
-  - báo khi `refs/heads/released` khác commit của bản đã cài;
-  - báo file trong working tree khác bản đã cài (thay cho dòng UNRELEASED).
-- Dòng RETRIEVAL dùng đúng lệnh `get` của bản đã cài. Records (DEC/TASK/RISK) chỉ có trong repo AGE chính trên OG8.
+- Trong workspace là repo AGE: báo khi `refs/heads/released` khác `source_commit` đã cài, và file trong working tree
+  khác bản đã cài. Chỉ để thông báo.
+- Dòng RETRIEVAL dùng đúng lệnh `get` của bản đã cài. Records chỉ có trong repo AGE chính trên OG8.
 - State nằm trong `<base>/state`:
-  - mỗi lần UserPromptSubmit chạm (`utime`) vào file state của session;
-  - SessionStart xóa các file state, marker và bản sao CLAUDE.md không được chạm trong 30 ngày.
+  - mỗi prompt chạm vào file state;
+  - SessionStart xóa file state, marker và bản sao CLAUDE.md không được chạm trong 30 ngày;
+  - `role` ghi thêm một dòng vào `state/roles.jsonl`: session_id, role, designated_at, confirmed_at, hostname,
+    workspace, module, source_commit, manifest digest. File này không bao giờ bị prune (C1).
 - `install`:
-  - kiểm tra manifest và digest trước khi ghi bất cứ thứ gì;
-  - copy đúng các file có trong manifest vào thư mục staging, kiểm tra lại;
+  - kiểm tra theo mục 2;
+  - đưa vào staging, kiểm tra lại;
   - xoay vòng `previous ← current ← staging`;
-  - gộp settings: bỏ mọi entry AGE (lệnh chứa `<base>/current/age.py` hoặc `tools/age_redis.py`), thêm entry mới,
+  - gộp settings: bỏ entry AGE (lệnh chứa `<base>/current/age.py` hoặc `tools/age_redis.py`), thêm entry mới,
     backup, ghi atomic;
   - ghi `install.json`;
-  - lần đầu thay hooks v1.3 thì ghi đường dẫn backup vào `first_transition_backup`.
+  - lần đầu thay hooks v1.3 thì ghi `first_transition_backup`.
 
 ### 5. Kiểm thử ứng viên
 
-[U] và [I] chạy trên OG8 theo acceptance criteria.
-
-[I] dùng `claude -p --setting-sources project,local --settings <file test>`. Cờ `--setting-sources` có trong
-Claude Code 2.1.339 (VERIFIED bằng `--help`, MA, 2026-12-08). IE phải chứng minh hooks v1.3 thật không chạy trong
-các session test.
-
-Đo token theo AC12. Nếu cách đo không áp dụng được thì báo blocker, không thay bằng số ký tự.
-
-Sau [U]/[I]: MA review độc lập, SA audit độc lập, rồi Owner quyết định triển khai.
+- [U] và [I] chạy trên OG8. [I] dùng `claude -p --setting-sources project,local --settings <file test>`.
+  `--setting-sources` có trong Claude Code 2.1.339 (VERIFIED, MA, 2026-12-08).
+- Token đo như WE đã làm ngày 2026-12-08 (usage của request đầu tiên). Nếu không đo được thì báo blocker, không thay
+  bằng số ký tự.
+- **[W0], probe Windows trên BO20, trước khi chốt dạng lệnh Windows:**
+  - Sau khi DEC-20261208-009 được duyệt và có kết quả khảo sát BO20, MA giao Owner một bộ probe chạy trong thư mục tạm
+    (ví dụ `C:\age_w0\`). Owner mở thư mục đó bằng VS Code với extension Claude Code. Bộ probe dùng
+    `.claude/settings.json` của chính thư mục tạm.
+  - Probe ghi nhận:
+    - (a) shell chạy hook: một lệnh `echo` cho ra kết quả khác nhau tùy bash, cmd hay PowerShell, ghi vào file trong
+      thư mục tạm;
+    - (b) cách Claude Code xử lý một PreToolUse hook vượt timeout;
+    - (c) cách Claude Code xử lý interpreter không tồn tại, và lệnh có `|| exit 2` / `exit 2`;
+    - (d) cách Claude Code xử lý Python crash.
+  - Settings thật trên BO20 không đổi; Owner so SHA-256 trước và sau.
+  - MA chốt dạng lệnh Windows theo quy tắc ở mục 4 và ghi vào Log. IE cài đặt dạng lệnh đó.
+- **Ứng viên:**
+  1. IE build zip từ commit ứng viên cuối cùng.
+  2. MA review độc lập và build lại.
+  3. SA xác nhận B1, C1, C2.
+  4. Owner ra quyết định triển khai, ràng buộc ba giá trị cùng SHA-256 của `tools/age_deploy.sh`.
 
 ### 6. Triển khai (cần quyết định riêng của Owner; ghi ở đây để audit)
 
-Một script triển khai, ràng buộc bằng SHA-256, có các lệnh con `deploy`, `rollback`, `cleanup`. Owner chạy từ terminal
-thường.
+`tools/age_deploy.sh` có các lệnh con `preflight`, `deploy`, `verify`, `rollback`, `cleanup`. Owner chạy script từ
+terminal thường, không chạy dưới Claude.
 
-**Điều kiện trước [D-OG8]:** MA-WE đã gỡ hooks AGE khỏi `.claude/settings.json` của WE và của hai worktree WE
-(TASK-20261208-001/002), hoặc đã gỡ các worktree đó. Lý do:
-- Sau khi merge, `tools/age_redis.py` không còn. Hook project của WE sẽ thoát với mã 2, tức là chặn prompt.
-- Sau khi cài, entry `--global` không còn, nên hook project thôi im lặng và nạp governance lần thứ hai.
+**Điều kiện trước [D-OG8]:**
+- **Đóng mọi Claude session.** Script từ chối nếu còn tiến trình `claude`.
+- Không còn file settings nào ngoài AGE tham chiếu `tools/age_redis.py`.
+  - Ở WE đã làm xong (VERIFIED 2026-12-08: WE `4d710bd`, `06f78d2`; worktree WE đã gỡ).
+  - Còn lại `~/.claude/settings.json` (installer thay), `sen05_age/.claude/settings.json` (merge xóa), worktree
+    TASK-003 (cleanup).
+- Đã có câu `deployment` của WE trong release.
 
-Trong lúc v1.3 còn chạy, gỡ các hooks này không ảnh hưởng gì, vì chúng đang im lặng.
+**Bảo toàn bằng chứng, trước mọi thay đổi (C1):**
+- `git bundle create` mọi ref của repo AGE, lưu vào `~/sen05_age_audit/`. Thư mục này nằm ngoài repo, ngoài
+  package và ngoài thư mục cài. SHA-256 của bundle ghi vào Evidence. **Giữ lại sau cleanup**; Owner có thể sao ra
+  ngoài VM (RISK-017).
+- `age.py export-evidence ~/.local/state/sen05_age/sessions` → `records/evidence/TASK-20261208-004/legacy_session_roles.jsonl`:
+  - Giữ, cho mỗi session: session_id, role, designated_at, confirmed_at, nguồn nạp, framework, commit đã nạp, module,
+    recorded_at; vai trò và thời điểm trong file `.designation`; số file của từng loại.
+  - Không lưu context, credentials, bản sao CLAUDE.md hay digest các key.
+  - Commit lên main.
+- Lưu vào `records/evidence/TASK-20261208-003/`:
+  - `age_v13_deploy.sh` (kiểm tra SHA-256 478ae593…5875);
+  - `deploy.log`;
+  - `og8-local-tests-20261208.log`.
 
-**[D-OG8]:**
-1. `git bundle` mọi ref của repo AGE ra ngoài repo.
-2. Merge `--no-ff` vào main, rồi fast-forward `released`.
-3. `build`. Owner so digest với giá trị đã duyệt.
-4. `install --expect`, rồi `verify`.
+  Kiểm tra secret trước khi commit.
 
-Legacy giữ nguyên cho tới khi Owner nghiệm thu: age-redis.service, `~/.config/sen05_age`, `~/.local/state/sen05_age`,
+**[D-OG8], cài trước rồi mới merge (B1):**
+1. `install` zip đã duyệt với ba giá trị, rồi `verify`. Lúc này `tools/age_redis.py` vẫn còn, nên rollback chỉ cần
+   khôi phục settings.
+2. `git merge --no-ff` commit ứng viên vào main, fast-forward `released`.
+3. `verify --repo`: mọi file whitelist trên `released` phải trùng manifest. Không trùng thì rollback.
+4. Owner mở session và nghiệm thu theo [D-OG8].
+
+Legacy giữ nguyên tới khi Owner nghiệm thu: age-redis.service, `~/.config/sen05_age`, `~/.local/state/sen05_age`,
 cache v1.3, worktree TASK-003.
 
 **`cleanup` (chỉ sau khi Owner nghiệm thu OG8):**
-- Lưu evidence vào `records/evidence/TASK-20261208-003/` (commit trên main, kiểm tra không có secret):
-  - `~/.cache/age_v13_deploy/age_v13_deploy.sh` (kiểm tra SHA-256 478ae593…5875) và `deploy.log`;
-  - `~/.local/state/sen05_age/remote/og8-local-tests-20261208.log`.
-- Dịch vụ và credentials: stop, disable và xóa `age-redis.service`, `daemon-reload`; xóa `~/.config/sen05_age`.
-- State và cache: xóa `~/.local/state/sen05_age` (runtime mới không dùng), `~/.cache/age_v13_test`,
-  `~/.cache/age_v13_deploy`.
-- Git:
+- Legacy runtime:
+  - kiểm tra không còn entry `age_redis.py` trong mọi file settings;
+  - xóa `~/.local/state/sen05_age` (chỉ sau khi export ở trên đã commit);
+  - xóa `~/.cache/age_v13_test`, `~/.cache/age_v13_deploy`;
   - xóa worktree và nhánh TASK-20261208-003, TASK-20261208-004;
-  - giữ `git bundle` cho tới khi BO20 nghiệm thu xong.
-- Settings: xóa các backup settings của v1.3 và backup `first_transition_backup`.
-- Kiểm tra lại: không có listener 6381, MainPID của 6379/6380 không đổi.
+  - xóa backup settings của v1.3 và `first_transition_backup`.
+- Redis AGE:
+  - stop, disable, xóa `age-redis.service` và link `default.target.wants`, `daemon-reload`;
+  - xóa `~/.config/sen05_age` (conf, ACL, pass).
+- SSH pilot:
+  - `tools/age_remote.py` đã bị merge xóa;
+  - OG8 không có key AGE (VERIFIED 2026-12-07/08);
+  - key `age_bo20_pilot` phía BO20 (nếu có) gỡ trong [B].
+- Kiểm tra lại:
+  - không có listener 6381;
+  - MainPID của 6379/6380 và we-worker không đổi;
+  - `git bundle` và evidence vẫn còn.
 
 **[B]:**
-- Cùng file zip, cùng digest.
-- Owner chạy `install.cmd --expect`.
-- Chạy các test fail-closed trong một thư mục tạm, bằng `--settings` và `--setting-sources`.
-- Rollback trên BO20 là `uninstall`, vì đây là lần cài đầu tiên.
+- Đóng mọi Claude session trên BO20.
+- Cùng file zip, cùng SHA-256, cài bằng `install.cmd`.
+- Test fail-closed trong thư mục tạm (`--settings`, `--setting-sources`).
+- Rollback là `uninstall`.
+- Mọi tiêu chí bắt buộc của [B] phải đạt. Nếu không: `uninstall`, báo Owner, và không ghi ở đâu rằng AGE quản trị BO20.
 
 ### 7. Rollback
 
-- **Sau khi đã có package:** `age.py rollback` đổi `current` và `previous` cho nhau; settings không đổi.
-- **Lần chuyển đổi đầu tiên trên OG8 (v1.3 → v1.4), trước khi nghiệm thu:** script `rollback` làm các bước sau:
-  1. Khôi phục `~/.claude/settings.json` từ `first_transition_backup`, đúng từng byte.
-  2. `git revert -m 1` merge trên main, rồi fast-forward `released` tới commit revert. Cây trở lại đúng v1.3 và
-     `tools/age_redis.py` có lại.
-  3. Gỡ thư mục cài (`uninstall`).
+- **Lần chuyển đổi đầu tiên trên OG8, trước khi nghiệm thu:** `age_deploy.sh rollback`.
+  - Trước khi merge: khôi phục `~/.claude/settings.json` từ `first_transition_backup` (đúng từng byte), rồi `uninstall`
+    thư mục cài.
+  - Sau khi merge: thêm `git revert -m 1` merge và fast-forward `released` tới commit revert, để cây trở lại v1.3 và
+    `tools/age_redis.py` có lại.
+  - Redis 6381, credentials và state cũ vẫn còn. Vì vậy v1.3 chạy lại như trước.
+  - Rollback được diễn tập ở AC15.
+- **Sau khi đã có package:** `age.py rollback` đổi `current` và `previous`.
+- **BO20:** `uninstall`. Phần settings không thuộc AGE giống hệt như trước.
 
-  Redis 6381, credentials và state cũ vẫn còn, vì cleanup chỉ chạy sau nghiệm thu. Vì vậy v1.3 chạy lại như trước.
-  Script được test trên clone và HOME tạm trước khi xin phê duyệt.
-- **BO20:** `uninstall` trả settings về như trước (các phần không thuộc AGE giống hệt).
+### 8. Khảo sát BO20, chỉ đọc (Owner chạy; kết quả ghi vào Evidence)
 
-### 8. Kiểm tra BO20, chỉ đọc (Owner chạy trên BO20 rồi gửi kết quả)
-
-Chạy trong Windows PowerShell, bằng đúng tài khoản sẽ dùng Claude Code. Trước khi chạy, đổi `$ws` thành thư mục sẽ
-mở trong Claude Code. Khối lệnh không ghi gì; chỉ in tên biến môi trường, không in giá trị.
+Chạy trong Windows PowerShell, bằng đúng tài khoản sẽ dùng Claude Code. Đổi `$ws` thành thư mục sẽ mở trong Claude
+Code trước khi chạy. Kèm kết quả, Owner cho biết: mở Claude trên BO20 bằng cách nào, và `$ws` thuộc module nào.
 
 ```powershell
 $ws = 'C:\CHANGE\ME'
@@ -322,41 +411,52 @@ $ws = 'C:\CHANGE\ME'
 }
 ```
 
-Kèm kết quả, Owner cho biết thêm:
-- Owner mở Claude trên BO20 bằng cách nào: VS Code Remote-SSH từ DEV22, VS Code chạy ngay trên BO20, hay terminal.
-- Thư mục `$ws` thuộc module nào.
+### 9. Phối hợp với MA-WE
 
-Shell mà Claude Code trên Windows dùng để chạy hook là UNKNOWN. Khối lệnh này không xác định được điều đó mà không
-sửa settings. Câu hỏi được giải quyết bằng test fail-closed ở [B]. Nếu `|| exit 2` không có tác dụng trên shell đó,
-IE dừng và báo MA; không tự đổi thiết kế.
-
-### 9. Phối hợp với MA-WE (theo thẩm quyền của WE; MA-AGE không sửa WE)
-
-1. Gỡ hooks AGE khỏi `.claude/settings.json` của WE và của các worktree WE còn dùng. Đây là điều kiện trước [D-OG8],
-   theo mục 6.
-2. `CLAUDE.md` của WE, dòng 11 và 151: thay đường dẫn cứng `~/Desktop/sen05_age/tools/age_redis.py get` bằng câu trỏ
-   tới dòng RETRIEVAL của AGE context.
-3. `## Now` trong catchup.md của WE (mục 1 Handoff của TASK-20261208-003).
-4. Chữ của câu `deployment` cho WE trong registry. MA-WE cung cấp; IE đưa vào release này.
+1. Gỡ hooks AGE khỏi settings của WE và các worktree WE: **xong** (WE `4d710bd`; worktree 001/002 đã gỡ; VERIFIED bởi
+   MA-AGE 2026-12-08).
+2. `CLAUDE.md` của WE trỏ tới dòng RETRIEVAL: **xong** (WE `4d710bd`; không còn `age_redis` hay `sen05_age/tools`).
+3. `## Now` trong catchup.md của WE: **xong** (WE `06f78d2`).
+4. Câu `deployment` của WE: MA-WE đã gửi Owner; MA-AGE **chưa nhận được**.
+5. Trước [D-OG8], MA-WE kiểm tra lại không có tham chiếu legacy mới nào trong WE.
 
 ## Evidence
 
-(none yet)
+- 2026-12-08, MA-AGE (chỉ đọc):
+  - `git grep` trong WE (og_program @ 06f78d2) không còn hook hay đường dẫn `age_redis`, `sen05_age/tools`,
+    `age_remote`; chỉ còn nhắc lịch sử trong catchup.md.
+  - Không còn worktree WE.
+  - Trong memory của Claude projects, `~/.claude/CLAUDE.md` và `~/.codex/AGENTS.md`: không có tham chiếu.
+  - File settings trên OG8 còn `age_redis`: `~/.claude/settings.json`, `sen05_age/.claude/settings.json`, worktree
+    TASK-20261208-003.
 
 ## Open questions and blockers
 
-1. Python trên BO20 (phiên bản, đường dẫn) và shell chạy hook trên Windows: UNKNOWN, chờ kết quả kiểm tra BO20 (mục 8).
-2. Thư mục workspace và module trên BO20: UNKNOWN, chờ kết quả kiểm tra BO20.
-3. Key `age_bo20_pilot` phía BO20: UNKNOWN. Nếu còn, gỡ key là việc phía BO20 trong [B], cần Owner duyệt.
+1. Kết quả khảo sát BO20 (mục 8): MA-AGE chưa nhận được. Phụ thuộc vào đó: Python (phiên bản, đường dẫn), workspace và
+   module BO, key `age_bo20_pilot`, và bộ probe W0.
+2. Shell chạy hook của extension Claude Code trên Windows, và cách xử lý timeout: UNKNOWN, chờ W0.
+3. Câu `deployment` của WE (mục 9.4): chưa nhận.
 
 ## Handoff
 
-Đã đề xuất (proposed). Chờ Owner:
-- duyệt diff v1.4 và DEC-20261208-009;
-- chạy kiểm tra BO20 ở mục 8 và gửi kết quả.
+Đã đề xuất (proposed), đã sửa theo B1, C1, C2 và các yêu cầu migration mà Owner chấp nhận từ review của SA.
 
-MA cập nhật Plan nếu kết quả BO20 đòi hỏi. Chưa tạo worktree hay branch, chưa thay đổi gì ngoài các record.
+Chờ:
+- SA xác nhận B1, C1, C2;
+- Owner duyệt DEC-20261208-009;
+- Owner gửi kết quả khảo sát BO20 và câu `deployment` của WE.
+
+Chưa tạo worktree hay branch; chưa đổi gì ngoài records.
 
 ## Log
 
 - 2026-12-08: created (proposed) by MA-AGE session d8b728d9-fadf-4ec5-a16e-ad2fac0f9880.
+- 2026-12-08: Owner accepted the SA Independent Architecture Review and asked for B1 (approval bound to source_commit,
+  manifest digest and zip SHA-256; same artifact on OG8 and BO20; no rebuild; verify released against the manifest
+  after merge; install before merge if safe), C1 (role evidence kept before old state is deleted, metadata only; git
+  bundle and evidence outside the package), C2 (use the BO20 survey; identify the extension's hook shell before fixing
+  Windows hooks; real BO20 gate checks for no role, interpreter not starting, crash, timeout including before the
+  watchdog, role assignment; stop and report if not met) and the migration conditions (sessions closed, MA-WE legacy
+  paths, rollback until acceptance, full removal after acceptance, trading untouched). Plan, criteria and scope revised
+  by MA-AGE session d8b728d9; MA-WE items 1-3 verified done; BO20 survey results and the WE deployment text not
+  received.

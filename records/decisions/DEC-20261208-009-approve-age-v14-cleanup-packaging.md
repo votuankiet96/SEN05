@@ -16,13 +16,18 @@ scope: >
   (records/evidence/DEC-20261208-009/SEN05_AGE_Governance_v1.4.md, 29,784 bytes; diff against v1.3 in
   records/evidence/DEC-20261208-009/governance_v1.3_to_v1.4.diff and below).
   Approves: the candidate stage of TASK-20261208-004 exactly as its front matter scope and Plan state (IE
-  implementation on a task branch in a separate worktree, unit and isolated integration tests on OG8, MA
-  independent review, SA independent audit), and the v1.4 text as the governance source of that candidate.
+  implementation on a task branch in a separate worktree, unit and isolated integration tests on OG8, the
+  deployment rehearsal on clones with a temporary HOME, the W0 Windows probe run by the Owner on BO20 in a scratch
+  folder without changing the real Claude settings, the candidate package build and the MA's independent rebuild,
+  MA independent review, SA confirmation of B1, C1 and C2), and the v1.4 text as the governance source of that
+  candidate.
   Not approved: any merge into main, any move of `released`, any real install, any change to
   ~/.claude/settings.json, stopping or removing age-redis.service, deleting ~/.config/sen05_age, legacy state,
-  caches, worktrees or branches, any WE change (WE changes go through MA-WE), any action on BO20, Redis 6379/6380,
-  trading data or services. Deployment on OG8 [D-OG8], the clean-up after OG8 acceptance and the BO20 install [B]
-  need one later Owner decision bound to the candidate commit, the package digest and the deployment script.
+  caches, worktrees or branches, any WE change (WE changes go through MA-WE), any action on BO20 other than W0,
+  Redis 6379/6380, trading data or services. Deployment on OG8 [D-OG8], the clean-up after OG8 acceptance and the
+  BO20 install [B] need one later Owner decision bound to the package's source_commit, its manifest digest, the
+  SHA-256 of the zip file itself and the SHA-256 of tools/age_deploy.sh; OG8 and BO20 then install that same zip,
+  and no package is rebuilt during deployment.
 date_proposed: "2026-12-08"
 date_decided: null
 supersedes: []
@@ -63,6 +68,38 @@ evidence and the rollback means until acceptance and then remove the legacy, no 
 and a safe re-load for resumed old sessions, catchup.md never overwritten (a missing file is announced with how to create
 it), measured tokens, non-AGE Claude settings preserved, Redis 6379/6380 and trading untouched. That message
 approved the direction, not the implementation or the deployment.
+
+The SA's Independent Architecture Review of the plan was accepted by the Owner on 2026-12-08 (quoted as given to
+the MA, attributed, not authenticated). The Owner asked the MA to complete this record and the TASK for:
+
+- **B1, package approval and integrity:** build from the candidate commit; bind the approval to source_commit, the
+  manifest digest and the SHA-256 of the actual zip; the same artifact on OG8 and BO20; no rebuild during
+  deployment; after the merge, verify that the whitelist content on `released` equals the manifest; install before
+  the merge if the migration order and rollback are shown to be safe.
+- **C1, audit evidence:** keep the role designation evidence before the old session state is deleted, metadata only
+  (no context, credentials or unneeded CLAUDE.md copies); keep the git bundle and the audit evidence outside the
+  operational package.
+- **C2, Windows:** use the BO20 survey; identify the shell that the Claude Code extension actually uses before fixing
+  the Windows hook design; verify the gate on the real BO20 for no role, an interpreter that does not start, a crash,
+  a timeout (including before the watchdog starts) and role assignment; never state that AGE governs BO20 before the
+  mandatory criteria pass; otherwise stop and report.
+- **Migration:** close the Claude sessions before the switch; MA-WE handles every hardcoded path and legacy hook,
+  worktrees included; rollback stays possible until acceptance; afterwards the legacy runtime, the AGE Redis, the
+  SSH pilot and old dependencies are removed completely; trading untouched.
+
+Only the SA's confirmation that B1, C1 and C2 are handled is required; no full re-audit. TASK-20261208-004 maps
+them as follows:
+
+- B1: Plan 2 and 6; AC03, AC04, AC09; the package criterion; [D-OG8].
+- C1: Plan 4 and 6; AC08, AC10.
+- C2: Plan 4 and 5; AC11, AC17, [B].
+- Migration: Plan 6 and 7; AC15.
+
+Status of the inputs (MA-AGE, 2026-12-08):
+
+- MA-WE items 1-3 are done and checked: WE 4d710bd and 06f78d2, WE worktrees removed, no `age_redis` reference left in
+  WE (VERIFIED).
+- The BO20 survey results and the WE `deployment` text have not reached the MA (TASK Open questions 1 and 3).
 
 ## Options considered
 
@@ -124,15 +161,24 @@ Check: `patch` of the v1.3 source with the diff file gives SHA-256 508b03ec…85
   %LOCALAPPDATA%). A new release reaches a host only when the Owner installs it there; on OG8, moving `released` no
   longer changes what sessions load until the package is built and installed (the AGE workspace session is told
   when `released` and the installed commit differ).
-- The approved digest is checked by the installer against the value the Owner passes; the hooks check every file
-  against the manifest and the manifest against that installed digest. All of this runs under the same user
-  account: it is a guardrail, not authentication (RISK-001, RISK-011). The Owner comparing the printed digest with
-  the approved one remains the only independent check (RISK-017).
-- Open sessions lose their role at the switch and must be designated again; a resumed old session re-loads the
-  governance through the UserPromptSubmit fallback before any tool runs.
+- The installer checks the zip's SHA-256, the manifest digest and source_commit against the three approved values
+  the Owner passes, and installs only from the zip. The hooks check every file against the manifest and the manifest
+  against the installed digest; after the merge `verify --repo` compares `released` with the manifest. All of this
+  runs under the same user account: it is a guardrail, not authentication (RISK-001, RISK-011). The Owner comparing
+  the printed values with the approved ones remains the only independent check (RISK-017).
+- Every Claude session is closed before the switch (on OG8 and on BO20). A resumed old session re-loads the
+  governance through the UserPromptSubmit fallback before any tool runs, and needs a new designation.
+- Audit material stays outside the package: the git bundle in ~/sen05_age_audit/ (kept after clean-up), the role
+  metadata of the legacy sessions and the v1.3 deployment evidence in records/evidence/ on main. From v1.4 on, each
+  confirmed role appends one metadata line to state/roles.jsonl of the installation, which is never pruned.
+- Windows fail-closed depends on the shell the Claude Code extension uses for hooks (UNKNOWN until W0). If no command
+  form meets the rule in TASK Plan 4, the work stops and the Owner decides.
 - Codex remains outside the hooks (RISK-010). RISK-017 (single copy of the repository) is not addressed by a package.
 
 ## Log
 
 - 2026-12-08: created (proposed) by MA-AGE session d8b728d9-fadf-4ec5-a16e-ad2fac0f9880 after the Owner approved the
   architecture direction; v1.4 diff and BO20 read-only check prepared (TASK-20261208-004).
+- 2026-12-08: the Owner accepted the SA Independent Architecture Review; scope and Context revised for B1, C1, C2 and
+  the migration conditions by MA-AGE session d8b728d9 (TASK-20261208-004 Log). The v1.4 text is unchanged
+  (SHA-256 508b03ec…85c5). Awaiting the SA's confirmation of B1, C1 and C2, then the Owner's decision.
