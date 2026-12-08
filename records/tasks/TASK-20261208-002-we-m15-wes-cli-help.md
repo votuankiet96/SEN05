@@ -330,6 +330,11 @@ MA-WE (2026-12-08, session a4415442-ce36-4694-a823-d444834819ba): review PASS (L
 integration is `f70b531512b08cf5933bde34c321f8b69ced76c4`, by its rebase onto og_program with the same
 git patch-id --stable (e57d0096c393e0f6254aa64ad2a67bd5dad38dc6), per Plan step 3. The `INTEGRATE:` line is not
 yet written: no IE-3 session id has been given for this task. Until it is, nobody integrates. Status stays `review`.
+MA-WE (2026-12-08): IE-3 session id given by the Owner and checked in AGE (session record: role IE, module WE,
+recorded 2026-12-08T06:35:32Z; transcript under the task worktree; the only Claude process in the worktree, started
+06:35:30Z; IE-2 session closed); commit f70b531 is the branch tip, worktree clean. Integration right granted by the
+line below (scope and criteria unchanged, DEC-20261208-005); the Owner confirms before IE-3 integrates:
+INTEGRATE: IE-3 session 1945f297-09ea-439a-92b8-c5745b93edfb, commit f70b531512b08cf5933bde34c321f8b69ced76c4; MA-WE session a4415442-ce36-4694-a823-d444834819ba, 2026-12-08
 
 ## Log
 
@@ -367,3 +372,7 @@ yet written: no IE-3 session id has been given for this task. Until it is, nobod
 - 2026-12-08: MA review PASS, commit f70b531512b08cf5933bde34c321f8b69ced76c4 (MA-WE, Opus 5.5, session
   a4415442-ce36-4694-a823-d444834819ba; evidence in Evidence). Status stays review. INTEGRATE line pending the IE-3
   session id.
+- 2026-12-08: INTEGRATE line written in Handoff by MA-WE, session a4415442-ce36-4694-a823-d444834819ba: IE-3 session
+  1945f297-09ea-439a-92b8-c5745b93edfb may integrate commit f70b531512b08cf5933bde34c321f8b69ced76c4 (by rebase with
+  git patch-id --stable e57d0096c393e0f6254aa64ad2a67bd5dad38dc6). Status stays review; the Owner confirms before IE-3
+  integrates.
