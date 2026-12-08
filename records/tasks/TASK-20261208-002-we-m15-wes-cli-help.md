@@ -281,6 +281,26 @@ the Evidence above not used as evidence). Result: PASS for commit `f70b531512b08
   in the task worktree. The MA removed exactly these two folders (all files in them were newer than 06:32:50);
   `git status --porcelain --ignored` is empty again, HEAD unchanged.
 
+### Integration evidence (IE-3, Sonnet 5.5, session 1945f297-09ea-439a-92b8-c5745b93edfb, 2026-12-08)
+
+- VERIFIED preflight: INTEGRATE line names this session and f70b531; Log has MA review PASS for f70b531; checkout chính ở
+  og_program, tip a4d0883b4ddfb283673a161c63a45f3d5454f206; worktree sạch ở f70b531, không fast-forward được.
+- VERIFIED snapshot trước/sau (so với nhau): git status --porcelain 56 dòng, giống hệt; git diff --cached --name-status
+  32 mục we_core/, giống hệt; SHA-256 git diff --cached --binary
+  64b3acd23ebd851dda777658c023b9568d4e1f8536d5392cc2920d9681906402 trước = sau; md5 của ls-files -s đổi vì mục index của
+  main.py theo blob mới (dự kiến).
+- VERIFIED rebase onto og_program a4d0883, không xung đột, không sửa nội dung: commit mới
+  0e41094c9ae1b0346e7d6d1c8e54ef5c3cba218d. git patch-id --stable: f70b531 = e57d0096c393e0f6254aa64ad2a67bd5dad38dc6;
+  0e41094 = e57d0096c393e0f6254aa64ad2a67bd5dad38dc6 (bằng nhau). Diff og_program..0e41094: chỉ core_engine/src/wes_module/main.py,
+  5 insertions, 5 deletions.
+- VERIFIED trên 0e41094 (venv của checkout chính): pytest test_cli.py + test_wes_architecture.py = 58 passed;
+  collect-only core_engine/tests = 1917 tests collected.
+- VERIFIED merge: git merge --ff-only 0e41094 từ checkout chính (branch og_program) = Fast-forward a4d0883..0e41094, đúng 1 commit;
+  main.py trong checkout chính bằng blob og_program. Không push.
+- VERIFIED dịch vụ không đổi: we-worker MainPID 1106196, redis-server MainPID 1282212, dashboard 8517 pid 1172749 (trước = sau);
+  /health = {"redis":true,"status":"ok"}. Không restart, không ghi Redis.
+- Chưa làm (thuộc MA): kiểm độc lập sau tích hợp và chuyển done.
+
 ## Open questions and blockers
 
 1. **Tiêu chí AST với `include_attributes=True`** (prompt giai đoạn 2, bước 3): chuỗi mới dài hơn nên `end_col_offset` của
@@ -376,3 +396,7 @@ INTEGRATE: IE-3 session 1945f297-09ea-439a-92b8-c5745b93edfb, commit f70b531512b
   1945f297-09ea-439a-92b8-c5745b93edfb may integrate commit f70b531512b08cf5933bde34c321f8b69ced76c4 (by rebase with
   git patch-id --stable e57d0096c393e0f6254aa64ad2a67bd5dad38dc6). Status stays review; the Owner confirms before IE-3
   integrates.
+- 2026-12-08: IE-3 (Sonnet 5.5), session 1945f297-09ea-439a-92b8-c5745b93edfb: integrated under DEC-20261208-005 after Owner's
+  go-ahead. Rebased f70b531 -> 0e41094c9ae1b0346e7d6d1c8e54ef5c3cba218d (patch-id --stable e57d0096… both), tests 58 passed, 1917
+  collected, git merge --ff-only into og_program (a4d0883 -> 0e41094); snapshots and service PIDs unchanged (Evidence). Status stays
+  review; waiting for the MA-WE post-integration check. Worktree and branch kept.
