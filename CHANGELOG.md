@@ -3,6 +3,19 @@
 Governance text versions (`VERSION: version`) and repository formats (`VERSION: repo_schema`) are tracked
 separately. Entries describe what changed and who proposed it; they are not approvals.
 
+## 1.3 — candidate (TASK-20261208-003; not merged, not released, not installed)
+
+Plan by MA-AGE, audited by the SA, approved by the Owner for the candidate stage only (DEC-20261208-007; attributed,
+not authenticated). Levels 1, 2 and 3 are unchanged.
+
+- Governance: the SA is the Senior Auditor with no approval authority in the pilot; D2 is approved by the Owner after SA
+  review; only the Owner designates a session's role; sessions load from the git branch `released` and the loaded version
+  is checked before actions; `catchup.md` per workspace.
+- Tool: session paths read git, not Redis; load-completeness markers; `hook --gate` (PreToolUse), `--global`, role
+  designation and confirmation; part 4 shows measured facts and `catchup.md`; `install [--check]`. `AGE_ROLE` removed.
+- Known consequence: `tools/age_remote.py` (unchanged, not deployed) can still read, but its `role` command is now
+  refused, because a remote session cannot receive a designation.
+
 ## 1.2 / repo_schema 0.2 — Phase 1 correction (TASK-20261207-002)
 
 Drafted by the SA session and implemented by the IE session (Sonnet); approved by the Owner in
