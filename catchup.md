@@ -4,14 +4,14 @@ Handoff note between sessions. `## Now` is replaced on each update (at most 1,50
 dated line per event, pointing to DEC/TASK/commit. Authoritative detail lives in `records/`; this file never copies it.
 
 ## Now
-- Updated: 2026-12-08 by SA session 0341af09-5d50-4369-a723-3432e5786fff (final audit of TASK-20261208-003)
+- Updated: 2026-12-08 by MA-AGE session 02e937ed (final candidate check, [D] proposal)
 - Scope: local (OG8 / vm-og, workspace sen05_age, primary AGE repository); system-wide claims cite DEC/TASK/RISK
-- Branch: main @ TASK records only since 497cd40; released @ 263ca0c (framework 1.2); candidate branch task/TASK-20261208-003-v13 @ e39c0ec (not merged)
-- State: v1.3 candidate in `review`; [U], [I], [V] passed; SA audit CONDITIONAL PASS, accepted by the Owner
-- Done: Phase 5 (DEC-20261208-006); v1.3 candidate (IE 9ce124f9); MA review and [V]; SA final audit (TASK-20261208-003 Log)
-- Approved: DEC-20261208-007 (D3, candidate implementation and tests only); two-line test_age_check.py fix (TASK Log); nothing for [D] yet
-- Pending: IE commit X on the task branch: governance_version 1.3 in the MA and IE cards (2 lines); MA check; Owner D3 DEC for [D] binding X (conditions C1-C6, TASK-20261208-003 Log)
-- Next: Owner assigns the IE the card metadata commit; no merge, `released` change or real install before the [D] DEC.
+- Branch: main (records only since 497cd40); released @ 263ca0c (framework 1.2); task/TASK-20261208-003-v13 @ 1d0f6a5 (not merged)
+- State: v1.3 final candidate 1d0f6a5 confirmed by MA (SA C1 met); [D] proposed, not approved
+- Done: v1.3 candidate, [U]/[I]/[V], SA audit, C1 (TASK-20261208-003 Log)
+- Approved: DEC-20261208-007 (candidate stage only); nothing for [D] yet
+- Pending: Owner decision on DEC-20261208-008 ([D], bound to 1d0f6a5 and the deploy script SHA-256)
+- Next: if approved, Owner runs the deploy script from a VS Code terminal, reloads windows, opens a new session `ROLE: MA` for the post-deploy checks (TASK Handoff). Later, not started: workspace clean-up, AGE package and installer, BO20 (Windows) portability.
 
 ## Log
 - 2026-12-08 Phase 5 complete (DEC-20261208-006)
@@ -23,3 +23,4 @@ dated line per event, pointing to DEC/TASK/commit. Authoritative detail lives in
 - 2026-12-08 [V] graded: AC20 PASS except selection observation, AC21 PASS, AC22 PASS (TASK-20261208-003 Log)
 - 2026-12-08 [V] complete: candidate stage criteria all passed; handed to SA audit (TASK-20261208-003 Log)
 - 2026-12-08 SA final audit of e39c0ec: CONDITIONAL PASS, accepted by the Owner; conditions C1-C6 before [D] (TASK-20261208-003 Log)
+- 2026-12-08 MA confirmed final candidate 1d0f6a5 (C1); [D] proposed as DEC-20261208-008 with a tested deploy script (TASK-20261208-003 Log)
