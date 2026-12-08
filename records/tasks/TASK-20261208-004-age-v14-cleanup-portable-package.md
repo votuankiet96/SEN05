@@ -4,7 +4,7 @@ type: task
 title: "AGE v1.4: legacy clean-up and portable release package for Linux and Windows (candidate stage; acceptance on OG8, then BO20)"
 module: AGE
 class: D3
-status: in_progress
+status: review
 owner_role: MA
 assignee: {role: IE, instance: IE-AGE, session: 55751893-e741-4f2b-99c9-1f6311ee4831}
 approval: DEC-20261208-009
@@ -580,6 +580,63 @@ $ws = 'C:\CHANGE\ME'
     - Không ghi settings cấp project.
     - Dạng lệnh gate trên Windows: F1, chốt sau W0 (Log 2026-12-08).
 
+### IE-AGE (session 55751893, Sonnet 5.5), 2026-12-08: candidate `69618a9a180bf8ae5baf5bf70e40c826e14c18c4`
+
+Ứng viên: nhánh task/TASK-20261208-004-v14, 4 commit trên base aa3268b (a2e9761, 2838f57, ebb8ca7, 69618a9). Trên bản clone sạch của
+69618a9: `age_check` 1285/0; `test_age_check` 21/21; `test_age` 42/42. Diff nhánh không có `records/` hay `catchup.md`.
+
+Package: `~/.cache/age_v14_test/dist/sen05_age-1.4-69618a9.zip`; build lại lần hai ra cùng bytes.
+- source_commit `69618a9a180bf8ae5baf5bf70e40c826e14c18c4`
+- manifest_sha256 `319b964e91450415b788925091f961b1899ce2153fa516a049aea61f016a4446`
+- zip_sha256 `a978cc1bf0d58bd3b94233f85b2796e7467eb64f60ed62f9612f47d71da70888`
+- SHA-256 của `tools/age_deploy.sh`: `4d60d4744e1e8f9af959d1a271a52720b67f21e81a852d612a09180a9332fcff`
+
+[U] (VERIFIED, `python3 -I tools/test_age.py`):
+- AC01–AC08, AC10 đạt (lớp test cùng tên). AC01 grep `tools/age.py` còn đúng hai chỗ chữ "redis": khóa `redis_instances:` của
+  registry và việc nhận ra hook v1.3 `tools/age_redis.py` để thay (AC03). Không có Redis client, 6381, ssh, age_remote, đường dẫn credential.
+- AC09 đạt: nguồn v1.4 SHA-256 508b03ec…85c5; thân L1–L4 giống v1.3 từng byte; build tất định; đúng whitelist; nit đã sửa.
+- Chuỗi `deployment` của WE: 572 ký tự, SHA-256 a6453f11…b29e (khớp).
+- Số ký tự tối đa mỗi part: 6967 / 7124 / 9039 / 9232 (ngưỡng 9500).
+
+[I] (VERIFIED trên OG8, Claude Code 2.1.339, haiku, `--setting-sources project,local --settings <file test>`, gói của ebb8ca7 có 19
+file giống hệt từng byte gói ứng viên; log ở `~/.cache/age_v14_test/it/`):
+- Hook v1.3 thật không chạy: 28 session id lồng nhau, không id nào có file trong `~/.local/state/sen05_age/sessions`; không output
+  hook nào của lần chạy v1.4 nhắc `tools/age_redis.py`.
+- AC11 đạt: không role thì Bash, Read, Write, Edit, ToolSearch, MCP `ping`, Agent bị từ chối (không file nào được tạo, server MCP không
+  được gọi); interpreter thiếu, crash, treo trước watchdog, treo sau khi gate đã chạy đều bị từ chối; `/compact` nạp lại 4 part (4 marker
+  đủ, cùng release); xóa state rồi `--resume` được 4 part qua fallback và ROLE NOT SET; cài gói test mới giữa hai turn cho AGE UPDATE;
+  designation trong session lồng bị từ chối; đúng lệnh `role` được gate cho qua và lệnh tự từ chối ("has not designated").
+  Fixture đã dùng (nêu rõ vì khác cấu hình thật):
+  - Bash/Read của subagent: matcher gate bỏ `Agent` (vì không role thì chính `Agent` bị chặn).
+  - Lệnh `role`: đầu ra SessionStart/UserPromptSubmit đưa vào /dev/null, vì model đọc governance thì từ chối chạy lệnh (ba lần thử).
+- AC12 đạt: session A (fixture: như trên và không có gate) sửa `## Now`; session B độc lập, cấu hình đầy đủ, nhận đúng dòng đó ở part 4.
+- AC13 đạt, token request đầu (input + cache_creation + cache_read), 2 lần giống nhau: không AGE 17330; v1.3 26867 (+9537);
+  v1.4 27082 (+9752; hơn v1.3 215). Từng part: 2457 / 2613 / 2888 / 1794 (tổng 9752). Trong request mỗi part xuất hiện đúng 1 lần.
+- AC14 đạt: lệnh gate đã cài, 100 lần mỗi đường: cho qua p95 160 ms, từ chối p95 165 ms.
+- AC15 đạt (clone độc lập, HOME tạm, `env -i`; script `~/.cache/age_v14_test/rehearse.sh`): từ chối khi còn tiến trình `claude`; từ chối
+  khi main sửa whitelist (N2); từ chối khi còn tham chiếu legacy; rollback sau install-trước-merge và sau merge đều về đúng bytes settings
+  v1.3 và cây v1.3 (ngoài records); deploy lại được sau rollback (hai vòng); `verify --repo` OK sau merge. Làm thêm: `cleanup` với
+  `systemctl`/`ss` giả. Khác bản thật: đường dẫn repo trong bản sao settings được đổi sang clone; `pgrep` giả cho các bước cần chạy.
+- AC16 đạt: trước/sau chỉ khác `main` của repo thật (commit records của MA, ecebfc5 -> 62c0f29, trong lúc test); released 4ee58af,
+  settings SHA-256 ac96a935…, WE a61f44b / 56 dòng, MainPID 1282212 / 1282169 / 1200678, `~/.config/sen05_age`, danh sách
+  `~/.local/state/sen05_age`, không có `~/.local/share/sen05_age`.
+
+Khác với Plan hoặc prompt, để MA xét:
+1. Chỉ còn F1, bỏ F2 (Owner và Log W0 chốt; khác câu "cài cả F1 và F2" của `ie_prompt.md`). Không còn hằng chọn dạng.
+2. Lệnh gate Linux ghi đường dẫn tuyệt đối `/usr/bin/timeout` (installer tìm), thay cho `timeout` trần, theo AC03.
+3. `uninstall` chỉ gỡ hook của package, không gỡ hook v1.3. `age_deploy.sh rollback` chạy `uninstall` rồi khôi phục
+   `first_transition_backup` (Plan 7 viết thứ tự ngược; trạng thái cuối như nhau).
+4. Gate so digest của manifest với `install.json` (Plan 4); kiểm toàn bộ file xảy ra khi nạp part.
+5. Sửa một lỗi IE tự tạo trong `age_deploy.sh` (đường dẫn log test v1.3), commit 69618a9.
+
+Chưa kiểm (UNKNOWN):
+- Chưa có phần nào của `age.py` hay `install.cmd` chạy trên Windows. Đặc biệt Toolhelp32 (ctypes): nếu lỗi thì mọi designation trên
+  BO20 bị coi là lồng nhau (fail-closed). Chỉ [B] kiểm được.
+- `reference_scan` của `preflight` mới chạy trên HOME tạm, chưa chạy trên file thật.
+
+Quan sát: part 4 còn cách ngưỡng 268 ký tự (WE, `## Now` đầy 1500); vượt thì khối bị thay và gate từ chối. SHA-256 của
+`~/.claude/settings.json` là ac96a935… từ lúc IE bắt đầu, khác 3e0b383d… MA đã ghi; IE không ghi file này, ai đổi là UNKNOWN.
+
 ## Open questions and blockers
 
 1. Đã đóng 2026-12-08: kết quả khảo sát BO20 đã nhận (Evidence).
@@ -593,17 +650,14 @@ $ws = 'C:\CHANGE\ME'
 
 ## Handoff
 
-**Đã duyệt** (DEC-20261208-009, 2026-12-08), chỉ cho giai đoạn ứng viên. `base_revision` aa3268b.
+**Giai đoạn ứng viên, phần IE: xong, chờ MA review** (2026-12-08, IE-AGE 55751893). Chi tiết ở Evidence.
 
-Bước tiếp theo:
-1. Đã xong: N1 và N2 đã ghi nguyên văn trong Log (2026-12-08), áp dụng vào AC15, AC17, Plan 5 (P7) và Plan 6.
-2. Owner chỉ định một session IE (`ROLE: IE`), rồi gửi prompt `records/evidence/TASK-20261208-004/ie_prompt.md`
-   (SHA-256 `a0cb9ab775b66d072ad7c2279e5861c19a2ce7c5ed0eb6d7a8d8cb37dd499d12`).
-3. Owner chạy W0 trên BO20 (`w0_probe.ps1` bản 2, rồi bước trong extension và khối kết quả). MA chốt dạng lệnh Windows
-   và ghi vào Log.
-4. IE làm [U] và [I], build zip. MA review độc lập và build lại. SA xác nhận. Owner quyết định triển khai.
-
-Chưa có gì được thực hiện. Không có worktree, install, Redis, WE hay BO20 nào bị thay đổi.
+- Commit ứng viên `69618a9`, nhánh `task/TASK-20261208-004-v14`, worktree sạch.
+- Zip `~/.cache/age_v14_test/dist/sen05_age-1.4-69618a9.zip`; ba giá trị ở Evidence.
+- Còn lại: MA review độc lập và build lại cùng commit (phải ra cùng hai digest), SA xác nhận B1/C1/C2, Owner quyết định triển khai
+  (ràng buộc ba giá trị và SHA-256 của `tools/age_deploy.sh`).
+- Chưa merge, chưa đổi `released`, chưa cài thật, không đụng Redis, WE, BO20.
+- Thư mục test `~/.cache/age_v14_test/` còn giữ để MA xem; session lồng nhau để lại transcript trong `~/.claude/projects/`.
 
 ## Log
 
@@ -720,3 +774,4 @@ Chưa có gì được thực hiện. Không có worktree, install, Redis, WE ha
   - F2 rejected (c7: a hook timeout lets the tool run); F3 not needed.
   - The IE sets the single Windows constant to F1 and keeps the F2 code only if removing it is no simpler.
   - The Owner may delete C:\age_w0 on BO20: the outputs are recorded here.
+- 2026-12-08: IE-AGE 55751893: candidate 69618a9 built; [U] and [I] pass (Evidence); status review. Not merged, not deployed.
