@@ -11,7 +11,7 @@ dated line per event, pointing to DEC/TASK/commit. Authoritative detail lives in
 - Done: Phase 5 (DEC-20261208-006); v1.3 candidate by IE session 9ce124f9; MA-WE workspace line and WE catchup.md (WE 069fed0)
 - Approved: DEC-20261208-007 (D3, candidate implementation and tests only); Owner allowed the two-line test_age_check.py fix (TASK Log)
 - Pending: SA audit of e39c0ec against the approved plan (TASK-20261208-003 Log); then Owner D3 decision on deployment [D]
-- Next: Owner opens an SA session (`ROLE: SA`) with the MA handoff; no merge, `released` change or real install before the [D] DEC. No merge, `released` change or real install before that DEC
+- Next: Owner opens an SA session (`ROLE: SA`) with the MA handoff; no merge, `released` change or real install before the [D] DEC.
 
 ## Log
 - 2026-12-08 Phase 5 complete (DEC-20261208-006)
