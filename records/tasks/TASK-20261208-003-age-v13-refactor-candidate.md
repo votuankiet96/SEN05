@@ -258,10 +258,10 @@ Giữ các hook hiện có, không thêm `--global`. Thêm:
 
 ## Open questions and blockers
 
-- MA-WE chưa xác nhận dòng `workspace: wisdom_engine` (yêu cầu gửi qua Owner, 2026-12-08).
+- MA-WE chưa xác nhận dòng `workspace: wisdom_engine` (yêu cầu gửi qua Owner, 2026-12-08). Đã xử lý 2026-12-08, xem Log.
 - MA-WE cần đưa `wisdom_engine/catchup.md` về chuẩn (thêm `## Now` đủ 8 nhãn ở đầu; các mục ngày hiện có đặt
   dưới `## Log`, hạ `## YYYY-MM-DD` thành `### YYYY-MM-DD`, không viết lại nội dung) trong một task WE riêng, theo
-  thẩm quyền của MA-WE, **trước giai đoạn triển khai [D]**. Không thuộc task này.
+  thẩm quyền của MA-WE, **trước giai đoạn triển khai [D]**. Không thuộc task này. Đã xử lý 2026-12-08 (WE 069fed0), xem Log.
 
 ## Handoff
 
@@ -273,3 +273,4 @@ hook thật trong task này.
 - 2026-12-08: created (proposed) by MA-AGE (Opus 5.5, session 02e937ed-aaee-417e-8639-4b8ddb89f7bb), transcribing the plan and package the Owner approved in that session.
 - 2026-12-08: approved by the Owner (D3, candidate stage only): DEC-20261208-007 binds commit ce3ac2d. Status approved; no IE assigned. MA created catchup.md on main.
 - 2026-12-08: started by IE (Sonnet 5.5, session 9ce124f9-8c97-40d5-a56e-8c9f71c263a3, role designated by the Owner in chat). Checked before start: DEC-20261208-007 approved; released = 263ca0c; main = 42dffaf (only catchup.md, DEC-007, this task since 497cd40); no other worktree; two other claude processes have cwd in the AGE checkout (not identified, none assigned to this task). MA-WE confirmation of `workspace: wisdom_engine`: not recorded.
+- 2026-12-08: MA-WE (same session 02e937ed, assigned MA-WE by the Owner; not an independent check of its own MA-AGE request) confirms `workspace: wisdom_engine` for the WE record. VERIFIED: repository ~/Desktop/wisdom_engine on og_program; both WE worktrees resolve `git --git-common-dir` to /home/administrator/Desktop/wisdom_engine/.git, so the name is wisdom_engine; no other OG8 module deploys under that name. Limits: one workspace maps to one module, so DES code (core_engine/src/wes_module, same repository) resolves as WE; the WE `deployment` text ('AGE hooks in .claude/settings.json (--module WE)') needs an MA-WE update at stage D. WE catchup.md standardized at WE commit 069fed0 (## Now with 8 labels, dated entries under ## Log, history bytes unchanged; WE index diff sha 64b3acd2 and 56 status lines unchanged).
