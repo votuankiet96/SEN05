@@ -1,0 +1,56 @@
+# BO20 read-only survey (TASK-20261208-004 Plan 8), run by the Owner on BO20 on 2026-12-08 and pasted to the
+# MA-AGE session d8b728d9 as given (attributed to the Owner, not authenticated). Workspace module per the Owner: BO.
+== host
+  hostname: VM-BO20
+  user: VM-BO20\Administrator
+  os: Microsoft Windows Server 2022 Standard Evaluation 10.0.20348.0
+  powershell: 5.1.20348.558 Desktop
+  ComSpec: C:\Windows\system32\cmd.exe
+  USERPROFILE: C:\Users\Administrator
+  LOCALAPPDATA: C:\Users\Administrator\AppData\Local
+  env names CLAUDE*/ANTHROPIC*/PYTHON* (values hidden):
+== programs on PATH
+  python: C:\Users\Administrator\AppData\Local\Programs\Python\Python312\python.exe
+  python3: not found
+  py: C:\Users\Administrator\AppData\Local\Programs\Python\Launcher\py.exe
+  git: C:\Program Files\Git\cmd\git.exe
+  bash: not found
+  pwsh: not found
+  claude: not found
+  code: not found
+  Git Bash (default path): present, 43368 bytes
+== versions
+  python -c import sys; print(sys.executable, sys.version.split()[0]): C:\Users\Administrator\AppData\Local\Programs\Python\Python312\python.exe 3.12.7  [rc=0]
+  py -0p:  -V:3.12 *        C:\Users\Administrator\AppData\Local\Programs\Python\Python312\python.exe  [rc=0]
+  git --version: git version 2.55.0.windows.5  [rc=0]
+  VS Code extension: C:\Users\Administrator\.vscode-server\extensions\anthropic.claude-code-2.1.339-win32-x64
+  running claude: 1
+== Claude settings (key names and hook commands only)
+  C:\Users\Administrator\.claude\settings.json: present, 288 bytes
+  sha256: B98A4B0D96FDD609655462172804E246BBB5CA2782F743ED6F360BA242DAED19
+  top-level keys: model, effortLevel, modelSettings, switchModelsOnFlag
+  C:\Users\Administrator\.claude\settings.local.json: absent
+  C:\Users\Administrator\.claude\CLAUDE.md: present, 228 bytes
+  C:\Program Files\ClaudeCode\managed-settings.json: absent
+  C:\ProgramData\ClaudeCode\managed-settings.json: absent
+== AGE remnants
+  C:\Users\Administrator\AppData\Local\sen05_age: absent
+  C:\Users\Administrator\.local\share\sen05_age: absent
+  C:\Users\Administrator\.local\state\sen05_age: absent
+  C:\Users\Administrator\.config\sen05_age: absent
+  .ssh file (name only): age_bo20_pilot
+  .ssh file (name only): age_bo20_pilot.pub
+  .ssh file (name only): known_hosts_age_pilot
+== workspace
+  path: C:\Users\Administrator\Documents\cAlgo\Sources\Robots
+  exists: present (folder)
+  git -C C:\Users\Administrator\Documents\cAlgo\Sources\Robots rev-parse --abbrev-ref HEAD:   [rc=128]
+  git -C C:\Users\Administrator\Documents\cAlgo\Sources\Robots rev-parse --short HEAD:   [rc=128]
+  git -C C:\Users\Administrator\Documents\cAlgo\Sources\Robots rev-parse --path-format=absolute --git-common-dir:   [rc=128]
+  changed files: 0
+  catchup.md: absent
+  CLAUDE.md: present, 55890 bytes
+  AGENTS.md: absent
+  .claude\settings.json: present, 568 bytes
+  .claude\settings.local.json: absent
+== end

@@ -37,10 +37,10 @@ acceptance_criteria:
   - "Tiers are reported separately: [U] unit, [I] isolated integration on OG8, [W0] Windows probe on BO20, [D-OG8] deployment on OG8, [B] BO20. The candidate stage is complete when every [U], [I] and [W0] criterion passes and the candidate package is built and independently rebuilt; [D-OG8] and [B] need a later Owner decision. No criterion is reported as passed on inference"
   - "AC01 [U] Governance only from the installed release: with git absent from PATH and no AGE repository, parts 1-4, `get` and `role` work and inject the package files' bodies byte for byte; tools/age.py contains no Redis client, credential path, port 6381, ssh or age_remote reference (grep in Evidence)"
   - "AC02 [U] Integrity: an installed file changed, missing or not in the manifest's list, or a manifest whose SHA-256 differs from the digest recorded at install, gives `AGE GOVERNANCE NOT LOADED`, no load marker, and the gate denies"
-  - "AC03 [U] install takes the zip itself: refused, with nothing written, unless the zip's SHA-256, the manifest digest and the manifest's source_commit all equal the values given, unless the running age.py equals the zip's age.py byte for byte, or when settings.json is not a JSON object; installs only from the zip's members; foreign keys and foreign hooks kept by value (JSON compare before/after without AGE entries); the v1.3 entries (tools/age_redis.py, with or without --global) replaced; a second run changes nothing; byte-exact timestamped backup; atomic write; install.json records source_commit, manifest digest and zip SHA-256; the generated commands are correct for Linux and for the Windows form fixed after W0 (platform and paths injected)"
-  - "AC04 [U] rollback swaps current and previous and the recorded digests follow; without previous it changes nothing and prints how the first switch is undone (Plan section 7); uninstall removes only AGE entries, keeps a backup, the state and the role log; verify then reports not installed; verify exits 0 only when files, manifest, digests, hooks and interpreter are all in order; `verify --repo <path>` compares every whitelist file of refs/heads/released (by source path) with the installed manifest and names each difference"
+  - "AC03 [U] install takes the zip itself: refused, with nothing written, unless the zip's SHA-256, the manifest digest and the manifest's source_commit all equal the values given, unless the running age.py equals the zip's age.py byte for byte, or when settings.json is not a JSON object; installs only from the zip's members; foreign keys and foreign hooks kept by value (JSON compare before/after without AGE entries); the v1.3 entries (tools/age_redis.py, with or without --global) replaced; a second run changes nothing; byte-exact timestamped backup; atomic write; install.json records source_commit, manifest digest and zip SHA-256; the generated commands are correct for Linux and for the Windows form fixed after W0 (platform and paths injected), use absolute paths only and need no bash, claude, python3 or git on PATH; no project-level settings file is ever written (SHA-256 of a fixture project .claude/settings.json unchanged after install, rollback and uninstall)"
+  - "AC04 [U] rollback swaps current and previous and the recorded digests follow; without previous it changes nothing and prints how the first switch is undone (Plan section 7); uninstall removes only AGE entries, keeps a backup, the state and the role log, and restores the pre-install bytes exactly when the file minus AGE entries still equals that backup by value (fixture: the 288-byte BO20 settings shape); verify then reports not installed; verify exits 0 only when files, manifest, digests, hooks and interpreter are all in order; `verify --repo <path>` compares every whitelist file of refs/heads/released (by source path) with the installed manifest and names each difference"
   - "AC05 [U] Kept behaviour, ported from tools/test_age_redis.py: load completeness over parts 1-4 of one load; gate allows before a role only the exact role command of its own session id (new form `<python> -I <age.py> role <ROLE> <session_id>`) and denies the variants of TASK-20261208-003 AC03; designation exactness, nested-Claude refusal with the process chain injected for Linux (/proc) and Windows (Toolhelp32 snapshot); `role`; legacy and corrupt state; version change gives AGE UPDATE; every hook output under 9,500 characters for AGE, WE (fixture), a worktree and an unregistered workspace, with the v1.4 text"
-  - "AC06 [U] Reality: hostname matched case-insensitively (vm-og -> OG8, VM-BO20 -> BO20); git missing -> branch, HEAD and changed files UNKNOWN; a folder that is not a repository says so; a worktree reads catchup.md of its main checkout; missing catchup.md -> CATCHUP UNKNOWN plus how to create it (Plan section 4), and no file is written"
+  - "AC06 [U] Reality: hostname matched case-insensitively (vm-og -> OG8, VM-BO20 -> BO20); git missing -> branch, HEAD and changed files UNKNOWN; git present but the folder is not a repository (the BO20 workspace case) -> `not a git repository`, no UNKNOWN for the rest, and the load, gate and role work as in a repository; workspace `Robots` maps to module BO; a worktree reads catchup.md of its main checkout; missing catchup.md -> CATCHUP UNKNOWN plus how to create it (Plan section 4), and no file is written"
   - "AC07 [U] In the AGE repository workspace, part 4 says when refs/heads/released differs from the installed source_commit (information only, never a load source)"
   - "AC08 [U] State lives under the install directory; every prompt touches the session's state file; files untouched for 30 days are pruned at SessionStart; a file touched within 30 days is never removed; a confirmed role appends one line to state/roles.jsonl (fields of Plan section 4 only), which is never pruned; ~/.local/state/sen05_age is never read or written by the runtime"
   - "AC09 [U] build --commit <sha>: refuses unless the validator passes on a clean clone of that commit; two builds of one commit give the same MANIFEST.json and zip bytes; the zip holds exactly the whitelist of Plan section 2; the manifest names source_commit; age_check exit 0 on the branch; tools/test_age_check.py passes with the nit fixed; v1.4 source SHA-256 508b03ec…85c5; L1-L4 bodies byte-identical to v1.3"
@@ -51,10 +51,10 @@ acceptance_criteria:
   - "AC14 [I] Gate latency p95 under 300 ms over at least 50 calls"
   - "AC15 [I] Deployment rehearsal on an independent clone with a temporary HOME holding a copy of the real settings.json and a copy of the legacy state: deploy (install before merge), verify --repo after the merge, rollback at each step back to the v1.3 settings bytes and tree, then deploy again; the script refuses while a `claude` process runs"
   - "AC16 [I] No interference, before/after: real main and released hashes, SHA-256 of ~/.claude/settings.json, WE HEAD and status line count, MainPID of redis-server, redis6380 and age-redis, ~/.config/sen05_age list and mtimes, listing of ~/.local/state/sen05_age; branch diff has no records/ or catchup.md"
-  - "AC17 [W0] Real BO20, Claude Code VS Code extension, scratch folder only: the shell that runs hooks is identified; Claude Code's handling of a PreToolUse hook that exceeds its timeout, of an interpreter that does not start and of exit code 2 is observed; the MA fixes the Windows command form against the rule of Plan section 4 and records it, or stops and reports to the Owner when no form meets the rule"
+  - "AC17 [W0] Real BO20, scratch folder only, the Claude Code 2.1.339 binary bundled in the VS Code extension called by its absolute path (no claude, bash or pwsh on PATH needed) plus one session in the extension UI: the shell that runs hooks is identified from the probe output, not inferred from ComSpec or the PowerShell version, and the extension session gives the same answer as the bundled binary; the key names and hook commands of the BO workspace project .claude/settings.json are read (no disableAllHooks or conflicting hooks, else reported); the real user settings SHA-256 stays B98A4B0D…ED19; Claude Code's handling of a PreToolUse hook that exceeds its timeout, of an interpreter that does not start and of exit code 2 is observed; the MA fixes the Windows command form against the rule of Plan section 4 and records it, or stops and reports to the Owner when no form meets the rule"
   - "Package: the IE builds the candidate zip from the final candidate commit; the MA rebuilds it independently from the same commit and gets the same zip SHA-256 and manifest digest; the three values (source_commit, manifest digest, zip SHA-256) go to the deployment decision"
   - "[D-OG8] (later Owner decision): every Claude session closed; preconditions of Plan section 6 met; install of the approved zip with the three values; verify passes; merge and verify --repo shows released equal to the manifest; Owner sessions in VS Code: governance once, REALITY right, role flow, handoff between two sessions, /compact, resume of an old session; WE workspace shows the WE record and WE catchup; tokens measured on the real install; Redis 6379/6380 MainPIDs unchanged; after Owner acceptance the clean-up of Plan section 6 is done and checked"
-  - "[B] (same later decision, after OG8 acceptance): every Claude session on BO20 closed; the same zip (same SHA-256) with install.cmd; verify passes; REALITY shows BO20 / VM-BO20 and the workspace; on the real Windows Claude Code extension: a session without role denied, interpreter not starting denied, crash denied, hang after and before the watchdog denied, role assignment works and a nested designation is refused; /compact and resume; handoff between two sessions; tokens; rollback and uninstall keep non-AGE settings identical; no Redis or SSH used. Any failure of a mandatory [B] criterion: uninstall on BO20, report to the Owner, and no record or registry entry may say that AGE governs BO20"
+  - "[B] (same later decision, after OG8 acceptance): every Claude session on BO20 closed (the survey saw one running); user settings SHA-256 B98A4B0D…ED19 and the BO workspace project settings SHA-256 recorded before; the same zip (same SHA-256) with install.cmd, no new dependency installed; verify passes; REALITY in C:\\Users\\Administrator\\Documents\\cAlgo\\Sources\\Robots shows BO20 / VM-BO20, workspace Robots, module BO, `not a git repository`, and CATCHUP UNKNOWN with the creation hint (catchup.md is not created by AGE; creating it in the BO workspace is the Owner's decision); handoff is tested in a scratch workspace; the BO workspace project settings SHA-256 is unchanged after install, rollback and uninstall; gate latency p95 measured; on the real Windows Claude Code extension: a session without role denied, interpreter not starting denied, crash denied, hang after and before the watchdog denied, role assignment works and a nested designation is refused; /compact and resume; handoff between two sessions; tokens; rollback and uninstall keep non-AGE settings identical and uninstall restores SHA-256 B98A4B0D…ED19; no Redis or SSH used; the SSH pilot remnants (age_bo20_pilot, age_bo20_pilot.pub, known_hosts_age_pilot) are removed by the Owner, the private key is never copied, the public key fingerprint is recorded. Any failure of a mandatory [B] criterion: uninstall on BO20, report to the Owner, and no record or registry entry may say that AGE governs BO20"
 created: "2026-12-08"
 updated: "2026-12-08"
 related: [DEC-20261208-009, DEC-20261208-008, TASK-20261208-003, RISK-001, RISK-010, RISK-011, RISK-017]
@@ -116,7 +116,13 @@ lại cùng commit ra cùng bytes.
 - Owner giải nén zip rồi chạy:
   - Linux: `sh install.sh <zip> <zip_sha256> <manifest_sha256> <source_commit>`
   - Windows: `install.cmd <zip> <zip_sha256> <manifest_sha256> <source_commit>`
-- `install.sh` tìm `python3` (≥ 3.9). `install.cmd` dùng interpreter đã xác định qua khảo sát BO20.
+- `install.sh` tìm `python3` (≥ 3.9).
+- `install.cmd` thử `py -3` rồi `python`. Cả hai đều có trên BO20 và trỏ tới cùng
+  `C:\Users\Administrator\AppData\Local\Programs\Python\Python312\python.exe` 3.12.7 (khảo sát của Owner).
+- Installer ghi đường dẫn tuyệt đối của interpreter đang chạy vào các lệnh hook. Runtime không cần `python3`, `bash`,
+  `claude` hay `git` trên PATH, và không cần cài thêm dependency nào (chỉ dùng Python stdlib).
+- Installer **không bao giờ ghi file settings cấp project**. Chỉ user settings được gộp. Settings cấp project hiện
+  có (BO20: `Robots\.claude\settings.json`, 568 byte) được giữ nguyên.
 - Installer kiểm tra trước khi ghi:
   - zip SHA-256 khớp;
   - manifest digest và `source_commit` khớp;
@@ -175,7 +181,9 @@ lại cùng commit ra cùng bytes.
       Phần liên quan tới AGE (không còn hooks cấp project) đã được MA-AGE kiểm chứng. Các phần còn lại do MA-WE
       chịu trách nhiệm, vì MA-WE giữ bản ghi của module mình. `verification` của bản ghi WE cập nhật theo
       `observed: "2026-12-08"`, method nêu WE `4d710bd`;
-    - `workspace:` của BO, chỉ khi khảo sát BO20 cho biết.
+    - BO: thêm `workspace: Robots`. Đây là tên thư mục `C:\Users\Administrator\Documents\cAlgo\Sources\Robots`;
+      Owner xác nhận module là BO. `verification` INFERRED, observed 2026-12-08, method "Owner-run read-only survey
+      (records/evidence/TASK-20261208-004/bo20_survey_2026-12-08.txt)".
   - `registry/systems.yaml`:
     - bỏ `OG8-6381` và dòng service age-redis;
     - BO20 chỉ thêm dữ kiện đã kiểm.
@@ -222,10 +230,22 @@ update (so digest từng key với manifest đã cài), catchup block, REALITY, 
   - Trong Python: watchdog (thread) thoát với mã 2 sau 10 giây; mọi lỗi đều thoát với mã 2.
   - Ngoài Python: một giới hạn thời gian độc lập với Python.
     - Linux dùng `timeout 10` của coreutils.
-    - Windows chọn sau W0, theo thứ tự:
-      - nếu hook chạy trong Git Bash thì dùng cùng dạng lệnh như Linux (Git for Windows có `timeout`);
-      - nếu không, chỉ dựa vào timeout của Claude Code khi W0 cho thấy hook quá timeout thì tool bị từ chối;
-      - nếu không có cách nào đạt quy tắc thì dừng và báo Owner. Không khai báo BO20 được quản trị.
+    - Windows chọn sau W0, chỉ dùng đường dẫn tuyệt đối, theo thứ tự:
+      - **F1**, nếu W0 cho thấy hook chạy trong Git Bash:
+        `"C:/Program Files/Git/usr/bin/timeout.exe" 10 "<py>" -I "<base>/current/age.py" hook --gate || exit 2`.
+        Git for Windows đã có sẵn trên BO20, nên không thêm dependency. W0 kiểm `timeout.exe` có ở đường dẫn đó.
+      - **F2**, nếu hook chạy trong cmd hoặc PowerShell, và W0 cho thấy hook vượt timeout thì tool bị từ chối:
+        - cmd: `"<py>" -I "<base>/current/age.py" hook --gate || exit 2`;
+        - Windows PowerShell 5.1 (không có `||`): `& { try { & "<py>" -I "<base>/current/age.py" hook --gate; if
+          ($LASTEXITCODE -ne 0) { exit 2 } } catch { exit 2 } }`.
+      - **F3**: dùng một wrapper PowerShell có giới hạn thời gian. Chỉ dùng khi F1 và F2 không đạt, W0 cho thấy
+        stdin của hook vẫn đi qua được, và độ trễ p95 dưới 300 ms.
+      - Không dạng nào đạt quy tắc thì dừng và báo Owner. Không khai báo BO20 được quản trị.
+- Settings cấp project nằm ngoài tầm kiểm soát của AGE. Nếu một lớp settings đặt `disableAllHooks`, các hook AGE
+  không chạy và không có gate.
+  - `verify` báo khi user settings có khóa này.
+  - W0 đọc tên khóa của settings project trong workspace BO.
+  - README nêu đây là giới hạn đã biết.
 - Kiểm tra Claude lồng nhau:
   - Linux: `/proc`.
   - Windows: `ctypes` CreateToolhelp32Snapshot, tên exe `claude.exe`.
@@ -262,18 +282,30 @@ update (so digest từng key với manifest đã cài), catchup block, REALITY, 
   `--setting-sources` có trong Claude Code 2.1.339 (VERIFIED, MA, 2026-12-08).
 - Token đo như WE đã làm ngày 2026-12-08 (usage của request đầu tiên). Nếu không đo được thì báo blocker, không thay
   bằng số ký tự.
-- **[W0], probe Windows trên BO20, trước khi chốt dạng lệnh Windows:**
-  - Sau khi DEC-20261208-009 được duyệt và có kết quả khảo sát BO20, MA giao Owner một bộ probe chạy trong thư mục tạm
-    (ví dụ `C:\age_w0\`). Owner mở thư mục đó bằng VS Code với extension Claude Code. Bộ probe dùng
-    `.claude/settings.json` của chính thư mục tạm.
-  - Probe ghi nhận:
-    - (a) shell chạy hook: một lệnh `echo` cho ra kết quả khác nhau tùy bash, cmd hay PowerShell, ghi vào file trong
-      thư mục tạm;
-    - (b) cách Claude Code xử lý một PreToolUse hook vượt timeout;
-    - (c) cách Claude Code xử lý interpreter không tồn tại, và lệnh có `|| exit 2` / `exit 2`;
-    - (d) cách Claude Code xử lý Python crash.
-  - Settings thật trên BO20 không đổi; Owner so SHA-256 trước và sau.
-  - MA chốt dạng lệnh Windows theo quy tắc ở mục 4 và ghi vào Log. IE cài đặt dạng lệnh đó.
+- **[W0], probe Windows trên BO20, trước khi chốt dạng lệnh Windows.** Dữ kiện đầu vào là khảo sát BO20 (Evidence):
+  ComSpec là cmd, PowerShell 5.1, Git Bash có ở đường dẫn mặc định nhưng không có trên PATH, không có
+  `bash`/`pwsh`/`claude` trên PATH. Shell chạy hook vẫn **UNKNOWN** và không được suy ra từ các dữ kiện đó.
+  - Sau khi DEC-20261208-009 được duyệt, MA giao Owner một khối PowerShell duy nhất. Khối này chỉ ghi trong
+    `C:\age_w0\`, không đụng user settings, settings của workspace BO hay workspace BO.
+  - Khối PowerShell làm các bước sau:
+    1. Tìm `claude.exe` trong thư mục extension
+       (`C:\Users\Administrator\.vscode-server\extensions\anthropic.claude-code-2.1.339-win32-x64`) và gọi theo đường
+       dẫn tuyệt đối: `-p`, `--setting-sources project`, `--settings <file của từng case>`, model haiku, mỗi case một
+       thư mục con.
+    2. Chạy các case. Hành động thử là tool Write tạo `ran.txt`; có file nghĩa là tool đã chạy.
+       - P1: shell. Hook SessionStart `echo` ghi `$BASH_VERSION`, `%COMSPEC%`, `$PSVersionTable` vào `shell.txt`.
+         Biến nào được mở rộng cho biết shell nào.
+       - P2: PreToolUse thoát với mã 2 → tool phải bị từ chối (đối chứng).
+       - P3: interpreter không tồn tại, có và không có `|| exit 2`.
+       - P4: Python crash (`os.abort()`, `SystemExit(1)`), có và không có `|| exit 2`.
+       - P5: hook ngủ 30 giây với `timeout` 5 giây → tool có chạy không.
+       - P6: `C:/Program Files/Git/usr/bin/timeout.exe` có không; F1 với một lệnh treo.
+    3. In SHA-256 của user settings trước và sau (phải là `B98A4B0D…ED19`), và tên khóa cùng lệnh hook của
+       `Robots\.claude\settings.json`.
+  - Xác nhận bằng extension: Owner mở `C:\age_w0\ext` trong VS Code và gửi một prompt bất kỳ. Hook P1 của thư mục
+    đó ghi `shell.txt`. Kết quả phải giống P1 của binary; nếu khác thì kết quả của extension được dùng và báo MA.
+  - MA chốt dạng lệnh (F1/F2/F3, mục 4) theo kết quả, ghi vào Log và báo Owner. IE cài đặt dạng lệnh đó. SA xem lại
+    lựa chọn này khi audit bản ứng viên.
 - **Ứng viên:**
   1. IE build zip từ commit ứng viên cuối cùng.
   2. MA review độc lập và build lại.
@@ -341,16 +373,21 @@ cache v1.3, worktree TASK-003.
 - SSH pilot:
   - `tools/age_remote.py` đã bị merge xóa;
   - OG8 không có key AGE (VERIFIED 2026-12-07/08);
-  - key `age_bo20_pilot` phía BO20 (nếu có) gỡ trong [B].
+  - BO20 còn `age_bo20_pilot`, `age_bo20_pilot.pub`, `known_hosts_age_pilot` (khảo sát của Owner). Owner gỡ các file
+    này trong [B]: ghi fingerprint của public key vào Evidence, không bao giờ sao chép private key.
 - Kiểm tra lại:
   - không có listener 6381;
   - MainPID của 6379/6380 và we-worker không đổi;
   - `git bundle` và evidence vẫn còn.
 
 **[B]:**
-- Đóng mọi Claude session trên BO20.
-- Cùng file zip, cùng SHA-256, cài bằng `install.cmd`.
-- Test fail-closed trong thư mục tạm (`--settings`, `--setting-sources`).
+- Đóng mọi Claude session trên BO20 (khảo sát thấy đang có 1).
+- Ghi SHA-256 của user settings (`B98A4B0D…ED19`) và của `Robots\.claude\settings.json` trước khi cài.
+- Cùng file zip, cùng SHA-256, cài bằng `install.cmd`. Không cài thêm gì.
+- Test fail-closed trong thư mục tạm, bằng `claude.exe` của extension (đường dẫn tuyệt đối), `--settings` và
+  `--setting-sources`. Test role, `/compact`, resume trong extension thật.
+- Workspace BO không có Git và chưa có catchup.md. AGE chỉ báo `CATCHUP UNKNOWN` kèm hướng dẫn. Có tạo catchup.md
+  cho BO hay không là quyết định của Owner. Test handoff làm trong workspace tạm.
 - Rollback là `uninstall`.
 - Mọi tiêu chí bắt buộc của [B] phải đạt. Nếu không: `uninstall`, báo Owner, và không ghi ở đâu rằng AGE quản trị BO20.
 
@@ -497,14 +534,50 @@ $ws = 'C:\CHANGE\ME'
     - Owner quyết định có chấp nhận việc thực hiện bằng một session như một sai lệch đã biết hay không. Nếu chấp nhận,
       MA-WE lập record WE (D1, kèm bằng chứng ở trên) và cho biết ai sửa dòng 22.
 
+- 2026-12-08, khảo sát BO20, chỉ đọc. Owner chạy khối lệnh ở mục 8. Output thô lưu ở
+  `records/evidence/TASK-20261208-004/bo20_survey_2026-12-08.txt` (SHA-256 `907540a2…58c7`). Đây là dữ kiện do Owner
+  chạy và gửi: được ghi danh Owner, MA-AGE không tự kiểm.
+  - Host:
+    - hostname `VM-BO20`, tài khoản `VM-BO20\Administrator`;
+    - Windows Server 2022 Standard Evaluation 10.0.20348;
+    - Windows PowerShell 5.1.20348.558;
+    - ComSpec `C:\Windows\system32\cmd.exe`.
+  - Chương trình:
+    - Python 3.12.7 ở `C:\Users\Administrator\AppData\Local\Programs\Python\Python312\python.exe`; `python` và
+      `py` có trên PATH, `python3` thì không;
+    - git 2.55.0.windows.5 có trên PATH;
+    - Git Bash có ở `C:\Program Files\Git\bin\bash.exe` nhưng không có trên PATH;
+    - không có `pwsh`, `claude`, `code` trên PATH.
+  - Claude Code:
+    - extension `anthropic.claude-code-2.1.339-win32-x64` nằm trong `.vscode-server\extensions`;
+    - lúc khảo sát có 1 tiến trình `claude` đang chạy.
+  - User settings:
+    - `settings.json` 288 byte, SHA-256 `B98A4B0D…ED19`;
+    - các khóa: `model`, `effortLevel`, `modelSettings`, `switchModelsOnFlag`; không có hooks;
+    - không có `settings.local.json`; có `CLAUDE.md` 228 byte;
+    - không thấy managed settings ở hai đường dẫn đã kiểm.
+  - AGE: chưa cài. Còn sót từ SSH pilot: `age_bo20_pilot`, `age_bo20_pilot.pub`, `known_hosts_age_pilot`.
+  - Workspace BO (theo Owner) `C:\Users\Administrator\Documents\cAlgo\Sources\Robots`:
+    - tồn tại; không phải repo git (cả ba lệnh `git rev-parse` trả rc=128);
+    - chưa có `catchup.md`;
+    - `CLAUDE.md` 55.890 byte; `.claude\settings.json` 568 byte (chưa biết nội dung);
+    - không có `AGENTS.md` hay `settings.local.json`.
+  - Hệ quả cho thiết kế:
+    - Runtime chỉ dùng đường dẫn tuyệt đối và Python stdlib.
+    - AGE chạy được trong workspace không có Git.
+    - Không phụ thuộc `claude` hay `bash` trên PATH, không cài thêm dependency.
+    - Không ghi settings cấp project.
+    - Dạng lệnh gate trên Windows chờ W0.
+
 ## Open questions and blockers
 
-1. Kết quả khảo sát BO20 (mục 8): MA-AGE chưa nhận được. Phụ thuộc vào đó: Python (phiên bản, đường dẫn), workspace và
-   module BO, key `age_bo20_pilot`, và bộ probe W0.
-2. Shell chạy hook của extension Claude Code trên Windows, và cách xử lý timeout: UNKNOWN, chờ W0.
+1. Đã đóng 2026-12-08: kết quả khảo sát BO20 đã nhận (Evidence).
+2. Shell chạy hook của extension Claude Code trên Windows, cách xử lý hook vượt timeout, và nội dung
+   `Robots\.claude\settings.json` (có hook hay `disableAllHooks` không): UNKNOWN, chờ W0.
 3. Đã đóng 2026-12-08: câu `deployment` của WE đã nhận, ghi ở mục 3.
-4. Phần việc WE làm bằng một session (Evidence, đánh giá): chờ Owner quyết định. Người sửa dòng 22 của MEMORY.md:
-   UNKNOWN.
+4. Đã đóng 2026-12-08: Owner giữ nguyên migration của WE, coi là sai lệch quy trình đã biết, không phải tiền lệ.
+   MA-WE bổ sung record D1 theo đúng trình tự thực tế, không ghi phê duyệt hồi tố. Người sửa dòng 22 của
+   MEMORY.md: UNKNOWN. Bằng chứng sẵn có (snapshot trong file-history) không cho biết; không điều tra thêm.
 
 ## Handoff
 
@@ -513,8 +586,9 @@ $ws = 'C:\CHANGE\ME'
 Chờ:
 - SA xác nhận B1, C1, C2;
 - Owner duyệt DEC-20261208-009;
-- Owner gửi kết quả khảo sát BO20 (mục 8; MA-AGE vẫn chưa nhận được);
-- Owner quyết định về phần việc WE làm bằng một session (Open question 4).
+- MA-WE lập record D1 về migration của WE (quyết định của Owner, Log).
+
+Sau khi duyệt, MA đặt `base_revision` và giao Owner khối W0.
 
 Chưa tạo worktree hay branch; chưa đổi gì ngoài records.
 
@@ -539,3 +613,17 @@ Chưa tạo worktree hay branch; chưa đổi gì ngoài records.
     a6453f11…b29e).
   - The migration preconditions were widened to memory and bootstrap files, with a `preflight` re-scan.
   - The BO20 survey results have still not been received.
+- 2026-12-08: Owner decision on the WE migration: keep it, no rollback.
+  - It is a known process deviation, not a precedent for an MA doing IE work or widening scope without approval.
+  - MA-WE adds a D1 record of the actual sequence, with evidence; no retroactive approval.
+  - MEMORY.md line 22: source UNKNOWN (no available evidence; no separate investigation).
+- 2026-12-08: BO20 survey received from the Owner (Evidence; raw output in records/evidence/TASK-20261208-004/).
+  Plan and criteria revised by MA-AGE session d8b728d9:
+  - workspace without Git; absolute paths only, no dependency on claude, bash or python3 on PATH, no new dependency;
+  - project settings never written, BO20 user settings bytes restored on uninstall;
+  - catchup.md missing in the BO workspace: hint only, creation left to the Owner;
+  - Windows gate forms F1/F2/F3 decided by W0 (hook shell still UNKNOWN, not inferred);
+  - W0 uses the extension's bundled claude.exe by absolute path, plus one extension UI check;
+  - BO20 SSH pilot remnants removed in [B];
+  - BO `workspace: Robots` for the registry.
+  Final baseline for the SA's confirmation of B1, C1 and C2.

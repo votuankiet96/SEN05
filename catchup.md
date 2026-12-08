@@ -4,14 +4,14 @@ Handoff note between sessions. `## Now` is replaced on each update (at most 1,50
 dated line per event, pointing to DEC/TASK/commit. Authoritative detail lives in `records/`; this file never copies it.
 
 ## Now
-- Updated: 2026-12-08 by MA-AGE session d8b728d9 (v1.4 plan revised after SA review)
+- Updated: 2026-12-08 by MA-AGE session d8b728d9 (v1.4 final baseline for SA confirmation)
 - Scope: local (OG8 / vm-og, workspace sen05_age, primary AGE repository); system-wide claims cite DEC/TASK/RISK
 - Branch: released @ 4ee58af (framework 1.3); main = released + records only; task branch and worktree TASK-20261208-003 kept
-- State: AGE v1.3 in force on OG8; v1.4 plan revised for SA conditions B1, C1, C2 and migration; nothing implemented
-- Done: TASK-20261208-003; TASK-20261208-004 and DEC-20261208-009 revised (proposed); MA-WE migration verified (WE 4d710bd, 06f78d2, MEMORY.md); WE deployment text in TASK Plan 3
+- State: AGE v1.3 in force on OG8; v1.4 plan final baseline (B1, C1, C2, BO20 survey); nothing implemented
+- Done: TASK-20261208-004 and DEC-20261208-009 revised (proposed); MA-WE migration verified, kept by the Owner (known deviation); BO20 survey recorded
 - Approved: DEC-20261208-007, DEC-20261208-008 (executed); DEC-20261208-009 proposed, not approved
-- Pending: SA confirms B1, C1, C2; Owner decides DEC-20261208-009 and the single-session WE D1 work; BO20 survey results not yet received by MA-AGE
-- Next: after approval, MA sets base_revision, hands the W0 probe kit to the Owner, and the IE starts; no worktree, install, Redis, WE or BO20 change before that
+- Pending: SA confirms B1, C1, C2 on the baseline; Owner decides DEC-20261208-009; MA-WE D1 record of the WE migration
+- Next: after approval, MA sets base_revision and hands the W0 block to the Owner; IE starts; no worktree, install, Redis, WE or BO20 change before that
 
 ## Log
 - 2026-12-08 Phase 5 complete (DEC-20261208-006)
@@ -31,3 +31,4 @@ dated line per event, pointing to DEC/TASK/commit. Authoritative detail lives in
 - 2026-12-08 Owner approved the v1.4 architecture direction; TASK-20261208-004 and DEC-20261208-009 proposed, v1.4 diff in records/evidence/DEC-20261208-009
 - 2026-12-08 Owner accepted the SA review; TASK-20261208-004 and DEC-20261208-009 revised for B1, C1, C2 and migration (still proposed)
 - 2026-12-08 MA-WE migration verified read only; WE deployment text recorded for the candidate (TASK-20261208-004 Log)
+- 2026-12-08 Owner kept the WE migration (known deviation); BO20 survey recorded; v1.4 final baseline for SA (TASK-20261208-004 Log)

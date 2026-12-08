@@ -17,8 +17,9 @@ scope: >
   records/evidence/DEC-20261208-009/governance_v1.3_to_v1.4.diff and below).
   Approves: the candidate stage of TASK-20261208-004 exactly as its front matter scope and Plan state (IE
   implementation on a task branch in a separate worktree, unit and isolated integration tests on OG8, the
-  deployment rehearsal on clones with a temporary HOME, the W0 Windows probe run by the Owner on BO20 in a scratch
-  folder without changing the real Claude settings, the candidate package build and the MA's independent rebuild,
+  deployment rehearsal on clones with a temporary HOME, the W0 Windows probe run by the Owner on BO20 (one
+  PowerShell block writing only under C:\age_w0\, the extension's bundled claude.exe called by absolute path, one
+  extension session in that folder; real user settings, the BO workspace and its project settings untouched), the candidate package build and the MA's independent rebuild,
   MA independent review, SA confirmation of B1, C1 and C2), and the v1.4 text as the governance source of that
   candidate.
   Not approved: any merge into main, any move of `released`, any real install, any change to
@@ -87,13 +88,24 @@ the MA, attributed, not authenticated). The Owner asked the MA to complete this 
   worktrees included; rollback stays possible until acceptance; afterwards the legacy runtime, the AGE Redis, the
   SSH pilot and old dependencies are removed completely; trading untouched.
 
-Only the SA's confirmation that B1, C1 and C2 are handled is required; no full re-audit. TASK-20261208-004 maps
-them as follows:
+Only the SA's confirmation that B1, C1 and C2 are handled is required; no full re-audit. Baseline for that
+confirmation (TASK-20261208-004 at the commit reported to the Owner with this revision):
 
-- B1: Plan 2 and 6; AC03, AC04, AC09; the package criterion; [D-OG8].
-- C1: Plan 4 and 6; AC08, AC10.
-- C2: Plan 4 and 5; AC11, AC17, [B].
-- Migration: Plan 6 and 7; AC15.
+| Condition | Where it is handled |
+|---|---|
+| B1 build from the candidate commit; approval bound to source_commit, manifest digest and zip SHA-256 | Plan 2; AC09; package criterion |
+| B1 same artifact on OG8 and BO20, no rebuild during deployment | Plan 2, 6; [D-OG8], [B] |
+| B1 installer checks the three values and installs only from the zip | Plan 2, 4; AC03 |
+| B1 released equal to the manifest after the merge | Plan 6 step 3; AC04 (`verify --repo`) |
+| B1 install before merge, with rehearsed migration and rollback | Plan 6, 7; AC15 |
+| C1 role evidence of legacy sessions kept before deletion, metadata only | Plan 6; AC10 |
+| C1 role evidence kept from v1.4 on (never pruned) | Plan 4; AC08 |
+| C1 git bundle and evidence outside the operational package | Plan 6 (~/sen05_age_audit/, records/evidence/) |
+| C2 BO20 survey used | TASK Evidence; Plan 2, 3, 4, 6; AC03, AC06, [B] |
+| C2 hook shell of the extension identified before the Windows design is fixed | Plan 5 W0; AC17 |
+| C2 real BO20 gate: no role, interpreter not starting, crash, timeout incl. before the watchdog, role assignment | Plan 4 rule; AC17, [B] |
+| C2 no claim that AGE governs BO20 before [B] passes; stop and report otherwise | Plan 3, 4, 6; [B] |
+| Migration: sessions closed, legacy paths and hooks, rollback until acceptance, full removal after, trading untouched | Plan 6, 7, 9; AC15, AC16, [D-OG8] |
 
 Status of the inputs (MA-AGE, 2026-12-08):
 
@@ -102,7 +114,19 @@ Status of the inputs (MA-AGE, 2026-12-08):
 - The WE `deployment` text was received through the Owner and is in TASK Plan 3, verbatim with its SHA-256. MA-WE also
   changed the WE MEMORY.md pointer, which was outside the original scope. The assessment of that single-session D1
   work is in the TASK Evidence; the Owner decides on it.
-- The BO20 survey results have not reached the MA (TASK Open question 1).
+- The Owner decided to keep the WE migration, with no rollback. It is recorded as a known process deviation and not
+  as a precedent; MA-WE adds a D1 record without retroactive approval.
+- The BO20 survey was received from the Owner (raw output in records/evidence/TASK-20261208-004/). Facts that shape
+  the design:
+  - Windows Server 2022 with Windows PowerShell 5.1, and ComSpec is cmd;
+  - Python 3.12.7 (python and py on PATH, python3 not);
+  - git on PATH; Git Bash present but not on PATH; no claude, bash or pwsh on PATH;
+  - Claude Code 2.1.339 runs as a VS Code server extension;
+  - user settings: 288 bytes, no hooks;
+  - BO workspace C:\Users\Administrator\Documents\cAlgo\Sources\Robots: not a Git repository, no catchup.md,
+    a 568-byte project settings file;
+  - the SSH pilot keys are still present.
+  The shell Claude Code uses for hooks remains UNKNOWN until W0.
 
 ## Options considered
 
@@ -174,8 +198,12 @@ Check: `patch` of the v1.3 source with the diff file gives SHA-256 508b03ec…85
 - Audit material stays outside the package: the git bundle in ~/sen05_age_audit/ (kept after clean-up), the role
   metadata of the legacy sessions and the v1.3 deployment evidence in records/evidence/ on main. From v1.4 on, each
   confirmed role appends one metadata line to state/roles.jsonl of the installation, which is never pruned.
-- Windows fail-closed depends on the shell the Claude Code extension uses for hooks (UNKNOWN until W0). If no command
-  form meets the rule in TASK Plan 4, the work stops and the Owner decides.
+- Windows fail-closed depends on the shell the Claude Code extension uses for hooks (UNKNOWN until W0). The
+  candidate forms (F1 Git Bash with Git for Windows' timeout.exe, F2 cmd or PowerShell 5.1 when Claude Code denies
+  on hook timeout, F3 a timed PowerShell wrapper) use absolute paths only and add no dependency. If none meets the
+  rule in TASK Plan 4, the work stops and the Owner decides.
+- A settings layer outside AGE's control (for example a project settings file with `disableAllHooks`) can switch the
+  AGE hooks off. AGE never writes project settings; W0 reads the BO workspace one, and the limit is documented.
 - Codex remains outside the hooks (RISK-010). RISK-017 (single copy of the repository) is not addressed by a package.
 
 ## Log
@@ -187,3 +215,5 @@ Check: `patch` of the v1.3 source with the diff file gives SHA-256 508b03ec…85
   (SHA-256 508b03ec…85c5). Awaiting the SA's confirmation of B1, C1 and C2, then the Owner's decision.
 - 2026-12-08: the MA-WE migration report was verified, the WE deployment text added to the TASK Plan and the
   preconditions widened (TASK-20261208-004 Log). Still proposed.
+- 2026-12-08: revised with the Owner's decision on the WE migration and the BO20 survey; baseline table for the SA's
+  confirmation of B1, C1 and C2 added (TASK-20261208-004 Log). Still proposed.
