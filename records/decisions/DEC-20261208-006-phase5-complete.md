@@ -3,11 +3,16 @@ id: DEC-20261208-006
 type: decision
 title: "Phase 5 (SA-MA-IE coordination trial with WE M14 and M15) accepted as complete"
 class: D3
-status: proposed
+status: approved
 module: WE
 proposer: {role: SA, instance: "SA session (Opus 5.5) on OG8", session: 3b710bfd-2ac6-4a35-8af2-a35ae726e742, host: OG8}
-approver: {role: null, identity: null}
-provenance: {level: P0, evidence: null}
+approver: {role: Owner, identity: "System Owner"}
+provenance:
+  level: P1
+  evidence: >
+    Owner statement to the SA session 3b710bfd-2ac6-4a35-8af2-a35ae726e742, 2026-12-08, after the SA sent this
+    decision as proposed (AGE commit d8522ec6e53d77a95bb7d0b06050b4a816198bf0). Attributed, not authenticated.
+    "Tôi chấp nhận kết quả nghiệm thu Phase 5."
 subject_revision: {kind: git-commit, value: 26d18ed8d037775bef17ac75a09299ae586ade39}
 scope: >
   Completion of Phase 5: TASK-20261208-001 (M14) and TASK-20261208-002 (M15) done under DEC-20261208-005, integrated
@@ -15,7 +20,7 @@ scope: >
   below); RISK-006 as updated at AGE commit 26d18ed. Changes nothing on WE, Redis, worktrees, services or other
   modules; does not restore Redis, does not decide any RISK-006 prevention, does not start the next phase.
 date_proposed: "2026-12-08"
-date_decided: null
+date_decided: "2026-12-08"
 supersedes: []
 related: [DEC-20261208-005, TASK-20261208-001, TASK-20261208-002, RISK-006, RISK-007, RISK-009, RISK-014, RISK-016, DEC-20261208-001]
 ---
@@ -132,3 +137,5 @@ Open after this decision, none of them a condition for closing Phase 5:
 - 2026-12-08: created (proposed) by the SA (Opus 5.5), session 3b710bfd-2ac6-4a35-8af2-a35ae726e742, on the Owner's
   instruction after the SA final review (Owner: "Tôi đồng ý giao SA chuẩn bị một DEC D3 đề xuất đóng Phase 5.").
   Not approved, not published; Phase 6 not started.
+- 2026-12-08: approved (P1) by the Owner; recorded by the SA session from the Owner's statement quoted in
+  provenance. Content unchanged from d8522ec. Records are not published to Redis; Phase 6 not started.
