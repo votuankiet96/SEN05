@@ -1,9 +1,9 @@
 ---
 id: AGE-GOV-L4
 title: "Level 4 - Role Governance"
-framework_version: "1.3"
-source: governance/source/SEN05_AGE_Governance_v1.3.md
-source_sha256: f7293d90471a4f87b0476ef2cff3579de1ae25e1c4e42f3f0cd5eb16044cd709
+framework_version: "1.4"
+source: governance/source/SEN05_AGE_Governance_v1.4.md
+source_sha256: 508b03eccc702bc6d94ba198724500b10e9ced8b70999ebe07f3834c173e85c5
 source_lines: "160-193"
 body_sha256: 9670f18f34e81836df8b5177e041194c04baf123ee2200f803d6441959f4c108
 verbatim: true  # body below this front matter is a byte-exact slice of the source; edit the source, never the slice

@@ -1,5 +1,5 @@
 schema: age.registry.modules/0.1
-updated: "2026-12-07"
+updated: "2026-12-08"
 written_by: "OG8 WE Claude Code session (Phase 1 draft; not SA)"
 note: >
   Fields follow Level 3: identity, purpose, responsibilities, boundaries, inputs, outputs, dependencies,
@@ -50,10 +50,10 @@ modules:
     inputs: ["SQL DWH.Fact_OHLCV on DP6", "df:events:backfill", "BO20 CLI results and bo_research", "OE/DE data read over SSH"]
     outputs: ["OG8-6379 db0 past signals (read by BO20)", "OG8-6379 db10 config, db15 BO profiles", "runs/ artefacts on OG8"]
     dependencies: [DF, BO, OG8-6379]
-    deployment: "Repository ~/Desktop/wisdom_engine (branch og_program). Code core_engine/ tracked since baseline 444897a (2026-12-08); the index keeps 32 staged we_core/ entries from an older layout (docs/history/staged_renames_2026-12-08.txt), so commits use --only. Real configs, core_engine/runs/ and logs/ are gitignored. we-worker is a systemd --user unit, disabled at boot; dashboard 8517 started by run_we.sh (nohup). AGE hooks in .claude/settings.json (--module WE)."
+    deployment: "Repository ~/Desktop/wisdom_engine (branch og_program). Code core_engine/ tracked since baseline 444897a (2026-12-08); the index keeps 32 staged we_core/ entries from an older layout (docs/history/staged_renames_2026-12-08.txt), so commits use --only. Real configs, core_engine/runs/ and logs/ are gitignored. we-worker is a systemd --user unit, disabled at boot; dashboard 8517 started by run_we.sh (nohup). No project-level AGE hooks (.claude/settings.json removed in 4d710bd, 2026-12-08); AGE governance reaches WE sessions only through the user-level AGE installation."
     record_owner: "WE MA (Opus session; role confirmed by the Owner 2026-12-07)"
     record_status: draft-from-OG8
-    verification: {status: INFERRED, observed: "2026-12-08", method: "MA-WE verification file ~/Desktop/wisdom_engine/docs/history/phase4_verification_2026-12-07.md; git ls-tree 444897a; SA review 2026-12-08"}
+    verification: {status: INFERRED, observed: "2026-12-08", method: "MA-WE verification file ~/Desktop/wisdom_engine/docs/history/phase4_verification_2026-12-07.md; git ls-tree 444897a; SA review 2026-12-08; deployment text from MA-WE, WE 4d710bd"}
     notes:
       - "Source of truth for WE internals: CLAUDE.md of the WE repository; history in docs/history/."
       - "WE's own facts are VERIFIED in the verification file; the cross-module observations below are INFERRED, so the entry status is INFERRED."
@@ -76,6 +76,7 @@ modules:
   - id: BO
     name: Backtest engine
     hosts: [BO20]
+    workspace: Robots
     purpose: "Backtesting and execution simulation (cTrader BacktestBot) with a results store."
     responsibilities: ["Run backtests requested through its CLI", "Store runs, trades and equity in SQL bo_research"]
     boundaries: ["Not live order execution"]
@@ -85,7 +86,7 @@ modules:
     deployment: "C:\\Users\\Administrator\\Documents\\cAlgo\\Sources\\Robots\\bo_workflow (INFERRED)"
     record_owner: unassigned
     record_status: draft-from-OG8
-    verification: {status: INFERRED, observed: "2026-12-07", method: "Reachability VERIFIED; behaviour from WE client code and notes"}
+    verification: {status: INFERRED, observed: "2026-12-08", method: "Owner-run read-only survey (records/evidence/TASK-20261208-004/bo20_survey_2026-12-08.txt); reachability VERIFIED 2026-12-07; behaviour from WE client code and notes"}
 
   - id: DE
     name: Decision Engine
@@ -120,12 +121,12 @@ modules:
     hosts: [OG8]
     workspace: sen05_age
     purpose: "Distribute approved governance knowledge to AI sessions and keep durable decision, task and risk records."
-    responsibilities: ["Governance text and registries (this repository)", "Session integration: Claude Code hooks call tools/age_redis.py hook, which reads the local git branch `released` and gates tool use on an Owner-designated role", "Pilot mirror of the released text on OG8-6381 (tools/age_redis.py publish, check); no session depends on it"]
+    responsibilities: ["Governance text and registries (this repository)", "Release package built from this repository (tools/age.py build) and installed per user account; Claude Code hooks call the installed age.py, which gates tool use on an Owner-designated role"]
     boundaries: ["No trading signals or order execution", "No trading process may depend on it", "Not an approval authority by itself"]
     inputs: ["Owner-approved governance documents", "Records written by role sessions"]
-    outputs: ["Governance text, registries and records (files)", "Governance context injected into sessions from git branch `released`", "Redis namespace sen05:age: on OG8-6381: pilot mirror of the released text"]
+    outputs: ["Governance text, registries and records (files)", "Release package (zip) and the governance context it injects into sessions"]
     dependencies: []
-    deployment: "~/Desktop/sen05_age (local git, no remote); age-redis.service (systemd --user) on 127.0.0.1:6381, republished from git branch `released` on start; sessions load from git branch `released` without Redis or network, through project hooks (.claude/settings.json) or user hooks written by `tools/age_redis.py install` (Linux only)"
+    deployment: "Source: ~/Desktop/sen05_age on OG8 (local git, no remote). Sessions load from an installed release package (Linux ~/.local/share/sen05_age, Windows %LOCALAPPDATA%/sen05_age) through user-level Claude Code hooks written by the package installer; loading needs no Redis, Git or network."
     record_owner: "Owner (until an SA session exists)"
     record_status: draft-from-OG8
-    verification: {status: VERIFIED, observed: "2026-12-07", method: "systemctl --user show age-redis, ss -ltn, tools/age_redis.py check; hooks tested in Claude Code 2.1.337 (design/session_integration.md)"}
+    verification: {status: INFERRED, observed: "2026-12-08", method: "text of TASK-20261208-004; unit and isolated tests on OG8; true only once the Owner has deployed the package"}

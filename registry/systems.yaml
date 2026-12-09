@@ -1,5 +1,5 @@
 schema: age.registry.systems/0.1
-updated: "2026-12-07"
+updated: "2026-12-08"
 written_by: "OG8 WE Claude Code session (Phase 1 draft; not SA)"
 note: >
   Observations from read-only checks on 2026-12-07 unless stated otherwise. VERIFIED means checked directly
@@ -42,7 +42,6 @@ hosts:
       - "we-worker.service (systemd --user, active since 2026-12-06 06:56 UTC, unit file disabled)"
       - "WE dashboard Flask on 127.0.0.1:8517 (started with nohup, not a unit)"
       - "Redis :6379 redis-server.service and Redis :6380 redis6380.service (system units)"
-      - "age-redis.service (systemd --user): AGE Redis on 127.0.0.1:6381, pilot, deployed 2026-12-07 (VERIFIED via systemctl --user and ss)"
       - "Claude Code via the VS Code Remote extension; auto-updates (2.1.325 → 2.1.337 observed on 2026-12-07); recheck before hook work"
       - "Codex processes also present"
     verification: {status: VERIFIED, observed: "2026-12-07", method: "hostname, /etc/os-release, nproc, free, ss -ltnp, systemctl, ps"}
@@ -90,6 +89,7 @@ hosts:
     verification: {status: INFERRED, observed: "2026-12-07", method: "ssh key login running hostname and ver"}
     notes:
       - "Services and data stores are INFERRED; only identity and reachability were checked."
+      - "Owner-run read-only survey 2026-12-08 (records/evidence/TASK-20261208-004/bo20_survey_2026-12-08.txt), attributed: Windows Server 2022 Standard Evaluation 10.0.20348, Python 3.12.7, git 2.55.0, Claude Code VS Code extension 2.1.339."
       - "VERIFIED: identity (hostname and ver over ssh key login) and reachability. Entry status is the weakest part (INFERRED)."
 
   - id: DEV22
@@ -180,17 +180,6 @@ redis_instances:
     role: "master (external)"
     verification: {status: VERIFIED, observed: "2026-12-07", method: "seen as master from og18 replica"}
     unknowns: ["Everything beyond its address and replication link"]
-
-  - id: OG8-6381
-    host: OG8
-    port: 6381
-    unit: "age-redis.service (systemd --user; config ~/.config/sen05_age/redis6381.conf)"
-    bind: [127.0.0.1]
-    version: "8.0.5"
-    persistence: "none (save '' and appendonly no); content is republished from git branch `released` on start"
-    role: "AGE runtime distribution layer (pilot, Phase 2): governance levels, registries and role cards, flat keys sen05:age:*"
-    owner_module: AGE
-    verification: {status: VERIFIED, observed: "2026-12-07", method: "systemctl --user show, ss -ltn (127.0.0.1:6381 only), redis-cli with ACL users age-writer and age-reader; tools/age_redis.py check"}
 
 networks:
   - id: LAN

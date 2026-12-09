@@ -1,9 +1,9 @@
 ---
 id: AGE-GOV-L1
 title: "Level 1 - AI Constitution"
-framework_version: "1.3"
-source: governance/source/SEN05_AGE_Governance_v1.3.md
-source_sha256: f7293d90471a4f87b0476ef2cff3579de1ae25e1c4e42f3f0cd5eb16044cd709
+framework_version: "1.4"
+source: governance/source/SEN05_AGE_Governance_v1.4.md
+source_sha256: 508b03eccc702bc6d94ba198724500b10e9ced8b70999ebe07f3834c173e85c5
 source_lines: "7-34"
 body_sha256: 67edf37016b6a36432c1f2218d8fee7c09ac5d0c1ab99c1230e9fe0ae2d9bb74
 verbatim: true  # body below this front matter is a byte-exact slice of the source; edit the source, never the slice
