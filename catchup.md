@@ -5,16 +5,17 @@ dated line per event, pointing to DEC/TASK/commit. Authoritative detail lives in
 
 ## Now
 
-- Updated: 2026-12-09 by MA-AGE session d8b728d9 (AGE 1.4 rollout on five VMs closed; AGE in operation)
+- Updated: 2026-12-09 by MA-AGE session d8b728d9 (Owner approved the AGE 1.5 direction; DEC-20261209-011 and -012 proposed)
 - Scope: local (OG8 / vm-og, workspace sen05_age, primary AGE repository); system-wide claims cite DEC/TASK/RISK
 - Branch: released @ 9136343 (framework 1.4, installed 69618a9); main ahead by records only; no other branches or worktrees
-- State: AGE v1.4 frozen and in operation on OG8 (primary), BO20, OE10, DP6, og18 (records/evidence/AGE14-rollout/rollout_close_2026-12-09.md); official kit 94a284cd and white paper 5f5bd342 at ~/sen05_age_audit/v14/kit/; evidence ~/sen05_age_audit (only copy, RISK-017)
-- Done: og18 acceptance closed on the Owner statement (no output seen); rollout closed
+- State: AGE 1.4 in operation on five VMs (rollout closed); 1.5 designed, nothing installed or changed; official kit 94a284cd at ~/sen05_age_audit/v14/kit/; evidence ~/sen05_age_audit (only copy, RISK-017)
+- Done: OG8 read-only survey for the share (ufw default DROP, Samba absent); DEC-A/-B drafted with probe, pre-checks, MA guide
 - Approved: DEC-20261209-010, -009, -007, -006, -005, -004, -003, -002, -001, DEC-20261208-011, -009/010; registry option A
-- Pending (not blocking): og18 no-trading-impact sentence; Owner uploads kit and white paper to Drive; RISK-017; RISK-018
-- Next: operation only. A change needs evidence of a real need and its own decision record; AI work on OE10 and og18 stays D3. No runtime, governance, registry, role card, kit or white paper change without one
+- Pending: Owner pre-checks (records/evidence/DEC-20261209-011/prechecks.md); Owner approval of DEC-20261209-011 (share) and -012 Gate 1; og18 trading-impact sentence; RISK-017; RISK-018
+- Next: after approval, the Owner installs the share per DEC-20261209-011 and MA-AGE grades; then MA-AGE implements DEC-20261209-012 up to Gate 2. No other change
 
 ## Log
+- 2026-12-09 Owner approved the AGE 1.5 direction (central Global Records, read-only SMB3 share, offline-first); DEC-20261209-011 (share) and DEC-20261209-012 (governance 1.5) proposed
 - 2026-12-09 og18 done per the Owner ("Đã xong tất cả VM nhé"; DEC-20261209-010 Log); AGE 1.4 rollout on five VMs closed; AGE moved to operation, improvement on real need only
 - 2026-12-09 DP6 acceptance closed by the Owner (DEC-20261209-009 Log); DEC-20261209-010 approved by the Owner (og18, user-account install, no change to DE, Redis, Data Feed, trading services or SSH)
 - 2026-12-09 og18 survey graded (clean; 2 interactive Claude processes to close); DEC-20261209-010 proposed (D3, DE host og18, kit 94a284cd)
