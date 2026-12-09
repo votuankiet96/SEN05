@@ -3,12 +3,18 @@ id: DEC-20261208-011
 type: decision
 title: "Deploy AGE v1.4 on OG8 (TASK-20261208-004 stage [D-OG8]) from the approved package 69618a9 with the bound deployment script; clean-up and BO20 excluded"
 class: D3
-status: proposed
+status: approved
 module: AGE
 proposer: {role: MA, instance: "MA-AGE (Opus 5.5) on OG8", session: d8b728d9-fadf-4ec5-a16e-ad2fac0f9880, host: OG8}
-approver: {role: null, identity: null}
-provenance: {level: P0, evidence: null}
-subject_revision: {kind: git-commit, value: 69618a9a180bf8ae5baf5bf70e40c826e14c18c4}
+approver: {role: Owner, identity: "System Owner"}
+provenance:
+  level: P1
+  evidence: >
+    Owner statement to the MA-AGE session d8b728d9-fadf-4ec5-a16e-ad2fac0f9880, 2026-12-09 (attributed, not
+    authenticated): "Owner phê duyệt DEC-20261208-011 tại commit ee186f189632a7f44b23f587ab53414428eae964, với toàn bộ
+    artifact và SHA-256 được ràng buộc trong quyết định." "Owner chấp nhận phạm vi rollback A4." "Phê duyệt chỉ áp
+    dụng cho triển khai AGE v1.4 trên OG8, chưa bao gồm cleanup và BO20."
+subject_revision: {kind: git-commit, value: ee186f189632a7f44b23f587ab53414428eae964}
 scope: >
   Stage [D-OG8] of TASK-20261208-004 on OG8 only. The Owner closes every Claude session and runs one block from a
   plain terminal, as in records/evidence/DEC-20261208-011/og8_deploy_guide.md (SHA-256
@@ -34,7 +40,7 @@ scope: >
   on BO20; any change to WE files, settings or services; Redis 6379/6380; trading services and data; credentials;
   code changes or a rebuild of the package.
 date_proposed: "2026-12-09"
-date_decided: null
+date_decided: "2026-12-09"
 supersedes: []
 related: [TASK-20261208-004, DEC-20261208-009, DEC-20261208-010, RISK-001, RISK-011, RISK-017]
 ---
@@ -152,3 +158,16 @@ Approve stage [D-OG8] as scoped above. The SA conditions map as follows.
   - Rehearsed in a temporary HOME.
   - New guide `cff1792a…`.
   - Package and `age_deploy.sh` unchanged.
+- 2026-12-09: approved by the Owner (statement quoted in provenance), recorded by MA-AGE session d8b728d9.
+  - Subject: this record at commit ee186f1, which binds the following:
+    - source_commit 69618a9;
+    - manifest 319b964e…4446;
+    - zip a978cc1b…0888;
+    - age_deploy.sh 4d60d474…fcff;
+    - run_deploy.sh 68e13005…79c5;
+    - run_rollback.sh f7a5fdee…c3a5;
+    - guide cff1792a…;
+    - the related wrapper and record values listed in Scope.
+  - The Owner accepted the A4 rollback scope.
+  - Excluded: clean-up (run_cleanup.sh is not yet bound) and BO20 [B].
+  - Next: the Owner closes every Claude session and runs guide step 3.

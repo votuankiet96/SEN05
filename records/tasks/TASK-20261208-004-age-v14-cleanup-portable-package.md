@@ -734,8 +734,8 @@ current settings (ac96a935…); `SHA256SUMS`.
 
 ## Handoff
 
-**Next: the Owner decides DEC-20261208-011 ([D-OG8] on OG8).** Proposed 2026-12-09 by MA-AGE d8b728d9; simplified
-the same day at the Owner's request.
+**Next: the Owner closes every Claude session and runs guide step 3 ([D-OG8] on OG8).** DEC-20261208-011 was
+approved by the Owner on 2026-12-09 at commit ee186f1 (A4 accepted; clean-up and BO20 excluded).
 
 - Guide for the Owner: `records/evidence/DEC-20261208-011/og8_deploy_guide.md`. It has 5 steps:
   1. approve;
@@ -750,8 +750,7 @@ the same day at the Owner's request.
   - run_deploy.sh `68e13005…79c5`, run_rollback.sh `f7a5fdee…c3a5`;
   - run_cleanup.sh `7075bf39…6054`, bound in the clean-up approval.
 - Wrappers rehearsed in a temporary HOME: `records/evidence/DEC-20261208-011/rehearsal_2026-12-09.txt`.
-- After the Owner's approval, the MA records it. The Owner then closes every session (this MA session included) and
-  runs step 3.
+- The approval is recorded. The Owner closes every session (this MA session included) and runs step 3.
 - [B] is a separate decision after OG8 acceptance (B1, B2).
 - Nothing deployed yet: no merge, `released` 4ee58af, nothing installed, Redis 6381 running.
 
@@ -893,3 +892,9 @@ the same day at the Owner's request.
     (SHA256SUMS checked).
   - The guide was rewritten, and DEC-20261208-011 binds the wrapper digests.
   - The package, the code and the SA conditions are unchanged. No IE work. Status stays review.
+- 2026-12-09: the Owner approved DEC-20261208-011 at commit ee186f1, with every artifact and SHA-256 bound in it.
+  The Owner accepted the A4 rollback scope; clean-up and BO20 are excluded (statement in DEC provenance; attributed,
+  not authenticated). Recorded by MA-AGE d8b728d9.
+  - Read-only preflight parts checked on the real environment: N2 whitelist unchanged since aa3268b, `released` is an
+    ancestor of main, 69618a9 not in main, reference scan clean.
+  - Next: the Owner runs step 3. Status stays review until the [D-OG8] acceptance.
