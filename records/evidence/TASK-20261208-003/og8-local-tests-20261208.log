@@ -1,0 +1,33 @@
+{"at": "2026-12-08T08:15:49+00:00", "client": "127.0.0.1", "cmd": "version", "exit": 0, "note": ""}
+{"at": "2026-12-08T08:15:49+00:00", "client": "127.0.0.1", "cmd": "get card:IE", "exit": 0, "note": ""}
+{"at": "2026-12-08T08:15:49+00:00", "client": "127.0.0.1", "cmd": "index", "exit": 0, "note": ""}
+{"at": "2026-12-08T08:15:49+00:00", "client": "127.0.0.1", "cmd": "index", "exit": 0, "note": ""}
+{"at": "2026-12-08T08:15:49+00:00", "client": "127.0.0.1", "cmd": "record TASK-20261208-002", "exit": 0, "note": ""}
+{"at": "2026-12-08T08:15:50+00:00", "client": "127.0.0.1", "cmd": "record DEC-20261208-006", "exit": 0, "note": ""}
+{"at": "2026-12-08T08:15:50+00:00", "client": "127.0.0.1", "cmd": "hook part 1", "exit": 0, "note": ""}
+{"at": "2026-12-08T08:15:50+00:00", "client": "127.0.0.1", "cmd": "hook part 4", "exit": 0, "note": ""}
+{"at": "2026-12-08T08:15:50+00:00", "client": "127.0.0.1", "cmd": "role MA 00000000-0000-4000-8000-0000000000b0", "exit": 0, "note": ""}
+{"at": "2026-12-08T08:15:50+00:00", "client": "127.0.0.1", "cmd": "hook part 4", "exit": 0, "note": ""}
+{"at": "2026-12-08T08:15:50+00:00", "client": "127.0.0.1", "cmd": "hook update", "exit": 0, "note": ""}
+{"at": "2026-12-08T08:16:02+00:00", "client": "127.0.0.1", "cmd": "hook part 1", "exit": 0, "note": ""}
+{"at": "2026-12-08T08:16:02+00:00", "client": "127.0.0.1", "cmd": "hook part 2", "exit": 0, "note": ""}
+{"at": "2026-12-08T08:16:02+00:00", "client": "127.0.0.1", "cmd": "hook part 3", "exit": 0, "note": ""}
+{"at": "2026-12-08T08:16:02+00:00", "client": "127.0.0.1", "cmd": "hook update", "exit": 0, "note": ""}
+{"at": "2026-12-08T08:16:02+00:00", "client": "127.0.0.1", "cmd": "hook update", "exit": 0, "note": ""}
+{"at": "2026-12-08T08:16:03+00:00", "client": "127.0.0.1", "cmd": "id", "exit": 2, "note": "command not allowed"}
+{"at": "2026-12-08T08:16:03+00:00", "client": "127.0.0.1", "cmd": "", "exit": 2, "note": "command not allowed"}
+{"at": "2026-12-08T08:16:03+00:00", "client": "127.0.0.1", "cmd": "get registry:modules; id", "exit": 2, "note": "command not allowed"}
+{"at": "2026-12-08T08:16:03+00:00", "client": "127.0.0.1", "cmd": "record ../../etc/passwd", "exit": 2, "note": "command not allowed"}
+{"at": "2026-12-08T08:16:03+00:00", "client": "127.0.0.1", "cmd": "record TASK-20991231-999", "exit": 2, "note": "record TASK-20991231-999: 0 files on main"}
+{"at": "2026-12-08T08:16:03+00:00", "client": "127.0.0.1", "cmd": "hook part 5", "exit": 2, "note": "command not allowed"}
+{"at": "2026-12-08T08:16:03+00:00", "client": "127.0.0.1", "cmd": "get /etc/passwd", "exit": 2, "note": "command not allowed"}
+{"at": "2026-12-08T08:16:03+00:00", "client": "127.0.0.1", "cmd": "hook part 1", "exit": 2, "note": "hook input without a valid session_id"}
+{"at": "2026-12-08T08:16:03+00:00", "client": "127.0.0.1", "cmd": "hook part 1", "exit": 2, "note": "hook input without a valid session_id"}
+{"at": "2026-12-08T08:16:04+00:00", "client": "127.0.0.1", "cmd": "hook part 4", "exit": 2, "note": "session id belongs to a session not started through this access path"}
+{"at": "2026-12-08T08:16:04+00:00", "client": "127.0.0.1", "cmd": "hook update", "exit": 2, "note": "session id belongs to a session not started through this access path"}
+{"at": "2026-12-08T08:16:04+00:00", "client": "127.0.0.1", "cmd": "role SA 3b150f26-2a07-4f0c-917c-c162a0506fca", "exit": 2, "note": "role: no session started through this access path has this id"}
+{"at": "2026-12-08T08:16:04+00:00", "client": "127.0.0.1", "cmd": "role SA 11111111-1111-4111-8111-111111111111", "exit": 2, "note": "role: no session started through this access path has this id"}
+{"at": "2026-12-08T08:16:04+00:00", "client": "127.0.0.1", "cmd": "role ADMIN 00000000-0000-4000-8000-0000000000b0", "exit": 2, "note": "command not allowed"}
+{"at": "2026-12-08T08:16:04+00:00", "client": "127.0.0.1", "cmd": "$(id)", "exit": 2, "note": "command not allowed"}
+{"at": "2026-12-08T08:16:04+00:00", "client": "127.0.0.1", "cmd": "version && id", "exit": 2, "note": "command not allowed"}
+{"at": "2026-12-08T08:16:12+00:00", "client": "10.11.12.20", "cmd": "hook part 4", "exit": 0, "note": ""}
