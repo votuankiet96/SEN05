@@ -1,0 +1,90 @@
+---
+id: DEC-20261209-005
+type: decision
+title: "Installation kit 1.4: read child output and write console output as UTF-8 (Windows encoding defect found in [B])"
+class: D3
+status: proposed
+module: AGE
+proposer: {role: MA, instance: "MA-AGE (Opus 5.5) on OG8", session: d8b728d9-fadf-4ec5-a16e-ad2fac0f9880, host: OG8}
+approver: {role: null, identity: null}
+provenance: {level: P0, evidence: null}
+subject_revision: {kind: sha256, value: a9fb5cb8cc2d299467387ce706a95df66dbc9e79311fb04cbc5f8cd9b53fe0cf}
+scope: >
+  Replaces the kit of DEC-20261209-004 with AGE_Install_Kit_v1.4.zip, SHA-256
+  dc507d2267b10d344173f37ead1a62764dfa92f4ed49e5d7e8893719f004846f (OG8 ~/sen05_age_audit/v14/kit/; the replaced zip
+  337e5916… moved to its superseded/ folder). Its files are in records/evidence/DEC-20261209-005/kit/:
+  - age_kit.py a9fb5cb8cc2d299467387ce706a95df66dbc9e79311fb04cbc5f8cd9b53fe0cf (the only code change);
+  - Install_AGE.bat 68ba82182411ca1feb8f8a284bf7f894823581ebee1f3010a26e145471d8b2f4;
+  - Uninstall_AGE.bat e42017d0f2df4ee26353b964b8045fdbc463bd529a5d27fbc94bf4384311c8b5;
+  - Install_AGE.sh daac80cf82465e81b747dddaa290df2efb62a01d8872e68a17f6805496aa4c2e;
+  - Uninstall_AGE.sh 770a5c8607604f4b0e00fb57a44e67e2d8462408c64fae024889fc1d55eb14fa;
+  - README.md a088743a3eb171243d4010c904c54e7406abec575f9e4bff75a7bc8368f2e2a4 (unchanged);
+  - the approved package, unchanged: zip a978cc1bf0d58bd3b94233f85b2796e7467eb64f60ed62f9612f47d71da70888, manifest
+    319b964e91450415b788925091f961b1899ce2153fa516a049aea61f016a4446, source_commit
+    69618a9a180bf8ae5baf5bf70e40c826e14c18c4.
+  The wrappers change only in the embedded SHA-256 of age_kit.py.
+  Also approved: one Windows test on BO20, `age_kit.py check` of the new kit, without -X utf8, in the existing role
+  session. There is no reinstall on BO20 or OG8: the installed AGE is the same package, and the kit is needed only to
+  install, uninstall and check.
+  Not changed: the AGE runtime package, governance, role cards, registry, Remove_SSH_Pilot_BO20.bat.
+date_proposed: "2026-12-09"
+date_decided: null
+supersedes: []
+related: [DEC-20261209-004, DEC-20261209-003, TASK-20261208-004, RISK-001]
+---
+
+## Context
+
+In [B] on BO20, `age_kit.py check` (kit of DEC-20261209-004) stopped after its second item. It hit a
+`UnicodeDecodeError` (cp1252, byte 0x90), then raised `TypeError` from `json.loads(None)`. The Owner allowed MA-BO
+to rerun the check with `-X utf8` for diagnosis: 15 PASS, 0 FAIL. The Owner asked for a minimal fix, with:
+- Windows and Linux compatibility;
+- no extra parameter for the Owner;
+- every subprocess call checked;
+- no change to runtime, governance, role cards or registry;
+- no reinstall unless needed.
+
+## Root cause (VERIFIED)
+
+- age.py writes UTF-8: it reconfigures its streams.
+- age_kit.py read child output with `text=True` and no encoding, so Python decoded it with the locale encoding:
+  cp1252 on Windows, UTF-8 on Linux.
+- The governance text has "Đ" (UTF-8 C4 90), and 0x90 is undefined in cp1252.
+- A second defect of the same kind had not been reached yet. On Windows, the kit's own stdout under Claude's Bash
+  tool is cp1252, so printing a Vietnamese nested reply would fail.
+
+Details are in `records/evidence/DEC-20261209-005/rehearsal_2026-12-09.txt`.
+
+## Decision
+
+1. Every `subprocess` call in age_kit.py decodes with `encoding="utf-8", errors="replace"`. There are four:
+   - `run()`: install, uninstall, rehearsal and the Claude process check;
+   - `age()`: hooks and verify;
+   - the gate `Popen`;
+   - the nested `claude` call.
+2. `main()` reconfigures stdout and stderr to UTF-8, as age.py does.
+3. The wrappers embed the new SHA-256 of age_kit.py. SHA256SUMS and the kit zip are rebuilt.
+4. The Owner replaces the kit on Google Drive with the new zip.
+5. On BO20, the new `check` runs once without `-X utf8` as the Windows test.
+
+## Evidence
+
+- Reproduced on OG8 by forcing cp1252 decoding: the same byte 0x90 at the same position 198 as on BO20.
+- The fixed helper under cp1252 decoding and a cp1252 stdout, with a nested reply in Vietnamese: 15 PASS, 0 FAIL.
+- Install and uninstall still pass, with the settings bytes restored.
+- Linux real check on OG8: 14 PASS, 0 FAIL.
+- Wrappers and zip checked: R1–R7 in the rehearsal file.
+- `-X utf8` sets Python's UTF-8 mode, which explains BO20's 15 PASS with the old helper.
+- Windows real run of the fixed helper: pending (the BO20 test in Scope).
+
+## Consequences
+
+- Hosts use the kit without any extra flag.
+- BO20 and OG8 keep their installations; nothing is reinstalled.
+- [B] grading uses the `-X utf8` run allowed by the Owner (old helper; the checks themselves are the same code) plus
+  the Windows test of the new helper.
+
+## Log
+
+- 2026-12-09: created (proposed) by MA-AGE session d8b728d9 after the BO20 report and the Owner's request for a
+  minimal fix.

@@ -987,4 +987,20 @@ install block). Next: the Owner copies the files by Google Drive and runs guide 
   - The earlier reply's abbreviation "…0d88" was a reporting error; the records were correct.
   - The kit replaces the earlier BO20 install procedure. The pilot conditions are unchanged.
   - Nothing is installed on BO20 yet.
+- 2026-12-09: [B] run on BO20 by the Owner with the kit (DEC-20261209-004); results received in the MA-AGE session
+  (`records/evidence/DEC-20261209-004/bo20/bo20_results_2026-12-09.md`).
+  - Passed:
+    - B1 without a role: all four calls denied with `AGE GATE`;
+    - ROLE: MA confirmed;
+    - B1 with the role: all four calls ran, with only the graphify reminder shown;
+    - /compact and resume: MA, framework 1.4.
+  - `age_kit.py check` stopped on Windows with a UnicodeDecodeError: a kit defect (cp1252 decoding).
+  - The Owner allowed a rerun with `-X utf8`: 15 PASS, 0 FAIL (Owner statement; full output still to be pasted).
+  - Robots catchup.md created on BO20 (Owner statement).
+  - Still needed before grading: install.log, the pilot record, the check report, `graphify --version` and the
+    Robots project settings SHA-256.
+- 2026-12-09: MA-AGE d8b728d9 verified the root cause, fixed age_kit.py minimally (UTF-8 for every subprocess call
+  and for its own stdout) and proposed DEC-20261209-005: kit zip dc507d22…846f, age_kit.py a9fb5cb8…e0cf.
+  - Reproduced on OG8; fix tested under Windows-like encodings and on Linux (real OG8 check 14 PASS, 0 FAIL).
+  - Windows test: one `check` on BO20 with the new kit. No reinstall.
 

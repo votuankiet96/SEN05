@@ -1,0 +1,44 @@
+AGE 1.4 installation kit, encoding fix: root cause and tests on OG8 (vm-og), 2026-12-09, MA-AGE session d8b728d9
+==================================================================================================================
+
+Defect (BO20, session 457360ce, approved kit age_kit.py 8674a304...15bc):
+`age_kit.py check` stopped after "role of this session" with UnicodeDecodeError 'charmap' byte 0x90 at position 198,
+then "STOPPED: unexpected error: TypeError: the JSON object must be str, bytes or bytearray, not NoneType".
+
+Root cause (VERIFIED from the code):
+- age.py (package, unchanged) reconfigures stdout/stderr to UTF-8 (installed age.py line 1192), so hook output is
+  UTF-8. Governance text holds "Đ" (C4 90).
+- age_kit.py read child output with text=True and no encoding. Python then decodes with the locale encoding:
+  cp1252 on Windows, UTF-8 on Linux. 0x90 is undefined in cp1252, so the reader thread failed, stdout became None
+  and json.loads(None) raised TypeError. On Linux the locale is UTF-8, so OG8 never showed it.
+- Second, latent defect of the same kind: under Claude's Bash tool on Windows, the kit's own stdout is a pipe in the
+  locale encoding (cp1252). Printing the nested session's reply (Vietnamese on OG8: "Kết luận…") would raise
+  UnicodeEncodeError.
+
+All subprocess calls in age_kit.py (each now encoding="utf-8", errors="replace"):
+- run()              line 130: tasklist, pgrep, package age.py install/verify/uninstall (install, uninstall, rehearsal)
+- age()              line 383: age.py hook --part N, verify (check)
+- run_gate() Popen   line 415: the gate command in Git Bash / bash (check)
+- nested claude      line 513: claude -p ... --output-format json, UTF-8 JSON (check)
+Plus main(): stdout/stderr reconfigured to UTF-8 (errors="replace"), as age.py does.
+Writes to files already used encoding="utf-8". The wrappers start age_kit.py without capturing its output.
+Remove_SSH_Pilot_BO20.bat (outside the kit, already run) only parses ASCII tasklist output: unchanged.
+Package, governance, role cards, registry: unchanged.
+
+Tests
+- R1 reproduction: harness forcing cp1252 decoding in subprocess (as on Windows), approved helper 8674a304:
+  "UnicodeDecodeError: 'charmap' codec can't decode byte 0x90 in position 198" -- the same byte and position as BO20.
+- R2 the same with the fixed helper and a cp1252 stdout pipe, a fake claude replying in Vietnamese (UTF-8):
+  ACCEPTANCE CHECKS 15 PASS, 0 FAIL, exit 0; the Vietnamese reply printed intact.
+- R3 approved helper under the cp1252 simulation with a cp1252 stdout: STOPPED at the first hook (as R1).
+- R4 -X utf8 (the workaround MA-BO used): subprocess text encoding utf-8, stdout utf-8 -> explains BO20's
+  15 PASS with the approved helper.
+- R5 fixed helper, Windows-like decoding: uninstall (bytes restored, 0c2c7812...57fc1), install steps 1-6
+  INSTALL OK, uninstall (bytes restored again).
+- R6 Linux, real OG8 install, this session: 14 PASS, 0 FAIL (og8_check_20261209T064824Z.txt); no synthetic
+  state left; ~/.claude/settings.json 0f07f202...a870 unchanged.
+- R7 rebuilt kit zip: sha256sum -c SHA256SUMS all OK after extraction; Install_AGE.sh, Install_AGE.bat (py -x
+  part), Uninstall_AGE.sh reach the helper and stop at the real Claude process check; the old helper placed in
+  the new kit is refused by both wrappers ("differs from the approved SHA-256").
+
+Not exercised on OG8: a real Windows run of the fixed helper. To be run on BO20 as `check` only (no reinstall).
