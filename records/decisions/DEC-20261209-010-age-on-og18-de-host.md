@@ -102,3 +102,6 @@ Expected and accepted:
   component) is within scope; copying the kit with scp/ssh uses SSH as a client and changes no SSH setting. Next: the
   Owner runs steps 1-8; MA-AGE grades against "Acceptance on og18" and records the evidence in
   records/evidence/DEC-20261209-010/.
+- 2026-12-09: executed and closed by the Owner ("Đã xong tất cả VM nhé"): og18_acceptance_close_2026-12-09.md. No
+  og18 output reached MA-AGE; the criteria rest on the Owner statement. The explicit no-trading-impact sentence is
+  still open. The AGE 1.4 rollout on five VMs is closed: records/evidence/AGE14-rollout/rollout_close_2026-12-09.md.

@@ -5,16 +5,17 @@ dated line per event, pointing to DEC/TASK/commit. Authoritative detail lives in
 
 ## Now
 
-- Updated: 2026-12-09 by MA-AGE session d8b728d9 (DP6 acceptance closed; DEC-20261209-010 approved)
+- Updated: 2026-12-09 by MA-AGE session d8b728d9 (AGE 1.4 rollout on five VMs closed; AGE in operation)
 - Scope: local (OG8 / vm-og, workspace sen05_age, primary AGE repository); system-wide claims cite DEC/TASK/RISK
 - Branch: released @ 9136343 (framework 1.4, installed 69618a9); main ahead by records only; no other branches or worktrees
-- State: AGE v1.4 frozen; accepted on OG8 (primary), BO20, OE10, DP6; og18 (DE) approved, not yet installed; official kit 94a284cd at ~/sen05_age_audit/v14/kit/ with white paper 5f5bd342 (SHA256SUMS there); evidence ~/sen05_age_audit (only copy, RISK-017)
-- Done: DP6 acceptance closed (Owner); DEC-20261209-010 approved (og18, D3, kit unchanged, user account only)
-- Approved: DEC-20261209-010 (5a337bb), -009 (official kit 94a284cd), -007, -006, -005, -004, -003, -002, -001, DEC-20261208-011, -009/010; registry option A
-- Pending: og18 install and acceptance; Owner uploads kit and white paper to Drive; RISK-017; RISK-018
-- Next: Owner runs DEC-20261209-010 steps 1-8 on og18; MA-AGE grades and records evidence; then close the AGE 1.4 rollout on five VMs and move AGE to operation, improving only on real need. No runtime, governance, registry, role card, kit or white paper change
+- State: AGE v1.4 frozen and in operation on OG8 (primary), BO20, OE10, DP6, og18 (records/evidence/AGE14-rollout/rollout_close_2026-12-09.md); official kit 94a284cd and white paper 5f5bd342 at ~/sen05_age_audit/v14/kit/; evidence ~/sen05_age_audit (only copy, RISK-017)
+- Done: og18 acceptance closed on the Owner statement (no output seen); rollout closed
+- Approved: DEC-20261209-010, -009, -007, -006, -005, -004, -003, -002, -001, DEC-20261208-011, -009/010; registry option A
+- Pending (not blocking): og18 no-trading-impact sentence; Owner uploads kit and white paper to Drive; RISK-017; RISK-018
+- Next: operation only. A change needs evidence of a real need and its own decision record; AI work on OE10 and og18 stays D3. No runtime, governance, registry, role card, kit or white paper change without one
 
 ## Log
+- 2026-12-09 og18 done per the Owner ("Đã xong tất cả VM nhé"; DEC-20261209-010 Log); AGE 1.4 rollout on five VMs closed; AGE moved to operation, improvement on real need only
 - 2026-12-09 DP6 acceptance closed by the Owner (DEC-20261209-009 Log); DEC-20261209-010 approved by the Owner (og18, user-account install, no change to DE, Redis, Data Feed, trading services or SSH)
 - 2026-12-09 og18 survey graded (clean; 2 interactive Claude processes to close); DEC-20261209-010 proposed (D3, DE host og18, kit 94a284cd)
 - 2026-12-09 DP6 installed with kit 94a284cd: check 15 PASS, 0 FAIL (DEC-20261209-009 Log); DE (og18, production) waits for its survey and D3 decision per DEC-20261209-006
