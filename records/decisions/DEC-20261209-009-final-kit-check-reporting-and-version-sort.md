@@ -8,17 +8,19 @@ module: AGE
 proposer: {role: MA, instance: "MA-AGE (Opus 5.5) on OG8", session: d8b728d9-fadf-4ec5-a16e-ad2fac0f9880, host: OG8}
 approver: {role: null, identity: null}
 provenance: {level: P0, evidence: null}
-subject_revision: {kind: sha256, value: a40d2dac6d620fa0514fd212f3586eb052b3a253f6042c3dd52eb822f2c5ef58}
+subject_revision: {kind: sha256, value: 94a284cdf899c8b269118101ad04f18ec4bb88585374f2c85010d1be713b305b}
 scope: >
-  AGE_Install_Kit_v1.4.zip, SHA-256 a40d2dac6d620fa0514fd212f3586eb052b3a253f6042c3dd52eb822f2c5ef58 (OG8
+  AGE_Install_Kit_v1.4.zip, SHA-256 94a284cdf899c8b269118101ad04f18ec4bb88585374f2c85010d1be713b305b (OG8
   ~/sen05_age_audit/v14/kit/candidate/). Its files are in records/evidence/DEC-20261209-009/kit/:
   - age_kit.py 4af55a1bf33c31efee338fca9c0431f9370751fd8367672e8e522000c47a2da9 (two changes, below);
   - the four wrappers, changed only in the embedded SHA-256 of age_kit.py: Install_AGE.bat a9c3cea3…,
     Uninstall_AGE.bat 92ffd145…, Install_AGE.sh d70ddffe…, Uninstall_AGE.sh 3813166b…;
-  - SEN05_AGE_White_Paper.html 1269b4370b3325a773080ea23e182e20b794585075aad83f7a89705c0305c4bf (rewrite, commit
-    2dbeccf, records/evidence/WP-20261209-rewrite/), content frozen and named for the kit by the Owner, byte for byte;
-  - README.md 02f6b2fb… and the approved package (zip a978cc1b…da70888, manifest 319b964e…4446, commit 69618a9),
-    unchanged.
+  - SEN05_AGE_White_Paper.html 5f5bd3429386e407c3046538e6567ba5d49f01dd97bb9db2a6c5af97375a219f: rewrite 1269b437
+    (commit 2dbeccf, records/evidence/WP-20261209-rewrite/) with only the "Resume an earlier session" guidance cell
+    changed in EN and VI, as worded by the Owner (RISK-018);
+  - README.md 9399e5b32ee43f7548662a837ee75ec5298824b8c120a22cadecaa791d4daadb: 02f6b2fb… with only "what is
+    verified" replaced by "how to install and use it" in the white paper line;
+  - the approved package (zip a978cc1b…da70888, manifest 319b964e…4446, commit 69618a9), unchanged.
   On approval it replaces aedcddba… (DEC-20261209-007) as the official kit; kit 465822fe… (DEC-20261209-008) was
   never released. Also in scope: rerunning `age_kit.py check` of this kit on OE10 in the existing role session, with no
   reinstall, to complete the acceptance of DEC-20261209-007.
@@ -95,3 +97,8 @@ The details are in records/evidence/DEC-20261209-009/tests_2026-12-09.txt.
   paper 1269b437 and helper 4af55a1b). Kit 940420b8… became a40d2dac…; only SEN05_AGE_White_Paper.html and
   SHA256SUMS differ (entry by entry comparison; the same build method reproduces 940420b8 exactly). T1-T5 not rerun:
   no executable file changed. The OE10 rerun in scope is done (DEC-20261209-007 Log). 940420b8 moved to superseded/.
+- 2026-12-09: Owner approved option A for RISK-018 and the last document change before release: the white paper
+  Resume guidance cell (EN and VI, the Owner's wording) and the README phrase "what is verified". Kit a40d2dac…
+  (never released) became 94a284cd…. Entry by entry against 940420b8: only README.md, SEN05_AGE_White_Paper.html and
+  SHA256SUMS differ; age_kit.py, the four wrappers and the package are byte-identical; the package's 19 files match
+  manifest 319b964e; governance, registry, role cards and tools unchanged in the repository. Tests not rerun (Owner).

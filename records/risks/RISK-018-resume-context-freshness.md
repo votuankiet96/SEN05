@@ -47,8 +47,12 @@ injection is support for that duty, not the duty itself.
 ## Handling so far
 
 The Owner accepted resume under the kit's original criterion: same session, role and governance 1.4. The Owner
-decided not to delay AGE 1.4 deployment and to keep this risk for future improvement. Runtime, kit and white paper
-1269b437 are unchanged.
+decided not to delay AGE 1.4 deployment and to keep this risk for future improvement.
+
+Option A, approved by the Owner, adds usage guidance only. The white paper's "Resume an earlier session" cell now
+says, in EN and VI: the confirmed role and loaded governance are retained, subject to the current release and
+session validity; before continuing, re-read catchup.md and verify the current environment and task state. That
+cell is in the kit of DEC-20261209-009. The runtime is unchanged, and no resume hook is added now.
 
 Candidate improvement, for a later release if evidence shows the need:
 - Add a `resume` SessionStart entry that runs a light hook.
@@ -66,3 +70,5 @@ every prompt and reports the session's own writes.
 
 - 2026-12-09: recorded by MA-AGE session d8b728d9 from MA-OE's finding and the Owner's direction: design limit, not
   a runtime fault; record for future improvement; deployment of 1.4 not delayed.
+- 2026-12-09: Owner approved option A (guidance in the white paper Resume cell); no resume hook now; runtime 1.4
+  unchanged.

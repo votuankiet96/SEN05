@@ -5,16 +5,17 @@ dated line per event, pointing to DEC/TASK/commit. Authoritative detail lives in
 
 ## Now
 
-- Updated: 2026-12-09 by MA-AGE session d8b728d9 (OE10 acceptance closed by the Owner; official kit candidate a40d2dac built)
+- Updated: 2026-12-09 by MA-AGE session d8b728d9 (last document change before release; official kit candidate 94a284cd built)
 - Scope: local (OG8 / vm-og, workspace sen05_age, primary AGE repository); system-wide claims cite DEC/TASK/RISK
 - Branch: released @ 9136343 (framework 1.4, installed 69618a9); main ahead by records only; no other branches or worktrees
-- State: AGE v1.4 in force on OG8 (primary) and BO20 (read-only); OE10 accepted (kit aedcddba installed, Owner-approved exception model/modelSettings); official kit aedcddba; candidate a40d2dac = helper 4af55a1b + white paper 1269b437 (DEC-20261209-009, proposed); evidence ~/sen05_age_audit (only copy, RISK-017)
-- Done: DEC-20261209-006 and -007 approved; OE10 acceptance closed; white paper 1269b437 frozen and named for the kit; RISK-018 (resume keeps old REALITY/catchup; design limit, later release)
+- State: AGE v1.4 in force on OG8 (primary) and BO20 (read-only); OE10 accepted (kit aedcddba installed, Owner-approved exception model/modelSettings); official kit aedcddba; candidate 94a284cd = helper 4af55a1b + white paper 5f5bd342 (1269b437 + Resume cell) (DEC-20261209-009, proposed); evidence ~/sen05_age_audit (only copy, RISK-017)
+- Done: DEC-20261209-006 and -007 approved; OE10 acceptance closed; white paper final (Resume cell per Owner, option A); RISK-018 (resume keeps old REALITY/catchup; design limit, later release)
 - Approved: DEC-20261209-007 (d933c2c), -006, -005 (kit, a4d9170), -004, -003, -002, -001, DEC-20261208-011, -009/010; registry option A (no change now)
-- Pending: Owner approval of DEC-20261209-009 (kit a40d2dac); Owner replaces kit and white paper on Drive; RISK-017, RISK-018
-- Next: after approval promote a40d2dac to official, then the Owner deploys on DP6 (Windows), then DE (Linux). No runtime, governance, registry or design change
+- Pending: Owner approval of DEC-20261209-009 (kit 94a284cd); Owner replaces kit and white paper on Drive; RISK-017, RISK-018
+- Next: after approval promote 94a284cd to official, then the Owner deploys on DP6 (Windows), then DE (Linux). No runtime, governance, registry or design change
 
 ## Log
+- 2026-12-09 Owner approved option A (RISK-018) and the final document change: white paper Resume cell (EN, VI) and README phrase; kit rebuilt as 94a284cd (DEC-20261209-009 Log), a40d2dac superseded, never released
 - 2026-12-09 OE10 acceptance closed by the Owner (DEC-20261209-007 Log); resume context freshness recorded as RISK-018 (design limit); kit rebuilt as a40d2dac with white paper 1269b437 (DEC-20261209-009 Log), 940420b8 superseded
 - 2026-12-09 OE10 rerun graded: 14 PASS, 1 FAIL (model, modelSettings; Owner-approved exception); nested denial via designed branch (DEC-20261209-007 Log)
 - 2026-12-09 Owner agreed the 1269b437 edits; white paper content frozen; future test results and fixes go to engineering records, not the white paper, unless principle, architecture or usage changes
