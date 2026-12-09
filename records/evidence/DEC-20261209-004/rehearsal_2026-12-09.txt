@@ -1,0 +1,74 @@
+AGE 1.4 installation kit: rehearsal on OG8 (vm-og), 2026-12-09, MA-AGE session d8b728d9
+=======================================================================================
+
+Scope: Linux code path of age_kit.py, the four wrappers and Remove_SSH_Pilot_BO20.bat, in a temporary HOME under
+the session scratchpad. The real profile was not touched: ~/.claude/settings.json SHA-256 0f07f202...a870 before
+and after; ~/.local/share/sen05_age unchanged (mtime 1796782802).
+
+Harness: harness.py imports age_kit and replaces claude_processes() with "" (this rehearsal runs under Claude
+Code), and for the sandbox check find_claude() with None (the sandbox HOME has no Claude credentials). Cases marked
+"real" use no stub. Sandbox user settings: synthetic, with non-AGE keys model, permissions, env, tui and two
+non-AGE hooks (Stop, PreToolUse Bash); SHA-256 0c2c7812...57fc1.
+
+Install (age_kit.py install)
+- T1 real process check: STOPPED "a Claude Code process is running" (lists the VS Code claude process); AGE not changed.
+- T2 zip altered by one byte: STOPPED "differs from the approved SHA-256".
+- T3 settings not valid JSON: STOPPED "is not valid JSON".
+- T4 settings with disableAllHooks: STOPPED "sets disableAllHooks".
+- T5 install: steps 1-6 OK; rehearsal install/verify/uninstall OK, copy restored byte for byte, real profile
+  untouched; INSTALL OK; settings outside AGE identical.
+- T6 second install: STOPPED "AGE is already installed".
+- T9 no user settings: INSTALL OK; uninstall removes the file again ("restored ... (absent)").
+- Defect found and fixed before the digests were bound: two runs in the same second collided on the record folder
+  name (FileExistsError). Folder names now get a _2, _3 suffix.
+- Defect found and fixed: the uninstall/check baseline took the newest pre-install copy even from an install that
+  did not finish. It now takes the last completed install (install.json present) and handles "absent".
+
+Acceptance (age_kit.py check), sandbox, detached role session MA (setsid, outside the Claude process chain)
+- 13 PASS, 1 FAIL (the stubbed nested test: "claude executable not found", expected in the sandbox).
+- PASS: verify; role; REALITY; handoff x2; gate command; no role denied ("no confirmed role"); role allowed
+  (p95 166 ms); interpreter missing, crash, hang before watchdog (10.0 s), hang after watchdog (10.1 s) denied;
+  settings outside AGE identical to the pre-install copy.
+- Synthetic sessions removed afterwards (only the role session's files remained).
+
+Acceptance, real, on OG8 (installed v1.4, this session d8b728d9, workspace sen05_age)
+- 14 PASS, 0 FAIL; report og8_check_20261209T032635Z.txt (copy of ~/sen05_age_audit/check_20261209T032635Z.txt).
+- Nested `claude -p "ROLE: SA" --model haiku` refused: roles.jsonl 2 -> 2, its tools denied (exit 2).
+- No synthetic session left; the nested session's own state files remain (as for any session; pruned after 30 days).
+- "user settings outside AGE": INFO, OG8 was installed by run_deploy.sh, not by the kit.
+
+Uninstall (age_kit.py uninstall)
+- T8a real process check: STOPPED "a Claude Code process is running".
+- T8b answer "no": STOPPED "not confirmed".
+- T8c YES: restored the pre-install bytes; settings SHA-256 back to 0c2c7812...57fc1.
+- T8d again: STOPPED "AGE is not installed".
+- T5b non-AGE key changed after install (model): only AGE hooks removed, change kept; reported "model".
+
+Wrappers
+- W1 bash Install_AGE.sh from /, kit folder with spaces ("My AGE Kit"): kit folder found; zip OK; STOPPED at the
+  real Claude process check (expected here).
+- W2 Install_AGE.bat Python part (python3 -x, as py -x on Windows): the same.
+- W3 age_kit.py altered: Install_AGE.sh, Uninstall_AGE.bat, Uninstall_AGE.sh all STOPPED "differs from the
+  approved SHA-256".
+- W4 age_kit.py missing: STOPPED "age_kit.py is missing".
+- W5 Uninstall_AGE.sh real: STOPPED at the Claude process check.
+- E1/E2 from the extracted kit zip: sha256sum -c SHA256SUMS all OK; Install_AGE.sh STOPPED at the real process
+  check; with the stub, full install and uninstall OK, settings back to 0c2c7812...57fc1.
+- .bat files: ASCII, CRLF; Python part compiles. .sh: bash -n OK.
+
+Remove_SSH_Pilot_BO20.bat (Python part, host and process checks stubbed; key generated in the sandbox)
+- P1 real hostname vm-og: STOPPED "not VM-BO20".
+- P2 name in ~/.ssh/config: STOPPED "still referenced".
+- P3 answer "no": fingerprint shown, STOPPED "not confirmed", all three files present.
+- P4 body of the backtest_system key: STOPPED "is the backtest_system@BO20 key".
+- P5 other label: STOPPED "is not labelled age-bo20-pilot".
+- P6 private key without .pub: STOPPED.
+- P7 YES: fingerprint recorded (SHA256:s33pUYXX...MqU, equal to `ssh-keygen -lf`), three files deleted,
+  PILOT CLEAN-UP OK.
+- P8 again: "nothing to remove", OK.
+- Defect found and fixed: same-second record folder collision (now reused).
+
+Not exercised on OG8 (Windows only): line 1 of the .bat files (py launcher, %~dp0), tasklist, LOCALAPPDATA and
+USERPROFILE, Git Bash for the gate checks, the extension's claude.exe. The installer's step 5 rehearses install,
+verify and uninstall on the target before the real profile is touched; the acceptance check covers the gate in Git
+Bash and the nested refusal on the target.

@@ -749,6 +749,10 @@ current settings (ac96a935…); `SHA256SUMS`.
 The same approved zip is used. Everything is in English (DEC-20261209-001). There is no new dependency and no
 cross-VM sync. Nothing is installed before the Owner approves. TASK status stays review until [B] is decided.
 
+[B] tooling: DEC-20261209-004 (proposed) replaces the DEC-20261209-003 scripts with the universal kit plus
+Remove_SSH_Pilot_BO20.bat; steps in `records/evidence/DEC-20261209-004/bo20/BO20_steps.md`. Until the Owner decides,
+nothing runs on BO20.
+
 [B] approved by the Owner 2026-12-09 (DEC-20261209-003 at 511fdc2; SSH pilot files deleted only after the pre-check in the
 install block). Next: the Owner copies the files by Google Drive and runs guide steps 2-5. Prepared:
 - guide `records/evidence/DEC-20261209-003/bo20_deploy_guide.md`;
@@ -967,3 +971,13 @@ install block). Next: the Owner copies the files by Google Drive and runs guide 
   - OG8 accepts only `backtest_system@BO20` and no pilot key (VERIFIED).
   - The guide was revised for the Google Drive transfer.
   - Nothing is installed on BO20 yet.
+- 2026-12-09: MA-AGE d8b728d9, at the Owner's request, built a universal installation kit and proposed
+  DEC-20261209-004 (D3).
+  - Kit: AGE_Install_Kit_v1.4.zip 337e5916…86b4, OG8 ~/sen05_age_audit/v14/kit/. It holds Install/Uninstall .bat and
+    .sh, age_kit.py 8674a304…15bc, README.md and SHA256SUMS, plus the unchanged approved zip.
+  - BO20-only steps stay outside the kit: Remove_SSH_Pilot_BO20.bat b2b2e824…0d96 (the DEC-20261209-003 pilot
+    condition) and the B1 panel test (BO20_steps.md).
+  - If approved, these replace bo20_install.py and bo20_accept.py for [B]. The [B] scope and criteria are unchanged.
+  - Rehearsed on OG8 in a temporary HOME (rehearsal_2026-12-09.txt). `age_kit.py check` on the real OG8 install:
+    14 PASS, 0 FAIL.
+  - Nothing installed on BO20; OG8 not redeployed.

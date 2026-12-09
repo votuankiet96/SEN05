@@ -5,16 +5,17 @@ dated line per event, pointing to DEC/TASK/commit. Authoritative detail lives in
 
 ## Now
 
-- Updated: 2026-12-09 by MA-AGE session d8b728d9 (OG8 done; BO20 [B] approved, ready for the Owner)
+- Updated: 2026-12-09 by MA-AGE session d8b728d9 (OG8 done; universal install kit proposed, DEC-20261209-004)
 - Scope: local (OG8 / vm-og, workspace sen05_age, primary AGE repository); system-wide claims cite DEC/TASK/RISK
 - Branch: released @ 9136343 (framework 1.4, installed 69618a9); main ahead by records only; no other branches or worktrees
 - State: AGE v1.4 in force on OG8; legacy v1.3 runtime and Redis 6381 removed; evidence in ~/sen05_age_audit (only copy, RISK-017)
 - Done: [D-OG8] complete (DEC-20261208-011 deploy, og8_acceptance.md, DEC-20261209-002 clean-up, cleanup_2026-12-09.txt)
-- Approved: DEC-20261209-003 ([B] BO20, 511fdc2), DEC-20261208-011, DEC-20261209-002 (both executed), DEC-20261209-001 (English deliverables), DEC-20261208-009/010
-- Pending: Owner copies 3 files to BO20 (Google Drive), runs the install block, B1, ROLE: MA, acceptance message; MA grades; MA-WE trims WE ## Now; RISK-017
-- Next: no install on BO20 before the Owner approves the [B] decision; no record may say AGE governs BO20 before [B] passes
+- Approved: DEC-20261209-003 ([B] BO20, 511fdc2), DEC-20261208-011 and -002 (executed), DEC-20261209-001 (English), DEC-20261208-009/010; proposed: DEC-20261209-004 (kit)
+- Pending: Owner decides DEC-20261209-004; then BO20_steps.md (kit zip + pilot script by Google Drive, install, pilot, B1, ROLE: MA, acceptance); MA grades; MA-WE trims WE ## Now; RISK-017
+- Next: nothing runs on BO20 before the Owner decides DEC-20261209-004; no record may say AGE governs BO20 before [B] passes
 
 ## Log
+- 2026-12-09 universal AGE 1.4 installation kit built and rehearsed; DEC-20261209-004 proposed (kit 337e5916)
 - 2026-12-08 Phase 5 complete (DEC-20261208-006)
 - 2026-12-08 Phase 6 pilot tool added on main, not released, not deployed (497cd40)
 - 2026-12-08 AGE v1.3 refactor: plan approved for candidate stage (DEC-20261208-007, TASK-20261208-003 at ce3ac2d)
