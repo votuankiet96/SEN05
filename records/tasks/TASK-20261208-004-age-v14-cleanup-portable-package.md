@@ -734,7 +734,8 @@ current settings (ac96a935…); `SHA256SUMS`.
 
 ## Handoff
 
-**Next: the Owner decides DEC-20261209-002 (clean-up on OG8).** [D-OG8] was accepted by the Owner on 2026-12-09
+**Next: the Owner closes every Claude session and runs the clean-up block (DEC-20261209-002, approved 2026-12-09 at
+935d7cd; C4 deferred, RISK-017 open).** [D-OG8] was accepted by the Owner on 2026-12-09
 (`records/evidence/DEC-20261208-011/og8_acceptance.md`, C1). AGE v1.4 is installed and merged (`released` 9136343).
 - Clean-up:
   - one block that runs `~/sen05_age_audit/v14/run_cleanup.sh` (a6de1660…3f94);
@@ -936,3 +937,6 @@ current settings (ac96a935…); `SHA256SUMS`.
   - MA proposed DEC-20261209-002.
   - The read-only checks before writing it found clean, merged worktrees, no client on 6381, and default.target as
     the only dependant of age-redis.
+- 2026-12-09: the Owner approved DEC-20261209-002 at 935d7cd (run_cleanup.sh a6de1660…3f94).
+  - C4: off-VM copy deferred; the audit folder stays whole on OG8; RISK-017 stays open.
+  - Recorded by MA-AGE d8b728d9. Next: the Owner runs the clean-up block.

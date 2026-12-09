@@ -3,12 +3,20 @@ id: DEC-20261209-002
 type: decision
 title: "Clean-up of legacy AGE v1.3 and Redis 6381 on OG8 after the [D-OG8] acceptance (TASK-20261208-004 Plan section 6, SA A3, C1-C5), with one self-checking script"
 class: D3
-status: proposed
+status: approved
 module: AGE
 proposer: {role: MA, instance: "MA-AGE (Opus 5.5) on OG8", session: d8b728d9-fadf-4ec5-a16e-ad2fac0f9880, host: OG8}
-approver: {role: null, identity: null}
-provenance: {level: P0, evidence: null}
-subject_revision: {kind: sha256, value: a6de1660d5783c42311e29475e4e601d3733d992db902c7352bda99bbf873f94}
+approver: {role: Owner, identity: "System Owner"}
+provenance:
+  level: P1
+  evidence: >
+    Owner statement to the MA-AGE session d8b728d9-fadf-4ec5-a16e-ad2fac0f9880, 2026-12-09 (attributed, not
+    authenticated; RISK-011): "Owner phê duyệt DEC-20261209-002 tại commit 935d7cdcec31d94d281a33cb7c1e5f8953962ce1:
+    cleanup AGE v1.3 trên OG8 bằng run_cleanup.sh SHA-256
+    a6de1660d5783c42311e29475e4e601d3733d992db902c7352bda99bbf873f94." "C4: Owner chấp nhận trì hoãn sao lưu ngoài VM
+    để ưu tiên hoàn thành cleanup và portability. Giữ nguyên toàn bộ thư mục audit trên OG8 và ghi nhận RISK-017 chưa
+    được giải quyết."
+subject_revision: {kind: git-commit, value: 935d7cdcec31d94d281a33cb7c1e5f8953962ce1}
 scope: >
   OG8 only. The Owner closes every Claude session and runs, from a plain terminal, the one block given in Decision.
   The block checks the SHA-256 of ~/sen05_age_audit/v14/run_cleanup.sh (copy of
@@ -27,7 +35,7 @@ scope: >
   before and after. Not approved: any other change; the v1.4 package and install; ~/.claude/settings.json; the
   audit folder (only new files are added there); WE; BO20 [B].
 date_proposed: "2026-12-09"
-date_decided: null
+date_decided: "2026-12-09"
 supersedes: []
 related: [DEC-20261208-011, DEC-20261209-001, TASK-20261208-004, RISK-001, RISK-011, RISK-017]
 ---
@@ -116,3 +124,9 @@ The SA conditions are met as follows:
   - Supersedes the earlier prepared run_cleanup.sh (7075bf39…6054), which was never approved.
   - The new script adds the D-Bus handling, the A3/C4 record check, the C2 byte comparison, the worktree checks,
     English messages (DEC-20261209-001) and the post-clean-up checks.
+- 2026-12-09: approved by the Owner (statement quoted in provenance), recorded by MA-AGE session d8b728d9.
+  - Subject: this record at commit 935d7cd, with run_cleanup.sh a6de1660…3f94 and age_deploy.sh 4d60d474…fcff.
+  - C4: the off-VM copy is deferred by the Owner. The audit folder ~/sen05_age_audit stays complete on OG8.
+    RISK-017 stays open and unresolved; after the clean-up, the bundle and audit folder on OG8 are the only copy of
+    the legacy evidence that is not in Git.
+  - Next: the Owner closes every Claude session and runs the block in Decision.

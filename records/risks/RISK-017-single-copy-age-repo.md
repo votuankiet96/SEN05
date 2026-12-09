@@ -11,8 +11,8 @@ principles: [C04, DP05]
 follow_up_owner: Owner
 pilot_handling: depends
 created: "2026-12-07"
-updated: "2026-12-07"
-related: [RISK-011, TASK-20261207-002]
+updated: "2026-12-09"
+related: [RISK-011, TASK-20261207-002, DEC-20261209-002]
 ---
 
 ## Observation
@@ -30,3 +30,12 @@ The Owner keeps an independent copy outside OG8 before Phase 2 (Owner direction 
 ## Log
 
 - 2026-12-07: recorded by the IE session (Sonnet) under TASK-20261207-002, from the Owner's direction.
+- 2026-12-09: still unresolved, by the Owner's choice (DEC-20261209-002, C4). The Owner deferred the off-VM copy of
+  ~/sen05_age_audit to finish the clean-up and portability first; the audit folder is kept whole on OG8.
+  - From now on, the following exist only on OG8:
+    - the git bundles;
+    - the settings backups;
+    - the v1.4 package and test logs;
+    - the deployment logs.
+  - The AGE repository still has no remote.
+  - Recorded by MA-AGE session d8b728d9.

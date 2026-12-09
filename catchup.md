@@ -5,13 +5,13 @@ dated line per event, pointing to DEC/TASK/commit. Authoritative detail lives in
 
 ## Now
 
-- Updated: 2026-12-09 by MA-AGE session d8b728d9 (v1.4 accepted on OG8; clean-up proposed)
+- Updated: 2026-12-09 by MA-AGE session d8b728d9 (v1.4 accepted on OG8; clean-up approved, ready to run)
 - Scope: local (OG8 / vm-og, workspace sen05_age, primary AGE repository); system-wide claims cite DEC/TASK/RISK
 - Branch: released @ 9136343 (framework 1.4, installed 69618a9), main ahead by records only; branches/worktrees TASK-003 and TASK-004 kept until clean-up
 - State: v1.4 installed in ~/.local/share/sen05_age, verify OK; legacy v1.3 state and Redis 6381 still present (clean-up not done)
 - Done: deploy; [D-OG8] accepted by the Owner (og8_acceptance.md, C1); run_cleanup.sh a6de1660 (English, D-Bus) rehearsed G1-G8
-- Approved: DEC-20261208-011 (deploy on OG8, executed), DEC-20261209-001 (English for installation deliverables), DEC-20261208-009/010
-- Pending: Owner decision on DEC-20261209-002 with the C4 statement; then close sessions and run the one clean-up block
+- Approved: DEC-20261209-002 (clean-up, 935d7cd; C4 deferred, RISK-017 open), DEC-20261208-011 (deploy on OG8, executed), DEC-20261209-001 (English for installation deliverables), DEC-20261208-009/010
+- Pending: Owner closes all Claude sessions and runs the clean-up block (run_cleanup.sh a6de1660); then MA checks the output and closes TASK-004
 - Next: no clean-up before DEC-20261209-002 is approved; no session in TASK-003 worktree or ~/.cache/age_v13_test; MA-WE to trim WE ## Now
 
 ## Log
@@ -44,3 +44,4 @@ dated line per event, pointing to DEC/TASK/commit. Authoritative detail lives in
 - 2026-12-09: MA-AGE d8b728d9: v1.4 deployed on OG8 (merge 9136343); wrapper stopped at 5/5 on user D-Bus, Owner kept v1.4; state verified, step 5 copies done; acceptance checks run; DEC-20261209-001 English convention recorded.
 - 2026-12-09: MA-AGE d8b728d9: Owner CLI session 411cb212: A1 CLI, handoff and /compact passed; all [D-OG8] checks passed; waiting for the Owner's acceptance statement.
 - 2026-12-09: MA-AGE d8b728d9: Owner accepted [D-OG8]; og8_acceptance.md recorded; run_cleanup.sh a6de1660 rehearsed; DEC-20261209-002 (clean-up) proposed.
+- 2026-12-09: MA-AGE d8b728d9: Owner approved DEC-20261209-002 (clean-up) at 935d7cd; C4 deferred, RISK-017 open; ready to run.
