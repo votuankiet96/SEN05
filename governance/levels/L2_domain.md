@@ -1,9 +1,9 @@
 ---
 id: AGE-GOV-L2
 title: "Level 2 - Domain Context & Principles"
-framework_version: "1.4"
-source: governance/source/SEN05_AGE_Governance_v1.4.md
-source_sha256: 508b03eccc702bc6d94ba198724500b10e9ced8b70999ebe07f3834c173e85c5
+framework_version: "1.5"
+source: governance/source/SEN05_AGE_Governance_v1.5.md
+source_sha256: 96229043ac5fa5acf600047803a796fd024477c34399e3cade55b9b07d5b6ee1
 source_lines: "35-76"
 body_sha256: 4327cc9aec34b11f6284176f73434c51e25e130331684fe2d94d05c97b1e8c9d
 verbatim: true  # body below this front matter is a byte-exact slice of the source; edit the source, never the slice

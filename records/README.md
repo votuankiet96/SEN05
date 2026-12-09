@@ -6,13 +6,21 @@ published to Redis.
 
 | Directory | Record | ID format | Template |
 |---|---|---|---|
-| `decisions/` | Decision Registry | `DEC-YYYYMMDD-NNN` | `templates/decision.md` |
-| `tasks/` | Task Registry | `TASK-YYYYMMDD-NNN` | `templates/task.md` |
-| `risks/` | Risk Registry (risks and deviations) | `RISK-NNN` | `templates/risk.md` |
+| `decisions/` | Decision Registry | `DEC-YYYYMMDD-NNN` (Local: `DEC-<MODULE>-YYYYMMDD-NNN`) | `templates/decision.md` |
+| `tasks/` | Task Registry | `TASK-YYYYMMDD-NNN` (Local: `TASK-<MODULE>-YYYYMMDD-NNN`) | `templates/task.md` |
+| `risks/` | Risk Registry (risks and deviations) | `RISK-NNN` (Local: `RISK-<MODULE>-NNN`) | `templates/risk.md` |
 
 The file name starts with the ID (`DEC-20261207-001-short-slug.md`). IDs are never reused.
 
 Handoff: the `## Handoff` section of the task file.
+
+## Global and Local Records
+
+This folder holds the Global Records (Level 5, governance 1.5): AGE governance and release records, system-wide
+decisions and risks, and decisions that affect more than one module or shared infrastructure. Other hosts read it
+through the read-only share; only authorized sessions on OG8 change it. A module keeps its Local Records in
+`records/` beside its workspace's `catchup.md`, with the Local IDs above; it may copy these templates. Audits go
+to `evidence/<ID>/`; lasting findings become risks. Level 5 is the rule; this section only points to it.
 
 ## Rules
 

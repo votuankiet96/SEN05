@@ -799,7 +799,7 @@ class AC09Build(Base):
                               self.pkg["commit"], "--out", str(out)], capture_output=True, text=True)
         self.assertEqual(run.returncode, 0, run.stderr)
         self.assertEqual(next(out.glob("*.zip")).read_bytes(), self.pkg["zip"].read_bytes())
-        self.assertEqual(self.pkg["zip"].name, f"sen05_age-1.4-{self.pkg['commit'][:7]}.zip")
+        self.assertEqual(self.pkg["zip"].name, f"sen05_age-1.5-{self.pkg['commit'][:7]}.zip")
         levels = ["00_preamble", "L1_constitution", "L2_domain", "L3_system", "L4_roles", "L5_protocol", "TD_technical_direction"]
         want = {"age.py", "install.sh", "install.cmd", "README.md", "VERSION", "MANIFEST.json", "roles/conventions.md",
                 "roles/cards/SA.md", "roles/cards/MA.md", "roles/cards/IE.md", "registry/systems.yaml",
@@ -821,8 +821,8 @@ class AC09Build(Base):
         self.assertFalse((self.tmp / "no").exists())
 
     def test_governance_source_and_levels(self):
-        self.assertEqual(digest(ROOT / "governance/source/SEN05_AGE_Governance_v1.4.md"),
-                         "508b03eccc702bc6d94ba198724500b10e9ced8b70999ebe07f3834c173e85c5")
+        self.assertEqual(digest(ROOT / "governance/source/SEN05_AGE_Governance_v1.5.md"),
+                         "96229043ac5fa5acf600047803a796fd024477c34399e3cade55b9b07d5b6ee1")
         v13 = (ROOT / "governance/source/history/SEN05_AGE_Governance_v1.3.md").read_bytes()
         previous = v13[v13.index(b"## Level 1"):v13.index(b"## Level 5")]
         now = b""

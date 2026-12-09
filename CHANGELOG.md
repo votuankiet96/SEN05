@@ -3,6 +3,18 @@
 Governance text versions (`VERSION: version`) and repository formats (`VERSION: repo_schema`) are tracked
 separately. Entries describe what changed and who proposed it; they are not approvals.
 
+## 1.5 — candidate (DEC-20261209-012, Gate 1; DEC-20261209-011)
+
+Plan by MA-AGE, approved by the Owner at Gate 1 (attributed, not authenticated). Levels 1 to 4 and TD are unchanged.
+
+- Governance (preamble, Level 5): records are Global (OG8, read through a read-only share) or Local (module
+  workspace, beside catchup.md) with module-prefixed IDs; only approved records are acted on; an unreadable Global
+  Record is UNKNOWN and pauses only dependent work; one MA session per workspace updates catchup.md; IE hands over
+  in the task record, SA in audit evidence and risks.
+- Role cards: MA 0.4, SA 0.4, IE 0.3 (record locations, IE verification of the decision it works under).
+- Tool: one text line of the RETRIEVAL block in `tools/age.py`; no logic change.
+- Records: `records/README.md` names Global and Local Records and the Local ID formats.
+
 ## 1.4 — candidate (TASK-20261208-004; not merged, not released, not installed)
 
 Plan by MA-AGE, audited by the SA, approved by the Owner for the candidate stage only (DEC-20261208-009; attributed,
