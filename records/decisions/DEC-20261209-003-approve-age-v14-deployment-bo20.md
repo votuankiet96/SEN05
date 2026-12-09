@@ -3,12 +3,21 @@ id: DEC-20261209-003
 type: decision
 title: "Deploy AGE v1.4 on BO20 (TASK-20261208-004 stage [B]) from the same approved package, with one install command and scripted acceptance"
 class: D3
-status: proposed
+status: approved
 module: AGE
 proposer: {role: MA, instance: "MA-AGE (Opus 5.5) on OG8", session: d8b728d9-fadf-4ec5-a16e-ad2fac0f9880, host: OG8}
-approver: {role: null, identity: null}
-provenance: {level: P0, evidence: null}
-subject_revision: {kind: sha256, value: 01e1786546ff87c78079a50b2e7c051c37a3c07285c09b4f4c5e2c1cfd8ba4fd}
+approver: {role: Owner, identity: "System Owner"}
+provenance:
+  level: P1
+  evidence: >
+    Owner statement to the MA-AGE session d8b728d9-fadf-4ec5-a16e-ad2fac0f9880, 2026-12-09 (attributed, not
+    authenticated; RISK-011): "Owner phê duyệt DEC-20261209-003 tại commit 511fdc28f34500eb3a224323c5af8ef8ff77ddb1,
+    với toàn bộ artifact và SHA-256 được ràng buộc trong quyết định." "Cho phép triển khai AGE v1.4 trên BO20 và gỡ 3
+    file SSH pilot sau khi xác nhận chúng chỉ phục vụ pilot AGE cũ, không còn được sử dụng và đã ghi fingerprint. Nếu
+    không xác nhận được, dừng trước khi xóa." "Owner sẽ chuyển package và hai script qua Google Drive." "Không thay
+    đổi package, không thêm dependency và không ảnh hưởng hệ thống BO." "Việc khởi tạo catchup.md của Robots sẽ thực
+    hiện riêng sau khi cài đặt thành công."
+subject_revision: {kind: git-commit, value: 511fdc28f34500eb3a224323c5af8ef8ff77ddb1}
 scope: >
   Stage [B] of TASK-20261208-004 on BO20 (VM-BO20, Windows user Administrator) only, following
   records/evidence/DEC-20261209-003/bo20_deploy_guide.md. The bound files:
@@ -34,7 +43,7 @@ scope: >
   - any new dependency, network use, Redis, SSH or sync between VMs;
   - any change to the package.
 date_proposed: "2026-12-09"
-date_decided: null
+date_decided: "2026-12-09"
 supersedes: []
 related: [TASK-20261208-004, DEC-20261208-011, DEC-20261209-001, DEC-20261209-002, RISK-001, RISK-011, RISK-017]
 ---
@@ -119,3 +128,26 @@ the install.
 
 - 2026-12-09: created (proposed) by MA-AGE session d8b728d9 after [D-OG8] was completed and the Owner asked for the
   BO20 preparation. Nothing installed on BO20.
+- 2026-12-09: approved by the Owner (statement quoted in provenance), recorded by MA-AGE session d8b728d9.
+  - Subject: this record at 511fdc2, with the zip, bo20_install.py and bo20_accept.py digests in Scope (unchanged).
+  - Owner condition on the SSH pilot files: delete them only after confirming they serve only the old AGE pilot,
+    are no longer used and their fingerprint is recorded; otherwise stop before deleting. bo20_install.py deletes
+    them in step 5 without such a check, so the check runs in the Owner's install block before the script. If any
+    check fails, the block stops before the install and before any deletion. The checks:
+    - `age_bo20_pilot.pub` exists and its comment is `age-bo20-pilot`, the key named by the Phase 6 pilot
+      (commit 497cd40);
+    - its key body differs from the one key OG8 accepts, `backtest_system@BO20` (ED25519,
+      SHA256:GMWZ82AZoUlAGuWXea/iFionPI+MzD3AmsL99RJ9sOU), which stays untouched;
+    - none of the three file names appears in `%USERPROFILE%\.ssh\config`, the user settings or the Robots project
+      settings.
+  - Verified on OG8, 2026-12-09, read only:
+    - OG8 `authorized_keys` holds one key (`backtest_system@BO20`) and no line with `age-bo20-pilot`, 10.11.12.20
+      or age_remote;
+    - `tools/age_remote.py` is not on main;
+    - ~/.local/state/sen05_age (its log) was removed by the clean-up.
+
+    The pilot key therefore opens nothing on OG8.
+  - The script records the fingerprint in pre_install_state.json (step 3) before it deletes (step 5).
+  - Transfer by Google Drive. The guide was revised for the transfer, the pilot pre-check and one acceptance
+    message; the scripts and package are unchanged.
+  - Robots catchup.md: a separate step after a successful install.

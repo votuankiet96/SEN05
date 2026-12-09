@@ -749,7 +749,8 @@ current settings (ac96a935…); `SHA256SUMS`.
 The same approved zip is used. Everything is in English (DEC-20261209-001). There is no new dependency and no
 cross-VM sync. Nothing is installed before the Owner approves. TASK status stays review until [B] is decided.
 
-[B] prepared 2026-12-09, waiting for the Owner's decision on DEC-20261209-003:
+[B] approved by the Owner 2026-12-09 (DEC-20261209-003 at 511fdc2; SSH pilot files deleted only after the pre-check in the
+install block). Next: the Owner copies the files by Google Drive and runs guide steps 2-5. Prepared:
 - guide `records/evidence/DEC-20261209-003/bo20_deploy_guide.md`;
 - `bo20_install.py` 01e17865…a4fd (install, with a rehearsal in a temporary profile on BO20; uninstall);
 - `bo20_accept.py` 0ee8ef70…a6ea (automated acceptance checks);
@@ -960,3 +961,9 @@ cross-VM sync. Nothing is installed before the Owner approves. TASK status stays
   - The scripts were rehearsed on OG8: I1–I5, A1–A3 and U1 as expected; one no-role test defect was fixed before the
     digests were bound.
   - Nothing is installed on BO20.
+- 2026-12-09: the Owner approved DEC-20261209-003 at 511fdc2, with the condition: delete the SSH pilot files only
+  after confirming they serve only the old AGE pilot and are unused, and stop otherwise.
+  - The condition is implemented as a pre-check in the Owner's install block; the scripts are unchanged.
+  - OG8 accepts only `backtest_system@BO20` and no pilot key (VERIFIED).
+  - The guide was revised for the Google Drive transfer.
+  - Nothing is installed on BO20 yet.

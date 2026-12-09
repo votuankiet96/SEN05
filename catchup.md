@@ -5,13 +5,13 @@ dated line per event, pointing to DEC/TASK/commit. Authoritative detail lives in
 
 ## Now
 
-- Updated: 2026-12-09 by MA-AGE session d8b728d9 (OG8 done; BO20 [B] prepared, DEC-20261209-003 proposed)
+- Updated: 2026-12-09 by MA-AGE session d8b728d9 (OG8 done; BO20 [B] approved, ready for the Owner)
 - Scope: local (OG8 / vm-og, workspace sen05_age, primary AGE repository); system-wide claims cite DEC/TASK/RISK
 - Branch: released @ 9136343 (framework 1.4, installed 69618a9); main ahead by records only; no other branches or worktrees
 - State: AGE v1.4 in force on OG8; legacy v1.3 runtime and Redis 6381 removed; evidence in ~/sen05_age_audit (only copy, RISK-017)
 - Done: [D-OG8] complete (DEC-20261208-011 deploy, og8_acceptance.md, DEC-20261209-002 clean-up, cleanup_2026-12-09.txt)
-- Approved: DEC-20261208-011, DEC-20261209-002 (both executed), DEC-20261209-001 (English deliverables), DEC-20261208-009/010
-- Pending: Owner decision on DEC-20261209-003 ([B] BO20: copy, one-command install, open Claude, role, acceptance); MA-WE trims WE ## Now; RISK-017
+- Approved: DEC-20261209-003 ([B] BO20, 511fdc2), DEC-20261208-011, DEC-20261209-002 (both executed), DEC-20261209-001 (English deliverables), DEC-20261208-009/010
+- Pending: Owner copies 3 files to BO20 (Google Drive), runs the install block, B1, ROLE: MA, acceptance message; MA grades; MA-WE trims WE ## Now; RISK-017
 - Next: no install on BO20 before the Owner approves the [B] decision; no record may say AGE governs BO20 before [B] passes
 
 ## Log
@@ -47,3 +47,4 @@ dated line per event, pointing to DEC/TASK/commit. Authoritative detail lives in
 - 2026-12-09: MA-AGE d8b728d9: Owner approved DEC-20261209-002 (clean-up) at 935d7cd; C4 deferred, RISK-017 open; ready to run.
 - 2026-12-09: MA-AGE d8b728d9: clean-up done by the Owner (CLEANUP OK), verified independently; [D-OG8] complete on OG8. Next: prepare [B] on BO20.
 - 2026-12-09: MA-AGE d8b728d9: [B] prepared: bo20_install.py, bo20_accept.py, guide, rehearsed on OG8; DEC-20261209-003 proposed; files staged in ~/sen05_age_audit/v14/bo20. Nothing installed on BO20.
+- 2026-12-09: MA-AGE d8b728d9: Owner approved DEC-20261209-003 (BO20) at 511fdc2; SSH pilot deletion gated by a pre-check in the install block; guide revised for Google Drive.
