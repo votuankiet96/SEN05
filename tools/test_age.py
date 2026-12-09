@@ -206,10 +206,15 @@ class AC01Source(Base):
         env = {"PATH": str(self.tmp / "nothing")}
         out = self.start(env=env)
         self.assertTrue(self.complete())
-        for n, keys in {1: ["L1_constitution", "L2_domain"], 2: ["L3_system"], 3: ["L4_roles", "L5_protocol"]}.items():
+        layout = {1: ["L1_constitution", "L5_protocol"], 2: ["L2_domain", "L4_roles"], 3: ["L3_system"]}
+        for n, keys in layout.items():
             for name in keys:
                 raw = (ROOT / "governance" / "levels" / f"{name}.md").read_text(encoding="utf-8")
-                self.assertIn(raw[raw.index("\n---\n", 4) + 5:].rstrip(), out[n - 1])
+                body = raw[raw.index("\n---\n", 4) + 5:].rstrip()
+                self.assertIn(body, out[n - 1])
+                self.assertEqual(sum(part.count(body) for part in out), 1, name)      # each level exactly once
+        self.assertEqual(sorted(x for keys in layout.values() for x in keys),
+                         sorted(f"L{i}_{k}" for i, k in zip(range(1, 6), ("constitution", "domain", "system", "roles", "protocol"))))
         run = self.run_tool("get", "card:IE", "conventions", env=env)
         self.assertEqual(run.returncode, 0, run.stderr)
         card = (ROOT / "roles/cards/IE.md").read_text(encoding="utf-8").rstrip()
@@ -629,7 +634,7 @@ class AC05Kept(Base):
         self.assertIn("LOAD INCOMPLETE", out)
         self.assertLess(len(out), 9500)
         self.assertEqual(self.gate().returncode, 2)
-        self.assertIn("run: get system", self.start()[1])
+        self.assertIn("run: get system", self.start()[2])
         self.assertFalse(self.complete())
 
     def test_unreadable_release_warns_once(self):

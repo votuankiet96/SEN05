@@ -307,3 +307,13 @@ Once, on BO20 (research host, no production), a D1 documentation-only drill with
   8,590, 7,124 and 9,359 characters and full loads; two tests that assert the old layout fail. This is a runtime
   change outside Gate 1; it waits for the Owner. MA-AGE missed the per-part limit in the design (it estimated tokens
   only).
+- 2026-12-09: Owner approved option A and extended the Gate 1 scope (attributed, not authenticated): "Owner phê duyệt
+  phương án A. Cho phép mở rộng phạm vi Gate 1 của DEC-20261209-012 để thay đổi hằng số PARTS trong age.py: Part 1:
+  L1 + L5. Part 2: L2 + L4. Part 3: L3. Part 4: giữ nguyên chức năng hiện hành." with the conditions: approved text
+  and the precedence of L1-L5 unchanged (load order is not precedence); HOOK_LIMIT, the number of parts, the marker
+  mechanism and the gate logic unchanged; tests that depend on the old layout updated without weakening them; every
+  level loaded once and in full; part 4 checked with valid roles and dynamic context (catchup.md near 1,500
+  characters, Windows and Linux), mandatory and pointer content told apart; real output sizes with headers measured.
+  Change made: tools/age.py PARTS = {1: constitution+protocol, 2: domain+roles, 3: system} (one constant and its
+  comment); tests: test_no_git_no_repository checks the new layout and, added, that each level appears exactly once;
+  test_update_too_large reads part 3 for system. Nothing else in age.py changed.
