@@ -123,3 +123,6 @@ The details are in records/evidence/DEC-20261209-009/tests_2026-12-09.txt.
   0 FAIL (dp6_check_20261209T141456Z.txt). VM and module UNKNOWN as expected (registry). Open: /compact, resume and
   the catchup.md state. DE runs on og18, a production host: DEC-20261209-006 requires a per-host D3 decision based on
   the read-only survey of host_survey.md before install.
+- 2026-12-09: DP6 acceptance closed by the Owner ("Owner xác nhận đã hoàn tất cài đặt và nghiệm thu AGE 1.4 trên DP6
+  (Windows)."): dp6_acceptance_close_2026-12-09.md. /compact, resume and the catchup.md state rest on the Owner
+  statement. DE (og18) proceeds under DEC-20261209-010.

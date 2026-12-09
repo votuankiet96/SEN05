@@ -3,12 +3,20 @@ id: DEC-20261209-010
 type: decision
 title: "Deployment of AGE 1.4 on the DE production host og18 with the official kit"
 class: D3
-status: proposed
+status: approved
 module: AGE
 proposer: {role: MA, instance: "MA-AGE (Opus 5.5) on OG8", session: d8b728d9-fadf-4ec5-a16e-ad2fac0f9880, host: OG8}
-approver: {role: null, identity: null}
-provenance: {level: P0, evidence: null}
-subject_revision: {kind: git-commit, value: null}
+approver: {role: Owner, identity: "System Owner"}
+provenance:
+  level: P1
+  evidence: >
+    Owner statement to the MA-AGE session d8b728d9-fadf-4ec5-a16e-ad2fac0f9880, 2026-12-09 (attributed, not
+    authenticated; RISK-011): "Tiếp theo, Owner sẽ triển khai trên DE (Linux), sử dụng cùng Universal Installation
+    Kit đã được phê duyệt theo DEC-20261209-009. Owner cho phép triển khai AGE ở cấp tài khoản người dùng trên DE
+    theo phạm vi quản trị AI đã thống nhất. Không thay đổi hoặc can thiệp vào Decision Engine, Redis, Data Feed,
+    trading services, SSH hoặc bất kỳ thành phần nghiệp vụ nào." The statement does not cite this ID; it is recorded
+    as approval of this decision, the only proposal for DE, whose scope it matches (user account level, kit unchanged).
+subject_revision: {kind: git-commit, value: 5a337bb3e8a84dea821bedfae7bcda299c021da0}
 scope: >
   The Owner installs the official kit AGE_Install_Kit_v1.4.zip, SHA-256
   94a284cdf899c8b269118101ad04f18ec4bb88585374f2c85010d1be713b305b (DEC-20261209-009), unchanged, on og18 for the
@@ -16,7 +24,7 @@ scope: >
   apply. Not in scope: any change to a trading process, service, configuration or connection; Redis 6379/6380;
   installing software on og18; the registry, governance, runtime, role cards or kit.
 date_proposed: "2026-12-09"
-date_decided: null
+date_decided: "2026-12-09"
 supersedes: []
 related: [DEC-20261209-006, DEC-20261209-009, DEC-20261209-007, RISK-001, RISK-018]
 ---
@@ -27,7 +35,7 @@ The Owner deployed the official kit on DP6, where the check gave 15 PASS, 0 FAIL
 (registry), so DEC-20261209-006 requires a D3 decision for this host. That decision must rest on a read-only survey.
 The survey was run by the Owner on 2026-12-09 and graded by MA-AGE: records/evidence/DEC-20261209-010/og18_survey_2026-12-09.txt.
 
-## Decision (proposed)
+## Decision
 
 1. **Kit unchanged.** Step 1 checks the hash.
 2. **No effect on trading.** The installer writes only:
@@ -89,3 +97,8 @@ Expected and accepted:
 
 - 2026-12-09: created (proposed) by MA-AGE session d8b728d9 after the og18 survey. Kit, runtime, governance, registry
   and role cards unchanged.
+- 2026-12-09: approved by the Owner (P1, quoted above), bound to commit 5a337bb (this record as proposed, unchanged
+  in substance). The Owner's added limit (no change to DE, Redis, Data Feed, trading services, SSH or any business
+  component) is within scope; copying the kit with scp/ssh uses SSH as a client and changes no SSH setting. Next: the
+  Owner runs steps 1-8; MA-AGE grades against "Acceptance on og18" and records the evidence in
+  records/evidence/DEC-20261209-010/.

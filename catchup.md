@@ -5,16 +5,17 @@ dated line per event, pointing to DEC/TASK/commit. Authoritative detail lives in
 
 ## Now
 
-- Updated: 2026-12-09 by MA-AGE session d8b728d9 (og18 survey graded; DEC-20261209-010 proposed)
+- Updated: 2026-12-09 by MA-AGE session d8b728d9 (DP6 acceptance closed; DEC-20261209-010 approved)
 - Scope: local (OG8 / vm-og, workspace sen05_age, primary AGE repository); system-wide claims cite DEC/TASK/RISK
 - Branch: released @ 9136343 (framework 1.4, installed 69618a9); main ahead by records only; no other branches or worktrees
-- State: AGE v1.4 frozen; in force on OG8 (primary) and BO20 (read-only); OE10 accepted (kit aedcddba installed); DP6 installed with 94a284cd, check 15 PASS (manual steps open); official kit 94a284cd at ~/sen05_age_audit/v14/kit/ with white paper 5f5bd342 beside it (SHA256SUMS there); evidence ~/sen05_age_audit (only copy, RISK-017)
-- Done: DEC-20261209-009 approved and released; OE10 acceptance closed; white paper final 5f5bd342; RISK-018 recorded (option A)
-- Approved: DEC-20261209-009 (official kit 94a284cd), -007 (d933c2c), -006, -005 (kit, a4d9170), -004, -003, -002, -001, DEC-20261208-011, -009/010; registry option A (no change now)
-- Pending: Owner approval of DEC-20261209-010 (og18, D3); DP6 /compact, resume, catchup.md state; Owner uploads kit and white paper to Drive; RISK-017; RISK-018
-- Next: after approval the Owner installs kit 94a284cd on og18 per DEC-20261209-010; MA-AGE grades. No runtime, governance, registry, role card or document change
+- State: AGE v1.4 frozen; accepted on OG8 (primary), BO20, OE10, DP6; og18 (DE) approved, not yet installed; official kit 94a284cd at ~/sen05_age_audit/v14/kit/ with white paper 5f5bd342 (SHA256SUMS there); evidence ~/sen05_age_audit (only copy, RISK-017)
+- Done: DP6 acceptance closed (Owner); DEC-20261209-010 approved (og18, D3, kit unchanged, user account only)
+- Approved: DEC-20261209-010 (5a337bb), -009 (official kit 94a284cd), -007, -006, -005, -004, -003, -002, -001, DEC-20261208-011, -009/010; registry option A
+- Pending: og18 install and acceptance; Owner uploads kit and white paper to Drive; RISK-017; RISK-018
+- Next: Owner runs DEC-20261209-010 steps 1-8 on og18; MA-AGE grades and records evidence; then close the AGE 1.4 rollout on five VMs and move AGE to operation, improving only on real need. No runtime, governance, registry, role card, kit or white paper change
 
 ## Log
+- 2026-12-09 DP6 acceptance closed by the Owner (DEC-20261209-009 Log); DEC-20261209-010 approved by the Owner (og18, user-account install, no change to DE, Redis, Data Feed, trading services or SSH)
 - 2026-12-09 og18 survey graded (clean; 2 interactive Claude processes to close); DEC-20261209-010 proposed (D3, DE host og18, kit 94a284cd)
 - 2026-12-09 DP6 installed with kit 94a284cd: check 15 PASS, 0 FAIL (DEC-20261209-009 Log); DE (og18, production) waits for its survey and D3 decision per DEC-20261209-006
 - 2026-12-09 DEC-20261209-009 approved by the Owner; kit 94a284cd released unchanged (aedcddba superseded); AGE 1.4 frozen; next: DP6, then DE
