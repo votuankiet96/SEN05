@@ -298,3 +298,12 @@ Once, on BO20 (research host, no production), a D1 documentation-only drill with
 
   Governance text sections 1-4 unchanged. Nothing implemented.
 - 2026-12-09: approved by the Owner at Gate 1 (P1, quoted above), bound to commit 32ff8b8. Gate 1 approved; implementation and tests in a safe environment up to Gate 2 allowed; nothing installed before Gate 2.
+- 2026-12-09: governance 1.5 text committed as candidate ecc1fee (validator 2289/0; test_age_check 21 OK). Finding
+  (VERIFIED): the approved Level 5 text makes L5 5,807 characters (1.4: 4,467). Part 3 carries L4 + L5 = 10,215
+  characters plus headers, over HOOK_LIMIT 9,500 (Claude Code keeps 10,000 per hook output). The runtime then replaces
+  the block by a pointer, the load is not complete and the gate denies every tool (fail-safe): test_age.py 16
+  failures on a clean clone. ecc1fee is not releasable as it stands. No three-part split in level order fits.
+  Trial in a scratch clone only: PARTS {1: constitution+protocol, 2: domain+roles, 3: system} gives parts of 8,756,
+  8,590, 7,124 and 9,359 characters and full loads; two tests that assert the old layout fail. This is a runtime
+  change outside Gate 1; it waits for the Owner. MA-AGE missed the per-part limit in the design (it estimated tokens
+  only).
