@@ -749,6 +749,13 @@ current settings (ac96a935…); `SHA256SUMS`.
 The same approved zip is used. Everything is in English (DEC-20261209-001). There is no new dependency and no
 cross-VM sync. Nothing is installed before the Owner approves. TASK status stays review until [B] is decided.
 
+[B] prepared 2026-12-09, waiting for the Owner's decision on DEC-20261209-003:
+- guide `records/evidence/DEC-20261209-003/bo20_deploy_guide.md`;
+- `bo20_install.py` 01e17865…a4fd (install, with a rehearsal in a temporary profile on BO20; uninstall);
+- `bo20_accept.py` 0ee8ef70…a6ea (automated acceptance checks);
+- staged with the zip in OG8 `~/sen05_age_audit/v14/bo20/`;
+- rehearsed on OG8: `rehearsal_2026-12-09.txt`.
+
 [D-OG8] status (MA-AGE d8b728d9, 2026-12-09):
 - Passed (VERIFIED):
   - sessions closed before the deploy;
@@ -947,3 +954,9 @@ cross-VM sync. Nothing is installed before the Owner approves. TASK status stays
   - Settings note: the key `tui` was added at 02:38:26Z during the Owner's CLI test (INFERRED: written by Claude
     Code). It is not an AGE change; the AGE hooks are intact (10 commands).
   - Next: prepare [B] on BO20 as the Owner asked.
+- 2026-12-09: MA-AGE d8b728d9 prepared [B] for BO20: scripts bo20_install.py and bo20_accept.py (English, standard
+  library), a 5-step guide and DEC-20261209-003 (proposed).
+  - The package is unchanged.
+  - The scripts were rehearsed on OG8: I1–I5, A1–A3 and U1 as expected; one no-role test defect was fixed before the
+    digests were bound.
+  - Nothing is installed on BO20.

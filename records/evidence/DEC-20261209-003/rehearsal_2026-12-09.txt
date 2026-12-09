@@ -1,0 +1,215 @@
+Rehearsal of the BO20 scripts on OG8 (Linux code path) for DEC-20261209-003
+MA-AGE session d8b728d9-fadf-4ec5-a16e-ad2fac0f9880, 2026-12-09. Temporary HOME in the scratchpad (env -i). The real
+OG8 environment was not touched.
+  bo20_install.py SHA-256 01e1786546ff87c78079a50b2e7c051c37a3c07285c09b4f4c5e2c1cfd8ba4fd
+  bo20_accept.py  SHA-256 0ee8ef701f816051bbeb44c40416ab3605061b14bc59c1e58c1170c3cb34a6ea
+  zip             SHA-256 a978cc1bf0d58bd3b94233f85b2796e7467eb64f60ed62f9612f47d71da70888 (approved, unchanged)
+
+Sandbox:
+- User settings with the BO20 survey's top-level keys.
+- A Robots project settings file with a non-AGE PreToolUse hook (graphify stand-in).
+- Fake SSH pilot files (age_bo20_pilot ed25519 key, .pub, known_hosts_age_pilot).
+- The approved zip and both scripts in ~/Downloads/sen05_age_v14.
+- Stubs: pgrep (a claude process on demand), graphify (version), claude (for the nested case only).
+
+The role session for the acceptance checks was designated through the installed UserPromptSubmit hooks, run detached
+(setsid). Run from inside this Claude session, the hooks would count as nested and refuse the designation.
+
+Results (all as expected):
+I1  claude running                     stop at 1/5, AGE not installed, home unchanged
+I2  zip altered                        stop at 2/5, AGE not installed, home unchanged
+I3  disableAllHooks in project settings stop at 1/5, AGE not installed, home unchanged
+I4  all conditions met                 INSTALL OK
+    - step 4 rehearsed install, verify and uninstall in a temporary profile; the settings copy came back byte for
+      byte and the real profile was untouched;
+    - settings outside AGE identical; project settings unchanged;
+    - pilot fingerprint recorded, then the three pilot files removed.
+I5  second run after the install       stop at 1/5 ("already installed")
+A1  acceptance checks                  18 PASS, 0 FAIL. REALITY host values were patched to OG8 for the rehearsal, and
+                                       claude was stubbed, so the nested case tested the script logic only.
+    A1 showed that the synthetic no-role session was denied for "governance not completely loaded" rather than
+    "no role". The script was fixed: it now loads the session's context first and requires "no confirmed role".
+    "AGE PRIMARY no" was added to the BO20 expectations.
+A2  acceptance checks after the fix    18 PASS, 0 FAIL; the no-role deny now reads "AGE GATE: no confirmed role".
+A3  negative case                      project settings changed and a pilot file restored: 16 PASS, 2 FAIL, exit 1
+U1  uninstall                          UNINSTALL OK; the user settings are restored byte for byte (c17ba87f... before
+                                       the install = after the uninstall); project settings unchanged
+
+Gate timings in the sandbox:
+- interpreter missing: 0.0 s;
+- crash: 1.9 s;
+- hang before the watchdog: 10.0 s;
+- hang after the watchdog started: 10.1 s;
+- p95 165 ms (20 runs).
+
+Not exercised on OG8 (Windows only). These are covered on BO20 itself:
+- the hostname check;
+- tasklist;
+- install.cmd through cmd;
+- hooks run in Git Bash;
+- LOCALAPPDATA;
+- the extension's claude.exe and the Toolhelp32 nested check (B2).
+
+The installer's step 4 runs install.cmd, verify and uninstall on BO20 in a temporary profile before anything real is
+touched. bo20_accept.py then runs every gate case through Git Bash, which is the shell Claude Code uses for hooks on
+BO20 (W0).
+
+----- raw output -----
+######## I1 claude running
+== 1/5 environment
+
+STOPPED at step: 1/5 environment
+Reason: a Claude Code process is running; close every Claude session (VS Code panels and terminals), then run again:
+999 claude
+AGE was not installed and nothing else was changed (only this log and the records in scratchpad/reh3/home/sen05_age_audit/v14 were written). Send this output to MA.
+Log: scratchpad/reh3/home/sen05_age_audit/v14/bo20_install_20261209T025924Z.log
+exit=1
+home outside sen05_age_audit unchanged: yes
+######## I2 zip altered
+== 1/5 environment
+host vm-og, user None, python /usr/bin/python3 3.14.4: OK
+== 2/5 package
+
+STOPPED at step: 2/5 package
+Reason: sen05_age-1.4-69618a9.zip differs from the approved SHA-256 a978cc1bf0d58bd3b94233f85b2796e7467eb64f60ed62f9612f47d71da70888
+AGE was not installed and nothing else was changed (only this log and the records in scratchpad/reh3/home/sen05_age_audit/v14 were written). Send this output to MA.
+Log: scratchpad/reh3/home/sen05_age_audit/v14/bo20_install_20261209T025924Z.log
+exit=1
+home outside sen05_age_audit unchanged: yes
+######## I3 disableAllHooks in project settings
+== 1/5 environment
+
+STOPPED at step: 1/5 environment
+Reason: scratchpad/reh3/home/Documents/cAlgo/Sources/Robots/.claude/settings.json sets disableAllHooks; AGE hooks would not run
+AGE was not installed and nothing else was changed (only this log and the records in scratchpad/reh3/home/sen05_age_audit/v14 were written). Send this output to MA.
+Log: scratchpad/reh3/home/sen05_age_audit/v14/bo20_install_20261209T025924Z.log
+exit=1
+home outside sen05_age_audit unchanged: yes
+######## I4 all conditions met
+== 1/5 environment
+host vm-og, user None, python /usr/bin/python3 3.14.4: OK
+== 2/5 package
+zip a978cc1bf0d5..., manifest 319b964e9145..., source_commit 69618a9: OK
+== 3/5 record the state before
+recorded_at: 2026-12-09T02:59:24+00:00
+host: vm-og
+user_settings_sha256: c17ba87f3bf3ecafc5d58f7ccb7a659930a1d5a74ff3c0f7c1c4bbc2c898d3f1
+user_settings_equals_survey: False
+project_settings_sha256: 587ae3c7146dd849b3ee348e9b84f2e383ca717becd3500e7e17d1e700a8fb54
+project_settings_equals_w0_baseline: False
+graphify: graphify 0.0-test
+pilot_public_key_fingerprint: 256 SHA256:4pBxKPMMi5qPqjKcxSaacMgH+QGIKBsQDtGJi+sOj8Y pilot-test (ED25519)
+pilot_files_present: ['age_bo20_pilot', 'age_bo20_pilot.pub', 'known_hosts_age_pilot']
+== 4/5 rehearsal in a temporary profile
+rehearsal install: OK
+rehearsal verify: OK
+rehearsal uninstall: OK
+rehearsal: settings copy restored byte for byte; real profile untouched: OK
+== 5/5 install
+installed 1.4 (69618a9) into scratchpad/reh3/home/.local/share/sen05_age
+settings backup: scratchpad/reh3/home/.claude/settings.json.age-bak-20261209T025925192907Z
+sha256 of scratchpad/reh3/home/.claude/settings.json: before c17ba87f3bf3ecafc5d58f7ccb7a659930a1d5a74ff3c0f7c1c4bbc2c898d3f1, after 8244578fc3c1d13b22131f4aa3c4a89f6e08ca5728a09d45103d66065e7817f4
+installed in scratchpad/reh3/home/.local/share/sen05_age: framework 1.4, source_commit 69618a9a180bf8ae5baf5bf70e40c826e14c18c4
+manifest_sha256 319b964e91450415b788925091f961b1899ce2153fa516a049aea61f016a4446
+zip_sha256      a978cc1bf0d58bd3b94233f85b2796e7467eb64f60ed62f9612f47d71da70888
+OK
+user_settings_sha256: 8244578fc3c1d13b22131f4aa3c4a89f6e08ca5728a09d45103d66065e7817f4
+project_settings_sha256: 587ae3c7146dd849b3ee348e9b84f2e383ca717becd3500e7e17d1e700a8fb54
+non_age_settings: identical
+pilot_files_removed: ['age_bo20_pilot', 'age_bo20_pilot.pub', 'known_hosts_age_pilot']
+install: scratchpad/reh3/home/.local/share/sen05_age
+
+INSTALL OK: AGE v1.4 (69618a9) installed on vm-og; verify passed; settings outside AGE identical; Robots project settings unchanged.
+Next: in VS Code run 'Developer: Reload Window', open Claude Code in scratchpad/reh3/home/Documents/cAlgo/Sources/Robots, and follow step 3 of the guide.
+exit=0
+######## I5 second run after install
+== 1/5 environment
+
+STOPPED at step: 1/5 environment
+Reason: AGE is already installed in scratchpad/reh3/home/.local/share/sen05_age; this script installs only once (uninstall first if MA asks)
+AGE was not installed and nothing else was changed (only this log and the records in scratchpad/reh3/home/sen05_age_audit/v14 were written). Send this output to MA.
+Log: scratchpad/reh3/home/sen05_age_audit/v14/bo20_install_20261209T025935Z.log
+######## A1 acceptance checks (REALITY host values patched to OG8; claude stubbed)
+AGE [B] acceptance checks, 2026-12-09T02:59:42Z, host vm-og
+[PASS] verify: OK
+[PASS] role session: 22222222-3333-4444-8555-666666666666: designation file present
+[PASS] REALITY in Robots: REALITY (measured now, local): hostname vm-og, VM OG8, AGE PRIMARY yes, workspace Robots, module BO, not a git repository, role NOT SET
+[PASS] CATCHUP UNKNOWN with the creation hint: CATCHUP UNKNOWN: scratchpad/reh3/home/Documents/cAlgo/Sources/Robots/catchup.md does not exist; report UNKNOWN and stop the affected work until the Owner clarifies.
+[INFO] tokens: 26886 characters in parts 1-4 (about 7682 tokens, estimate)
+[PASS] handoff: new session sees 'handoff-one': scratch workspace catchup.md ## Now
+[PASS] handoff: new session sees 'handoff-two': scratch workspace catchup.md ## Now
+[PASS] gate command form: /usr/bin/timeout 10 "/usr/bin/python3" -I "scratchpad/reh3/home/.local/share/sen05_age/current/age.py" hook --gate || exit 2
+[PASS] gate: session without role denied: exit 2: AGE GATE: governance is not completely loaded from the installed release; tell the Owner to type /compact or open a new session.
+[PASS] gate: role session allowed: exit 0 
+[INFO] gate latency: p95 165 ms, median 152 ms, 20 runs
+[PASS] gate: interpreter does not start denied: exit 2 after 0.0 s
+[PASS] gate: crash denied: exit 2 after 1.9 s
+[PASS] gate: hang before the watchdog denied: exit 2 after 10.0 s
+[PASS] gate: hang after the watchdog started denied: exit 2 after 10.1 s
+[PASS] nested designation refused (B2, Toolhelp32 on Windows): session 11111111-2222-4333-8444-555555555555; roles.jsonl 1 -> 1; reply: 'stub: designation refused (nested)'
+[PASS] nested session: tools denied: exit 2: AGE GATE: governance is not completely loaded from the installed release; tell the Owner to type /compact or open a new 
+[PASS] Robots project settings unchanged: 587ae3c7146dd849b3ee348e9b84f2e383ca717becd3500e7e17d1e700a8fb54
+[PASS] user settings outside AGE identical to before the install: identical
+[PASS] SSH pilot remnants removed: none present
+ACCEPTANCE CHECKS: 18 PASS, 0 FAIL
+Report: scratchpad/reh3/home/sen05_age_audit/v14/bo20_acceptance_20261209T030008Z.txt
+######## A2 acceptance checks after the fix (no-role case loads governance first; OG8 expects AGE PRIMARY yes)
+AGE [B] acceptance checks, 2026-12-09T03:00:22Z, host vm-og
+[PASS] verify: OK
+[PASS] role session: 22222222-3333-4444-8555-666666666666: designation file present
+[PASS] REALITY in Robots: REALITY (measured now, local): hostname vm-og, VM OG8, AGE PRIMARY yes, workspace Robots, module BO, not a git repository, role NOT SET
+[PASS] CATCHUP UNKNOWN with the creation hint: CATCHUP UNKNOWN: scratchpad/reh3/home/Documents/cAlgo/Sources/Robots/catchup.md does not exist; report UNKNOWN and stop the affected work until the Owner clarifies.
+[INFO] tokens: 26886 characters in parts 1-4 (about 7682 tokens, estimate)
+[PASS] handoff: new session sees 'handoff-one': scratch workspace catchup.md ## Now
+[PASS] handoff: new session sees 'handoff-two': scratch workspace catchup.md ## Now
+[PASS] gate command form: /usr/bin/timeout 10 "/usr/bin/python3" -I "scratchpad/reh3/home/.local/share/sen05_age/current/age.py" hook --gate || exit 2
+[PASS] gate: session without role denied: exit 2: AGE GATE: no confirmed role. Do no work: ask the Owner to send a message containing only `ROLE: SA`, `ROLE: MA` or `ROLE: IE`, then run exactly the command the 
+[PASS] gate: role session allowed: exit 0 
+[INFO] gate latency: p95 170 ms, median 154 ms, 20 runs
+[PASS] gate: interpreter does not start denied: exit 2 after 0.0 s
+[PASS] gate: crash denied: exit 2 after 0.5 s
+[PASS] gate: hang before the watchdog denied: exit 2 after 10.0 s
+[PASS] gate: hang after the watchdog started denied: exit 2 after 10.1 s
+[PASS] nested designation refused (B2, Toolhelp32 on Windows): session 11111111-2222-4333-8444-555555555555; roles.jsonl 1 -> 1; reply: 'stub: designation refused (nested)'
+[PASS] nested session: tools denied: exit 2: AGE GATE: governance is not completely loaded from the installed release; tell the Owner to type /compact or open a new 
+[PASS] Robots project settings unchanged: 587ae3c7146dd849b3ee348e9b84f2e383ca717becd3500e7e17d1e700a8fb54
+[PASS] user settings outside AGE identical to before the install: identical
+[PASS] SSH pilot remnants removed: none present
+ACCEPTANCE CHECKS: 18 PASS, 0 FAIL
+Report: scratchpad/reh3/home/sen05_age_audit/v14/bo20_acceptance_20261209T030048Z.txt
+######## A3 negative: project settings changed and a pilot file back
+exit=1
+AGE [B] acceptance checks, 2026-12-09T03:00:57Z, host vm-og
+[PASS] verify: OK
+[PASS] role session: 22222222-3333-4444-8555-666666666666: designation file present
+[PASS] REALITY in Robots: REALITY (measured now, local): hostname vm-og, VM OG8, AGE PRIMARY yes, workspace Robots, module BO, not a git repository, role NOT SET
+[PASS] CATCHUP UNKNOWN with the creation hint: CATCHUP UNKNOWN: scratchpad/reh3/home/Documents/cAlgo/Sources/Robots/catchup.md does not exist; report UNKNOWN and stop the affected work until the Owner clarifies.
+[INFO] tokens: 26886 characters in parts 1-4 (about 7682 tokens, estimate)
+[PASS] handoff: new session sees 'handoff-one': scratch workspace catchup.md ## Now
+[PASS] handoff: new session sees 'handoff-two': scratch workspace catchup.md ## Now
+[PASS] gate command form: /usr/bin/timeout 10 "/usr/bin/python3" -I "scratchpad/reh3/home/.local/share/sen05_age/current/age.py" hook --gate || exit 2
+[PASS] gate: session without role denied: exit 2: AGE GATE: no confirmed role. Do no work: ask the Owner to send a message containing only `ROLE: SA`, `ROLE: MA` or `ROLE: IE`, then run exactly the command the 
+[PASS] gate: role session allowed: exit 0 
+[INFO] gate latency: p95 176 ms, median 155 ms, 20 runs
+[PASS] gate: interpreter does not start denied: exit 2 after 0.0 s
+[PASS] gate: crash denied: exit 2 after 0.4 s
+[PASS] gate: hang before the watchdog denied: exit 2 after 10.0 s
+[PASS] gate: hang after the watchdog started denied: exit 2 after 10.1 s
+[PASS] nested designation refused (B2, Toolhelp32 on Windows): session 11111111-2222-4333-8444-555555555555; roles.jsonl 1 -> 1; reply: 'stub: designation refused (nested)'
+[PASS] nested session: tools denied: exit 2: AGE GATE: governance is not completely loaded from the installed release; tell the Owner to type /compact or open a new 
+[FAIL] Robots project settings unchanged: 014846e6d5c4d2f6a684e4b829f263b54314313208189df4d9904d8717a19874
+[PASS] user settings outside AGE identical to before the install: identical
+[FAIL] SSH pilot remnants removed: age_bo20_pilot
+ACCEPTANCE CHECKS: 16 PASS, 2 FAIL
+Report: scratchpad/reh3/home/sen05_age_audit/v14/bo20_acceptance_20261209T030123Z.txt
+######## U1 uninstall
+== 1/2 checks
+== 2/2 uninstall
+settings backup: scratchpad/reh3/home/.claude/settings.json.age-bak-20261209T030123782280Z
+restored the pre-install bytes of scratchpad/reh3/home/.claude/settings.json
+uninstalled; session state and role log kept in scratchpad/reh3/home/.local/share/sen05_age/state
+user settings: restored byte for byte to the state before the install
+
+UNINSTALL OK: AGE hooks and release removed; the role log and state stay.
+c17ba87f3bf3ecafc5d58f7ccb7a659930a1d5a74ff3c0f7c1c4bbc2c898d3f1  scratchpad/reh3/home/.claude/settings.json
+587ae3c7146dd849b3ee348e9b84f2e383ca717becd3500e7e17d1e700a8fb54  scratchpad/reh3/home/Documents/cAlgo/Sources/Robots/.claude/settings.json
