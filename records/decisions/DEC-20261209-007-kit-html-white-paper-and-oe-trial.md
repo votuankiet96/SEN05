@@ -3,15 +3,19 @@ id: DEC-20261209-007
 type: decision
 title: "Installation kit 1.4 with the bilingual HTML white paper; trial deployment of AGE on the production host OE (OE10) with that kit"
 class: D3
-status: proposed
+status: approved
 module: AGE
 proposer: {role: MA, instance: "MA-AGE (Opus 5.5) on OG8", session: d8b728d9-fadf-4ec5-a16e-ad2fac0f9880, host: OG8}
-approver: {role: null, identity: null}
-provenance: {level: P0, evidence: null}
-subject_revision: {kind: sha256, value: aedcddbae98cdb7f3477753abc5f4cd0120d87232b7fcf2f9c75756fe8a9a7bc}
+approver: {role: Owner, identity: "System Owner"}
+provenance:
+  level: P1
+  evidence: >
+    Owner statement to the MA-AGE session d8b728d9-fadf-4ec5-a16e-ad2fac0f9880, 2026-12-09 (attributed, not
+    authenticated; RISK-011): "Owner phê duyệt DEC-20261209-007 tại commit d933c2c: kit AGE_Install_Kit_v1.4.zip (aedcddbae98cdb7f3477753abc5f4cd0120d87232b7fcf2f9c75756fe8a9a7bc) và triển khai thử AGE trên OE10 theo OE_steps.md." "Owner sẽ copy kit sang OE10, cài đặt và nghiệm thu. Giữ nguyên kiến trúc, Runtime, Governance và Registry. Không mở rộng phạm vi công việc."
+subject_revision: {kind: git-commit, value: d933c2c7efcd7198dc50232d872eeb7318d6ba39}
 scope: >
   1. Kit. AGE_Install_Kit_v1.4.zip, SHA-256 aedcddbae98cdb7f3477753abc5f4cd0120d87232b7fcf2f9c75756fe8a9a7bc (OG8
-  ~/sen05_age_audit/v14/kit/candidate/). Its files are in records/evidence/DEC-20261209-007/kit/. It is the kit of
+  ~/sen05_age_audit/v14/kit/; the replaced zip c3f5f781… is in its superseded/ folder). Its files are in records/evidence/DEC-20261209-007/kit/. It is the kit of
   DEC-20261209-005 (c3f5f781…) with two changes:
   - WHITE_PAPER.md is replaced by SEN05_AGE_White_Paper.html
     a74db7e579ad07cd9dd61b25dc9a655f0c29f754bf91525a484794c7c5ba4e5a: standalone, offline, English and Vietnamese,
@@ -26,7 +30,7 @@ scope: >
   Not in scope: any change to a trading process, service, configuration or connection; installing Python or Git on
   OE; the registry, governance, runtime and role cards; og18.
 date_proposed: "2026-12-09"
-date_decided: null
+date_decided: "2026-12-09"
 supersedes: []
 related: [DEC-20261209-006, DEC-20261209-005, DEC-20261209-004, RISK-001]
 ---
@@ -42,7 +46,7 @@ The Owner approved the principle of DEC-20261209-006 and asked for the required 
 form, reusing the installer's own checks, with an extra check only for a real risk the installer does not cover.
 The registry, runtime and design are unchanged, and the scope is not widened.
 
-## Decision (proposed)
+## Decision
 
 1. **One kit.** The kit above is the official kit from approval on. Its code is the code accepted on BO20, so the BO20
    acceptance carries over: 19/19 criteria, and 15 PASS for the fixed helper. WHITE_PAPER.md remains in
@@ -95,3 +99,6 @@ The registry, runtime and design are unchanged, and the scope is not widened.
 
 - 2026-12-09: created (proposed) by MA-AGE session d8b728d9, after the Owner's scope change and approval of the
   DEC-20261209-006 principle. Runtime, governance, registry and role cards unchanged.
+- 2026-12-09: approved by the Owner at d933c2c (P1, quoted above). Kit aedcddba… is now the official kit at
+  ~/sen05_age_audit/v14/kit/ (SHA256SUMS there updated); c3f5f781… moved to superseded/. The Owner copies the kit to
+  OE10, installs and performs acceptance per OE_steps.md; MA-AGE grades the report.
