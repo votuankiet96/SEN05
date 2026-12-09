@@ -586,7 +586,6 @@ def check(role_sid: str) -> int:
         records = records_check()
     except Exception as exc:  # noqa: BLE001  (connectivity never breaks the local check)
         records = f"GLOBAL RECORDS: NOT VERIFIED: check failed ({type(exc).__name__}: {exc})"
-    print(records)
     summary += "\n" + records
     print(summary)
     audit_root().mkdir(parents=True, exist_ok=True)

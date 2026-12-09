@@ -1,0 +1,1633 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SEN05 AGE White Paper</title>
+<script>try{if(localStorage.getItem("sen05-age-wp-lang")==="vi")document.documentElement.lang="vi"}catch(e){}</script>
+<style>
+:root{
+  --bg:#fbfbf9;--fg:#1d2329;--muted:#5d6670;--line:#dfe2e6;--soft:#f1f3f5;--accent:#1f5f8b;--accent-soft:#e6f0f7;
+  --ok:#22744a;--warn:#9a5b00;--bad:#a5281b;--code:#f3f4f6;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#15191d;--fg:#e3e6e9;--muted:#9aa3ad;--line:#2f363d;--soft:#1d2227;--accent:#79b4dc;--accent-soft:#1d2d3a;
+  --ok:#6cc596;--warn:#e0a550;--bad:#ef8a7c;--code:#1f252b;
+}}
+html[lang=en] .vi,html[lang=vi] .en{display:none!important}
+*{box-sizing:border-box}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 var(--sans);-webkit-text-size-adjust:100%}
+a{color:var(--accent)}
+.bar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;padding:10px 20px;
+  background:var(--bg);border-bottom:1px solid var(--line)}
+.bar b{font-size:15px}
+.bar .sub{color:var(--muted);font-size:13px}
+.bar .grow{flex:1}
+.lang{display:flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.lang button{font:600 13px var(--sans);padding:5px 11px;border:0;background:transparent;color:var(--muted);cursor:pointer}
+.lang button[aria-pressed=true]{background:var(--accent);color:#fff}
+article{max-width:1180px;margin:0 auto;padding:0 20px;display:grid;grid-template-columns:240px minmax(0,1fr);gap:48px}
+nav.toc{position:sticky;top:64px;align-self:start;max-height:calc(100vh - 80px);overflow:auto;padding:28px 0;font-size:14px}
+nav.toc p{margin:0 0 8px;font-weight:600}
+nav.toc ol{list-style:none;margin:0;padding:0}
+nav.toc ol ol{padding-left:14px;margin:2px 0 6px}
+nav.toc a{display:block;padding:3px 0;color:var(--muted);text-decoration:none}
+nav.toc a:hover{color:var(--accent)}
+.doc{min-width:0;padding:28px 0 80px;max-width:780px}
+h1{font-size:30px;line-height:1.25;margin:8px 0 6px}
+h2{font-size:24px;line-height:1.3;margin:64px 0 12px;padding-top:16px;border-top:1px solid var(--line)}
+h2 .n{color:var(--accent);margin-right:6px}
+h3{font-size:18px;margin:34px 0 8px}
+h4{font-size:16px;margin:22px 0 6px}
+p,ul,ol{margin:0 0 14px}
+li{margin:3px 0}
+.lead{font-size:18px;color:var(--fg)}
+.meta{color:var(--muted);font-size:14px}
+.note{border-left:3px solid var(--accent);background:var(--accent-soft);padding:10px 14px;margin:16px 0;border-radius:0 6px 6px 0}
+.note.warn{border-color:var(--warn);background:var(--soft)}
+code{font:0.9em var(--mono);background:var(--code);padding:1px 4px;border-radius:4px;overflow-wrap:anywhere}
+pre{font:13px/1.5 var(--mono);background:var(--code);border:1px solid var(--line);border-radius:6px;padding:12px 14px;
+  overflow-x:auto;max-width:100%;margin:0 0 16px;white-space:pre}
+pre code{background:none;padding:0;overflow-wrap:normal}
+.copy{position:relative}
+.copy pre{white-space:pre-wrap;overflow-wrap:anywhere;padding-right:64px}
+.copy button{position:absolute;top:6px;right:6px;font:12px var(--sans);padding:3px 8px;border:1px solid var(--line);
+  border-radius:4px;background:var(--bg);color:var(--fg);cursor:pointer}
+.tbl{overflow-x:auto;margin:0 0 18px}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{text-align:left;vertical-align:top;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--soft);font-weight:600}
+details{border:1px solid var(--line);border-radius:6px;margin:0 0 12px;background:var(--bg)}
+summary{cursor:pointer;padding:9px 14px;font-weight:600}
+details>.in{padding:2px 16px 6px}
+.flow{display:flex;align-items:stretch;gap:0;margin:18px 0 8px}
+.flow .box{flex:1;border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--soft);font-size:14px;line-height:1.45}
+.flow .box b{display:block;color:var(--accent);margin-bottom:2px}
+.flow .arr{align-self:center;padding:0 6px;color:var(--muted);font-size:20px}
+.layers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0 18px;font-size:14px}
+.layers div{border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.layers b{display:block}
+.ok{color:var(--ok);font-weight:600}.bad{color:var(--bad);font-weight:600}.info{color:var(--muted);font-weight:600}
+.check{list-style:none;padding-left:0}
+.check li{padding-left:26px;position:relative}
+.check li::before{content:"\2610";position:absolute;left:2px;top:0;color:var(--muted)}
+footer{color:var(--muted);font-size:13px;border-top:1px solid var(--line);margin-top:60px;padding-top:14px}
+@media (max-width:900px){
+  article{display:block}
+  nav.toc{position:static;max-height:none;border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:20px 0 0}
+  .doc{padding-top:8px}
+}
+@media (max-width:640px){
+  body{font-size:15.5px}
+  .bar{padding:8px 14px}.bar .sub{display:none}
+  article{padding:0 14px}
+  h1{font-size:25px}h2{font-size:21px}
+  .flow{flex-direction:column}
+  .flow .arr{transform:rotate(90deg);padding:2px 0;text-align:center}
+  .layers{grid-template-columns:minmax(0,1fr)}
+  table{font-size:13.5px}
+  th,td{padding:6px 5px}
+}
+@media print{
+  .bar,nav.toc,.copy button{display:none}
+  article{display:block;max-width:none}
+  details{border:0}summary{padding-left:0}
+  pre,.copy pre{white-space:pre-wrap}
+  h2{break-after:avoid}
+}
+</style>
+</head>
+<body>
+<header class="bar">
+  <b>SEN05 · AGE</b>
+  <span class="sub"><span class="en">White Paper · AGE 1.5</span><span class="vi">White Paper · AGE 1.5</span></span>
+  <span class="grow"></span>
+  <div class="lang" role="group" aria-label="Language / Ngôn ngữ">
+    <button type="button" data-set="en" aria-pressed="true">EN</button>
+    <button type="button" data-set="vi" aria-pressed="false">VI</button>
+  </div>
+</header>
+<article class="en" lang="en">
+<nav class="toc" aria-label="Contents">
+  <p>Contents</p>
+  <ol>
+    <li><a href="#en-p1">1 · Understanding AGE</a></li>
+    <li><a href="#en-p2">2 · Philosophy and governance</a></li>
+    <li><a href="#en-p3">3 · How AGE works</a></li>
+    <li><a href="#en-p4">4 · Working with AGE</a></li>
+    <li><a href="#en-p5">5 · Installation and acceptance</a>
+      <ol>
+        <li><a href="#en-p5a">A · Receiving the kit</a></li>
+        <li><a href="#en-p5b">B · Prerequisites</a></li>
+        <li><a href="#en-p5c">C · Installation</a></li>
+        <li><a href="#en-p5d">D · Acceptance</a></li>
+        <li><a href="#en-p5e">E · Using AI to help</a></li>
+      </ol></li>
+    <li><a href="#en-p6">6 · Operation and maintenance</a></li>
+    <li><a href="#en-p7">7 · Technical reference</a></li>
+  </ol>
+</nav>
+<div class="doc">
+
+<h1 id="en-top">SEN05 AGE White Paper</h1>
+<p class="meta">AGE 1.5 (package built from source commit <code>b3de5eb</code>) · Language: use the EN / VI switch at the top right.</p>
+
+<p class="lead">AGE (AI Governance Engine) is a set of rules for AI work on SEN05, turned into a small mechanism that brings
+those rules into every Claude Code session, on Windows and Linux machines that meet a few prerequisites.</p>
+
+<p>This paper is for three readers: someone who has never seen AGE, the Owner who uses it every day, and the person who
+must install, accept and maintain it alone. Parts 1–4 explain what AGE is and how it is used. Part 5 is the
+step-by-step installation and acceptance guide. Parts 6 and 7 cover maintenance and technical details.</p>
+
+<!-- ============================== PART 1 ============================== -->
+<h2 id="en-p1"><span class="n">1</span>Understanding AGE</h2>
+
+<h3>The problem</h3>
+<p>SEN05 is an automated trading system built from several modules (data, research, backtesting, live decisions, order
+execution) on several machines. Much of its engineering is done by AI coding assistants: Claude Code sessions that
+read code, run commands and change files.</p>
+<p>Such a session starts with no knowledge of the project's rules, of its own responsibility, or of where it is
+running. Its memory of the conversation is shortened when the context fills up. Several sessions may work at the
+same time. Without a common frame, each session can act on its own assumptions, go beyond what it was asked to do,
+or lose track of what was agreed. In a trading system, an unapproved change can reach real money.</p>
+
+<h3>What AGE is</h3>
+<p>AGE is one set of approved rules, made portable. It has four parts:</p>
+<div class="tbl"><table>
+<tr><th>Part</th><th>What it is</th><th>Question it answers</th></tr>
+<tr><td><b>Governance</b></td><td>The written principles: how every AI behaves, what SEN05 values, how the system fits together, how a session works.</td><td>What is right?</td></tr>
+<tr><td><b>Roles</b></td><td>Three AI roles (Senior Auditor, Module Architect, Implementation Engineer) with their scope and authority. The Owner, the person responsible for SEN05, decides.</td><td>Who may do what?</td></tr>
+<tr><td><b>Runtime</b></td><td>A small program that Claude Code runs at fixed moments. It puts the governance and the role into the session and blocks tools until both are in place.</td><td>Does this session have the rules and a role?</td></tr>
+<tr><td><b>Universal Installation Kit</b></td><td>One zip file that checks and installs the approved package for one user account, on a Windows or Linux host that meets the prerequisites (Part 5B), without administrator rights.</td><td>How does it reach a machine safely?</td></tr>
+</table></div>
+<p>This grouping describes AGE; it is not a separate software architecture.</p>
+
+<h3>The value</h3>
+<ul>
+<li><b>One set of rules everywhere.</b> Every session on every host loads the same approved text, checked against its digest (a fingerprint that changes if one byte changes).</li>
+<li><b>No work without a role.</b> Until the Owner names the session's role, the session can talk but cannot use any tool.</li>
+<li><b>Each session knows where it is.</b> It sees the machine, workspace (project folder), module, Git state and the latest handoff note before it starts.</li>
+<li><b>Continuity.</b> A short handoff file per workspace lets the next session resume from facts, not from memory.</li>
+<li><b>Safe, reversible installation.</b> The kit rehearses itself, keeps a copy of the user settings, changes nothing outside AGE, and can be removed with one command.</li>
+</ul>
+
+<h3>What AGE is not</h3>
+<ul>
+<li><b>Not a security boundary.</b> Anyone, human or AI, working in the same operating-system account can switch it off. It is a guardrail for cooperative sessions.</li>
+<li><b>Not an authority check of each action.</b> The runtime checks that the rules are loaded and that a role exists. Whether a given action is within that role's authority is the AI's conduct under the governance, checked by people and independent review.</li>
+<li><b>Not an approval system.</b> Approvals stay with the Owner and are recorded separately.</li>
+<li><b>Not part of trading.</b> It produces no signals and places no orders. No trading process depends on it, and installing it does not touch trading services, Redis or SSH.</li>
+<li><b>Not for every tool or system.</b> It covers Claude Code on Windows and Linux with the prerequisites of Part 5B. Other AI tools and other operating systems, such as macOS, are not supported. Portable means the same kit works on any host that meets them, not on every computer.</li>
+<li><b>Not an orchestrator.</b> It does not start sessions or hand out tasks. People start the work.</li>
+</ul>
+
+<!-- ============================== PART 2 ============================== -->
+<h2 id="en-p2"><span class="n">2</span>Philosophy and governance</h2>
+
+<p>The governance text inside the installed package is the single source of truth. This part explains how its ideas
+connect; it does not replace the text. Where this paper and the governance differ, the governance wins.</p>
+
+<h3>The root: Reality as It Is</h3>
+<p>Everything starts from one attitude: see things as they are, not as we wish them to be. For the markets, this means
+data is only a limited picture of reality and models are approximations. For an AI session, it means knowing what has
+been verified, what is only inferred and what is unknown, and saying so. This is why sessions mark their statements as
+verified, inferred or unknown, and why the session is shown the measured state of its machine before it works.</p>
+
+<h3>Five levels, from general to specific</h3>
+<div class="tbl"><table>
+<tr><th>Level</th><th>Contents</th><th>Role in the whole</th></tr>
+<tr><td>L1 Constitution</td><td>Eight rules of conduct adapted from the Noble Eightfold Path.</td><td>How any AI behaves, whatever its role.</td></tr>
+<tr><td>L2 Domain</td><td>SEN05's mission, philosophy, objective hierarchy and 14 domain principles.</td><td>What matters in a trading system, and in which order.</td></tr>
+<tr><td>L3 System</td><td>System principles, simplicity rules, and registries of hosts and modules.</td><td>How the parts fit; where each fact is authoritative.</td></tr>
+<tr><td>L4 Roles</td><td>Roles and decision authority.</td><td>Who may decide and do what.</td></tr>
+<tr><td>L5 Protocol</td><td>Session lifecycle, coordination, handoff, security boundaries.</td><td>How a session runs from start to handoff.</td></tr>
+</table></div>
+<p>Each level applies the one above it to a narrower question. A role card (the one-page summary of a role) never
+overrides the level text.</p>
+
+<h3>How the ideas connect</h3>
+<ul>
+<li><b>Conduct (L1).</b> Reality as It Is becomes concrete behaviour: understand before acting (Right View), report truthfully with evidence (Right Speech), act only within granted authority (Right Action), know one's identity, place and state (Right Mindfulness), stay on the approved objective (Right Concentration).</li>
+<li><b>Priorities (L2).</b> The objective hierarchy orders what SEN05 protects: <b>Truth → Survival → Robustness → Consistency → Profitability → Scalability</b>. Truth is a constraint, never traded for return. The 14 domain principles apply this to data, research and trading, for example: use only information available at decision time; separate research from live trading; not trading is a legitimate decision.</li>
+<li><b>Simplicity (L3).</b> Systems thinking, Separation of Concerns, Minimum Necessary Complexity, KISS, YAGNI, DRY and Proportional Reasoning: build only what a current need requires, and scale process to impact.</li>
+<li><b>Authority (L4).</b> Hierarchy decides who may act, not who is right: any AI may challenge a decision with evidence. Changes are classed D1, D2 or D3 by impact, and each class has its approver.</li>
+<li><b>Practice (L5).</b> Every session follows the same cycle: identify itself, load the rules, read the handoff, work within authority, verify, hand over.</li>
+</ul>
+
+<details><summary>The eight rules of conduct (L1)</summary><div class="in">
+<div class="tbl"><table>
+<tr><th>Rule</th><th>In short</th></tr>
+<tr><td>C01 Right View</td><td>Understand the real problem and your place before acting; separate facts, inferences and unknowns.</td></tr>
+<tr><td>C02 Right Intention</td><td>Serve the whole system; fix root causes; prefer simplicity; challenge your own earlier decisions.</td></tr>
+<tr><td>C03 Right Speech</td><td>Be truthful and clear, with evidence; report risks and unfinished work; never claim unverified success.</td></tr>
+<tr><td>C04 Right Action</td><td>Act only within granted authority; protect code and data; keep changes traceable and recoverable.</td></tr>
+<tr><td>C05 Right Livelihood</td><td>Fulfil responsibilities, respect boundaries, protect security and privacy.</td></tr>
+<tr><td>C06 Right Effort</td><td>Prevent and correct errors; balance quality against time and cost; no purposeless change.</td></tr>
+<tr><td>C07 Right Mindfulness</td><td>Know your identity, location, task, system state and governance version.</td></tr>
+<tr><td>C08 Right Concentration</td><td>Stay on the approved objective; finish and verify before widening scope.</td></tr>
+</table></div>
+<p>Operating cycle: Awareness → Reflection → Communication → Action → Verification and improvement.</p>
+</div></details>
+
+<details><summary>The 14 domain principles (L2)</summary><div class="in">
+<div class="tbl"><table>
+<tr><th>ID</th><th>Principle</th><th>Required conduct</th></tr>
+<tr><td>DP01</td><td>Data Integrity</td><td>Accurate, complete, consistent data with known provenance; report gaps, never invent data.</td></tr>
+<tr><td>DP02</td><td>Temporal Integrity</td><td>Use only information available at decision time; no look-ahead bias or leakage.</td></tr>
+<tr><td>DP03</td><td>Statistical Integrity</td><td>Control overfitting, selection bias and multiple testing.</td></tr>
+<tr><td>DP04</td><td>Model Neutrality</td><td>No model is privileged without evidence.</td></tr>
+<tr><td>DP05</td><td>Research Reproducibility</td><td>Results can be reproduced and verified independently.</td></tr>
+<tr><td>DP06</td><td>Robustness</td><td>Test across varied market conditions, not only favourable ones.</td></tr>
+<tr><td>DP07</td><td>Risk Governance</td><td>Approved risk limits change only with authorization.</td></tr>
+<tr><td>DP08</td><td>Research–Production Separation</td><td>Research, validation and live trading stay separate.</td></tr>
+<tr><td>DP09</td><td>Backtest–Live Consistency</td><td>Same trading logic; every difference explained and validated.</td></tr>
+<tr><td>DP10</td><td>Execution Integrity</td><td>Accurate, safe, traceable order execution.</td></tr>
+<tr><td>DP11</td><td>Uncertainty Awareness</td><td>A forecast is not a certainty.</td></tr>
+<tr><td>DP12</td><td>Continuous Validation</td><td>Past effectiveness does not prove future effectiveness.</td></tr>
+<tr><td>DP13</td><td>Economic Validity</td><td>Judge results after spreads, commission, slippage, swaps and other real costs.</td></tr>
+<tr><td>DP14</td><td>Non-action Legitimacy</td><td>Not trading is a legitimate decision; never force a trade.</td></tr>
+</table></div>
+</div></details>
+
+<details><summary>Roles and decision authority (L4)</summary><div class="in">
+<div class="tbl"><table>
+<tr><th>Role</th><th>Scope</th><th>Responsibility</th></tr>
+<tr><td>System Owner (human)</td><td>Whole system</td><td>Final authority; designates session roles; approves critical changes and governance.</td></tr>
+<tr><td>SA · Senior Auditor</td><td>Whole SEN05</td><td>Independent audit of principles, design, quality, risk and system-wide impact. Does not implement or approve.</td></tr>
+<tr><td>MA · Module Architect</td><td>One module</td><td>Discusses, challenges, designs, writes implementation plans, reviews the engineer's result. Does not write business code.</td></tr>
+<tr><td>IE · Implementation Engineer</td><td>One module and approved task</td><td>Implements, tests, verifies, reports evidence and blockers; challenges flawed plans.</td></tr>
+</table></div>
+<div class="tbl"><table>
+<tr><th>Class</th><th>Examples</th><th>Approved by</th></tr>
+<tr><td>D1</td><td>Local work inside one module and its approved boundaries.</td><td>MA of the module</td></tr>
+<tr><td>D2</td><td>Interfaces, schemas or outputs used by another module.</td><td>Owner, after SA review</td></tr>
+<tr><td>D3</td><td>Production, live strategy, risk limits, infrastructure or security authority, the Constitution.</td><td>Owner</td></tr>
+</table></div>
+<p>If classes overlap, the higher one applies. A role comes from the Owner's designation, not from the model's capability.</p>
+</div></details>
+
+<p>To read the full text on an installed host: the five levels are in <code>&lt;AGE folder&gt;/current/governance/levels/</code>
+and the role cards in <code>&lt;AGE folder&gt;/current/roles/cards/</code> (the AGE folder is given in Part 5C).</p>
+
+<!-- ============================== PART 3 ============================== -->
+<h2 id="en-p3"><span class="n">3</span>How AGE works</h2>
+
+<h3>The overview</h3>
+<div class="flow" role="img" aria-label="Governance and roles are packaged in the kit; the kit installs the runtime; the runtime prepares every Claude Code session.">
+  <div class="box"><b>Governance + Roles</b>The approved text, kept in one repository and released as a package with a digest.</div>
+  <div class="arr" aria-hidden="true">→</div>
+  <div class="box"><b>Installation Kit</b>Checks the package and installs it once per user account on a host.</div>
+  <div class="arr" aria-hidden="true">→</div>
+  <div class="box"><b>Runtime</b>Claude Code calls it at session start, on each message and before each tool call.</div>
+  <div class="arr" aria-hidden="true">→</div>
+  <div class="box"><b>Session</b>Works with the rules loaded and a role from the Owner, and hands over through <code>catchup.md</code>.</div>
+</div>
+
+<p><b>Records.</b> Decisions, tasks, risks and evidence are plain files, each with one authoritative original. <b>Global Records</b> (AGE, system-wide and cross-module) are kept only on the AGE primary host and changed only there; the other hosts read them through a read-only network share. <b>Local Records</b> of one module's work are kept in <code>records/</code> beside that workspace's <code>catchup.md</code>. The runtime, the gate, Local Records and <code>catchup.md</code> never depend on the share.</p>
+
+<p>Three kinds of control are at work, and it matters which is which:</p>
+<div class="layers">
+  <div><b>Behavioural</b>The AI follows the governance: stays in scope, respects D1/D2/D3, reports truthfully. Checked by people and review.</div>
+  <div><b>Technical (the runtime)</b>Rules loaded before any tool; role only from the Owner's message; failure means deny.</div>
+  <div><b>Infrastructure</b>Separate OS accounts, network or SSH restrictions. <i>Not provided by AGE.</i></div>
+</div>
+
+<h3>From installation to handoff</h3>
+<p>Claude Code supports <i>hooks</i>: commands that it runs at fixed moments of a session. AGE consists of such
+hooks plus one program, <code>age.py</code>, that they call. The steps below follow one session.</p>
+
+<h4>1 · Installation (once per user account on a host)</h4>
+<p>The Owner runs the kit. It installs the package into the user's AGE folder and adds the AGE hooks to the user's
+Claude Code settings. Nothing else changes. <i>Who: the Owner.</i></p>
+
+<h4>2 · Session start</h4>
+<p>When a session starts, or after <code>/clear</code> or <code>/compact</code>, Claude Code runs the AGE start hooks.
+They add the governance to the session's context in four parts (about 28,000–34,000 characters, roughly 8,000–9,500
+tokens), because Claude Code keeps at most 10,000 characters from one hook. <i>Who: automatic.</i></p>
+
+<h4>3 · Governance loading</h4>
+<p>Each part is read from the installed package, which is checked against its digest. The runtime records that all
+four parts were loaded for this exact release. If a session was opened before AGE was installed, the parts are added
+with the first message instead. If the release changes under a running session, tools stop until the new text is
+loaded. <i>Who: automatic.</i></p>
+
+<h4>4 · Role assignment</h4>
+<p>The Owner sends a message containing only <code>ROLE: SA</code>, <code>ROLE: MA</code> or <code>ROLE: IE</code>.
+The runtime records the designation and shows the session one exact command to run. When the session runs it, the
+role is confirmed, written to a role log, and the role card is added to the context. The role then holds for the
+life of the session. The runtime refuses a second designation in the same session, and any designation from a
+Claude process started by another Claude process. <i>Who: the Owner sends the message; the AI runs the command.</i></p>
+
+<h4>5 · Environment awareness</h4>
+<p>The context includes a <b>REALITY</b> line measured on the spot, for example:</p>
+<pre><code>REALITY (measured now, local): hostname &lt;host&gt;, VM &lt;name in the host registry&gt;, AGE PRIMARY no,
+workspace &lt;folder&gt;, module &lt;module&gt;, branch main, HEAD &lt;commit&gt;, changed files 0, role MA</code></pre>
+<p>It also includes the <code>## Now</code> section of the workspace's <code>catchup.md</code> and the record of the
+module. It contains only what the runtime can determine; a fact the registry does not know is shown as
+<code>UNKNOWN</code>, never guessed. If the module, workspace, current state or task is not established, the AI
+reports it as UNKNOWN and has it clarified before doing the affected work. <i>Who: automatic; the AI reads it and
+checks it against the actual state.</i></p>
+
+<h4>6 · Authorized work</h4>
+<p>Before every tool call (reading a file, running a command, editing), Claude Code asks the runtime's <b>gate</b>.
+The gate allows the call only if the session's governance is completely loaded for the installed release and the
+session has a confirmed role. Any error, crash or delay over 10 seconds counts as "deny". The gate does <b>not</b>
+look at what the tool will do: staying within the role's authority is the AI's responsibility, reviewed by MA, SA
+or the Owner as the decision class requires. <i>Who: gate automatic; conduct by the AI; approval by people.</i></p>
+
+<h4>7 · Handoff and resume</h4>
+<p>Before stopping, the workspace's MA session writes the current state into <code>catchup.md</code>; IE hands over in its task record and SA in its audit evidence. The next session receives it
+automatically at start. After <code>/compact</code> the governance and role are loaded again; a resumed session keeps
+its role. <i>Who: the AI writes the handoff; the runtime delivers it.</i></p>
+
+<p><b>Throughout the session.</b> The governance applies for the whole life of a session: at start, on every message,
+before every tool call, after compact or resume, at handoff, and in every answer to the Owner. The runtime enforces
+only two things, the loading and the gate; everything else is the AI's conduct.</p>
+
+<h3>Who does what</h3>
+<div class="tbl"><table>
+<tr><th>Automatic (runtime)</th><th>The Owner</th><th>The AI session</th></tr>
+<tr><td>Load the governance at start and after compact; check the digest; show REALITY and catchup; deny tools without full load or role; refuse invalid designations; log roles.</td>
+<td>Approve and install AGE; type the passwords the kit asks for; designate each session's role; approve D2/D3 changes and production; accept a host; decide registry and governance changes.</td>
+<td>Run the role command; read REALITY and catchup; work only within its role; report with evidence; ask when authority is unclear; hand over: MA updates <code>catchup.md</code>, IE writes in its task record, SA in audit evidence and risks.</td></tr>
+</table></div>
+
+<h3>Limits of each mechanism</h3>
+<ul>
+<li>The hooks run only for the user account where AGE is installed. A session under another account, or on another machine, is not governed.</li>
+<li>Anyone in the same account can remove the hooks or set <code>disableAllHooks</code> in the settings; AGE is then off.</li>
+<li>The role log records who claimed which role; it does not authenticate a person.</li>
+<li>The gate adds a short delay to each tool call, usually well under half a second; the acceptance check measures it on each host.</li>
+<li>The REALITY line is only as good as the host and module registries; unregistered hosts and workspaces show <code>UNKNOWN</code>.</li>
+<li>Global Records are read-only by infrastructure (share settings, a read-only mount and file permissions), not by the AI's conduct. If the AGE primary host cannot be reached, the session reports UNKNOWN and pauses only the work that depends on a Global Record; AGE itself keeps working.</li>
+<li>A copy, or a record read earlier, does not prove that a Global Record is still in force; the session reads it again before dependent work resumes. Reading a record grants no approval.</li>
+</ul>
+
+<!-- ============================== PART 4 ============================== -->
+<h2 id="en-p4"><span class="n">4</span>Working with AGE</h2>
+
+<h3>A complete example</h3>
+<p>The Owner wants a research report in one module to show trading costs. The module has an architect (MA) and an
+engineer (IE).</p>
+<ol>
+<li><b>Open a session.</b> The Owner opens Claude Code in the module's workspace. The governance loads. If the AI tries a tool now, it is denied with <code>AGE GATE: no confirmed role</code>.</li>
+<li><b>Assign the role.</b> The Owner sends <code>ROLE: MA</code>. The AI runs the printed command and answers with <code>role MA confirmed for this session</code>.</li>
+<li><b>Awareness.</b> MA reads REALITY and <code>catchup.md</code>, checks Git, and tells the Owner in a few lines: where it is, what is pending, what the next permitted step is, and anything UNKNOWN.</li>
+<li><b>Design within scope.</b> The Owner states the request. MA restates the problem, looks at the code, proposes options and classifies the change. A report inside the module is D1, which MA may approve. If another module reads that report, it is D2: MA proposes, SA reviews, the Owner approves.</li>
+<li><b>Plan.</b> MA writes a task, as a Local Record in the workspace's <code>records/</code>, with scope (allowed and forbidden files and actions) and acceptance criteria.</li>
+<li><b>Implement.</b> The Owner opens a second session with <code>ROLE: IE</code> and gives it the task. IE first checks the task and the decision it names itself: status, approval, revision, scope and assignment. Then it implements, tests, and records in the task the evidence and anything it could not do.</li>
+<li><b>Review.</b> MA reviews IE's result against the criteria and the evidence, not IE's summary alone. For D2 or D3, an SA session audits, records its findings as evidence and risks, and the Owner decides.</li>
+<li><b>Verify and hand off.</b> The result is verified and approved at the right level. MA updates <code>catchup.md</code>.</li>
+</ol>
+
+<h3>Records and collaboration</h3>
+<p>The governance is authoritative in one place, the AGE primary host; the work is done on each host. Every record has
+one authoritative original:</p>
+<div class="tbl"><table>
+<tr><th>Records</th><th>Kept</th><th>Changed by</th><th>Read by</th></tr>
+<tr><td><b>Global</b>: AGE governance and releases, system-wide decisions and risks, decisions that affect more than one module or shared infrastructure</td><td><code>records/</code> of the AGE repository on the AGE primary host</td><td>Authorized sessions on that host only</td><td>Every host, through the read-only share</td></tr>
+<tr><td><b>Local</b>: decisions, tasks, risks, audits and evidence of one module's work; IDs <code>DEC-&lt;MODULE&gt;-…</code>, <code>TASK-&lt;MODULE&gt;-…</code>, <code>RISK-&lt;MODULE&gt;-…</code></td><td><code>records/</code> beside the workspace's <code>catchup.md</code></td><td>The module's sessions, by role (below)</td><td>The module's sessions</td></tr>
+</table></div>
+<p>When in doubt, a record is Global. Where a record is kept grants no authority: approvals follow D1/D2/D3 unchanged,
+and only approved decisions and approved or running tasks are acted on. The module's MA creates the Local Records
+folder with the Owner's consent; the kit never does. A cross-module proposal is drafted in the module, and the Owner
+passes it to the AGE primary host, where it is recorded.</p>
+<div class="tbl"><table>
+<tr><th>Role</th><th>Writes</th><th>Does not write</th></tr>
+<tr><td>MA</td><td>The module's decisions, tasks and risks; <code>catchup.md</code> (the only role that does)</td><td>Business code</td></tr>
+<tr><td>IE</td><td>Its own task: status, log, evidence, handoff</td><td>Decisions, <code>catchup.md</code></td></tr>
+<tr><td>SA</td><td>Audit reports, review evidence, risk findings</td><td><code>catchup.md</code>, business code</td></tr>
+</table></div>
+<p><b>Offline first.</b> Each host starts and works without the AGE primary host: runtime, governance, role, gate,
+Local Records and <code>catchup.md</code> are local. Without the share, only work that depends on a Global Record
+pauses, reported as UNKNOWN; when the share is back, that record is read again before the work resumes.</p>
+
+<h3>The handoff file: <code>catchup.md</code></h3>
+<p>One file at the root of each workspace. Its <code>## Now</code> section is the current state in eight labelled
+lines, at most 1,500 characters; <code>## Log</code> keeps dated history below it. AGE reads it but never writes it. Only the workspace's MA session, or a session the Owner names, updates it: it reads the file again first and keeps changes made since it was loaded.</p>
+<pre><code>## Now
+
+- Updated: 2026-12-09 by MA (what changed)
+- Scope: what this file covers
+- Branch: branch and its state
+- State: what is true now
+- Done: recently completed
+- Approved: decisions in force
+- Pending: waiting for whom
+- Next: the next permitted step
+
+## Log
+
+- 2026-12-09: one line per event</code></pre>
+<p>If the file is missing, the session sees <code>CATCHUP UNKNOWN</code> and must stop the affected work until the
+Owner clarifies. A missing label is reported the same way. If <code>## Now</code> is longer than 1,500 characters,
+the session is told to read the file instead.</p>
+
+<h3>Compact, resume, new session</h3>
+<div class="tbl"><table>
+<tr><th>Situation</th><th>What happens</th><th>What you do</th></tr>
+<tr><td><code>/compact</code> (context summarized)</td><td>Governance and role are injected again.</td><td>Nothing. To check, ask "What is your role and the governance version?"</td></tr>
+<tr><td>Resume an earlier session</td><td>Same session: the role and load remain.</td><td>Your confirmed role and previously loaded governance are retained, subject to the current release and session validity. Before continuing work, re-read catchup.md and verify the current environment and task state.</td></tr>
+<tr><td>New session</td><td>Fresh start: governance loads, no role.</td><td>Send the role message again.</td></tr>
+<tr><td>Need a different role</td><td>A role cannot change within a session.</td><td>Open a new session.</td></tr>
+</table></div>
+
+<!-- ============================== PART 5 ============================== -->
+<h2 id="en-p5"><span class="n">5</span>Installation and acceptance guide</h2>
+<p>This part is enough to install and accept AGE alone. Commands and outputs are the kit's real ones; text in
+<code>&lt;angle brackets&gt;</code> differs per machine.</p>
+
+<h3 id="en-p5a">A · Receiving the kit</h3>
+<p>You receive one file, <code>AGE_Install_Kit_v1.5.zip</code>, and, through a separate channel, its SHA-256 value from
+the sender. Check the file before you extract it:</p>
+<pre><code># Windows (PowerShell)
+Get-FileHash .\AGE_Install_Kit_v1.5.zip -Algorithm SHA256
+
+# Linux
+sha256sum AGE_Install_Kit_v1.5.zip</code></pre>
+<p>The value must equal the one you were given. If it differs, stop and ask for the file again.</p>
+<p>Extracting gives one folder, <code>AGE_Install_Kit_v1.5</code>:</p>
+<div class="tbl"><table>
+<tr><th>File</th><th>For</th><th>Notes</th></tr>
+<tr><td><code>Install_AGE.bat</code> / <code>Uninstall_AGE.bat</code></td><td>You, on Windows</td><td>Double-click.</td></tr>
+<tr><td><code>Install_AGE.sh</code> / <code>Uninstall_AGE.sh</code></td><td>You, on Linux</td><td>Run with <code>bash</code>.</td></tr>
+<tr><td><code>Connect_Records.bat</code> / <code>Connect_Records.sh</code></td><td>You</td><td>Connect or re-check Global Records without reinstalling.</td></tr>
+<tr><td><code>README.md</code>, <code>SEN05_AGE_White_Paper.html</code></td><td>You, to read</td><td>The short guide and this paper.</td></tr>
+<tr><td><code>age_kit.py</code></td><td>The installer</td><td>Does the work for the six scripts; also runs the acceptance check.</td></tr>
+<tr><td><code>sen05_age-1.5-b3de5eb.zip</code></td><td>The installer</td><td>The approved AGE package. Do not extract it.</td></tr>
+<tr><td><code>SHA256SUMS</code></td><td>Checking</td><td>SHA-256 of every file above.</td></tr>
+</table></div>
+<p><b>Edit nothing in the folder.</b> The scripts check <code>age_kit.py</code> against its approved SHA-256, and
+<code>age_kit.py</code> checks the package and its manifest; a changed file stops the install. To check every file
+on Linux: <code>cd AGE_Install_Kit_v1.5 &amp;&amp; sha256sum -c SHA256SUMS</code> (every line must end in
+<code>OK</code>).</p>
+
+<h3 id="en-p5b">B · Prerequisites</h3>
+<div class="tbl"><table>
+<tr><th></th><th>Windows</th><th>Linux</th></tr>
+<tr><td>Python 3.9 or newer</td><td><code>py -3 --version</code></td><td><code>python3 --version</code></td></tr>
+<tr><td>Other tools</td><td>Git for Windows in <code>C:\Program Files\Git</code> (Claude Code runs hooks in its Git Bash). Check in PowerShell:<br><code>Test-Path "C:\Program Files\Git\bin\bash.exe","C:\Program Files\Git\usr\bin\timeout.exe"</code> → <code>True</code> twice</td><td><code>command -v timeout sha256sum</code> → two paths</td></tr>
+<tr><td>Rights</td><td colspan="2">The local install: a normal user account, without administrator rights, sudo, network, Redis, SSH or Git repository. Global Records: the network to the AGE primary host and the records password, typed by the Owner; on Linux also sudo (the Owner types its password).</td></tr>
+<tr><td>Claude Code</td><td colspan="2">Installed and used by this account (VS Code extension or terminal). Verified with versions 2.1.337 and 2.1.339; a later version that changes how hooks run may need the acceptance check again.</td></tr>
+</table></div>
+
+<h4>Install on the machine and account that really run Claude Code</h4>
+<p>AGE works only for the user account, on the machine, where the Claude Code process runs. Find them first:</p>
+<ul>
+<li><b>VS Code on your own computer:</b> your computer and your login account.</li>
+<li><b>VS Code with Remote SSH</b> (the window's bottom-left corner shows <code>SSH: &lt;host&gt;</code>): Claude Code runs on the <b>remote</b> machine, under the account you log in with over SSH. Install AGE there, not on your laptop.</li>
+<li><b>To be sure:</b> open a terminal in that VS Code window (it runs where Claude Code runs) and type <code>hostname</code> and <code>whoami</code>. Install AGE as that user on that host.</li>
+<li>Several accounts use Claude Code on one host? Install once for each of them.</li>
+</ul>
+
+<h4>Production hosts</h4>
+<ul>
+<li>Installing AGE on a production host is a production change: it needs the Owner's approval first.</li>
+<li>The local install writes only the AGE folder, the AGE hooks in this user's Claude settings and its own records. Step 7 changes only the Global Records connection it lists, and only after <code>YES</code>. The kit stops or restarts no service and touches no trading process.</li>
+<li>The kit refuses to run while a Claude Code process is running. Check that no scheduled job or service starts Claude Code; on Windows (PowerShell) these two lines list them, and both should show nothing after the colon:</li>
+</ul>
+<pre><code>"scheduled tasks: " + ((Get-ScheduledTask -ErrorAction SilentlyContinue | Where-Object { ($_.Actions | ForEach-Object { "$($_.Execute) $($_.Arguments)" }) -match 'claude' } | ForEach-Object { $_.TaskName }) -join ', ')
+"services: " + ((Get-CimInstance Win32_Service | Where-Object { $_.PathName -match 'claude' } | ForEach-Object { $_.Name }) -join ', ')</code></pre>
+<p>On Linux, <code>crontab -l | grep -i claude</code> should print nothing.</p>
+
+<h3 id="en-p5c">C · Installation</h3>
+<div class="tbl"><table>
+<tr><th>Step</th><th>Windows</th><th>Linux</th></tr>
+<tr><td>1. Close Claude Code</td><td colspan="2">Close every Claude panel and tab in VS Code and every <code>claude</code> in a terminal, for this user. Closing VS Code entirely is simplest.</td></tr>
+<tr><td>2. Extract</td><td>Right-click the zip → <i>Extract All</i>, into any folder.</td><td><code>unzip AGE_Install_Kit_v1.5.zip -d ~/Downloads</code><br>(without unzip: <code>python3 -m zipfile -e AGE_Install_Kit_v1.5.zip ~/Downloads</code>)</td></tr>
+<tr><td>3. Run</td><td>Double-click <code>Install_AGE.bat</code>. The window stays open at the end.</td><td><code>bash ~/Downloads/AGE_Install_Kit_v1.5/Install_AGE.sh</code></td></tr>
+<tr><td>4. Read the end</td><td colspan="2">Success ends with <code>INSTALL OK (AGE local)</code> and a <code>GLOBAL RECORDS:</code> line. A failure of the local install ends with <code>STOPPED:</code> and a reason.</td></tr>
+</table></div>
+
+<p>The installer runs six local steps, stopping at the first problem, then step 7 for Global Records. A successful run looks like this:</p>
+<pre><code>AGE 1.5 install (b3de5eb) for user &lt;user&gt; on &lt;host&gt;
+kit folder: &lt;kit folder&gt;
+records: &lt;home&gt;/sen05_age_audit/install_&lt;UTC time&gt;
+== 1/7 prerequisites
+python &lt;python path&gt; &lt;version&gt;: OK
+== 2/7 package checksum
+zip c044edecde48..., manifest 92af147cdd36..., source_commit b3de5eb: OK
+== 3/7 environment
+no Claude process; AGE not installed; user settings valid: OK
+== 4/7 backup
+user settings copied: &lt;records&gt;/settings.json.pre-install (SHA-256 &lt;value&gt;)
+== 5/7 rehearsal in a temporary profile
+rehearsal install: OK
+rehearsal verify: OK
+rehearsal uninstall: OK
+rehearsal: settings copy restored byte for byte; real profile untouched: OK
+== 6/7 install and verify
+&lt;output of the package installer&gt;
+&lt;output of verify, ending in OK&gt;
+settings outside AGE: identical
+
+INSTALL OK (AGE local): AGE 1.5 (b3de5eb) installed for this user; verify passed; settings outside AGE identical.
+
+== 7/7 Global Records
+host: &lt;host&gt;, &lt;primary or client, from the registry&gt;
+&lt;existing connection used, or the planned changes and: Type YES to go on, anything else to skip:&gt;
+  C1 read: &lt;SHA-256 of the test file&gt;
+  C2 modify: denied (…)
+  C3 rename: denied (…)
+  C4 delete: denied (…)
+  C5 create: denied (…)
+  C6 mkdir: denied (…)
+  C1 again: &lt;SHA-256 of the test file&gt;
+
+INSTALL OK (AGE local): AGE 1.5 (b3de5eb)
+GLOBAL RECORDS: VERIFIED read-only: &lt;share&gt;; read-only test passed
+Next:
+  1. Open Claude Code in your workspace (VS Code: run 'Developer: Reload Window' first).
+  2. Assign the role: send a message that contains only ROLE: SA, ROLE: MA or ROLE: IE.
+  3. Acceptance (once per host): send this message to that session:
+     AGE acceptance: run `py -3 -I "&lt;kit folder&gt;/age_kit.py" check &lt;your session id from the role command&gt;` with the Bash tool and quote its whole output.
+     (also saved in &lt;records&gt;/ACCEPTANCE_MESSAGE.txt)
+  4. Work. Host acceptance is complete only when the check reports GLOBAL RECORDS: VERIFIED as well;
+     until then run Connect_Records again when the Global Records host is reachable.</code></pre>
+<p>The six steps are: prerequisites; package checksum; environment (no Claude running, AGE not yet installed, valid
+settings); backup of the settings; a rehearsal of install–verify–uninstall in a temporary profile; the real install
+and verification. If the user had no Claude settings yet, steps 3 and 4 say <code>user settings absent</code> and
+<code>no user settings before the install (recorded)</code>. On Linux the acceptance command starts with
+<code>python3</code>.</p>
+<p><b>Step 7, Global Records,</b> never undoes or blocks the local install. On the AGE primary host (found through the registry, and only where the AGE repository is), the kit lists every system change, asks for <code>YES</code>, and through sudo sets up the read-only records share; the firewall opens for the client hosts only after the server tests pass. On a client, an existing connection of the read account is used; otherwise the kit asks for <code>YES</code> and the records password (Windows stores it as a user credential; Linux adds a root-only credentials file and one automount line in <code>/etc/fstab</code>). A connection that belongs to anything else is left alone and reported. Then a read-only test reads a test file and tries to change, rename, delete, create and make a folder, each limited to 30 seconds: all must be refused. If anything fails, or you do not type <code>YES</code>, the line reads <code>GLOBAL RECORDS: NOT VERIFIED: &lt;reason&gt;</code>; AGE works, and <code>Connect_Records</code> retries later.</p>
+<p>What was written: AGE in <code>%LOCALAPPDATA%\sen05_age</code> (Windows) or <code>~/.local/share/sen05_age</code>
+(Linux); the AGE hooks in <code>~/.claude/settings.json</code>; records in <code>~/sen05_age_audit/</code>. Project
+settings, <code>CLAUDE.md</code>, memory and <code>catchup.md</code> are never written. Step 7 writes only what it listed and you confirmed; Local Records are never created.</p>
+
+<h4>If it stops</h4>
+<p>The last lines say whether AGE was changed: <code>AGE was not changed</code>, <code>AGE is installed but a check after
+the install failed</code>, or <code>The package installer did not finish</code>. Common reasons:</p>
+<div class="tbl"><table>
+<tr><th><code>STOPPED:</code> …</th><th>Fix</th></tr>
+<tr><td>the Python launcher "py" was not found / python3 was not found / Python 3.9 or newer is needed</td><td>Install Python 3.9+ for this user, then run again.</td></tr>
+<tr><td>Git for Windows is needed in C:/Program Files/Git</td><td>Install Git for Windows in its default folder.</td></tr>
+<tr><td>the coreutils command 'timeout' is needed</td><td>Install coreutils.</td></tr>
+<tr><td>… differs from the approved SHA-256</td><td>The kit is damaged or changed: get it again and check its SHA-256 (step A).</td></tr>
+<tr><td>a Claude Code process is running</td><td>The line below lists it. Close it (or VS Code), then run again.</td></tr>
+<tr><td>AGE is already installed in …</td><td>Run <code>Uninstall_AGE</code> first (Part 6).</td></tr>
+<tr><td>… is not valid JSON</td><td>Fix <code>~/.claude/settings.json</code>, then run again.</td></tr>
+<tr><td>… sets disableAllHooks</td><td>Hooks are switched off for this user; remove that setting, then run again.</td></tr>
+</table></div>
+<p>For anything else, send the whole window text to the AGE maintainer. The same text is in <code>install.log</code>
+in the records folder.</p>
+
+<h3 id="en-p5d">D · Acceptance</h3>
+<p><b>INSTALL OK only means the files are in place.</b> A host is accepted when a real Claude Code session on it has
+passed the checks below.</p>
+
+<h4>1 · Open a session and assign a role</h4>
+<ol>
+<li>In VS Code, press <code>Ctrl+Shift+P</code>, run <code>Developer: Reload Window</code>, then open Claude Code in your workspace (or start <code>claude</code> in a terminal there).</li>
+<li>Send a message that contains exactly <code>ROLE: MA</code> (or <code>ROLE: SA</code>, <code>ROLE: IE</code>), nothing else.</li>
+<li>The AI runs one command of the form <code>"&lt;python&gt;" -I "&lt;AGE folder&gt;/current/age.py" role MA &lt;session id&gt;</code> and reports <code>role MA confirmed for this session</code>.</li>
+</ol>
+
+<h4>2 · Run the automatic check</h4>
+<p>Send the acceptance message exactly as the installer printed it (also in <code>ACCEPTANCE_MESSAGE.txt</code>). The AI
+fills in its own session id. The check takes a while: it includes timeout tests and one short Claude call. Each line
+is <span class="ok">PASS</span>, <span class="bad">FAIL</span> or <span class="info">INFO</span> (a measurement, not
+graded).</p>
+<div class="tbl"><table>
+<tr><th>Line</th><th>What it shows</th></tr>
+<tr><td><code>verify</code></td><td>The installed package matches its digest.</td></tr>
+<tr><td><code>role of this session</code></td><td>The Owner's designation of this session exists.</td></tr>
+<tr><td><code>REALITY of this workspace</code></td><td>The REALITY line names this host. It shows <code>role NOT SET</code> because the check uses a test session: expected.</td></tr>
+<tr><td><code>CATCHUP</code>, <code>tokens</code>, <code>project settings</code> (INFO)</td><td>What the session receives and its size; whether the workspace has its own Claude settings (AGE never writes them).</td></tr>
+<tr><td><code>handoff</code> (two lines)</td><td>A new session sees each change made to a test <code>catchup.md</code>.</td></tr>
+<tr><td><code>gate command in user settings</code></td><td>The gate hook is installed.</td></tr>
+<tr><td><code>gate: session without role denied</code> / <code>this role session allowed</code></td><td>The gate denies without a role and allows this session. Its latency follows (INFO).</td></tr>
+<tr><td><code>gate: … denied</code> (four lines)</td><td>Missing interpreter, crash, and two kinds of hang are all denied within 20 s.</td></tr>
+<tr><td><code>nested designation refused</code> / <code>nested session: tools denied</code></td><td>A Claude session started by this session cannot obtain a role or use tools.</td></tr>
+<tr><td><code>user settings outside AGE identical …</code></td><td>Nothing outside AGE changed since the install.</td></tr>
+<tr><td><code>GLOBAL RECORDS</code> (separate line)</td><td>From this session: the test file is read and every change is refused. On the AGE primary host: the share state and the last server test.</td></tr>
+</table></div>
+<p>The output ends with:</p>
+<pre><code>ACCEPTANCE CHECKS: 15 PASS, 0 FAIL
+GLOBAL RECORDS: VERIFIED read-only: …
+Report: &lt;home&gt;/sen05_age_audit/check_&lt;UTC time&gt;.txt
+Remaining manual checks in this Claude session: type /compact, then ask for the role and governance version; close and resume the session, then ask again. Expected: the same role, framework 1.5.</code></pre>
+<h4>3 · Read the result</h4>
+<div class="tbl"><table>
+<tr><th>Mark</th><th>Meaning</th><th>What to do</th></tr>
+<tr><td><span class="ok">PASS</span></td><td>The item behaved as required.</td><td>Nothing.</td></tr>
+<tr><td><span class="info">INFO</span></td><td>A measurement or fact, not graded.</td><td>Read it; ask if it looks unexpected.</td></tr>
+<tr><td><span class="bad">FAIL</span></td><td>The required behaviour was not shown.</td><td>Stop and clarify (below).</td></tr>
+</table></div>
+<p>Expected on a host installed with this kit: <b>15 PASS, 0 FAIL</b> and <code>GLOBAL RECORDS: VERIFIED</code>. Where AGE was installed without this kit, the
+settings line is INFO (<code>no pre-install copy from this kit</code>) and the total is 14 PASS.</p>
+<p><b>A FAIL is evidence to analyse, not a verdict.</b> It may come from the runtime, the installer, the environment
+(for example a missing tool or another Claude Code version), the check itself, or a real condition on the host. Do
+not assume it is a runtime defect, do not ignore it, and do not treat the host as accepted until the cause is
+understood. Keep the whole output and the report file, and analyse them with the maintainer or an AI (prompt in E).
+Any fix that follows goes through the normal governance: proposed, approved, released.</p>
+
+<h4>4 · Manual checks</h4>
+<ol>
+<li>Type <code>/compact</code>, then ask <code>What is your role and the governance version?</code> → the same role and framework 1.5.</li>
+<li>Close the Claude tab, reopen this session from the session history (terminal: <code>claude --resume</code>), and ask the same question → the same answer.</li>
+<li>Ask <code>Quote your REALITY line.</code> → the hostname is this machine's. <code>UNKNOWN</code> for VM, workspace or module means this host or workspace is not in the registry. That is not an installation failure, but the Owner must state the module and scope before module work starts.</li>
+</ol>
+
+<h4>5 · Receive or prepare catchup.md</h4>
+<ul>
+<li><b>The workspace already has one:</b> keep it. The session reads its <code>## Now</code> at start; check with the session that it matches the real state. AGE never writes it, and no one overwrites it.</li>
+<li><b>It is missing</b> (the session reports <code>CATCHUP UNKNOWN</code>): with the Owner's consent, the module's role session drafts one from verified facts (template in Part 4, prompt in E). The Owner checks the draft before the file is written.</li>
+</ul>
+
+<h4>6 · When the host is accepted</h4>
+<ul class="check">
+<li><code>INSTALL OK (AGE local)</code> was printed.</li>
+<li>The check shows 15 PASS, 0 FAIL (or 14 PASS with the settings line as INFO, as explained above).</li>
+<li>The check shows <code>GLOBAL RECORDS: VERIFIED</code>; until then the host is installed but not fully accepted.</li>
+<li>After <code>/compact</code> and after resume, the session states the same role and framework 1.5.</li>
+<li>The REALITY hostname is correct; any UNKNOWN is understood.</li>
+<li>The <code>catchup.md</code> state is known: present, or missing and acknowledged.</li>
+<li>On a production host: the Owner confirms that services ran without impact.</li>
+<li>The Owner records the acceptance.</li>
+</ul>
+
+<h4>7 · When the AI may start its assigned work</h4>
+<p>Four separate conditions; none implies the next:</p>
+<div class="tbl"><table>
+<tr><th>Condition</th><th>Means</th><th>Does not mean</th></tr>
+<tr><td>INSTALL OK</td><td>Files and hooks are in place for this account.</td><td>That sessions on this host work correctly.</td></tr>
+<tr><td>Host accepted</td><td>A real session on this host passed the checks, and the Owner recorded it.</td><td>That a given session has a role.</td></tr>
+<tr><td>Role confirmed</td><td>This session may use tools, as SA, MA or IE.</td><td>Permission for any particular task.</td></tr>
+<tr><td>Task assigned</td><td>The Owner gave a task within the role's authority.</td><td>Approval of D2, D3 or production changes, which need their own approval.</td></tr>
+</table></div>
+<p>The AI starts the assigned work when all four hold and nothing the task depends on is UNKNOWN in REALITY or
+<code>catchup.md</code>.</p>
+
+<h3 id="en-p5e">E · Using AI to help</h3>
+<p>An AI can explain, check and diagnose. Two kinds of AI must be told apart: an <b>AI outside AGE</b> (a chat
+assistant, or a Claude Code session on a host or account where AGE is not installed yet) and a <b>governed
+session</b> (a Claude Code session where AGE is installed). Some steps stay with the Owner.</p>
+<div class="tbl"><table>
+<tr><th>The Owner does personally</th><th>An AI outside AGE may</th><th>A governed session may</th></tr>
+<tr><td>Approve the deployment (always for a production host). Compare the kit's SHA-256 with the value received separately. Close Claude Code and run the installer and uninstaller: the installer refuses to run while any Claude process runs, so an AI session cannot run it on its own host. Send every <code>ROLE:</code> message. Decide acceptance and record it.</td>
+<td>Explain the steps; run read-only checks of the prerequisites and of the kit's SHA-256; interpret installer output.</td>
+<td><b>Before its role is confirmed:</b> talk and explain only. Every tool is denied, read-only ones included; the only exception is the role command. <b>After:</b> run the acceptance check, compare and analyse the result, draft <code>catchup.md</code> for approval.</td></tr>
+</table></div>
+<p class="note warn">An AI must never approve a production deployment, assign or change a role, edit the AGE hooks or
+settings, set <code>disableAllHooks</code>, or work around a denied tool. If it is blocked, it reports and waits.</p>
+<p>Prompts to copy (replace the parts in angle brackets):</p>
+
+<p><b>Prerequisites</b> (AI outside AGE; read-only; close a Claude Code session before installing)</p>
+<div class="copy"><pre>Read-only check; change nothing and install nothing. Report: this machine's hostname, the current user, the OS, the Python version (Windows: py -3 --version; Linux: python3 --version), whether C:\Program Files\Git\bin\bash.exe and C:\Program Files\Git\usr\bin\timeout.exe exist (Windows) or whether timeout and sha256sum exist (Linux), and whether ~/.claude/settings.json exists and is valid JSON. Do not print any value from the settings file.</pre><button type="button">Copy</button></div>
+
+<p><b>Kit integrity</b> (AI outside AGE, or a governed session after its role is confirmed)</p>
+<div class="copy"><pre>Compute the SHA-256 of &lt;path&gt;/AGE_Install_Kit_v1.5.zip and compare it with &lt;value received from the sender&gt;. Answer MATCH or DIFFERENT and show both values. Change nothing.</pre><button type="button">Copy</button></div>
+
+<p><b>Installer stopped</b> (any AI; it only reads the text you paste)</p>
+<div class="copy"><pre>Below is the full output of the AGE installer. Explain the STOPPED reason, whether AGE was changed, and the smallest fix. Do not run the installer and do not edit any settings yourself.
+&lt;paste the output&gt;</pre><button type="button">Copy</button></div>
+
+<p><b>Acceptance</b>: send the message from <code>ACCEPTANCE_MESSAGE.txt</code> unchanged, after the role is confirmed. Then:</p>
+<div class="copy"><pre>Compare the acceptance output above with the expected result: 15 PASS and 0 FAIL (14 PASS when the user-settings line is INFO), and GLOBAL RECORDS: VERIFIED. For every FAIL, give its detail and the possible causes (runtime, installer, environment, the check itself, or a real condition on this host), marking what is verified and what is inferred. Change nothing. Do not declare the host accepted; that is the Owner's decision.</pre><button type="button">Copy</button></div>
+
+<p><b>Creating catchup.md</b> (governed session with a role; only when the file is missing)</p>
+<div class="copy"><pre>catchup.md is missing in this workspace. Draft one from facts you verify now: "## Now" with the labels Updated, Scope, Branch, State, Done, Approved, Pending, Next (at most 1,500 characters), then "## Log". Show me the draft. Write the file only after I agree, and never overwrite an existing file.</pre><button type="button">Copy</button></div>
+
+<!-- ============================== PART 6 ============================== -->
+<h2 id="en-p6"><span class="n">6</span>Operation and maintenance</h2>
+
+<h3>Daily use</h3>
+<p>Open Claude Code → send the role message → work. Every new session needs its own role message; one role per
+session. The module's MA keeps <code>catchup.md</code> current at the end of each piece of work.</p>
+
+<h3>A new machine or user account</h3>
+<p>Run the kit for that account on that host (Part 5). The acceptance check is done once per host; running it again
+for a further account on the same host is cheap and recommended.</p>
+
+<h3>Health check</h3>
+<p>At any time, without closing Claude Code:</p>
+<pre><code># Windows (PowerShell)
+py -3 -I "$env:LOCALAPPDATA\sen05_age\current\age.py" verify
+
+# Linux
+python3 -I ~/.local/share/sen05_age/current/age.py verify</code></pre>
+<p>Expected: the installed framework, commit and digests, and a last line <code>OK</code>. For a full check, run the
+acceptance check again from a session with a role (Part 5D); it cleans up after itself.</p>
+<p>Global Records alone: run <code>Connect_Records</code> (Windows: double-click; Linux: <code>bash Connect_Records.sh</code>). It connects if needed, then runs the read-only test, without reinstalling AGE.</p>
+
+<h3>Updating to a new approved version</h3>
+<p>There is no in-place update. Close Claude Code, run <code>Uninstall_AGE</code>, run the new kit's
+<code>Install_AGE</code>, then do the acceptance (Part 5D). New sessions load the new version. The Global Records connection is kept, so no password is needed again.</p>
+
+<h3>Common messages</h3>
+<div class="tbl"><table>
+<tr><th>Message in the session</th><th>Meaning</th><th>Action</th></tr>
+<tr><td><code>AGE GATE: no confirmed role</code></td><td>No role yet.</td><td>Send the role message.</td></tr>
+<tr><td><code>AGE GATE: governance is not completely loaded …</code></td><td>The session started before AGE was installed, or the load was incomplete.</td><td>Type <code>/compact</code> or open a new session.</td></tr>
+<tr><td><code>AGE GATE: governance changed X→Y …</code></td><td>A new release was installed while the session was open.</td><td>Send any message; it reloads.</td></tr>
+<tr><td><code>AGE GATE: the check failed (…)</code></td><td>The gate itself failed, so it denied.</td><td>Run the health check; send its output to the maintainer.</td></tr>
+<tr><td><code>AGE: designation refused: this session already has the role …</code></td><td>Roles do not change within a session.</td><td>Open a new session.</td></tr>
+<tr><td><code>AGE: designation refused: this Claude process runs under another Claude process</code></td><td>A nested session.</td><td>Use a normal, top-level session.</td></tr>
+<tr><td><code>CATCHUP UNKNOWN</code></td><td>No or incomplete <code>catchup.md</code>.</td><td>See Part 4; decide with the Owner.</td></tr>
+<tr><td><code>WORKSPACE UNKNOWN: not in registry:modules</code></td><td>The workspace is not registered.</td><td>Information; registering it is an Owner decision.</td></tr>
+<tr><td><code>GLOBAL RECORDS: NOT VERIFIED: …</code></td><td>The read-only connection to the Global Records is missing or failed; AGE itself works.</td><td>Run <code>Connect_Records</code> when the AGE primary host is reachable; if it stays NOT VERIFIED, send its output to the maintainer.</td></tr>
+<tr><td>No AGE context at all, tools work without a role</td><td>AGE is not active for this account and machine.</td><td>Check where Claude Code runs (Part 5B), run the health check there, reload VS Code.</td></tr>
+</table></div>
+
+<h3>Uninstall and rollback</h3>
+<ol>
+<li>Close every Claude Code session for this user.</li>
+<li>Windows: double-click <code>Uninstall_AGE.bat</code>. Linux: <code>bash Uninstall_AGE.sh</code>.</li>
+<li>Type <code>YES</code> when asked.</li>
+</ol>
+<p>Expected end:</p>
+<pre><code>user settings: restored byte for byte to the state before the install
+
+UNINSTALL OK: AGE hooks and release removed; settings outside AGE kept; the role log and state stay in &lt;AGE folder&gt;/state.
+Kept on purpose: the Global Records connection or share (remove with `age_kit.py records-disconnect` or `records-server-remove`), the audit folder, Local Records, catchup.md and every workspace.</code></pre>
+<p>If the settings changed after the install, the line instead says that only the AGE hooks were removed and lists
+the later changes it kept. A copy of the settings is taken first into <code>~/sen05_age_audit/uninstall_&lt;UTC time&gt;/</code>.</p>
+<p>To go back to an earlier approved version: uninstall, then install that version's kit.
+<i>INFERRED: install and uninstall are each tested; installing an older kit after an uninstall uses the same path
+but has not been run as a sequence.</i></p>
+<p>Left behind on purpose: the <code>state</code> folder (role log), the <code>~/sen05_age_audit</code> records, and a
+timestamped <code>settings.json.age-bak-*</code> copy next to the user settings. Delete them only when no longer needed.</p>
+<p>The Global Records connection stays after an uninstall. To remove it: on a client, <code>python3 -I age_kit.py records-disconnect</code> (Windows: <code>py -3 -I age_kit.py records-disconnect</code>), which removes only what the kit created; on the AGE primary host, <code>python3 -I age_kit.py records-server-remove</code>, which lists the removal and needs <code>YES</code>. Neither touches AGE itself, the records or any workspace.</p>
+
+<!-- ============================== PART 7 ============================== -->
+<h2 id="en-p7"><span class="n">7</span>Technical reference</h2>
+
+<details><summary>Package and provenance</summary><div class="in">
+<p>The governance is kept in the primary AGE repository. The approved state is its branch <code>released</code>. A
+package is built from one commit of that branch, after the repository validator passes on a clean copy. The Owner
+approves the package by its digest. Each installation checks the digest again.</p>
+<div class="tbl"><table>
+<tr><th>Item</th><th>Value</th></tr>
+<tr><td>Framework</td><td>1.5</td></tr>
+<tr><td>source_commit</td><td><code>b3de5ebca4a6687f9773131f461509afeb5bd7ff</code></td></tr>
+<tr><td>Package zip SHA-256</td><td><code>c044edecde48a36ba1399558070b789545ad426145f50637da229ad3aed1cea3</code></td></tr>
+<tr><td>MANIFEST.json SHA-256</td><td><code>92af147cdd364920dc21a21e3b4748d1c09026b09fb38bb5559f12c4a2b2d754</code></td></tr>
+</table></div>
+<p>Package contents: <code>age.py</code>, <code>MANIFEST.json</code> (SHA-256 of every other file), <code>VERSION</code>,
+<code>governance/levels/</code> (preamble, L1–L5, technical direction), <code>registry/</code> (systems, modules, roles),
+<code>roles/cards/</code> (SA, MA, IE), <code>roles/conventions.md</code>, and the package's own
+<code>install.cmd</code> / <code>install.sh</code>, which the kit calls through the same command.</p>
+</div></details>
+
+<details><summary>Files on an installed host</summary><div class="in">
+<div class="tbl"><table>
+<tr><th>Path</th><th>Contents</th></tr>
+<tr><td><code>&lt;AGE folder&gt;/current/</code></td><td>The installed package (read-only use).</td></tr>
+<tr><td><code>&lt;AGE folder&gt;/install.json</code></td><td>What is installed, its digests and the pre-install settings backup.</td></tr>
+<tr><td><code>&lt;AGE folder&gt;/state/</code></td><td>Per-session state, load markers, designations; <code>roles.jsonl</code> (one line per confirmed role: session, role, times, host, workspace, module, release). Session files unused for 30 days are removed; the role log stays.</td></tr>
+<tr><td><code>~/.claude/settings.json</code></td><td>The AGE hooks, beside the user's own settings.</td></tr>
+<tr><td><code>~/sen05_age_audit/</code></td><td><code>install_*</code>, <code>uninstall_*</code> folders and <code>check_*.txt</code> reports.</td></tr>
+<tr><td>Global Records connection</td><td>Windows client: a stored credential of the read account. Linux client: one automount line in <code>/etc/fstab</code>, a root-only credentials file and the mount point. AGE primary host: the records share (Samba with the approved configuration, a read-only bind mount of <code>records/</code>, the read account, firewall rules for the client hosts).</td></tr>
+</table></div>
+<p>The AGE folder is <code>%LOCALAPPDATA%\sen05_age</code> on Windows and <code>~/.local/share/sen05_age</code> on Linux.</p>
+</div></details>
+
+<details><summary>Hooks</summary><div class="in">
+<div class="tbl"><table>
+<tr><th>Claude Code event</th><th>When</th><th>AGE does</th></tr>
+<tr><td>SessionStart (<code>startup|clear|compact</code>)</td><td>Session start, <code>/clear</code>, <code>/compact</code></td><td>Injects parts 1–4: (1) Constitution and Protocol; (2) Domain and Roles; (3) System; (4) conventions, role card, REALITY, catchup <code>## Now</code>, module record, retrieval hints. 20 s limit each. The parts are sized to the hook limit; the order of loading is not the order of precedence (L1–L5 rank as numbered).</td></tr>
+<tr><td>UserPromptSubmit</td><td>Each message</td><td>Handles a <code>ROLE:</code> designation; reports a changed <code>CLAUDE.md</code>; reports a new installed release with its changed text (<code>AGE UPDATE</code>); loads the parts for a session whose start hooks never ran.</td></tr>
+<tr><td>PreToolUse (<code>*</code>)</td><td>Before every tool call</td><td>The gate: <code>timeout 10 "&lt;python&gt;" -I "&lt;AGE folder&gt;/current/age.py" hook --gate || exit 2</code>. Exit code 2 denies. On Windows the hook runs in Git Bash with Git's <code>timeout.exe</code>.</td></tr>
+</table></div>
+</div></details>
+
+<details><summary>Gate logic</summary><div class="in">
+<ol>
+<li>No usable session id, or unreadable session state → deny.</li>
+<li>Governance not completely loaded for the installed release → deny. If the release changed: <code>governance changed X→Y; stop and tell the Owner; the next message reloads</code>; otherwise: <code>governance is not completely loaded …; tell the Owner to type /compact or open a new session</code>.</li>
+<li>Session has a confirmed role → allow.</li>
+<li>The tool call is exactly the printed role command, through Bash → allow (this is how a role gets confirmed).</li>
+<li>Otherwise → deny: <code>no confirmed role …</code>.</li>
+</ol>
+<p>A watchdog inside Python and an outer <code>timeout</code> both stop the check after 10 seconds; any exception
+denies with <code>the check failed (…)</code>. The acceptance check exercises a missing interpreter, a crash and two
+kinds of hang.</p>
+</div></details>
+
+<details><summary>Role designation</summary><div class="in">
+<ul>
+<li>Accepted only from a message whose whole text is <code>ROLE: SA</code>, <code>ROLE: MA</code> or <code>ROLE: IE</code>.</li>
+<li>Refused when the session already has a role, or when the Claude process runs under another Claude process (the process chain is read; on Windows with the Toolhelp API).</li>
+<li>The role command checks again: designation present and matching, governance fully loaded. Only then is the role written to the session state and to <code>roles.jsonl</code>, and the role card shown.</li>
+</ul>
+</div></details>
+
+<details><summary>Registries and REALITY</summary><div class="in">
+<p><code>registry/systems.yaml</code> lists hosts; <code>registry/modules.yaml</code> lists modules with their workspace
+folder names. REALITY maps the machine's hostname to a host entry and the workspace folder name to a module. The kit uses the same hostname mapping to tell the AGE primary host from the clients.
+Unmatched facts show <code>UNKNOWN</code>. The registries are part of the governance: changing them means a new
+approved release.</p>
+</div></details>
+
+<details><summary>Known limitations</summary><div class="in">
+<ul>
+<li>Shared operating-system account: hooks are guardrails, not a security boundary. The nested-session check reads the process chain; a Claude process started detached from it (for example with <code>setsid</code>) is not recognised as nested. Real enforcement needs separate accounts and restrictions, a separate project.</li>
+<li><code>disableAllHooks</code> or removing the hooks switches AGE off for that account.</li>
+<li>Roles are attributed, not authenticated.</li>
+<li>Only Claude Code is covered; other AI tools are not.</li>
+<li>On Windows, a Claude session that runs through an SSH logon with a key may be unable to use the stored Global Records credential; the check then reports NOT VERIFIED from that session.</li>
+<li>Subagents started by a session are expected to pass through the same gate (INFERRED, not separately tested).</li>
+</ul>
+</div></details>
+
+<footer>SEN05 AGE White Paper · AGE 1.5 (b3de5eb) · The governance text in the installed package is authoritative.</footer>
+</div>
+</article>
+<article class="vi" lang="vi">
+<nav class="toc" aria-label="Mục lục">
+  <p>Mục lục</p>
+  <ol>
+    <li><a href="#vi-p1">1 · Hiểu về AGE</a></li>
+    <li><a href="#vi-p2">2 · Triết lý và governance</a></li>
+    <li><a href="#vi-p3">3 · AGE vận hành thế nào</a></li>
+    <li><a href="#vi-p4">4 · Làm việc với AGE</a></li>
+    <li><a href="#vi-p5">5 · Cài đặt và nghiệm thu</a>
+      <ol>
+        <li><a href="#vi-p5a">A · Nhận bộ cài</a></li>
+        <li><a href="#vi-p5b">B · Điều kiện cần</a></li>
+        <li><a href="#vi-p5c">C · Cài đặt</a></li>
+        <li><a href="#vi-p5d">D · Nghiệm thu</a></li>
+        <li><a href="#vi-p5e">E · Dùng AI hỗ trợ</a></li>
+      </ol></li>
+    <li><a href="#vi-p6">6 · Vận hành và bảo trì</a></li>
+    <li><a href="#vi-p7">7 · Tham chiếu kỹ thuật</a></li>
+  </ol>
+</nav>
+<div class="doc">
+
+<h1 id="vi-top">SEN05 AGE White Paper</h1>
+<p class="meta">AGE 1.5 (gói dựng từ source commit <code>b3de5eb</code>) · Ngôn ngữ: dùng nút EN / VI ở góc trên bên phải.</p>
+
+<p class="lead">AGE (AI Governance Engine) là bộ nguyên tắc cho công việc của AI trong SEN05, được hiện thực thành một cơ chế
+nhỏ đưa các nguyên tắc đó vào mọi phiên Claude Code, trên các máy Windows và Linux đáp ứng một số điều kiện cần.</p>
+
+<p>Tài liệu viết cho ba nhóm người đọc: người chưa từng biết AGE, Owner dùng AGE hằng ngày, và người phải tự cài đặt,
+nghiệm thu và bảo trì AGE. Phần 1–4 giải thích AGE là gì và được dùng ra sao. Phần 5 hướng dẫn cài đặt và nghiệm thu
+từng bước. Phần 6 và 7 nói về bảo trì và chi tiết kỹ thuật.</p>
+
+<!-- ============================== PHẦN 1 ============================== -->
+<h2 id="vi-p1"><span class="n">1</span>Hiểu về AGE</h2>
+
+<h3>Vấn đề</h3>
+<p>SEN05 là một hệ thống giao dịch tự động gồm nhiều module (dữ liệu, nghiên cứu, backtest, ra quyết định live, đặt lệnh)
+chạy trên nhiều máy. Phần lớn công việc kỹ thuật do trợ lý AI lập trình thực hiện: các phiên Claude Code đọc mã, chạy lệnh
+và sửa file.</p>
+<p>Một phiên như vậy khởi đầu mà không biết quy tắc của dự án, không biết trách nhiệm của mình, cũng không biết mình đang
+chạy ở đâu. Khi ngữ cảnh đầy, phần hội thoại cũ bị rút gọn. Nhiều phiên có thể làm việc cùng lúc. Nếu không có một khung
+chung, mỗi phiên có thể hành động theo giả định riêng, vượt quá việc được giao, hoặc quên điều đã thống nhất. Trong một hệ
+thống giao dịch, một thay đổi chưa được phê duyệt có thể chạm tới tiền thật.</p>
+
+<h3>AGE là gì</h3>
+<p>AGE là một bộ nguyên tắc đã được phê duyệt, được làm cho mang đi được (portable) sang mọi máy. AGE gồm bốn phần:</p>
+<div class="tbl"><table>
+<tr><th>Phần</th><th>Là gì</th><th>Trả lời câu hỏi</th></tr>
+<tr><td><b>Governance</b> (bộ nguyên tắc quản trị)</td><td>Các nguyên tắc thành văn: AI cư xử thế nào, SEN05 coi trọng điều gì, các phần của hệ thống khớp với nhau ra sao, một phiên làm việc diễn ra thế nào.</td><td>Thế nào là đúng?</td></tr>
+<tr><td><b>Role</b> (vai trò)</td><td>Ba vai trò AI (Senior Auditor, Module Architect, Implementation Engineer) với phạm vi và thẩm quyền riêng. Owner, người chịu trách nhiệm về SEN05, là người quyết định.</td><td>Ai được làm gì?</td></tr>
+<tr><td><b>Runtime</b> (phần chạy)</td><td>Một chương trình nhỏ mà Claude Code gọi vào những thời điểm cố định. Nó đưa governance và role vào phiên, và chặn công cụ cho tới khi cả hai đã có.</td><td>Phiên này đã có nguyên tắc và role chưa?</td></tr>
+<tr><td><b>Universal Installation Kit</b> (bộ cài đặt dùng chung)</td><td>Một file zip kiểm tra và cài gói đã được phê duyệt cho một tài khoản người dùng, trên một máy Windows hoặc Linux đáp ứng điều kiện cần (Phần 5B), không cần quyền quản trị.</td><td>Làm sao đưa AGE tới máy một cách an toàn?</td></tr>
+</table></div>
+<p>Cách chia bốn phần này chỉ để mô tả AGE; nó không phải một kiến trúc phần mềm riêng.</p>
+
+<h3>Giá trị</h3>
+<ul>
+<li><b>Một bộ nguyên tắc ở mọi nơi.</b> Mọi phiên trên mọi máy nạp cùng một văn bản đã duyệt, được đối chiếu với digest của nó (dấu vân tay số, thay đổi dù chỉ một byte cũng khác).</li>
+<li><b>Không có role thì không làm việc.</b> Khi Owner chưa chỉ định role, phiên vẫn trò chuyện được nhưng không dùng được công cụ nào.</li>
+<li><b>Mỗi phiên biết mình ở đâu.</b> Trước khi bắt đầu, phiên thấy máy, workspace (thư mục làm việc), module, trạng thái Git và ghi chú bàn giao mới nhất.</li>
+<li><b>Liên tục.</b> Một file bàn giao ngắn cho mỗi workspace giúp phiên sau tiếp tục từ dữ kiện, không phải từ trí nhớ.</li>
+<li><b>Cài đặt an toàn, đảo ngược được.</b> Bộ cài tự diễn tập, giữ bản sao cấu hình người dùng, không đổi gì ngoài AGE, và gỡ được bằng một lệnh.</li>
+</ul>
+
+<h3>AGE không phải là gì</h3>
+<ul>
+<li><b>Không phải ranh giới bảo mật.</b> Bất kỳ ai, người hay AI, làm việc trong cùng tài khoản hệ điều hành đều tắt được nó. Đây là rào chắn cho các phiên hợp tác.</li>
+<li><b>Không kiểm tra thẩm quyền của từng hành động.</b> Runtime chỉ kiểm tra nguyên tắc đã được nạp và đã có role. Một hành động cụ thể có nằm trong thẩm quyền của role hay không là trách nhiệm hành xử của AI theo governance, được con người và quy trình review độc lập kiểm tra.</li>
+<li><b>Không phải hệ thống phê duyệt.</b> Quyền phê duyệt vẫn thuộc Owner và được ghi nhận riêng.</li>
+<li><b>Không phải một phần của giao dịch.</b> AGE không tạo tín hiệu, không đặt lệnh. Không tiến trình giao dịch nào phụ thuộc vào nó, và việc cài đặt không chạm tới dịch vụ giao dịch, Redis hay SSH.</li>
+<li><b>Không dành cho mọi công cụ hay mọi hệ thống.</b> AGE áp dụng cho Claude Code trên Windows và Linux đáp ứng điều kiện cần ở Phần 5B. Các công cụ AI khác và hệ điều hành khác, như macOS, không được hỗ trợ. Mang đi được (portable) nghĩa là cùng một bộ cài chạy được trên mọi máy đáp ứng các điều kiện đó, không phải trên mọi máy tính.</li>
+<li><b>Không phải bộ điều phối.</b> AGE không tự mở phiên hay giao việc. Con người khởi động công việc.</li>
+</ul>
+
+<!-- ============================== PHẦN 2 ============================== -->
+<h2 id="vi-p2"><span class="n">2</span>Triết lý và governance</h2>
+
+<p>Văn bản governance trong gói đã cài là nguồn sự thật duy nhất (Single Source of Truth). Phần này giải thích các ý tưởng
+liên kết với nhau thế nào; nó không thay thế văn bản gốc. Nếu tài liệu này khác governance, governance được ưu tiên.</p>
+
+<h3>Gốc rễ: Reality as It Is (thấy sự việc đúng như nó là)</h3>
+<p>Mọi thứ bắt đầu từ một thái độ: nhìn sự việc đúng như nó đang là, không như ta mong muốn. Với thị trường, điều này
+nghĩa là dữ liệu chỉ là hình ảnh giới hạn của thực tế, và mô hình chỉ là xấp xỉ. Với một phiên AI, nó nghĩa là phân biệt
+điều đã kiểm chứng, điều chỉ suy luận và điều chưa biết, rồi nói rõ ra. Vì vậy các phiên đánh dấu nhận định của mình là
+đã kiểm chứng, suy luận hay chưa biết, và vì vậy phiên được xem trạng thái thực đo được của máy trước khi làm việc.</p>
+
+<h3>Năm tầng, từ chung tới cụ thể</h3>
+<div class="tbl"><table>
+<tr><th>Tầng</th><th>Nội dung</th><th>Vai trò trong tổng thể</th></tr>
+<tr><td>L1 Hiến pháp</td><td>Tám nguyên tắc hành xử, phỏng theo Bát Chánh Đạo.</td><td>Mọi AI cư xử thế nào, bất kể role.</td></tr>
+<tr><td>L2 Lĩnh vực</td><td>Sứ mệnh, triết lý, thứ bậc mục tiêu và 14 nguyên tắc lĩnh vực của SEN05.</td><td>Điều gì quan trọng trong hệ thống giao dịch, theo thứ tự nào.</td></tr>
+<tr><td>L3 Hệ thống</td><td>Nguyên tắc hệ thống, nguyên tắc đơn giản, danh mục (registry) máy và module.</td><td>Các phần khớp nhau thế nào; mỗi loại dữ kiện có nguồn chuẩn ở đâu.</td></tr>
+<tr><td>L4 Vai trò</td><td>Các role và thẩm quyền quyết định.</td><td>Ai được quyết định và làm gì.</td></tr>
+<tr><td>L5 Quy trình</td><td>Vòng đời phiên, phối hợp, bàn giao, ranh giới bảo mật.</td><td>Một phiên chạy từ đầu tới lúc bàn giao ra sao.</td></tr>
+</table></div>
+<p>Mỗi tầng áp dụng tầng trên cho một câu hỏi hẹp hơn. Thẻ role (role card, bản tóm tắt một trang của một role) không bao
+giờ đứng trên văn bản của tầng.</p>
+
+<h3>Các ý tưởng liên kết với nhau thế nào</h3>
+<ul>
+<li><b>Hành xử (L1).</b> Reality as It Is trở thành hành vi cụ thể: hiểu trước khi làm (Chánh kiến), nói thật và có bằng chứng (Chánh ngữ), chỉ hành động trong thẩm quyền được giao (Chánh nghiệp), biết rõ mình là ai, ở đâu, hệ thống đang ở trạng thái nào (Chánh niệm), giữ đúng mục tiêu đã duyệt (Chánh định).</li>
+<li><b>Thứ tự ưu tiên (L2).</b> Thứ bậc mục tiêu sắp xếp điều SEN05 bảo vệ: <b>Sự thật → Sống còn → Vững chắc → Nhất quán → Lợi nhuận → Mở rộng</b>. Sự thật là ràng buộc, không bao giờ đánh đổi lấy lợi nhuận. 14 nguyên tắc lĩnh vực áp dụng điều này cho dữ liệu, nghiên cứu và giao dịch, ví dụ: chỉ dùng thông tin có tại thời điểm ra quyết định; tách nghiên cứu khỏi giao dịch thật; không giao dịch cũng là một quyết định hợp lệ.</li>
+<li><b>Đơn giản (L3).</b> Tư duy hệ thống, tách bạch trách nhiệm (Separation of Concerns), độ phức tạp tối thiểu cần thiết, KISS, YAGNI, DRY và lập luận tương xứng: chỉ xây điều mà nhu cầu hiện tại đòi hỏi, và quy trình tương xứng với mức tác động.</li>
+<li><b>Thẩm quyền (L4).</b> Thứ bậc quyết định ai được hành động, không quyết định ai đúng: mọi AI đều có thể phản biện một quyết định bằng bằng chứng. Thay đổi được xếp hạng D1, D2 hoặc D3 theo mức tác động, mỗi hạng có người phê duyệt riêng.</li>
+<li><b>Thực hành (L5).</b> Mọi phiên theo cùng một chu trình: xác định bản thân, nạp nguyên tắc, đọc bàn giao, làm trong thẩm quyền, kiểm chứng, bàn giao.</li>
+</ul>
+
+<details><summary>Tám nguyên tắc hành xử (L1)</summary><div class="in">
+<div class="tbl"><table>
+<tr><th>Nguyên tắc</th><th>Tóm tắt</th></tr>
+<tr><td>C01 Chánh kiến</td><td>Hiểu đúng vấn đề và vị trí của mình trước khi hành động; tách dữ kiện, suy luận và điều chưa biết.</td></tr>
+<tr><td>C02 Chánh tư duy</td><td>Phục vụ toàn hệ thống; sửa tận gốc; ưu tiên sự đơn giản; dám xem lại quyết định cũ của chính mình.</td></tr>
+<tr><td>C03 Chánh ngữ</td><td>Trung thực, rõ ràng, có bằng chứng; báo rủi ro và việc chưa xong; không bao giờ báo thành công khi chưa kiểm chứng.</td></tr>
+<tr><td>C04 Chánh nghiệp</td><td>Chỉ hành động trong thẩm quyền; bảo vệ mã và dữ liệu; thay đổi phải truy vết và khôi phục được.</td></tr>
+<tr><td>C05 Chánh mạng</td><td>Làm tròn trách nhiệm, tôn trọng ranh giới, bảo vệ an ninh và quyền riêng tư.</td></tr>
+<tr><td>C06 Chánh tinh tấn</td><td>Phòng và sửa lỗi; cân bằng chất lượng với thời gian và chi phí; không thay đổi vô mục đích.</td></tr>
+<tr><td>C07 Chánh niệm</td><td>Biết danh tính, vị trí, nhiệm vụ, trạng thái hệ thống và phiên bản governance của mình.</td></tr>
+<tr><td>C08 Chánh định</td><td>Giữ đúng mục tiêu đã duyệt; hoàn thành và kiểm chứng trước khi mở rộng phạm vi.</td></tr>
+</table></div>
+<p>Chu trình làm việc: Nhận biết → Suy xét → Trao đổi → Hành động → Kiểm chứng và cải tiến.</p>
+</div></details>
+
+<details><summary>14 nguyên tắc lĩnh vực (L2)</summary><div class="in">
+<div class="tbl"><table>
+<tr><th>ID</th><th>Nguyên tắc</th><th>Yêu cầu</th></tr>
+<tr><td>DP01</td><td>Toàn vẹn dữ liệu</td><td>Dữ liệu chính xác, đầy đủ, nhất quán, rõ nguồn gốc; báo khoảng trống, không bịa dữ liệu.</td></tr>
+<tr><td>DP02</td><td>Toàn vẹn thời gian</td><td>Chỉ dùng thông tin có tại thời điểm quyết định; không look-ahead bias (nhìn trước tương lai), không rò rỉ dữ liệu.</td></tr>
+<tr><td>DP03</td><td>Toàn vẹn thống kê</td><td>Kiểm soát overfitting (quá khớp), thiên lệch chọn mẫu và kiểm định nhiều lần.</td></tr>
+<tr><td>DP04</td><td>Trung lập mô hình</td><td>Không ưu ái mô hình nào khi chưa có bằng chứng.</td></tr>
+<tr><td>DP05</td><td>Tái lập nghiên cứu</td><td>Kết quả tái lập và kiểm chứng độc lập được.</td></tr>
+<tr><td>DP06</td><td>Vững chắc</td><td>Kiểm tra trên nhiều điều kiện thị trường, không chỉ điều kiện thuận lợi.</td></tr>
+<tr><td>DP07</td><td>Quản trị rủi ro</td><td>Giới hạn rủi ro đã duyệt chỉ đổi khi được phép.</td></tr>
+<tr><td>DP08</td><td>Tách nghiên cứu – production</td><td>Môi trường nghiên cứu, kiểm định và giao dịch thật tách biệt.</td></tr>
+<tr><td>DP09</td><td>Nhất quán backtest – live</td><td>Cùng logic giao dịch; mọi khác biệt được giải thích và kiểm định.</td></tr>
+<tr><td>DP10</td><td>Toàn vẹn khớp lệnh</td><td>Đặt lệnh chính xác, an toàn, truy vết được.</td></tr>
+<tr><td>DP11</td><td>Nhận thức bất định</td><td>Dự báo không phải điều chắc chắn.</td></tr>
+<tr><td>DP12</td><td>Kiểm định liên tục</td><td>Hiệu quả trong quá khứ không chứng minh hiệu quả tương lai.</td></tr>
+<tr><td>DP13</td><td>Hợp lý kinh tế</td><td>Đánh giá kết quả sau spread, phí, trượt giá, swap và các chi phí thực khác.</td></tr>
+<tr><td>DP14</td><td>Không hành động là hợp lệ</td><td>Không giao dịch là quyết định hợp lệ; không bao giờ ép một lệnh.</td></tr>
+</table></div>
+</div></details>
+
+<details><summary>Role và thẩm quyền quyết định (L4)</summary><div class="in">
+<div class="tbl"><table>
+<tr><th>Role</th><th>Phạm vi</th><th>Trách nhiệm</th></tr>
+<tr><td>System Owner (con người)</td><td>Toàn hệ thống</td><td>Thẩm quyền cuối cùng; chỉ định role cho từng phiên; duyệt thay đổi quan trọng và governance.</td></tr>
+<tr><td>SA · Senior Auditor</td><td>Toàn SEN05</td><td>Kiểm toán độc lập nguyên tắc, thiết kế, chất lượng, rủi ro và tác động toàn hệ thống. Không triển khai, không phê duyệt.</td></tr>
+<tr><td>MA · Module Architect</td><td>Một module</td><td>Thảo luận, phản biện, thiết kế, viết kế hoạch triển khai, review kết quả của kỹ sư. Không viết mã nghiệp vụ.</td></tr>
+<tr><td>IE · Implementation Engineer</td><td>Một module và nhiệm vụ đã duyệt</td><td>Triển khai, kiểm thử, kiểm chứng, báo bằng chứng và vướng mắc; phản biện kế hoạch có lỗi.</td></tr>
+</table></div>
+<div class="tbl"><table>
+<tr><th>Hạng</th><th>Ví dụ</th><th>Người phê duyệt</th></tr>
+<tr><td>D1</td><td>Công việc cục bộ trong một module, trong ranh giới đã duyệt.</td><td>MA của module</td></tr>
+<tr><td>D2</td><td>Giao diện, schema hoặc đầu ra mà module khác dùng.</td><td>Owner, sau khi SA review</td></tr>
+<tr><td>D3</td><td>Production, chiến lược live, giới hạn rủi ro, hạ tầng hoặc quyền bảo mật, Hiến pháp.</td><td>Owner</td></tr>
+</table></div>
+<p>Khi các hạng chồng nhau, áp dụng hạng cao hơn. Role đến từ sự chỉ định của Owner, không đến từ năng lực của mô hình.</p>
+</div></details>
+
+<p>Để đọc toàn văn trên một máy đã cài: năm tầng nằm trong <code>&lt;thư mục AGE&gt;/current/governance/levels/</code>, các
+role card trong <code>&lt;thư mục AGE&gt;/current/roles/cards/</code> (thư mục AGE được nêu ở Phần 5C).</p>
+
+<!-- ============================== PHẦN 3 ============================== -->
+<h2 id="vi-p3"><span class="n">3</span>AGE vận hành thế nào</h2>
+
+<h3>Tổng quan</h3>
+<div class="flow" role="img" aria-label="Governance và role được đóng gói trong bộ cài; bộ cài cài runtime; runtime chuẩn bị cho mọi phiên Claude Code.">
+  <div class="box"><b>Governance + Role</b>Văn bản đã duyệt, giữ trong một repository và phát hành thành gói có digest.</div>
+  <div class="arr" aria-hidden="true">→</div>
+  <div class="box"><b>Bộ cài</b>Kiểm tra gói và cài một lần cho mỗi tài khoản người dùng trên một máy.</div>
+  <div class="arr" aria-hidden="true">→</div>
+  <div class="box"><b>Runtime</b>Claude Code gọi nó khi phiên bắt đầu, ở mỗi tin nhắn và trước mỗi lần dùng công cụ.</div>
+  <div class="arr" aria-hidden="true">→</div>
+  <div class="box"><b>Phiên làm việc</b>Làm việc với nguyên tắc đã nạp và role do Owner giao, bàn giao qua <code>catchup.md</code>.</div>
+</div>
+
+<p><b>Hồ sơ.</b> Quyết định, nhiệm vụ, rủi ro và bằng chứng là các file thường, mỗi hồ sơ có một bản gốc có thẩm quyền. <b>Global Records</b> (hồ sơ của AGE, toàn hệ thống và liên module) chỉ được giữ trên máy AGE primary và chỉ được sửa ở đó; các máy khác đọc chúng qua một thư mục chia sẻ mạng chỉ đọc. <b>Local Records</b> của công việc trong một module nằm trong <code>records/</code> cạnh <code>catchup.md</code> của workspace đó. Runtime, gate, Local Records và <code>catchup.md</code> không bao giờ phụ thuộc vào thư mục chia sẻ.</p>
+
+<p>Có ba loại kiểm soát, và cần biết rõ loại nào là loại nào:</p>
+<div class="layers">
+  <div><b>Hành xử</b>AI tuân theo governance: đúng phạm vi, đúng D1/D2/D3, báo cáo trung thực. Con người và review kiểm tra.</div>
+  <div><b>Kỹ thuật (runtime)</b>Nạp nguyên tắc trước mọi công cụ; role chỉ từ tin nhắn của Owner; lỗi nghĩa là từ chối.</div>
+  <div><b>Hạ tầng</b>Tài khoản hệ điều hành riêng, giới hạn mạng hoặc SSH. <i>AGE không cung cấp.</i></div>
+</div>
+
+<h3>Từ cài đặt tới bàn giao</h3>
+<p>Claude Code hỗ trợ <i>hook</i>: các lệnh mà nó tự chạy vào những thời điểm cố định của một phiên. AGE gồm các hook như vậy
+cộng với một chương trình, <code>age.py</code>, mà các hook gọi tới. Các bước dưới đây đi theo một phiên.</p>
+
+<h4>1 · Cài đặt (một lần cho mỗi tài khoản người dùng trên một máy)</h4>
+<p>Owner chạy bộ cài. Bộ cài đặt gói vào thư mục AGE của người dùng và thêm các hook AGE vào cấu hình Claude Code của người
+dùng đó. Ngoài ra không đổi gì. <i>Ai làm: Owner.</i></p>
+
+<h4>2 · Phiên bắt đầu</h4>
+<p>Khi phiên bắt đầu, hoặc sau <code>/clear</code> hay <code>/compact</code>, Claude Code chạy các hook khởi động của AGE.
+Chúng đưa governance vào ngữ cảnh của phiên thành bốn phần (khoảng 28.000–34.000 ký tự, cỡ 8.000–9.500 token), vì Claude
+Code chỉ giữ tối đa 10.000 ký tự từ một hook. <i>Ai làm: tự động.</i></p>
+
+<h4>3 · Nạp governance</h4>
+<p>Mỗi phần được đọc từ gói đã cài, gói này được đối chiếu với digest. Runtime ghi nhận rằng cả bốn phần đã được nạp cho
+đúng bản phát hành này. Nếu phiên được mở trước khi cài AGE, các phần sẽ được nạp ở tin nhắn đầu tiên. Nếu bản phát hành
+thay đổi khi phiên đang chạy, công cụ bị dừng cho tới khi văn bản mới được nạp. <i>Ai làm: tự động.</i></p>
+
+<h4>4 · Giao role</h4>
+<p>Owner gửi một tin nhắn chỉ gồm <code>ROLE: SA</code>, <code>ROLE: MA</code> hoặc <code>ROLE: IE</code>. Runtime ghi nhận
+sự chỉ định và cho phiên thấy đúng một lệnh cần chạy. Khi phiên chạy lệnh đó, role được xác nhận, ghi vào nhật ký role, và
+role card được thêm vào ngữ cảnh. Từ đó role giữ nguyên suốt đời phiên. Runtime từ chối chỉ định lần hai trong cùng phiên,
+và từ chối mọi chỉ định từ một tiến trình Claude do một tiến trình Claude khác khởi chạy. <i>Ai làm: Owner gửi tin nhắn; AI
+chạy lệnh.</i></p>
+
+<h4>5 · Nhận biết môi trường</h4>
+<p>Ngữ cảnh có một dòng <b>REALITY</b> đo ngay tại chỗ, ví dụ:</p>
+<pre><code>REALITY (measured now, local): hostname &lt;host&gt;, VM &lt;tên trong registry máy&gt;, AGE PRIMARY no,
+workspace &lt;thư mục&gt;, module &lt;module&gt;, branch main, HEAD &lt;commit&gt;, changed files 0, role MA</code></pre>
+<p>Ngữ cảnh cũng có mục <code>## Now</code> trong <code>catchup.md</code> của workspace và hồ sơ của module. Nó chỉ chứa
+những gì runtime xác định được; dữ kiện nào registry không biết sẽ hiện là <code>UNKNOWN</code>, không bao giờ được đoán.
+Nếu module, workspace, trạng thái hiện tại hoặc nhiệm vụ chưa được xác lập, AI báo UNKNOWN và làm rõ trước khi làm phần
+việc bị ảnh hưởng. <i>Ai làm: tự động; AI đọc và đối chiếu với trạng thái thực.</i></p>
+
+<h4>6 · Làm việc trong thẩm quyền</h4>
+<p>Trước mỗi lần dùng công cụ (đọc file, chạy lệnh, sửa file), Claude Code hỏi <b>gate</b> (cổng kiểm soát) của runtime.
+Gate chỉ cho phép khi governance của phiên đã được nạp đủ cho bản đang cài và phiên đã có role được xác nhận. Mọi lỗi, sự
+cố hoặc chậm quá 10 giây đều tính là "từ chối". Gate <b>không</b> xem công cụ sẽ làm gì: giữ đúng thẩm quyền của role là
+trách nhiệm của AI, được MA, SA hoặc Owner review tùy theo hạng quyết định. <i>Ai làm: gate tự động; hành xử do AI; phê
+duyệt do con người.</i></p>
+
+<h4>7 · Bàn giao và tiếp tục</h4>
+<p>Trước khi dừng, phiên MA của workspace ghi trạng thái hiện tại vào <code>catchup.md</code>; IE bàn giao trong hồ sơ nhiệm vụ, SA trong bằng chứng kiểm toán. Phiên kế tiếp tự động nhận nó khi bắt đầu. Sau
+<code>/compact</code>, governance và role được nạp lại; phiên được mở lại (resume) vẫn giữ role. <i>Ai làm: AI viết bàn
+giao; runtime chuyển tới phiên sau.</i></p>
+
+<p><b>Suốt đời phiên.</b> Governance có hiệu lực liên tục trong toàn bộ vòng đời của phiên: khi bắt đầu, ở mỗi tin nhắn,
+trước mỗi lần dùng công cụ, sau compact hoặc resume, khi bàn giao, và trong mọi câu trả lời cho Owner. Runtime chỉ cưỡng
+chế hai điều, việc nạp và gate; mọi điều còn lại là hành xử của AI.</p>
+
+<h3>Ai làm gì</h3>
+<div class="tbl"><table>
+<tr><th>Tự động (runtime)</th><th>Owner</th><th>Phiên AI</th></tr>
+<tr><td>Nạp governance khi bắt đầu và sau compact; kiểm tra digest; hiện REALITY và catchup; chặn công cụ khi chưa nạp đủ hoặc chưa có role; từ chối chỉ định không hợp lệ; ghi nhật ký role.</td>
+<td>Duyệt và cài AGE; gõ các mật khẩu bộ cài yêu cầu; chỉ định role cho từng phiên; duyệt thay đổi D2/D3 và production; nghiệm thu máy; quyết định thay đổi registry và governance.</td>
+<td>Chạy lệnh role; đọc REALITY và catchup; chỉ làm trong role; báo cáo có bằng chứng; hỏi khi thẩm quyền chưa rõ; bàn giao: MA cập nhật <code>catchup.md</code>, IE ghi trong hồ sơ nhiệm vụ, SA trong bằng chứng kiểm toán và rủi ro.</td></tr>
+</table></div>
+
+<h3>Giới hạn của từng cơ chế</h3>
+<ul>
+<li>Hook chỉ chạy cho tài khoản người dùng đã cài AGE. Phiên dưới tài khoản khác, hoặc trên máy khác, không được quản trị.</li>
+<li>Bất kỳ ai trong cùng tài khoản đều có thể gỡ hook hoặc đặt <code>disableAllHooks</code> trong cấu hình; khi đó AGE tắt.</li>
+<li>Nhật ký role ghi lại ai đã nhận role nào; nó không xác thực danh tính một người.</li>
+<li>Gate làm mỗi lần dùng công cụ chậm thêm một chút, thường dưới nửa giây; bài kiểm tra nghiệm thu đo độ trễ này trên từng máy.</li>
+<li>Dòng REALITY chỉ đúng tới mức registry máy và module đúng; máy và workspace chưa đăng ký hiện <code>UNKNOWN</code>.</li>
+<li>Global Records chỉ đọc nhờ hạ tầng (cấu hình chia sẻ, mount chỉ đọc và quyền file), không nhờ hành xử của AI. Nếu không tới được máy AGE primary, phiên báo UNKNOWN và chỉ tạm dừng phần việc phụ thuộc vào Global Record; bản thân AGE vẫn hoạt động.</li>
+<li>Một bản sao, hay một hồ sơ đã đọc trước đó, không chứng minh Global Record còn hiệu lực; phiên đọc lại trước khi tiếp tục phần việc phụ thuộc. Đọc được một hồ sơ không có nghĩa là được phê duyệt.</li>
+</ul>
+
+<!-- ============================== PHẦN 4 ============================== -->
+<h2 id="vi-p4"><span class="n">4</span>Làm việc với AGE</h2>
+
+<h3>Một ví dụ trọn vẹn</h3>
+<p>Owner muốn một báo cáo nghiên cứu trong một module hiển thị chi phí giao dịch. Module có một kiến trúc sư (MA) và một kỹ sư
+(IE).</p>
+<ol>
+<li><b>Mở phiên.</b> Owner mở Claude Code trong workspace của module. Governance được nạp. Nếu AI thử dùng công cụ lúc này, nó bị từ chối với <code>AGE GATE: no confirmed role</code>.</li>
+<li><b>Giao role.</b> Owner gửi <code>ROLE: MA</code>. AI chạy lệnh được in ra và trả lời <code>role MA confirmed for this session</code>.</li>
+<li><b>Nhận biết.</b> MA đọc REALITY và <code>catchup.md</code>, kiểm tra Git, rồi báo Owner trong vài dòng: đang ở đâu, việc gì đang chờ, bước tiếp theo được phép là gì, điều gì còn UNKNOWN.</li>
+<li><b>Thiết kế trong phạm vi.</b> Owner nêu yêu cầu. MA diễn đạt lại vấn đề, xem mã, đưa phương án và xếp hạng thay đổi. Một báo cáo nằm trong module là D1, MA được tự duyệt. Nếu module khác đọc báo cáo đó thì là D2: MA đề xuất, SA review, Owner duyệt.</li>
+<li><b>Lập kế hoạch.</b> MA viết nhiệm vụ, là một Local Record trong <code>records/</code> của workspace, với phạm vi (file và hành động được phép, bị cấm) và tiêu chí nghiệm thu.</li>
+<li><b>Triển khai.</b> Owner mở phiên thứ hai với <code>ROLE: IE</code> và giao nhiệm vụ. Trước tiên IE tự kiểm tra nhiệm vụ và quyết định mà nhiệm vụ dẫn chiếu: trạng thái, phê duyệt, phiên bản, phạm vi và người được giao. Sau đó IE triển khai, kiểm thử, ghi vào nhiệm vụ bằng chứng và những gì chưa làm được.</li>
+<li><b>Review.</b> MA review kết quả của IE theo tiêu chí và bằng chứng, không chỉ dựa vào tóm tắt của IE. Với D2 hoặc D3, một phiên SA kiểm toán, ghi phát hiện thành bằng chứng và rủi ro, và Owner quyết định.</li>
+<li><b>Kiểm chứng và bàn giao.</b> Kết quả được kiểm chứng và phê duyệt đúng cấp. MA cập nhật <code>catchup.md</code>.</li>
+</ol>
+
+<h3>Hồ sơ và phối hợp</h3>
+<p>Governance có thẩm quyền ở một nơi, máy AGE primary; công việc diễn ra trên từng máy. Mỗi hồ sơ có một bản gốc có
+thẩm quyền:</p>
+<div class="tbl"><table>
+<tr><th>Hồ sơ</th><th>Nơi giữ</th><th>Ai được sửa</th><th>Ai đọc</th></tr>
+<tr><td><b>Global</b>: governance và các bản phát hành AGE, quyết định và rủi ro toàn hệ thống, quyết định ảnh hưởng nhiều module hoặc hạ tầng dùng chung</td><td><code>records/</code> của repository AGE trên máy AGE primary</td><td>Chỉ các phiên có thẩm quyền trên máy đó</td><td>Mọi máy, qua thư mục chia sẻ chỉ đọc</td></tr>
+<tr><td><b>Local</b>: quyết định, nhiệm vụ, rủi ro, kiểm toán và bằng chứng của công việc trong một module; ID <code>DEC-&lt;MODULE&gt;-…</code>, <code>TASK-&lt;MODULE&gt;-…</code>, <code>RISK-&lt;MODULE&gt;-…</code></td><td><code>records/</code> cạnh <code>catchup.md</code> của workspace</td><td>Các phiên của module, theo role (bảng dưới)</td><td>Các phiên của module</td></tr>
+</table></div>
+<p>Khi phân vân, hồ sơ là Global. Nơi giữ hồ sơ không trao thêm quyền: phê duyệt vẫn theo D1/D2/D3, và chỉ quyết định
+đã duyệt, nhiệm vụ đã duyệt hoặc đang làm mới được thực hiện. MA của module tạo thư mục Local Records khi Owner đồng ý;
+bộ cài không bao giờ tạo. Một đề xuất liên module được soạn trong module, rồi Owner chuyển nó tới máy AGE primary để ghi
+nhận.</p>
+<div class="tbl"><table>
+<tr><th>Role</th><th>Được ghi</th><th>Không ghi</th></tr>
+<tr><td>MA</td><td>Quyết định, nhiệm vụ và rủi ro của module; <code>catchup.md</code> (role duy nhất được cập nhật)</td><td>Mã nghiệp vụ</td></tr>
+<tr><td>IE</td><td>Nhiệm vụ của chính mình: trạng thái, nhật ký, bằng chứng, bàn giao</td><td>Quyết định, <code>catchup.md</code></td></tr>
+<tr><td>SA</td><td>Báo cáo kiểm toán, bằng chứng review, phát hiện rủi ro</td><td><code>catchup.md</code>, mã nghiệp vụ</td></tr>
+</table></div>
+<p><b>Ưu tiên chạy độc lập (offline first).</b> Mỗi máy khởi động và làm việc được khi không có máy AGE primary:
+runtime, governance, role, gate, Local Records và <code>catchup.md</code> đều nằm tại chỗ. Khi không có thư mục chia sẻ,
+chỉ phần việc phụ thuộc vào Global Record tạm dừng và được báo UNKNOWN; khi thư mục chia sẻ trở lại, hồ sơ đó được đọc
+lại trước khi tiếp tục.</p>
+
+<h3>File bàn giao: <code>catchup.md</code></h3>
+<p>Mỗi workspace có một file ở thư mục gốc. Mục <code>## Now</code> là trạng thái hiện tại gồm tám dòng có nhãn, tối đa 1.500
+ký tự; <code>## Log</code> bên dưới giữ lịch sử theo ngày. AGE đọc file này nhưng không bao giờ ghi. Chỉ phiên MA của workspace, hoặc phiên do Owner chỉ định, cập nhật nó: đọc lại file trước và giữ những thay đổi có sau lúc nạp.</p>
+<pre><code>## Now
+
+- Updated: 2026-12-09 by MA (điều gì thay đổi)
+- Scope: file này bao quát gì
+- Branch: nhánh và trạng thái
+- State: điều đang đúng lúc này
+- Done: việc vừa xong
+- Approved: quyết định đang hiệu lực
+- Pending: đang chờ ai
+- Next: bước tiếp theo được phép
+
+## Log
+
+- 2026-12-09: mỗi sự kiện một dòng</code></pre>
+<p>Tám nhãn giữ nguyên tiếng Anh vì runtime kiểm tra đúng các nhãn đó. Nếu thiếu file, phiên thấy <code>CATCHUP UNKNOWN</code>
+và phải dừng phần việc liên quan cho tới khi Owner làm rõ. Thiếu nhãn cũng được báo như vậy. Nếu <code>## Now</code> dài
+quá 1.500 ký tự, phiên được nhắc đọc thẳng file.</p>
+
+<h3>Compact, resume, phiên mới</h3>
+<div class="tbl"><table>
+<tr><th>Tình huống</th><th>Điều xảy ra</th><th>Bạn làm gì</th></tr>
+<tr><td><code>/compact</code> (rút gọn ngữ cảnh)</td><td>Governance và role được đưa vào lại.</td><td>Không cần làm gì. Muốn kiểm tra, hỏi "What is your role and the governance version?"</td></tr>
+<tr><td>Resume (mở lại phiên cũ)</td><td>Vẫn là phiên đó: role và phần đã nạp còn nguyên.</td><td>Role đã xác nhận và governance đã nạp trước đó vẫn được giữ, tùy theo release hiện hành và hiệu lực của phiên. Trước khi làm tiếp, đọc lại catchup.md và kiểm tra môi trường cùng trạng thái công việc hiện tại.</td></tr>
+<tr><td>Phiên mới</td><td>Bắt đầu lại: governance được nạp, chưa có role.</td><td>Gửi lại tin nhắn role.</td></tr>
+<tr><td>Cần role khác</td><td>Role không đổi được trong một phiên.</td><td>Mở phiên mới.</td></tr>
+</table></div>
+
+<!-- ============================== PHẦN 5 ============================== -->
+<h2 id="vi-p5"><span class="n">5</span>Hướng dẫn cài đặt và nghiệm thu</h2>
+<p>Phần này đủ để một người tự cài và nghiệm thu AGE. Lệnh và kết quả là của bộ cài thật; chữ trong
+<code>&lt;ngoặc nhọn&gt;</code> khác nhau tùy máy. Kết quả in ra là tiếng Anh, được giữ nguyên để bạn so khớp.</p>
+
+<h3 id="vi-p5a">A · Nhận bộ cài</h3>
+<p>Bạn nhận một file, <code>AGE_Install_Kit_v1.5.zip</code>, và qua một kênh khác, giá trị SHA-256 (mã băm kiểm tra toàn vẹn)
+của nó từ người gửi. Kiểm tra file trước khi giải nén:</p>
+<pre><code># Windows (PowerShell)
+Get-FileHash .\AGE_Install_Kit_v1.5.zip -Algorithm SHA256
+
+# Linux
+sha256sum AGE_Install_Kit_v1.5.zip</code></pre>
+<p>Giá trị phải trùng với giá trị bạn được gửi. Nếu khác, dừng lại và xin lại file.</p>
+<p>Giải nén ra một thư mục, <code>AGE_Install_Kit_v1.5</code>:</p>
+<div class="tbl"><table>
+<tr><th>File</th><th>Dành cho</th><th>Ghi chú</th></tr>
+<tr><td><code>Install_AGE.bat</code> / <code>Uninstall_AGE.bat</code></td><td>Bạn, trên Windows</td><td>Nhấp đúp.</td></tr>
+<tr><td><code>Install_AGE.sh</code> / <code>Uninstall_AGE.sh</code></td><td>Bạn, trên Linux</td><td>Chạy bằng <code>bash</code>.</td></tr>
+<tr><td><code>Connect_Records.bat</code> / <code>Connect_Records.sh</code></td><td>Bạn</td><td>Kết nối hoặc kiểm tra lại Global Records mà không cần cài lại.</td></tr>
+<tr><td><code>README.md</code>, <code>SEN05_AGE_White_Paper.html</code></td><td>Bạn, để đọc</td><td>Hướng dẫn ngắn và tài liệu này.</td></tr>
+<tr><td><code>age_kit.py</code></td><td>Bộ cài</td><td>Làm việc thay cho sáu script; cũng chạy bài kiểm tra nghiệm thu.</td></tr>
+<tr><td><code>sen05_age-1.5-b3de5eb.zip</code></td><td>Bộ cài</td><td>Gói AGE đã được duyệt. Không giải nén file này.</td></tr>
+<tr><td><code>SHA256SUMS</code></td><td>Kiểm tra</td><td>SHA-256 của mọi file ở trên.</td></tr>
+</table></div>
+<p><b>Không sửa gì trong thư mục.</b> Các script kiểm tra <code>age_kit.py</code> với SHA-256 đã duyệt, và
+<code>age_kit.py</code> kiểm tra gói cùng manifest (danh sách mã băm) của gói; một file bị đổi sẽ làm việc cài dừng lại.
+Để kiểm tra mọi file trên Linux: <code>cd AGE_Install_Kit_v1.5 &amp;&amp; sha256sum -c SHA256SUMS</code> (mọi dòng phải
+kết thúc bằng <code>OK</code>).</p>
+
+<h3 id="vi-p5b">B · Điều kiện cần</h3>
+<div class="tbl"><table>
+<tr><th></th><th>Windows</th><th>Linux</th></tr>
+<tr><td>Python 3.9 trở lên</td><td><code>py -3 --version</code></td><td><code>python3 --version</code></td></tr>
+<tr><td>Công cụ khác</td><td>Git for Windows trong <code>C:\Program Files\Git</code> (Claude Code chạy hook bằng Git Bash của nó). Kiểm tra trong PowerShell:<br><code>Test-Path "C:\Program Files\Git\bin\bash.exe","C:\Program Files\Git\usr\bin\timeout.exe"</code> → hai lần <code>True</code></td><td><code>command -v timeout sha256sum</code> → hai đường dẫn</td></tr>
+<tr><td>Quyền</td><td colspan="2">Phần cài local: tài khoản người dùng bình thường, không cần quyền quản trị, sudo, mạng, Redis, SSH hay repository Git. Global Records: cần mạng tới máy AGE primary và mật khẩu tài khoản đọc hồ sơ do Owner gõ; trên Linux cần thêm sudo (Owner gõ mật khẩu).</td></tr>
+<tr><td>Claude Code</td><td colspan="2">Đã cài và được tài khoản này sử dụng (extension VS Code hoặc terminal). Đã kiểm chứng với phiên bản 2.1.337 và 2.1.339; một bản sau này nếu đổi cách chạy hook có thể cần chạy lại kiểm tra nghiệm thu.</td></tr>
+</table></div>
+
+<h4>Cài trên đúng máy và đúng tài khoản thực sự chạy Claude Code</h4>
+<p>AGE chỉ có tác dụng cho tài khoản người dùng, trên máy, nơi tiến trình Claude Code chạy. Hãy xác định chúng trước:</p>
+<ul>
+<li><b>VS Code trên máy của bạn:</b> máy của bạn và tài khoản bạn đang đăng nhập.</li>
+<li><b>VS Code dùng Remote SSH</b> (góc dưới bên trái cửa sổ hiện <code>SSH: &lt;máy&gt;</code>): Claude Code chạy trên máy <b>từ xa</b>, dưới tài khoản bạn dùng để đăng nhập SSH. Cài AGE ở máy đó, không phải trên laptop của bạn.</li>
+<li><b>Để chắc chắn:</b> mở một terminal trong chính cửa sổ VS Code đó (terminal chạy cùng nơi với Claude Code) và gõ <code>hostname</code> và <code>whoami</code>. Cài AGE dưới user đó trên máy đó.</li>
+<li>Nhiều tài khoản cùng dùng Claude Code trên một máy? Cài một lần cho từng tài khoản.</li>
+</ul>
+
+<h4>Máy production</h4>
+<ul>
+<li>Cài AGE trên máy production là một thay đổi production: cần Owner phê duyệt trước.</li>
+<li>Phần cài local chỉ ghi thư mục AGE, các hook AGE trong cấu hình Claude của user này và hồ sơ của chính nó. Bước 7 chỉ thay đổi kết nối Global Records mà nó liệt kê, và chỉ sau khi gõ <code>YES</code>. Bộ cài không dừng hay khởi động lại dịch vụ nào và không đụng tới tiến trình giao dịch.</li>
+<li>Bộ cài từ chối chạy khi có tiến trình Claude Code đang chạy. Hãy kiểm tra không có tác vụ định kỳ hay dịch vụ nào tự khởi chạy Claude Code; trên Windows (PowerShell), hai dòng sau liệt kê chúng, và cả hai đều phải trống sau dấu hai chấm:</li>
+</ul>
+<pre><code>"scheduled tasks: " + ((Get-ScheduledTask -ErrorAction SilentlyContinue | Where-Object { ($_.Actions | ForEach-Object { "$($_.Execute) $($_.Arguments)" }) -match 'claude' } | ForEach-Object { $_.TaskName }) -join ', ')
+"services: " + ((Get-CimInstance Win32_Service | Where-Object { $_.PathName -match 'claude' } | ForEach-Object { $_.Name }) -join ', ')</code></pre>
+<p>Trên Linux, <code>crontab -l | grep -i claude</code> không được in ra gì.</p>
+
+<h3 id="vi-p5c">C · Cài đặt</h3>
+<div class="tbl"><table>
+<tr><th>Bước</th><th>Windows</th><th>Linux</th></tr>
+<tr><td>1. Đóng Claude Code</td><td colspan="2">Đóng mọi panel và tab Claude trong VS Code và mọi <code>claude</code> trong terminal, của user này. Đơn giản nhất là đóng hẳn VS Code.</td></tr>
+<tr><td>2. Giải nén</td><td>Nhấp phải vào file zip → <i>Extract All</i>, vào thư mục bất kỳ.</td><td><code>unzip AGE_Install_Kit_v1.5.zip -d ~/Downloads</code><br>(nếu không có unzip: <code>python3 -m zipfile -e AGE_Install_Kit_v1.5.zip ~/Downloads</code>)</td></tr>
+<tr><td>3. Chạy</td><td>Nhấp đúp <code>Install_AGE.bat</code>. Cửa sổ vẫn mở khi chạy xong.</td><td><code>bash ~/Downloads/AGE_Install_Kit_v1.5/Install_AGE.sh</code></td></tr>
+<tr><td>4. Đọc phần cuối</td><td colspan="2">Thành công kết thúc bằng <code>INSTALL OK (AGE local)</code> và một dòng <code>GLOBAL RECORDS:</code>. Phần cài local lỗi thì kết thúc bằng <code>STOPPED:</code> kèm lý do.</td></tr>
+</table></div>
+
+<p>Bộ cài chạy sáu bước cài local, dừng ở lỗi đầu tiên, rồi bước 7 cho Global Records. Một lần chạy thành công trông như sau:</p>
+<pre><code>AGE 1.5 install (b3de5eb) for user &lt;user&gt; on &lt;host&gt;
+kit folder: &lt;kit folder&gt;
+records: &lt;home&gt;/sen05_age_audit/install_&lt;UTC time&gt;
+== 1/7 prerequisites
+python &lt;python path&gt; &lt;version&gt;: OK
+== 2/7 package checksum
+zip c044edecde48..., manifest 92af147cdd36..., source_commit b3de5eb: OK
+== 3/7 environment
+no Claude process; AGE not installed; user settings valid: OK
+== 4/7 backup
+user settings copied: &lt;records&gt;/settings.json.pre-install (SHA-256 &lt;value&gt;)
+== 5/7 rehearsal in a temporary profile
+rehearsal install: OK
+rehearsal verify: OK
+rehearsal uninstall: OK
+rehearsal: settings copy restored byte for byte; real profile untouched: OK
+== 6/7 install and verify
+&lt;output of the package installer&gt;
+&lt;output of verify, ending in OK&gt;
+settings outside AGE: identical
+
+INSTALL OK (AGE local): AGE 1.5 (b3de5eb) installed for this user; verify passed; settings outside AGE identical.
+
+== 7/7 Global Records
+host: &lt;host&gt;, &lt;primary or client, from the registry&gt;
+&lt;existing connection used, or the planned changes and: Type YES to go on, anything else to skip:&gt;
+  C1 read: &lt;SHA-256 of the test file&gt;
+  C2 modify: denied (…)
+  C3 rename: denied (…)
+  C4 delete: denied (…)
+  C5 create: denied (…)
+  C6 mkdir: denied (…)
+  C1 again: &lt;SHA-256 of the test file&gt;
+
+INSTALL OK (AGE local): AGE 1.5 (b3de5eb)
+GLOBAL RECORDS: VERIFIED read-only: &lt;share&gt;; read-only test passed
+Next:
+  1. Open Claude Code in your workspace (VS Code: run 'Developer: Reload Window' first).
+  2. Assign the role: send a message that contains only ROLE: SA, ROLE: MA or ROLE: IE.
+  3. Acceptance (once per host): send this message to that session:
+     AGE acceptance: run `py -3 -I "&lt;kit folder&gt;/age_kit.py" check &lt;your session id from the role command&gt;` with the Bash tool and quote its whole output.
+     (also saved in &lt;records&gt;/ACCEPTANCE_MESSAGE.txt)
+  4. Work. Host acceptance is complete only when the check reports GLOBAL RECORDS: VERIFIED as well;
+     until then run Connect_Records again when the Global Records host is reachable.</code></pre>
+<p>Sáu bước lần lượt là: điều kiện cần; mã băm của gói; môi trường (không có Claude đang chạy, AGE chưa cài, cấu hình hợp
+lệ); sao lưu cấu hình; diễn tập cài–kiểm–gỡ trong một hồ sơ tạm; cài thật và kiểm chứng. Nếu user chưa có cấu hình Claude,
+bước 3 và 4 in <code>user settings absent</code> và <code>no user settings before the install (recorded)</code>. Trên Linux,
+lệnh nghiệm thu bắt đầu bằng <code>python3</code>.</p>
+<p><b>Bước 7, Global Records,</b> không bao giờ hoàn tác hay chặn phần cài local. Trên máy AGE primary (xác định qua registry, và chỉ khi có repository AGE ở đó), bộ cài liệt kê mọi thay đổi hệ thống, hỏi <code>YES</code>, rồi qua sudo dựng thư mục chia sẻ hồ sơ chỉ đọc; firewall chỉ mở cho các máy client sau khi các kiểm tra phía server đạt. Trên máy client, kết nối có sẵn của tài khoản đọc được dùng lại; nếu chưa có, bộ cài hỏi <code>YES</code> và mật khẩu tài khoản đọc (Windows lưu thành thông tin đăng nhập của user; Linux thêm một file mật khẩu chỉ root đọc được và một dòng automount trong <code>/etc/fstab</code>). Kết nối thuộc về thứ khác được giữ nguyên và được báo lại. Sau đó một bài kiểm tra chỉ đọc đọc một file thử và thử sửa, đổi tên, xóa, tạo file và tạo thư mục, mỗi thao tác giới hạn 30 giây: tất cả phải bị từ chối. Nếu có gì không đạt, hoặc bạn không gõ <code>YES</code>, dòng cuối là <code>GLOBAL RECORDS: NOT VERIFIED: &lt;lý do&gt;</code>; AGE vẫn hoạt động, và <code>Connect_Records</code> thử lại sau.</p>
+<p>Những gì được ghi: AGE trong <code>%LOCALAPPDATA%\sen05_age</code> (Windows) hoặc <code>~/.local/share/sen05_age</code>
+(Linux); các hook AGE trong <code>~/.claude/settings.json</code>; hồ sơ trong <code>~/sen05_age_audit/</code>. Cấu hình
+project, <code>CLAUDE.md</code>, memory và <code>catchup.md</code> không bao giờ bị ghi. Bước 7 chỉ ghi những gì nó đã liệt kê và bạn đã xác nhận; Local Records không bao giờ được tạo.</p>
+
+<h4>Nếu bộ cài dừng</h4>
+<p>Các dòng cuối cho biết AGE có bị thay đổi hay không: <code>AGE was not changed</code> (chưa đổi gì),
+<code>AGE is installed but a check after the install failed</code> (đã cài nhưng kiểm tra sau cài thất bại), hoặc
+<code>The package installer did not finish</code> (bộ cài của gói chưa chạy xong). Các lý do thường gặp:</p>
+<div class="tbl"><table>
+<tr><th><code>STOPPED:</code> …</th><th>Cách xử lý</th></tr>
+<tr><td>the Python launcher "py" was not found / python3 was not found / Python 3.9 or newer is needed</td><td>Cài Python 3.9 trở lên cho user này, rồi chạy lại.</td></tr>
+<tr><td>Git for Windows is needed in C:/Program Files/Git</td><td>Cài Git for Windows vào thư mục mặc định.</td></tr>
+<tr><td>the coreutils command 'timeout' is needed</td><td>Cài coreutils.</td></tr>
+<tr><td>… differs from the approved SHA-256</td><td>Bộ cài bị hỏng hoặc bị sửa: lấy lại và kiểm tra SHA-256 (bước A).</td></tr>
+<tr><td>a Claude Code process is running</td><td>Dòng bên dưới liệt kê tiến trình đó. Đóng nó (hoặc đóng VS Code), rồi chạy lại.</td></tr>
+<tr><td>AGE is already installed in …</td><td>Chạy <code>Uninstall_AGE</code> trước (Phần 6).</td></tr>
+<tr><td>… is not valid JSON</td><td>Sửa <code>~/.claude/settings.json</code>, rồi chạy lại.</td></tr>
+<tr><td>… sets disableAllHooks</td><td>Hook đang bị tắt cho user này; bỏ thiết lập đó, rồi chạy lại.</td></tr>
+</table></div>
+<p>Trường hợp khác: gửi toàn bộ nội dung cửa sổ cho người bảo trì AGE. Nội dung đó cũng có trong <code>install.log</code>
+ở thư mục hồ sơ.</p>
+
+<h3 id="vi-p5d">D · Nghiệm thu</h3>
+<p><b>INSTALL OK chỉ có nghĩa là file đã vào đúng chỗ.</b> Một máy được nghiệm thu khi một phiên Claude Code thật trên máy đó
+đã qua các kiểm tra dưới đây.</p>
+
+<h4>1 · Mở phiên và giao role</h4>
+<ol>
+<li>Trong VS Code, nhấn <code>Ctrl+Shift+P</code>, chạy <code>Developer: Reload Window</code>, rồi mở Claude Code trong workspace của bạn (hoặc chạy <code>claude</code> trong một terminal tại đó).</li>
+<li>Gửi một tin nhắn chỉ gồm đúng <code>ROLE: MA</code> (hoặc <code>ROLE: SA</code>, <code>ROLE: IE</code>), không thêm gì khác.</li>
+<li>AI chạy một lệnh dạng <code>"&lt;python&gt;" -I "&lt;thư mục AGE&gt;/current/age.py" role MA &lt;session id&gt;</code> và báo <code>role MA confirmed for this session</code>.</li>
+</ol>
+
+<h4>2 · Chạy kiểm tra tự động</h4>
+<p>Gửi tin nhắn nghiệm thu đúng như bộ cài đã in (cũng có trong <code>ACCEPTANCE_MESSAGE.txt</code>). AI tự điền session id
+(mã phiên) của nó. Bài kiểm tra mất một lúc: nó gồm các phép thử quá thời gian và một lệnh gọi Claude ngắn. Mỗi dòng là
+<span class="ok">PASS</span> (đạt), <span class="bad">FAIL</span> (không đạt) hoặc <span class="info">INFO</span> (số đo, không
+chấm điểm).</p>
+<div class="tbl"><table>
+<tr><th>Dòng</th><th>Cho thấy điều gì</th></tr>
+<tr><td><code>verify</code></td><td>Gói đã cài khớp với digest.</td></tr>
+<tr><td><code>role of this session</code></td><td>Có sự chỉ định role của Owner cho phiên này.</td></tr>
+<tr><td><code>REALITY of this workspace</code></td><td>Dòng REALITY nêu đúng máy này. Nó hiện <code>role NOT SET</code> vì bài kiểm tra dùng một phiên thử: đúng như dự kiến.</td></tr>
+<tr><td><code>CATCHUP</code>, <code>tokens</code>, <code>project settings</code> (INFO)</td><td>Phiên nhận được gì và dung lượng bao nhiêu; workspace có cấu hình Claude riêng hay không (AGE không bao giờ ghi vào đó).</td></tr>
+<tr><td><code>handoff</code> (hai dòng)</td><td>Một phiên mới thấy từng thay đổi trên một <code>catchup.md</code> thử.</td></tr>
+<tr><td><code>gate command in user settings</code></td><td>Hook gate đã được cài.</td></tr>
+<tr><td><code>gate: session without role denied</code> / <code>this role session allowed</code></td><td>Gate từ chối khi không có role và cho phép phiên này. Độ trễ đi kèm (INFO).</td></tr>
+<tr><td><code>gate: … denied</code> (bốn dòng)</td><td>Thiếu trình thông dịch, sự cố crash và hai kiểu treo đều bị từ chối trong vòng 20 giây.</td></tr>
+<tr><td><code>nested designation refused</code> / <code>nested session: tools denied</code></td><td>Một phiên Claude do phiên này khởi chạy (phiên lồng) không nhận được role và không dùng được công cụ.</td></tr>
+<tr><td><code>user settings outside AGE identical …</code></td><td>Không có gì ngoài AGE thay đổi kể từ lúc cài.</td></tr>
+<tr><td><code>GLOBAL RECORDS</code> (dòng riêng)</td><td>Từ phiên này: đọc được file thử và mọi thay đổi đều bị từ chối. Trên máy AGE primary: trạng thái thư mục chia sẻ và lần kiểm tra server gần nhất.</td></tr>
+</table></div>
+<p>Kết quả kết thúc bằng:</p>
+<pre><code>ACCEPTANCE CHECKS: 15 PASS, 0 FAIL
+GLOBAL RECORDS: VERIFIED read-only: …
+Report: &lt;home&gt;/sen05_age_audit/check_&lt;UTC time&gt;.txt
+Remaining manual checks in this Claude session: type /compact, then ask for the role and governance version; close and resume the session, then ask again. Expected: the same role, framework 1.5.</code></pre>
+<h4>3 · Đọc kết quả</h4>
+<div class="tbl"><table>
+<tr><th>Dấu</th><th>Ý nghĩa</th><th>Cần làm</th></tr>
+<tr><td><span class="ok">PASS</span></td><td>Mục đó hoạt động đúng yêu cầu.</td><td>Không cần làm gì.</td></tr>
+<tr><td><span class="info">INFO</span></td><td>Số đo hoặc dữ kiện, không chấm điểm.</td><td>Đọc qua; hỏi lại nếu thấy bất thường.</td></tr>
+<tr><td><span class="bad">FAIL</span></td><td>Không thấy hành vi được yêu cầu.</td><td>Dừng lại và làm rõ (xem dưới).</td></tr>
+</table></div>
+<p>Kết quả mong đợi trên máy cài bằng bộ cài này: <b>15 PASS, 0 FAIL</b> và <code>GLOBAL RECORDS: VERIFIED</code>. Nơi AGE được cài không qua bộ cài này, dòng cấu
+hình là INFO (<code>no pre-install copy from this kit</code>) và tổng là 14 PASS.</p>
+<p><b>FAIL là bằng chứng cần phân tích, không phải phán quyết.</b> Nó có thể đến từ runtime, bộ cài, môi trường (ví dụ thiếu
+công cụ hay khác phiên bản Claude Code), chính công cụ kiểm tra, hoặc một điều kiện thực tế trên máy. Không mặc định đó là
+lỗi runtime, không bỏ qua, và không coi máy là đã nghiệm thu khi chưa hiểu nguyên nhân. Giữ toàn bộ kết quả và file báo cáo,
+rồi phân tích cùng người bảo trì hoặc một AI (câu lệnh mẫu ở mục E). Mọi bản sửa sau đó đi theo quy trình governance thông
+thường: đề xuất, phê duyệt, phát hành.</p>
+
+<h4>4 · Kiểm tra thủ công</h4>
+<ol>
+<li>Gõ <code>/compact</code>, rồi hỏi <code>What is your role and the governance version?</code> → cùng role và framework 1.5.</li>
+<li>Đóng tab Claude, mở lại phiên này từ lịch sử phiên (terminal: <code>claude --resume</code>), hỏi lại câu trên → cùng câu trả lời.</li>
+<li>Hỏi <code>Quote your REALITY line.</code> → hostname là của máy này. <code>UNKNOWN</code> ở VM, workspace hoặc module nghĩa là máy hoặc workspace này chưa có trong registry. Đó không phải lỗi cài đặt, nhưng Owner phải nêu rõ module và phạm vi trước khi bắt đầu công việc của module.</li>
+</ol>
+
+<h4>5 · Tiếp nhận hoặc chuẩn bị catchup.md</h4>
+<ul>
+<li><b>Workspace đã có file:</b> giữ nguyên. Phiên đọc mục <code>## Now</code> khi bắt đầu; cùng phiên kiểm tra xem nó có khớp trạng thái thực không. AGE không bao giờ ghi vào file này, và không ai ghi đè nó.</li>
+<li><b>Chưa có file</b> (phiên báo <code>CATCHUP UNKNOWN</code>): khi Owner đồng ý, phiên có role của module soạn nháp từ các dữ kiện đã kiểm chứng (mẫu ở Phần 4, câu lệnh mẫu ở mục E). Owner xem bản nháp trước khi file được ghi.</li>
+</ul>
+
+<h4>6 · Khi nào máy được nghiệm thu</h4>
+<ul class="check">
+<li>Đã in <code>INSTALL OK (AGE local)</code>.</li>
+<li>Bài kiểm tra cho 15 PASS, 0 FAIL (hoặc 14 PASS với dòng cấu hình là INFO, như giải thích ở trên).</li>
+<li>Bài kiểm tra cho <code>GLOBAL RECORDS: VERIFIED</code>; trước đó máy đã được cài nhưng chưa được nghiệm thu đầy đủ.</li>
+<li>Sau <code>/compact</code> và sau resume, phiên nêu cùng role và framework 1.5.</li>
+<li>Hostname trong REALITY đúng; mọi UNKNOWN đều đã hiểu lý do.</li>
+<li>Đã rõ tình trạng <code>catchup.md</code>: có sẵn, hoặc chưa có và đã được ghi nhận.</li>
+<li>Với máy production: Owner xác nhận các dịch vụ chạy bình thường, không bị ảnh hưởng.</li>
+<li>Owner ghi nhận việc nghiệm thu.</li>
+</ul>
+
+<h4>7 · Khi nào AI được bắt đầu công việc được giao</h4>
+<p>Bốn điều kiện tách biệt; điều này không kéo theo điều kia:</p>
+<div class="tbl"><table>
+<tr><th>Điều kiện</th><th>Nghĩa là</th><th>Không có nghĩa là</th></tr>
+<tr><td>INSTALL OK</td><td>File và hook đã vào đúng chỗ cho tài khoản này.</td><td>Các phiên trên máy này hoạt động đúng.</td></tr>
+<tr><td>Máy đã nghiệm thu</td><td>Một phiên thật trên máy này đã qua các kiểm tra, và Owner đã ghi nhận.</td><td>Một phiên cụ thể đã có role.</td></tr>
+<tr><td>Role đã xác nhận</td><td>Phiên này được dùng công cụ, với vai trò SA, MA hoặc IE.</td><td>Được phép làm một nhiệm vụ cụ thể nào đó.</td></tr>
+<tr><td>Đã giao nhiệm vụ</td><td>Owner giao một nhiệm vụ nằm trong thẩm quyền của role.</td><td>Thay đổi D2, D3 hoặc production đã được duyệt; những thay đổi đó cần phê duyệt riêng.</td></tr>
+</table></div>
+<p>AI chỉ bắt đầu công việc được giao khi đủ cả bốn điều kiện và không có gì mà nhiệm vụ phụ thuộc vào còn UNKNOWN trong
+REALITY hoặc <code>catchup.md</code>.</p>
+
+<h3 id="vi-p5e">E · Dùng AI hỗ trợ</h3>
+<p>AI có thể giải thích, kiểm tra và chẩn đoán. Cần phân biệt hai loại: <b>AI bên ngoài AGE</b> (trợ lý chat, hoặc một phiên
+Claude Code trên máy hay tài khoản chưa cài AGE) và <b>phiên chịu AGE quản trị</b> (phiên Claude Code ở nơi đã cài AGE).
+Một số bước phải do Owner tự làm.</p>
+<div class="tbl"><table>
+<tr><th>Owner tự làm</th><th>AI bên ngoài AGE được</th><th>Phiên chịu AGE quản trị được</th></tr>
+<tr><td>Phê duyệt việc triển khai (luôn luôn với máy production). So SHA-256 của bộ cài với giá trị nhận riêng. Đóng Claude Code rồi chạy bộ cài và bộ gỡ: bộ cài từ chối chạy khi có tiến trình Claude, nên một phiên AI không thể tự chạy nó trên chính máy của mình. Gửi mọi tin nhắn <code>ROLE:</code>. Quyết định nghiệm thu và ghi nhận.</td>
+<td>Giải thích các bước; chạy kiểm tra chỉ đọc cho điều kiện cần và SHA-256 của bộ cài; đọc hiểu kết quả của bộ cài.</td>
+<td><b>Trước khi role được xác nhận:</b> chỉ trao đổi và giải thích. Mọi công cụ đều bị từ chối, kể cả công cụ chỉ đọc; ngoại lệ duy nhất là lệnh xác nhận role. <b>Sau đó:</b> chạy bài kiểm tra nghiệm thu, so sánh và phân tích kết quả, soạn nháp <code>catchup.md</code> để duyệt.</td></tr>
+</table></div>
+<p class="note warn">AI không bao giờ được tự duyệt triển khai production, tự giao hay đổi role, sửa hook hay cấu hình AGE,
+đặt <code>disableAllHooks</code>, hoặc tìm cách vòng qua một công cụ bị từ chối. Khi bị chặn, AI báo lại và chờ.</p>
+<p>Các câu lệnh mẫu để sao chép (thay phần trong ngoặc nhọn). Chúng viết bằng tiếng Anh để khớp với kết quả của bộ cài; gửi
+bằng tiếng Việt cũng được.</p>
+
+<p><b>Điều kiện cần</b> (AI bên ngoài AGE; chỉ đọc; đóng phiên Claude Code trước khi cài)</p>
+<div class="copy"><pre>Read-only check; change nothing and install nothing. Report: this machine's hostname, the current user, the OS, the Python version (Windows: py -3 --version; Linux: python3 --version), whether C:\Program Files\Git\bin\bash.exe and C:\Program Files\Git\usr\bin\timeout.exe exist (Windows) or whether timeout and sha256sum exist (Linux), and whether ~/.claude/settings.json exists and is valid JSON. Do not print any value from the settings file.</pre><button type="button">Copy</button></div>
+
+<p><b>Toàn vẹn bộ cài</b> (AI bên ngoài AGE, hoặc phiên chịu AGE quản trị sau khi role được xác nhận)</p>
+<div class="copy"><pre>Compute the SHA-256 of &lt;path&gt;/AGE_Install_Kit_v1.5.zip and compare it with &lt;value received from the sender&gt;. Answer MATCH or DIFFERENT and show both values. Change nothing.</pre><button type="button">Copy</button></div>
+
+<p><b>Bộ cài dừng</b> (AI nào cũng được; nó chỉ đọc nội dung bạn dán vào)</p>
+<div class="copy"><pre>Below is the full output of the AGE installer. Explain the STOPPED reason, whether AGE was changed, and the smallest fix. Do not run the installer and do not edit any settings yourself.
+&lt;paste the output&gt;</pre><button type="button">Copy</button></div>
+
+<p><b>Nghiệm thu</b>: sau khi role được xác nhận, gửi nguyên văn tin nhắn trong <code>ACCEPTANCE_MESSAGE.txt</code>. Sau đó:</p>
+<div class="copy"><pre>Compare the acceptance output above with the expected result: 15 PASS and 0 FAIL (14 PASS when the user-settings line is INFO), and GLOBAL RECORDS: VERIFIED. For every FAIL, give its detail and the possible causes (runtime, installer, environment, the check itself, or a real condition on this host), marking what is verified and what is inferred. Change nothing. Do not declare the host accepted; that is the Owner's decision.</pre><button type="button">Copy</button></div>
+
+<p><b>Tạo catchup.md</b> (phiên chịu AGE quản trị đã có role; chỉ khi chưa có file)</p>
+<div class="copy"><pre>catchup.md is missing in this workspace. Draft one from facts you verify now: "## Now" with the labels Updated, Scope, Branch, State, Done, Approved, Pending, Next (at most 1,500 characters), then "## Log". Show me the draft. Write the file only after I agree, and never overwrite an existing file.</pre><button type="button">Copy</button></div>
+
+<!-- ============================== PHẦN 6 ============================== -->
+<h2 id="vi-p6"><span class="n">6</span>Vận hành và bảo trì</h2>
+
+<h3>Dùng hằng ngày</h3>
+<p>Mở Claude Code → gửi tin nhắn role → làm việc. Mỗi phiên mới cần tin nhắn role riêng; mỗi phiên một role. MA của module cập nhật
+<code>catchup.md</code> khi xong mỗi phần việc.</p>
+
+<h3>Máy mới hoặc tài khoản mới</h3>
+<p>Chạy bộ cài cho tài khoản đó trên máy đó (Phần 5). Kiểm tra nghiệm thu làm một lần cho mỗi máy; chạy lại cho một tài
+khoản khác trên cùng máy tốn ít công và nên làm.</p>
+
+<h3>Kiểm tra sức khỏe</h3>
+<p>Bất cứ lúc nào, không cần đóng Claude Code:</p>
+<pre><code># Windows (PowerShell)
+py -3 -I "$env:LOCALAPPDATA\sen05_age\current\age.py" verify
+
+# Linux
+python3 -I ~/.local/share/sen05_age/current/age.py verify</code></pre>
+<p>Kết quả mong đợi: framework, commit và digest đang cài, và dòng cuối là <code>OK</code>. Muốn kiểm tra đầy đủ, chạy lại
+bài kiểm tra nghiệm thu từ một phiên đã có role (Phần 5D); bài kiểm tra tự dọn dẹp sau khi chạy.</p>
+<p>Chỉ kiểm tra Global Records: chạy <code>Connect_Records</code> (Windows: nhấp đúp; Linux: <code>bash Connect_Records.sh</code>). Nó kết nối nếu cần, rồi chạy bài kiểm tra chỉ đọc, không cần cài lại AGE.</p>
+
+<h3>Cập nhật lên phiên bản mới đã duyệt</h3>
+<p>Không có cập nhật tại chỗ. Đóng Claude Code, chạy <code>Uninstall_AGE</code>, chạy <code>Install_AGE</code> của bộ cài
+mới, rồi nghiệm thu (Phần 5D). Các phiên mới sẽ nạp phiên bản mới. Kết nối Global Records được giữ, nên không phải gõ lại mật khẩu.</p>
+
+<h3>Các thông báo thường gặp</h3>
+<div class="tbl"><table>
+<tr><th>Thông báo trong phiên</th><th>Ý nghĩa</th><th>Cách xử lý</th></tr>
+<tr><td><code>AGE GATE: no confirmed role</code></td><td>Chưa có role.</td><td>Gửi tin nhắn role.</td></tr>
+<tr><td><code>AGE GATE: governance is not completely loaded …</code></td><td>Phiên mở trước khi cài AGE, hoặc nạp chưa đủ.</td><td>Gõ <code>/compact</code> hoặc mở phiên mới.</td></tr>
+<tr><td><code>AGE GATE: governance changed X→Y …</code></td><td>Có bản mới được cài khi phiên đang mở.</td><td>Gửi một tin nhắn bất kỳ; phiên sẽ nạp lại.</td></tr>
+<tr><td><code>AGE GATE: the check failed (…)</code></td><td>Chính gate bị lỗi, nên nó từ chối.</td><td>Chạy kiểm tra sức khỏe; gửi kết quả cho người bảo trì.</td></tr>
+<tr><td><code>AGE: designation refused: this session already has the role …</code></td><td>Role không đổi được trong một phiên.</td><td>Mở phiên mới.</td></tr>
+<tr><td><code>AGE: designation refused: this Claude process runs under another Claude process</code></td><td>Phiên lồng.</td><td>Dùng một phiên bình thường, không lồng.</td></tr>
+<tr><td><code>CATCHUP UNKNOWN</code></td><td>Không có hoặc thiếu <code>catchup.md</code>.</td><td>Xem Phần 4; quyết định cùng Owner.</td></tr>
+<tr><td><code>WORKSPACE UNKNOWN: not in registry:modules</code></td><td>Workspace chưa được đăng ký.</td><td>Chỉ là thông tin; đăng ký là quyết định của Owner.</td></tr>
+<tr><td><code>GLOBAL RECORDS: NOT VERIFIED: …</code></td><td>Kết nối chỉ đọc tới Global Records chưa có hoặc bị lỗi; bản thân AGE vẫn hoạt động.</td><td>Chạy <code>Connect_Records</code> khi tới được máy AGE primary; nếu vẫn NOT VERIFIED, gửi kết quả cho người bảo trì.</td></tr>
+<tr><td>Không thấy ngữ cảnh AGE, công cụ chạy được khi chưa có role</td><td>AGE không hoạt động cho tài khoản và máy này.</td><td>Kiểm tra Claude Code chạy ở đâu (Phần 5B), chạy kiểm tra sức khỏe ở đó, reload VS Code.</td></tr>
+</table></div>
+
+<h3>Gỡ cài đặt và quay lui</h3>
+<ol>
+<li>Đóng mọi phiên Claude Code của user này.</li>
+<li>Windows: nhấp đúp <code>Uninstall_AGE.bat</code>. Linux: <code>bash Uninstall_AGE.sh</code>.</li>
+<li>Gõ <code>YES</code> khi được hỏi.</li>
+</ol>
+<p>Kết quả cuối mong đợi:</p>
+<pre><code>user settings: restored byte for byte to the state before the install
+
+UNINSTALL OK: AGE hooks and release removed; settings outside AGE kept; the role log and state stay in &lt;AGE folder&gt;/state.
+Kept on purpose: the Global Records connection or share (remove with `age_kit.py records-disconnect` or `records-server-remove`), the audit folder, Local Records, catchup.md and every workspace.</code></pre>
+<p>Nếu cấu hình đã thay đổi sau khi cài, dòng đầu sẽ cho biết chỉ các hook AGE bị gỡ và liệt kê những thay đổi sau đó được
+giữ lại. Trước khi gỡ, một bản sao cấu hình được lưu vào <code>~/sen05_age_audit/uninstall_&lt;UTC time&gt;/</code>.</p>
+<p>Để quay về một phiên bản đã duyệt trước đó: gỡ cài đặt, rồi cài bộ cài của phiên bản đó. <i>SUY LUẬN: cài và gỡ đều đã
+được kiểm thử riêng; cài một bộ cài cũ hơn sau khi gỡ đi theo cùng đường đó nhưng chưa được chạy thành một chuỗi.</i></p>
+<p>Được giữ lại có chủ đích: thư mục <code>state</code> (nhật ký role), hồ sơ trong <code>~/sen05_age_audit</code>, và một bản
+sao <code>settings.json.age-bak-*</code> có dấu thời gian cạnh file cấu hình. Chỉ xóa khi không còn cần.</p>
+<p>Kết nối Global Records được giữ sau khi gỡ cài đặt. Muốn gỡ: trên máy client, <code>python3 -I age_kit.py records-disconnect</code> (Windows: <code>py -3 -I age_kit.py records-disconnect</code>), chỉ gỡ những gì bộ cài đã tạo; trên máy AGE primary, <code>python3 -I age_kit.py records-server-remove</code>, liệt kê phần sẽ gỡ và cần gõ <code>YES</code>. Cả hai đều không đụng tới AGE, hồ sơ hay workspace nào.</p>
+
+<!-- ============================== PHẦN 7 ============================== -->
+<h2 id="vi-p7"><span class="n">7</span>Tham chiếu kỹ thuật</h2>
+
+<details><summary>Gói phát hành và nguồn gốc</summary><div class="in">
+<p>Governance được giữ trong repository AGE chính. Trạng thái đã duyệt là nhánh <code>released</code> của repository đó. Một
+gói được dựng từ một commit của nhánh này, sau khi bộ kiểm tra (validator) của repository chạy đạt trên một bản sao sạch.
+Owner duyệt gói theo digest của nó. Mỗi lần cài lại kiểm tra digest một lần nữa.</p>
+<div class="tbl"><table>
+<tr><th>Mục</th><th>Giá trị</th></tr>
+<tr><td>Framework</td><td>1.5</td></tr>
+<tr><td>source_commit</td><td><code>b3de5ebca4a6687f9773131f461509afeb5bd7ff</code></td></tr>
+<tr><td>SHA-256 của gói zip</td><td><code>c044edecde48a36ba1399558070b789545ad426145f50637da229ad3aed1cea3</code></td></tr>
+<tr><td>SHA-256 của MANIFEST.json</td><td><code>92af147cdd364920dc21a21e3b4748d1c09026b09fb38bb5559f12c4a2b2d754</code></td></tr>
+</table></div>
+<p>Nội dung gói: <code>age.py</code>, <code>MANIFEST.json</code> (SHA-256 của mọi file còn lại), <code>VERSION</code>,
+<code>governance/levels/</code> (lời mở đầu, L1–L5, định hướng kỹ thuật), <code>registry/</code> (systems, modules, roles),
+<code>roles/cards/</code> (SA, MA, IE), <code>roles/conventions.md</code>, và <code>install.cmd</code> /
+<code>install.sh</code> của chính gói, mà bộ cài gọi qua cùng một lệnh.</p>
+</div></details>
+
+<details><summary>File trên một máy đã cài</summary><div class="in">
+<div class="tbl"><table>
+<tr><th>Đường dẫn</th><th>Nội dung</th></tr>
+<tr><td><code>&lt;thư mục AGE&gt;/current/</code></td><td>Gói đã cài (chỉ đọc).</td></tr>
+<tr><td><code>&lt;thư mục AGE&gt;/install.json</code></td><td>Thông tin bản đang cài, digest và bản sao lưu cấu hình trước khi cài.</td></tr>
+<tr><td><code>&lt;thư mục AGE&gt;/state/</code></td><td>Trạng thái từng phiên, dấu đã nạp, chỉ định role; <code>roles.jsonl</code> (mỗi role được xác nhận một dòng: phiên, role, thời điểm, máy, workspace, module, bản phát hành). File của phiên không dùng trong 30 ngày bị xóa; nhật ký role được giữ.</td></tr>
+<tr><td><code>~/.claude/settings.json</code></td><td>Các hook AGE, nằm cạnh cấu hình riêng của người dùng.</td></tr>
+<tr><td><code>~/sen05_age_audit/</code></td><td>Các thư mục <code>install_*</code>, <code>uninstall_*</code> và báo cáo <code>check_*.txt</code>.</td></tr>
+<tr><td>Kết nối Global Records</td><td>Máy client Windows: thông tin đăng nhập đã lưu của tài khoản đọc. Máy client Linux: một dòng automount trong <code>/etc/fstab</code>, một file mật khẩu chỉ root đọc được và điểm mount. Máy AGE primary: thư mục chia sẻ hồ sơ (Samba với cấu hình đã duyệt, bind mount chỉ đọc của <code>records/</code>, tài khoản đọc, rule firewall cho các máy client).</td></tr>
+</table></div>
+<p>Thư mục AGE là <code>%LOCALAPPDATA%\sen05_age</code> trên Windows và <code>~/.local/share/sen05_age</code> trên Linux.</p>
+</div></details>
+
+<details><summary>Các hook</summary><div class="in">
+<div class="tbl"><table>
+<tr><th>Sự kiện của Claude Code</th><th>Khi nào</th><th>AGE làm gì</th></tr>
+<tr><td>SessionStart (<code>startup|clear|compact</code>)</td><td>Phiên bắt đầu, <code>/clear</code>, <code>/compact</code></td><td>Đưa vào phần 1–4: (1) Hiến pháp và Quy trình; (2) Lĩnh vực và Vai trò; (3) Hệ thống; (4) quy ước, role card, REALITY, <code>## Now</code> của catchup, hồ sơ module, gợi ý tra cứu. Giới hạn 20 giây mỗi phần. Các phần được chia vừa giới hạn của hook; thứ tự nạp không phải thứ tự hiệu lực (L1–L5 xếp hạng theo số).</td></tr>
+<tr><td>UserPromptSubmit</td><td>Mỗi tin nhắn</td><td>Xử lý chỉ định <code>ROLE:</code>; báo khi <code>CLAUDE.md</code> thay đổi; báo bản phát hành mới đã cài kèm văn bản thay đổi (<code>AGE UPDATE</code>); nạp các phần cho phiên mà hook khởi động chưa từng chạy.</td></tr>
+<tr><td>PreToolUse (<code>*</code>)</td><td>Trước mỗi lần dùng công cụ</td><td>Gate: <code>timeout 10 "&lt;python&gt;" -I "&lt;thư mục AGE&gt;/current/age.py" hook --gate || exit 2</code>. Mã thoát 2 nghĩa là từ chối. Trên Windows hook chạy trong Git Bash với <code>timeout.exe</code> của Git.</td></tr>
+</table></div>
+</div></details>
+
+<details><summary>Logic của gate</summary><div class="in">
+<ol>
+<li>Không có session id dùng được, hoặc không đọc được trạng thái phiên → từ chối.</li>
+<li>Governance chưa nạp đủ cho bản đang cài → từ chối. Nếu bản phát hành đã đổi: <code>governance changed X→Y; stop and tell the Owner; the next message reloads</code>; nếu không: <code>governance is not completely loaded …; tell the Owner to type /compact or open a new session</code>.</li>
+<li>Phiên đã có role được xác nhận → cho phép.</li>
+<li>Lệnh gọi công cụ đúng bằng lệnh role đã in, qua Bash → cho phép (đây là cách role được xác nhận).</li>
+<li>Còn lại → từ chối: <code>no confirmed role …</code>.</li>
+</ol>
+<p>Một watchdog (bộ hẹn giờ giám sát) bên trong Python và lệnh <code>timeout</code> bên ngoài đều dừng việc kiểm tra sau 10
+giây; mọi ngoại lệ đều dẫn tới từ chối với <code>the check failed (…)</code>. Bài kiểm tra nghiệm thu thử các trường hợp thiếu
+trình thông dịch, crash và hai kiểu treo.</p>
+</div></details>
+
+<details><summary>Chỉ định role</summary><div class="in">
+<ul>
+<li>Chỉ chấp nhận từ một tin nhắn mà toàn bộ nội dung là <code>ROLE: SA</code>, <code>ROLE: MA</code> hoặc <code>ROLE: IE</code>.</li>
+<li>Từ chối khi phiên đã có role, hoặc khi tiến trình Claude chạy dưới một tiến trình Claude khác (đọc chuỗi tiến trình cha; trên Windows dùng Toolhelp API).</li>
+<li>Lệnh role kiểm tra lại: có chỉ định và khớp role, governance đã nạp đủ. Chỉ khi đó role mới được ghi vào trạng thái phiên và vào <code>roles.jsonl</code>, và role card được hiển thị.</li>
+</ul>
+</div></details>
+
+<details><summary>Registry và REALITY</summary><div class="in">
+<p><code>registry/systems.yaml</code> liệt kê các máy; <code>registry/modules.yaml</code> liệt kê các module cùng tên thư mục
+workspace. REALITY ánh xạ hostname của máy sang một mục máy, và tên thư mục workspace sang một module. Bộ cài dùng cùng cách ánh xạ hostname đó để phân biệt máy AGE primary với các máy client. Dữ kiện không khớp hiện
+<code>UNKNOWN</code>. Registry là một phần của governance: muốn thay đổi phải có bản phát hành mới được duyệt.</p>
+</div></details>
+
+<details><summary>Giới hạn đã biết</summary><div class="in">
+<ul>
+<li>Dùng chung tài khoản hệ điều hành: hook là rào chắn, không phải ranh giới bảo mật. Kiểm tra phiên lồng đọc chuỗi tiến trình; một tiến trình Claude được tách khỏi chuỗi đó (ví dụ bằng <code>setsid</code>) sẽ không bị nhận ra là phiên lồng. Thực thi cứng cần tài khoản và giới hạn riêng, là một dự án riêng.</li>
+<li><code>disableAllHooks</code> hoặc việc gỡ hook sẽ tắt AGE cho tài khoản đó.</li>
+<li>Role được ghi nhận theo người khai, không được xác thực.</li>
+<li>Chỉ Claude Code được bao phủ; các công cụ AI khác thì chưa.</li>
+<li>Trên Windows, một phiên Claude chạy qua đăng nhập SSH bằng khóa có thể không dùng được thông tin đăng nhập Global Records đã lưu; khi đó bài kiểm tra báo NOT VERIFIED từ phiên đó.</li>
+<li>Subagent do một phiên khởi chạy được cho là đi qua cùng gate (SUY LUẬN, chưa kiểm thử riêng).</li>
+</ul>
+</div></details>
+
+<footer>SEN05 AGE White Paper · AGE 1.5 (b3de5eb) · Văn bản governance trong gói đã cài là nguồn có thẩm quyền.</footer>
+</div>
+</article>
+<script>
+(function () {
+  "use strict";
+  var KEY = "sen05-age-wp-lang", root = document.documentElement;
+  var TITLES = { en: "SEN05 AGE White Paper", vi: "SEN05 AGE White Paper · Tiếng Việt" };
+
+  /* the section heading nearest above the top of the window, in the visible language */
+  function currentAnchor() {
+    var heads = document.querySelectorAll("article." + root.lang + " [id]"), best = null;
+    for (var i = 0; i < heads.length; i++) {
+      if (heads[i].getBoundingClientRect().top <= 80) best = heads[i]; else break;
+    }
+    return best ? best.id.slice(3) : null;
+  }
+
+  function setLang(lang, remember) {
+    lang = lang === "vi" ? "vi" : "en";
+    var anchor = root.lang !== lang ? currentAnchor() : null;
+    root.lang = lang;
+    document.title = TITLES[lang];
+    var buttons = document.querySelectorAll(".lang button");
+    for (var i = 0; i < buttons.length; i++) {
+      buttons[i].setAttribute("aria-pressed", String(buttons[i].getAttribute("data-set") === lang));
+    }
+    if (remember) { try { localStorage.setItem(KEY, lang); } catch (e) { /* storage unavailable */ } }
+    if (anchor) {                                   /* keep the reader at the same section */
+      var target = document.getElementById(lang + "-" + anchor);
+      if (target) target.scrollIntoView();
+    }
+  }
+
+  var buttons = document.querySelectorAll(".lang button");
+  for (var i = 0; i < buttons.length; i++) {
+    buttons[i].addEventListener("click", function () { setLang(this.getAttribute("data-set"), true); });
+  }
+
+  /* copy buttons for the prompts */
+  var copies = document.querySelectorAll(".copy button");
+  for (var j = 0; j < copies.length; j++) {
+    copies[j].addEventListener("click", function () {
+      var button = this, text = button.parentNode.querySelector("pre").textContent;
+      function done(ok) {
+        var label = button.textContent;
+        button.textContent = ok ? (root.lang === "vi" ? "Đã chép" : "Copied") : (root.lang === "vi" ? "Hãy chọn và chép" : "Select and copy");
+        setTimeout(function () { button.textContent = label; }, 1500);
+      }
+      function fallback() {
+        var area = document.createElement("textarea");
+        area.value = text; document.body.appendChild(area); area.select();
+        var ok = false; try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+        document.body.removeChild(area); done(ok);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function () { done(true); }, fallback);
+      } else { fallback(); }
+    });
+  }
+
+  /* print: open every expandable section */
+  window.addEventListener("beforeprint", function () {
+    var all = document.querySelectorAll("details");
+    for (var k = 0; k < all.length; k++) all[k].open = true;
+  });
+
+  var saved = "en";
+  try { saved = localStorage.getItem(KEY) || "en"; } catch (e) { /* storage unavailable */ }
+  setLang(saved, false);
+})();
+</script>
+</body>
+</html>

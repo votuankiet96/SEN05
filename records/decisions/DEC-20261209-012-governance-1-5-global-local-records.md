@@ -336,3 +336,8 @@ Once, on BO20 (research host, no production), a D1 documentation-only drill with
   environment unchanged (also checked from outside). Preventive: tests that install, uninstall or change the OS run
   only with process-level isolation and that before/after check; root, Samba, firewall and fstab paths are tested
   only with fakes until the approved deployment.
+- 2026-12-09: release candidate ready for Gate 2, nothing installed: package sen05_age-1.5-b3de5eb.zip (zip
+  c044edec..., manifest 92af147c..., source_commit b3de5eb), kit AGE_Install_Kit_v1.5.zip ac121296... (age_kit.py
+  7d2d696f..., build_kit.py), white paper 60ddcf39..., in ~/sen05_age_audit/v15/candidate/ with SHA256SUMS. Files in
+  records/evidence/DEC-20261209-012/kit/; tests and what is not verified: tests_gate2_2026-12-09.txt. The MA guide
+  and the DEC-20261209-011 pre-check sheet are replaced by the kit and stay as records.
