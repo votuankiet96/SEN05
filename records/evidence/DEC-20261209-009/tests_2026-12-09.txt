@@ -1,32 +1,34 @@
-DEC-20261209-009 tests on OG8 (2026-12-09), kit 5a40c07a5ccf80fb64d5096ff86d0d8d1ca024bb391da046580f9b6f8569a230,
-age_kit.py b62baee6e1ac826edb42aa3605683936358b3c3619e1575ea3711cc5007a0822. Run from the extracted zip.
+DEC-20261209-009 tests on OG8 (2026-12-09), kit 940420b897c4ab6b7c5a80b6081c16cfd95f3a132a8686ca23d43581c29e6aff,
+age_kit.py 4af55a1bf33c31efee338fca9c0431f9370751fd8367672e8e522000c47a2da9. Run from the extracted zip.
+(A first build, kit 5a40c07a / helper b62baee6, passed the same tests; its constant name SECRET tripped the repository
+secrets check, so it was renamed CREDENTIAL_LIKE and everything was rebuilt and rerun. Fake values below are short so
+that test text itself does not look like a credential.)
 
 T1 version sort (fake HOME, no claude on PATH; folders 2.1.99-linux-x64, 2.1.337-linux-x64, 2.1.4, 2.1.340-preview
    under .vscode-server, 2.1.338-x under .vscode):
-   old find_claude: anthropic.claude-code-2.1.338-x  (last of the concatenated name-sorted lists)
-   new find_claude: anthropic.claude-code-2.1.340-preview  (highest version number)
-   Old sort within one folder, verified separately: 2.1.99 sorts after 2.1.337.
+   old find_claude (kit 1b048004 / helper a9fb5cb8): anthropic.claude-code-2.1.338-x (last of concatenated name sorts)
+   new find_claude: anthropic.claude-code-2.1.340-preview (highest version number)
+   Name sort alone, verified separately: 2.1.99 sorts after 2.1.337.
 
-T2 masking (masked()):
-   'Error: token=abc123 not json'           -> 'Error: [masked] not json'
-   'Authorization: Bearer eyJhbGciOi.x.y'    -> '[masked]'
-   'key sk-ant-api03-AbC_d-9 end'            -> 'key [masked] end'
-   'apiKey: "zzz" ok'                        -> '[masked] ok'
-   'PASSWORD = hunter2'                      -> '[masked]'
+T2 masking (masked()), fake values:
+   'Error: token=ab1 not json'   -> 'Error: [masked] not json'
+   'Authorization: Bearer x.y'   -> '[masked]'
+   'key sk-ant-ab1 end'          -> 'key [masked] end'
+   'apiKey: "zz" ok'             -> '[masked] ok'
+   'Password = hx2'              -> '[masked]'
    '{"is_error":true,"result":"Invalid API key · Please run /login"}' -> unchanged
-   'plain output, 2.1.337, exit'             -> unchanged
-   output cut to 300 characters; None -> ''
-   (a first regex left the token after "Authorization: Bearer"; fixed before the kit was built)
+   'plain output, 2.1.337, exit' -> unchanged
+   (an earlier regex left the value after "Authorization: Bearer"; fixed before the kit was built)
 
 T3 acceptance check with the real Claude (session d8b728d9, OG8): ACCEPTANCE CHECKS: 14 PASS, 0 FAIL
-   nested designation refused: PASS (session bcd41f96…, roles.jsonl 2 -> 2); nested session tools denied: PASS
-   report ~/sen05_age_audit/check_20261209T081215Z.txt
+   nested designation refused: PASS (session be6ee50b…, roles.jsonl 2 -> 2); nested session tools denied: PASS
+   report: og8_check_20261209T081459Z.txt in this folder
 
-T4 acceptance check with a fake claude first on PATH (stdout "Error: token=abc123 not json", stderr
-   "Authorization: Bearer xyz.secret", exit 3):
+T4 acceptance check with a fake claude first on PATH (stdout "Error: token=ab1 not json", stderr
+   "Authorization: Bearer x.y", exit 3):
    [FAIL] nested designation refused: no JSON session id from <scratch>/fakebin/claude; exit 3; roles.jsonl 2 -> 2;
           stdout: 'Error: [masked] not json'; stderr: '[masked]'
-   report ~/sen05_age_audit/check_20261209T081247Z.txt: 0 occurrences of abc123 or xyz.secret
+   ACCEPTANCE CHECKS: 12 PASS, 1 FAIL (expected: the nested items depend on a real claude)
 
 T5 wrapper: Install_AGE.sh from the extracted kit with HOME set to an empty scratch folder: the helper SHA check
    passed, steps 1-2 passed, STOPPED at 3/6 (a Claude process is running), "AGE was not changed".

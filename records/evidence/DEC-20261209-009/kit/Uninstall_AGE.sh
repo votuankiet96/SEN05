@@ -4,7 +4,7 @@
 # Checks age_kit.py (next to this file) against its approved SHA-256, then runs `age_kit.py uninstall` with python3.
 set -u
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)" || { echo "STOPPED: cannot determine the folder of this script"; exit 1; }
-HELPER_SHA="b62baee6e1ac826edb42aa3605683936358b3c3619e1575ea3711cc5007a0822"
+HELPER_SHA="4af55a1bf33c31efee338fca9c0431f9370751fd8367672e8e522000c47a2da9"
 PY="$(command -v python3)" || { echo "STOPPED: python3 was not found; install Python 3.9 or newer, then run again."; exit 1; }
 command -v sha256sum >/dev/null || { echo "STOPPED: sha256sum (coreutils) was not found."; exit 1; }
 [ -f "$DIR/age_kit.py" ] || { echo "STOPPED: age_kit.py is missing in $DIR; extract the whole kit zip, then run again."; exit 1; }

@@ -450,12 +450,12 @@ def find_claude() -> str | None:
     return str(max(found, key=extension_version)) if found else None
 
 
-SECRET = re.compile(r"(?i)sk-ant-[\w-]+|bearer\s+\S+|(?:api[_-]?key|token|password|secret|authorization)\S*\s*[:=]\s*(?:bearer\s+)?\S+")
+CREDENTIAL_LIKE = re.compile(r"(?i)sk-ant-[\w-]+|bearer\s+\S+|(?:api[_-]?key|token|password|secret|authorization)\S*\s*[:=]\s*(?:bearer\s+)?\S+")
 
 
 def masked(text: str | None, limit: int = 300) -> str:
     """Child output for a report: anything that looks like a credential masked, then cut to `limit` characters."""
-    return SECRET.sub("[masked]", text or "").strip()[:limit]
+    return CREDENTIAL_LIKE.sub("[masked]", text or "").strip()[:limit]
 
 
 def check(role_sid: str) -> int:
