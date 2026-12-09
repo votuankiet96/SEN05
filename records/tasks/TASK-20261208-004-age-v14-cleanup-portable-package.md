@@ -734,8 +734,17 @@ current settings (ac96a935…); `SHA256SUMS`.
 
 ## Handoff
 
-**Next: the [D-OG8] acceptance on OG8** (DEC-20261208-011, approved 2026-12-09). AGE v1.4 is installed and merged
-(`released` 9136343); record `records/evidence/DEC-20261208-011/deploy_2026-12-09.txt`.
+**Next: the Owner decides DEC-20261209-002 (clean-up on OG8).** [D-OG8] was accepted by the Owner on 2026-12-09
+(`records/evidence/DEC-20261208-011/og8_acceptance.md`, C1). AGE v1.4 is installed and merged (`released` 9136343).
+- Clean-up:
+  - one block that runs `~/sen05_age_audit/v14/run_cleanup.sh` (a6de1660…3f94);
+  - the script checks the environment (D-Bus included), C1, A3/C4, C2, C3 and C5 before any change;
+  - rehearsed: `rehearsal_cleanup_2026-12-09.txt`, G1–G8.
+- C4 needs the Owner's statement in the approval.
+- After the approval the MA records it. The Owner closes every Claude session, runs the block, then reopens Claude
+  in sen05_age with `ROLE: MA` and pastes the output.
+- After the clean-up: the MA checks the result and sets this TASK to done if all criteria hold. [B] (BO20) stays a
+  separate decision (B1, B2, DEC-20261209-001).
 
 [D-OG8] status (MA-AGE d8b728d9, 2026-12-09):
 - Passed (VERIFIED):
@@ -922,3 +931,8 @@ current settings (ac96a935…); `SHA256SUMS`.
   - Owner convention DEC-20261209-001: English for installation deliverables.
 - 2026-12-09: Owner CLI session 411cb212 passed A1 CLI, handoff and /compact. Every [D-OG8] check before clean-up
   has passed. WE `## Now` over its limit is noted for MA-WE. Waiting for the Owner's acceptance statement (C1).
+- 2026-12-09: the Owner accepted [D-OG8], quoted in `og8_acceptance.md` (C1), and allowed the clean-up preparation.
+  - MA wrote run_cleanup.sh a6de1660…3f94 (English, D-Bus, self-checking) and rehearsed it (G1–G8).
+  - MA proposed DEC-20261209-002.
+  - The read-only checks before writing it found clean, merged worktrees, no client on 6381, and default.target as
+    the only dependant of age-redis.

@@ -1,0 +1,362 @@
+Rehearsal of run_cleanup.sh (SHA-256 a6de1660d5783c42311e29475e4e601d3733d992db902c7352bda99bbf873f94) for DEC-20261209-002
+MA-AGE session d8b728d9-fadf-4ec5-a16e-ad2fac0f9880, 2026-12-09, OG8. Run in a temporary HOME; the real environment was
+not touched.
+
+Sandbox:
+- HOME=scratchpad/reh2/home, run with env -i.
+- Repo: a clone of the AGE repository at 5b3b43d, with released 9136343 and both task worktrees.
+- Install: the approved zip (a978cc1b...) installed by its own age.py over a settings file holding a legacy
+  tools/age_redis.py hook. first_transition_backup was therefore set, as on OG8.
+- Legacy items present: ~/.local/state/sen05_age, ~/.cache/age_v13_test, ~/.cache/age_v13_deploy,
+  ~/.config/sen05_age, and age-redis.service with its wants link.
+- Audit folder: a copy of deploy_vars.sh, age_deploy.sh (4d60d474...), the zip, the first-transition backup and a
+  git bundle, each with SHA256SUMS.
+- Stubs: systemctl (fixed MainPIDs; a broken user bus on demand; 'stop' marks age-redis stopped), ss (6381
+  listening until stopped; a client on demand), pgrep (a claude process on demand). The approved age_deploy.sh
+  cleanup ran unchanged.
+
+"Home unchanged" compares a listing of every file (path and size) and link, excluding the run log.
+
+Results (all as expected):
+G1  claude running                    stop at 1/4, nothing changed
+G2  user bus broken                   stop at 1/4 ("user systemd bus is not reachable"), nothing changed
+G3  client connected to 6381          stop at 1/4, nothing changed
+G4  no acceptance record on main      stop at 2/4 (C1), nothing changed
+G5  approval recorded as proposed     stop at 2/4 (A3/C4), nothing changed
+G6  audit copy of backup altered      stop at 2/4 (C2), nothing changed
+G7  all conditions met                CLEANUP OK
+G8  second run after G7               stop at 1/4 (age-redis not active), nothing changed
+
+After G7:
+- The only state-changing systemctl calls were "--user stop age-redis.service", "--user disable age-redis.service"
+  and "--user daemon-reload".
+- The trading units (redis-server, redis6380, we-worker) were named 24 times, all of them read-only (show,
+  is-active).
+- Their MainPIDs were the same before and after.
+- Settings backups in ~/.claude up to the first transition were removed; the audit copy stays; settings.json is
+  unchanged.
+- Both worktrees and branches were removed; the legacy paths and the unit are gone; nothing listens on 6381.
+- verify and verify --repo: OK. SHA256SUMS: OK.
+
+Rehearsal note: the first G1 and G2 runs reported "home unchanged: NO". The cause was the harness, not the script:
+the snapshot included directory sizes, and the audit directory grew by the new log entry. After the snapshot was
+corrected, G1 and G2 were rerun and showed no change. Both runs are in the raw log below.
+
+Real OG8, read-only probe of step 1 (2026-12-09), run with DBUS_SESSION_BUS_ADDRESS set to a wrong path before the
+script's own override:
+- user bus reachable;
+- redis-server 1282212, redis6380 1282169, we-worker 1106196, age-redis 1200678;
+- no client on 6381.
+
+With XDG_RUNTIME_DIR unset,   UNIT                                                                                                                                                      LOAD   ACTIVE SUB       DESCRIPTION
+  sys-devices-LNXSYSTM:00-LNXSYBUS:00-ACPI0004:00-VMBUS:00-13b3a20d\x2d14b6\x2d4ff7\x2db8f5\x2d820d107b9fa5-host0-target0:0:0-0:0:0:0-block-sda-sda1.device loaded active plugged   Virtual_Disk 1
+  sys-devices-LNXSYSTM:00-LNXSYBUS:00-ACPI0004:00-VMBUS:00-13b3a20d\x2d14b6\x2d4ff7\x2db8f5\x2d820d107b9fa5-host0-target0:0:0-0:0:0:0-block-sda-sda2.device loaded active plugged   Virtual_Disk 2
+  sys-devices-LNXSYSTM:00-LNXSYBUS:00-ACPI0004:00-VMBUS:00-13b3a20d\x2d14b6\x2d4ff7\x2db8f5\x2d820d107b9fa5-host0-target0:0:0-0:0:0:0-block-sda-sda3.device loaded active plugged   Virtual_Disk 3
+  sys-devices-LNXSYSTM:00-LNXSYBUS:00-ACPI0004:00-VMBUS:00-13b3a20d\x2d14b6\x2d4ff7\x2db8f5\x2d820d107b9fa5-host0-target0:0:0-0:0:0:0-block-sda.device      loaded active plugged   Virtual_Disk
+  sys-devices-LNXSYSTM:00-LNXSYBUS:00-ACPI0004:00-VMBUS:00-13b3a20d\x2d14b6\x2d4ff7\x2db8f5\x2d820d107b9fa5-host0-target0:0:0-0:0:0:1-block-sr0.device      loaded active plugged   Virtual_DVD-ROM
+  sys-devices-LNXSYSTM:00-LNXSYBUS:00-ACPI0004:00-VMBUS:00-174304d9\x2d8b41\x2d49a9\x2da085\x2d323b9b5deb39-net-eth0.device                                 loaded active plugged   /sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/VMBUS:00/174304d9-8b41-49a9-a085-323b9b5deb39/net/eth0
+  sys-devices-platform-serial8250-serial8250:0-serial8250:0.0-tty-ttyS0.device                                                                              loaded active plugged   /sys/devices/platform/serial8250/serial8250:0/serial8250:0.0/tty/ttyS0
+  sys-devices-platform-serial8250-serial8250:0-serial8250:0.1-tty-ttyS1.device                                                                              loaded active plugged   /sys/devices/platform/serial8250/serial8250:0/serial8250:0.1/tty/ttyS1
+  sys-devices-platform-serial8250-serial8250:0-serial8250:0.2-tty-ttyS2.device                                                                              loaded active plugged   /sys/devices/platform/serial8250/serial8250:0/serial8250:0.2/tty/ttyS2
+  sys-devices-platform-serial8250-serial8250:0-serial8250:0.3-tty-ttyS3.device                                                                              loaded active plugged   /sys/devices/platform/serial8250/serial8250:0/serial8250:0.3/tty/ttyS3
+  sys-devices-virtual-block-dm\x2d0.device                                                                                                                  loaded active plugged   /sys/devices/virtual/block/dm-0
+  sys-devices-virtual-block-loop0.device                                                                                                                    loaded active plugged   /sys/devices/virtual/block/loop0
+  sys-devices-virtual-block-loop1.device                                                                                                                    loaded active plugged   /sys/devices/virtual/block/loop1
+  sys-devices-virtual-block-loop10.device                                                                                                                   loaded active plugged   /sys/devices/virtual/block/loop10
+  sys-devices-virtual-block-loop11.device                                                                                                                   loaded active plugged   /sys/devices/virtual/block/loop11
+  sys-devices-virtual-block-loop12.device                                                                                                                   loaded active plugged   /sys/devices/virtual/block/loop12
+  sys-devices-virtual-block-loop13.device                                                                                                                   loaded active plugged   /sys/devices/virtual/block/loop13
+  sys-devices-virtual-block-loop14.device                                                                                                                   loaded active plugged   /sys/devices/virtual/block/loop14
+  sys-devices-virtual-block-loop15.device                                                                                                                   loaded active plugged   /sys/devices/virtual/block/loop15
+  sys-devices-virtual-block-loop16.device                                                                                                                   loaded active plugged   /sys/devices/virtual/block/loop16
+  sys-devices-virtual-block-loop17.device                                                                                                                   loaded active plugged   /sys/devices/virtual/block/loop17
+  sys-devices-virtual-block-loop18.device                                                                                                                   loaded active plugged   /sys/devices/virtual/block/loop18
+  sys-devices-virtual-block-loop19.device                                                                                                                   loaded active plugged   /sys/devices/virtual/block/loop19
+  sys-devices-virtual-block-loop2.device                                                                                                                    loaded active plugged   /sys/devices/virtual/block/loop2
+  sys-devices-virtual-block-loop20.device                                                                                                                   loaded active plugged   /sys/devices/virtual/block/loop20
+  sys-devices-virtual-block-loop21.device                                                                                                                   loaded active plugged   /sys/devices/virtual/block/loop21
+  sys-devices-virtual-block-loop22.device                                                                                                                   loaded active plugged   /sys/devices/virtual/block/loop22
+  sys-devices-virtual-block-loop23.device                                                                                                                   loaded active plugged   /sys/devices/virtual/block/loop23
+  sys-devices-virtual-block-loop24.device                                                                                                                   loaded active plugged   /sys/devices/virtual/block/loop24
+  sys-devices-virtual-block-loop25.device                                                                                                                   loaded active plugged   /sys/devices/virtual/block/loop25
+  sys-devices-virtual-block-loop3.device                                                                                                                    loaded active plugged   /sys/devices/virtual/block/loop3
+  sys-devices-virtual-block-loop4.device                                                                                                                    loaded active plugged   /sys/devices/virtual/block/loop4
+  sys-devices-virtual-block-loop5.device                                                                                                                    loaded active plugged   /sys/devices/virtual/block/loop5
+  sys-devices-virtual-block-loop6.device                                                                                                                    loaded active plugged   /sys/devices/virtual/block/loop6
+  sys-devices-virtual-block-loop8.device                                                                                                                    loaded active plugged   /sys/devices/virtual/block/loop8
+  sys-devices-virtual-block-loop9.device                                                                                                                    loaded active plugged   /sys/devices/virtual/block/loop9
+  sys-devices-virtual-misc-rfkill.device                                                                                                                    loaded active plugged   /sys/devices/virtual/misc/rfkill
+  sys-devices-virtual-ptp-ptp0.device                                                                                                                       loaded active plugged   /sys/devices/virtual/ptp/ptp0
+  sys-devices-virtual-tty-ttyprintk.device                                                                                                                  loaded active plugged   /sys/devices/virtual/tty/ttyprintk
+  sys-module-configfs.device                                                                                                                                loaded active plugged   /sys/module/configfs
+  sys-module-fuse.device                                                                                                                                    loaded active plugged   /sys/module/fuse
+  sys-subsystem-net-devices-eth0.device                                                                                                                     loaded active plugged   /sys/subsystem/net/devices/eth0
+  -.mount                                                                                                                                                   loaded active mounted   Root Mount
+  boot-efi.mount                                                                                                                                            loaded active mounted   /boot/efi
+  boot.mount                                                                                                                                                loaded active mounted   /boot
+  dev-hugepages.mount                                                                                                                                       loaded active mounted   /dev/hugepages
+  dev-mqueue.mount                                                                                                                                          loaded active mounted   /dev/mqueue
+  home-administrator-.cache-doc.mount                                                                                                                       loaded active mounted   /home/administrator/.cache/doc
+  home-administrator-.gvfs.mount                                                                                                                            loaded active mounted   /home/administrator/.gvfs
+  proc-sys-fs-binfmt_misc.mount                                                                                                                             loaded active mounted   /proc/sys/fs/binfmt_misc
+  run-credentials-systemd\x2djournald.service.mount                                                                                                         loaded active mounted   /run/credentials/systemd-journald.service
+  run-credentials-systemd\x2dnetworkd.service.mount                                                                                                         loaded active mounted   /run/credentials/systemd-networkd.service
+  run-credentials-systemd\x2dresolved.service.mount                                                                                                         loaded active mounted   /run/credentials/systemd-resolved.service
+  run-snapd-ns-cups.mnt.mount                                                                                                                               loaded active mounted   /run/snapd/ns/cups.mnt
+  run-snapd-ns-mesa\x2d2604.mnt.mount                                                                                                                       loaded active mounted   /run/snapd/ns/mesa-2604.mnt
+  run-snapd-ns-thunderbird.mnt.mount                                                                                                                        loaded active mounted   /run/snapd/ns/thunderbird.mnt
+  run-snapd-ns.mount                                                                                                                                        loaded active mounted   /run/snapd/ns
+  run-user-1000-doc.mount                                                                                                                                   loaded active mounted   /run/user/1000/doc
+  run-user-1000-gvfs.mount                                                                                                                                  loaded active mounted   /run/user/1000/gvfs
+  run-user-1000.mount                                                                                                                                       loaded active mounted   /run/user/1000
+  run-user-60578-doc.mount                                                                                                                                  loaded active mounted   /run/user/60578/doc
+  run-user-60578.mount                                                                                                                                      loaded active mounted   /run/user/60578
+  snap-bare-5.mount                                                                                                                                         loaded active mounted   /snap/bare/5
+  snap-chromium-3583.mount                                                                                                                                  loaded active mounted   /snap/chromium/3583
+  snap-chromium-3604.mount                                                                                                                                  loaded active mounted   /snap/chromium/3604
+  snap-core22-3129.mount                                                                                                                                    loaded active mounted   /snap/core22/3129
+  snap-core22-3177.mount                                                                                                                                    loaded active mounted   /snap/core22/3177
+  snap-core24-2124.mount                                                                                                                                    loaded active mounted   /snap/core24/2124
+  snap-core24-2307.mount                                                                                                                                    loaded active mounted   /snap/core24/2307
+  snap-core26-750.mount                                                                                                                                     loaded active mounted   /snap/core26/750
+  snap-core26-848.mount                                                                                                                                     loaded active mounted   /snap/core26/848
+  snap-cups-1268.mount                                                                                                                                      loaded active mounted   /snap/cups/1268
+  snap-cups-1277.mount                                                                                                                                      loaded active mounted   /snap/cups/1277
+  snap-firefox-9263.mount                                                                                                                                   loaded active mounted   /snap/firefox/9263
+  snap-firefox-9303.mount                                                                                                                                   loaded active mounted   /snap/firefox/9303
+  snap-gnome\x2d46\x2d2404-177.mount                                                                                                                        loaded active mounted   /snap/gnome-46-2404/177
+  snap-gnome\x2d46\x2d2404-184.mount                                                                                                                        loaded active mounted   /snap/gnome-46-2404/184
+  snap-gnome\x2dcore26-35.mount                                                                                                                             loaded active mounted   /snap/gnome-core26/35
+  snap-gnome\x2dcore26-40.mount                                                                                                                             loaded active mounted   /snap/gnome-core26/40
+  snap-gtk\x2dcommon\x2dthemes-1535.mount                                                                                                                   loaded active mounted   /snap/gtk-common-themes/1535
+  snap-mesa\x2d2404-1165.mount                                                                                                                              loaded active mounted   /snap/mesa-2404/1165
+  snap-mesa\x2d2404-1839.mount                                                                                                                              loaded active mounted   /snap/mesa-2404/1839
+  snap-mesa\x2d2604-123.mount                                                                                                                               loaded active mounted   /snap/mesa-2604/123
+  snap-snapd-28254.mount                                                                                                                                    loaded active mounted   /snap/snapd/28254
+  snap-snapd-28332.mount                                                                                                                                    loaded active mounted   /snap/snapd/28332
+  snap-thunderbird-1333.mount                                                                                                                               loaded active mounted   /snap/thunderbird/1333
+  snap-thunderbird-1346.mount                                                                                                                               loaded active mounted   /snap/thunderbird/1346
+  sys-fs-fuse-connections.mount                                                                                                                             loaded active mounted   /sys/fs/fuse/connections
+  sys-kernel-config.mount                                                                                                                                   loaded active mounted   /sys/kernel/config
+  sys-kernel-debug.mount                                                                                                                                    loaded active mounted   /sys/kernel/debug
+  sys-kernel-tracing.mount                                                                                                                                  loaded active mounted   /sys/kernel/tracing
+  tmp.mount                                                                                                                                                 loaded active mounted   /tmp
+  init.scope                                                                                                                                                loaded active running   System and Service Manager
+  age-redis.service                                                                                                                                         loaded active running   AGE runtime Redis (127.0.0.1:6381, pilot)
+  at-spi-dbus-bus.service                                                                                                                                   loaded active running   Accessibility services bus
+  dbus.service                                                                                                                                              loaded active running   D-Bus User Message Bus
+  filter-chain.service                                                                                                                                      loaded active running   PipeWire filter chain daemon
+  gnome-keyring-daemon.service                                                                                                                              loaded active running   GNOME Keyring daemon
+  gpg-agent.service                                                                                                                                         loaded active running   GnuPG cryptographic agent and passphrase cache
+  gvfs-daemon.service                                                                                                                                       loaded active running   Virtual filesystem service
+  gvfs-metadata.service                                                                                                                                     loaded active running   Virtual filesystem metadata service
+  mpris-proxy.service                                                                                                                                       loaded active running   Bluetooth mpris proxy
+  pipewire-pulse.service                                                                                                                                    loaded active running   PipeWire PulseAudio
+  pipewire.service                                                                                                                                          loaded active running   PipeWire Multimedia Service
+  we-worker.service                                                                                                                                         loaded active running   WE (wisdom_engine) past-signal engine - SQL history (reality epoch) -> Redis L_PastSignal_<NHANH>_* (one process: reload every cell at start, then update on DF backfill messages) - user service
+  wireplumber.service                                                                                                                                       loaded active running   Multimedia Service Session Manager
+● xdg-desktop-portal-gtk.service                                                                                                                            loaded failed failed    Portal service (GTK/GNOME implementation)
+● xdg-desktop-portal.service                                                                                                                                loaded failed failed    Portal service
+  xdg-document-portal.service                                                                                                                               loaded active running   flatpak document portal service
+  xdg-permission-store.service                                                                                                                              loaded active running   sandboxed app permission store
+● xfce4-notifyd.service                                                                                                                                     loaded failed failed    XFCE notifications service
+  -.slice                                                                                                                                                   loaded active active    Root Slice
+  app-des\x2dpublisher.slice                                                                                                                                loaded active active    Slice /app/des-publisher
+  app-des\x2drunner.slice                                                                                                                                   loaded active active    Slice /app/des-runner
+  app.slice                                                                                                                                                 loaded active active    User Application Slice
+  session.slice                                                                                                                                             loaded active active    User Core Session Slice
+  dbus.socket                                                                                                                                               loaded active running   D-Bus User Message Bus Socket
+  dirmngr.socket                                                                                                                                            loaded active listening GnuPG network certificate management daemon
+  gcr-ssh-agent.socket                                                                                                                                      loaded active listening GCR ssh-agent wrapper
+  gnome-keyring-daemon.socket                                                                                                                               loaded active running   GNOME Keyring daemon
+  gpg-agent-browser.socket                                                                                                                                  loaded active running   GnuPG cryptographic agent and passphrase cache (access for web browsers)
+  gpg-agent-extra.socket                                                                                                                                    loaded active running   GnuPG cryptographic agent and passphrase cache (restricted)
+  gpg-agent-ssh.socket                                                                                                                                      loaded active running   GnuPG cryptographic agent (ssh-agent emulation)
+  gpg-agent.socket                                                                                                                                          loaded active running   GnuPG cryptographic agent and passphrase cache
+  keyboxd.socket                                                                                                                                            loaded active listening GnuPG public key management service
+  pipewire-pulse.socket                                                                                                                                     loaded active running   PipeWire PulseAudio
+  pipewire.socket                                                                                                                                           loaded active running   PipeWire Multimedia System Sockets
+  pk-debconf-helper.socket                                                                                                                                  loaded active listening debconf communication socket
+  snapd.session-agent.socket                                                                                                                                loaded active listening REST API socket for snapd user session agent
+  speech-dispatcher.socket                                                                                                                                  loaded active listening Speech Dispatcher Socket
+  ssh-agent.socket                                                                                                                                          loaded active listening OpenSSH Agent socket
+  systemd-ask-password.socket                                                                                                                               loaded active listening Query the User Interactively for a Password
+  swap.img.swap                                                                                                                                             loaded active active    /swap.img
+  basic.target                                                                                                                                              loaded active active    Basic System
+  default.target                                                                                                                                            loaded active active    Main User Target
+  paths.target                                                                                                                                              loaded active active    Paths
+  sockets.target                                                                                                                                            loaded active active    Sockets
+  timers.target                                                                                                                                             loaded active active    Timers
+  launchpadlib-cache-clean.timer                                                                                                                            loaded active waiting   Clean up old files in the Launchpadlib cache
+
+Legend: LOAD   → Reflects whether the unit definition was properly loaded.
+        ACTIVE → The high-level unit activation state, i.e. generalization of SUB.
+        SUB    → The low-level unit activation state, values depend on unit type.
+
+139 loaded units listed. Pass --all to see loaded but inactive units, too.
+To show all installed unit files use 'systemctl list-unit-files'. fails without the override; the script sets both variables. The
+exact message the Owner saw ("Process org.freedesktop.systemd1 exited with status 1") was not reproduced. Its cause
+stays INFERRED.
+
+----- raw output -----
+######## G1 claude running
+== 1/4 environment
+
+STOPPED at step: 1/4 environment
+Reason: a claude process is running; close every Claude session (VS Code panels and terminals), then run again:
+999 /usr/bin/claude
+Nothing was changed; AGE v1.4 keeps running. Send this output to MA.
+Log: scratchpad/reh2/home/sen05_age_audit/v14/run_cleanup_20261209T024709Z.log
+exit=1
+home unchanged: NO
+######## G2 user bus broken
+== 1/4 environment
+
+STOPPED at step: 1/4 environment
+Reason: the user systemd bus is not reachable at unix:path=/run/user/1000/bus; run this block as the desktop user on OG8
+Nothing was changed; AGE v1.4 keeps running. Send this output to MA.
+Log: scratchpad/reh2/home/sen05_age_audit/v14/run_cleanup_20261209T024710Z.log
+exit=1
+home unchanged: NO
+######## G3 client on 6381
+== 1/4 environment
+
+STOPPED at step: 1/4 environment
+Reason: a client is connected to Redis 6381:
+ESTAB 0 0 127.0.0.1:6381 127.0.0.1:50000
+Nothing was changed; AGE v1.4 keeps running. Send this output to MA.
+Log: scratchpad/reh2/home/sen05_age_audit/v14/run_cleanup_20261209T024710Z.log
+exit=1
+home unchanged: yes
+######## G4 no acceptance record on main
+== 1/4 environment
+redis-server MainPID 111
+redis6380 MainPID 222
+we-worker MainPID 333
+environment: OK
+== 2/4 conditions C1-C5
+
+STOPPED at step: 2/4 conditions C1-C5
+Reason: C1: the acceptance record records/evidence/DEC-20261208-011/og8_acceptance.md is not on main
+Nothing was changed; AGE v1.4 keeps running. Send this output to MA.
+Log: scratchpad/reh2/home/sen05_age_audit/v14/run_cleanup_20261209T024710Z.log
+exit=1
+home unchanged: yes
+######## G5 approval only proposed
+== 1/4 environment
+redis-server MainPID 111
+redis6380 MainPID 222
+we-worker MainPID 333
+environment: OK
+== 2/4 conditions C1-C5
+
+STOPPED at step: 2/4 conditions C1-C5
+Reason: A3/C4: the clean-up approval records/decisions/DEC-20261209-002-approve-age-v14-cleanup-og8.md is not recorded as approved on main
+Nothing was changed; AGE v1.4 keeps running. Send this output to MA.
+Log: scratchpad/reh2/home/sen05_age_audit/v14/run_cleanup_20261209T024710Z.log
+exit=1
+home unchanged: yes
+(rerun of G1 and G2 with the corrected snapshot, which ignores directory sizes)
+######## G1 claude running (rerun)
+== 1/4 environment
+
+STOPPED at step: 1/4 environment
+Reason: a claude process is running; close every Claude session (VS Code panels and terminals), then run again:
+999 /usr/bin/claude
+Nothing was changed; AGE v1.4 keeps running. Send this output to MA.
+Log: scratchpad/reh2/home/sen05_age_audit/v14/run_cleanup_20261209T024728Z.log
+exit=1
+home unchanged: yes
+######## G2 user bus broken (rerun)
+== 1/4 environment
+
+STOPPED at step: 1/4 environment
+Reason: the user systemd bus is not reachable at unix:path=/run/user/1000/bus; run this block as the desktop user on OG8
+Nothing was changed; AGE v1.4 keeps running. Send this output to MA.
+Log: scratchpad/reh2/home/sen05_age_audit/v14/run_cleanup_20261209T024728Z.log
+exit=1
+home unchanged: yes
+######## G6 audit copy of the first transition backup altered
+== 1/4 environment
+redis-server MainPID 111
+redis6380 MainPID 222
+we-worker MainPID 333
+environment: OK
+== 2/4 conditions C1-C5
+
+STOPPED at step: 2/4 conditions C1-C5
+Reason: C2: the audit copy differs from scratchpad/reh2/home/.claude/settings.json.age-bak-20261209T024701254423Z
+Nothing was changed; AGE v1.4 keeps running. Send this output to MA.
+Log: scratchpad/reh2/home/sen05_age_audit/v14/run_cleanup_20261209T024728Z.log
+exit=1
+home unchanged: yes
+######## G7 all conditions met
+== 1/4 environment
+redis-server MainPID 111
+redis6380 MainPID 222
+we-worker MainPID 333
+environment: OK
+== 2/4 conditions C1-C5
+installed in scratchpad/reh2/home/.local/share/sen05_age: framework 1.4, source_commit 69618a9a180bf8ae5baf5bf70e40c826e14c18c4
+manifest_sha256 319b964e91450415b788925091f961b1899ce2153fa516a049aea61f016a4446
+zip_sha256      a978cc1bf0d58bd3b94233f85b2796e7467eb64f60ed62f9612f47d71da70888
+OK
+installed in scratchpad/reh2/home/.local/share/sen05_age: framework 1.4, source_commit 69618a9a180bf8ae5baf5bf70e40c826e14c18c4
+manifest_sha256 319b964e91450415b788925091f961b1899ce2153fa516a049aea61f016a4446
+zip_sha256      a978cc1bf0d58bd3b94233f85b2796e7467eb64f60ed62f9612f47d71da70888
+OK: released of scratchpad/reh2/home/Desktop/sen05_age equals the installed release
+C1, A3/C4, C2, C3, C5: OK
+== 3/4 clean-up
+== cleanup
+installed in scratchpad/reh2/home/.local/share/sen05_age: framework 1.4, source_commit 69618a9a180bf8ae5baf5bf70e40c826e14c18c4
+manifest_sha256 319b964e91450415b788925091f961b1899ce2153fa516a049aea61f016a4446
+zip_sha256      a978cc1bf0d58bd3b94233f85b2796e7467eb64f60ed62f9612f47d71da70888
+OK: released of scratchpad/reh2/home/Desktop/sen05_age equals the installed release
+Deleted branch task/TASK-20261208-003-v13 (was 1d0f6a5).
+Deleted branch task/TASK-20261208-004-v14 (was 69618a9).
+scratchpad/reh2/home/sen05_age_audit/sen05_age-test.bundle
+cleanup OK
+== 4/4 checks after clean-up
+installed in scratchpad/reh2/home/.local/share/sen05_age: framework 1.4, source_commit 69618a9a180bf8ae5baf5bf70e40c826e14c18c4
+manifest_sha256 319b964e91450415b788925091f961b1899ce2153fa516a049aea61f016a4446
+zip_sha256      a978cc1bf0d58bd3b94233f85b2796e7467eb64f60ed62f9612f47d71da70888
+OK
+installed in scratchpad/reh2/home/.local/share/sen05_age: framework 1.4, source_commit 69618a9a180bf8ae5baf5bf70e40c826e14c18c4
+manifest_sha256 319b964e91450415b788925091f961b1899ce2153fa516a049aea61f016a4446
+zip_sha256      a978cc1bf0d58bd3b94233f85b2796e7467eb64f60ed62f9612f47d71da70888
+OK: released of scratchpad/reh2/home/Desktop/sen05_age equals the installed release
+post-cleanup 2026-12-09T02:47:30Z
+redis-server MainPID 111
+redis6380 MainPID 222
+we-worker MainPID 333
+settings.json 9cc030adb85d8da2241591c45ee2c5e5f04cf95c5ad5998620e1124ee46ebf22 (unchanged)
+main b787833102824d79b96654ddc582cf3c4eba3bbc  released 91363439abaceb969d0bb94e37ee2fdc91c4ee4a
+scratchpad/reh2/home/sen05_age_audit/sen05_age-test.bundle
+
+CLEANUP OK: legacy AGE v1.3 and Redis 6381 removed; AGE v1.4 verified; trading MainPIDs unchanged.
+Evidence stays in ~/sen05_age_audit. Next: reopen Claude in sen05_age, send ROLE: MA, and paste this output.
+exit=0
+--- after G7
+systemctl calls that change state:
+--user stop age-redis.service
+--user disable age-redis.service
+--user daemon-reload
+systemctl calls naming trading units: 24 (all read-only: 0)
+~/.claude now: settings.json 
+audit settings_backups: settings.json.age-bak-20261209T024701254423Z
+scratchpad/reh2/home/Desktop/sen05_age b787833 [main]
+* main   released 
+  ls: cannot access 'scratchpad/reh2/home/.local/state/sen05_age': No such file or directory
+  ls: cannot access 'scratchpad/reh2/home/.cache/age_v13_test': No such file or directory
+  ls: cannot access 'scratchpad/reh2/home/.cache/age_v13_deploy': No such file or directory
+  ls: cannot access 'scratchpad/reh2/home/.config/sen05_age': No such file or directory
+  ls: cannot access 'scratchpad/reh2/home/.config/systemd/user/age-redis.service': No such file or directory
+SHA256SUMS OK (5)
+######## G8 second run after a complete clean-up
+== 1/4 environment
+
+STOPPED at step: 1/4 environment
+Reason: age-redis (Redis 6381) is not active; the clean-up expects it before removal
+Nothing was changed; AGE v1.4 keeps running. Send this output to MA.
+Log: scratchpad/reh2/home/sen05_age_audit/v14/run_cleanup_20261209T024738Z.log
+home unchanged: yes

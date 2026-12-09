@@ -5,14 +5,14 @@ dated line per event, pointing to DEC/TASK/commit. Authoritative detail lives in
 
 ## Now
 
-- Updated: 2026-12-09 by MA-AGE session d8b728d9 (AGE v1.4 deployed on OG8; acceptance in progress)
+- Updated: 2026-12-09 by MA-AGE session d8b728d9 (v1.4 accepted on OG8; clean-up proposed)
 - Scope: local (OG8 / vm-og, workspace sen05_age, primary AGE repository); system-wide claims cite DEC/TASK/RISK
 - Branch: released @ 9136343 (framework 1.4, installed 69618a9), main ahead by records only; branches/worktrees TASK-003 and TASK-004 kept until clean-up
 - State: v1.4 installed in ~/.local/share/sen05_age, verify OK; legacy v1.3 state and Redis 6381 still present (clean-up not done)
-- Done: deploy (wrapper stopped at 5/5 on user D-Bus, state verified, step 5 copies done); all [D-OG8] checks passed (A1 panel, CLI, nested; A2; handoff; /compact; resume; WE; tokens)
+- Done: deploy; [D-OG8] accepted by the Owner (og8_acceptance.md, C1); run_cleanup.sh a6de1660 (English, D-Bus) rehearsed G1-G8
 - Approved: DEC-20261208-011 (deploy on OG8, executed), DEC-20261209-001 (English for installation deliverables), DEC-20261208-009/010
-- Pending: Owner acceptance statement; then og8_acceptance.md (C1), run_cleanup.sh revision and clean-up approval
-- Next: no clean-up before acceptance and approval; run_cleanup.sh gets D-Bus check and English first; no session in TASK-003 worktree or ~/.cache/age_v13_test
+- Pending: Owner decision on DEC-20261209-002 with the C4 statement; then close sessions and run the one clean-up block
+- Next: no clean-up before DEC-20261209-002 is approved; no session in TASK-003 worktree or ~/.cache/age_v13_test; MA-WE to trim WE ## Now
 
 ## Log
 - 2026-12-08 Phase 5 complete (DEC-20261208-006)
@@ -43,3 +43,4 @@ dated line per event, pointing to DEC/TASK/commit. Authoritative detail lives in
 - 2026-12-09: MA-AGE d8b728d9: Owner approved DEC-20261208-011 at ee186f1 (OG8 only; A4 accepted; clean-up and BO20 excluded). Ready for the Owner to run step 3.
 - 2026-12-09: MA-AGE d8b728d9: v1.4 deployed on OG8 (merge 9136343); wrapper stopped at 5/5 on user D-Bus, Owner kept v1.4; state verified, step 5 copies done; acceptance checks run; DEC-20261209-001 English convention recorded.
 - 2026-12-09: MA-AGE d8b728d9: Owner CLI session 411cb212: A1 CLI, handoff and /compact passed; all [D-OG8] checks passed; waiting for the Owner's acceptance statement.
+- 2026-12-09: MA-AGE d8b728d9: Owner accepted [D-OG8]; og8_acceptance.md recorded; run_cleanup.sh a6de1660 rehearsed; DEC-20261209-002 (clean-up) proposed.

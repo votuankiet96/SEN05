@@ -178,3 +178,7 @@ Approve stage [D-OG8] as scoped above. The SA conditions map as follows.
     terminal (user D-Bus; defects D-W1, D-W2).
   - The Owner kept v1.4: no rollback, no redeploy, no service restart.
   - MA verified the state and completed the step 5 copies: `deploy_2026-12-09.txt`. Acceptance is next.
+- 2026-12-09: the Owner accepted [D-OG8] (`og8_acceptance.md`, C1).
+  - The clean-up is proposed separately in DEC-20261209-002.
+  - The run_cleanup.sh prepared here (7075bf39…6054) is superseded there by a6de1660…3f94, which is English only,
+    has the D-Bus handling, and was rehearsed again.
