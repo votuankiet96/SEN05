@@ -102,3 +102,7 @@ The registry, runtime and design are unchanged, and the scope is not widened.
 - 2026-12-09: approved by the Owner at d933c2c (P1, quoted above). Kit aedcddba… is now the official kit at
   ~/sen05_age_audit/v14/kit/ (SHA256SUMS there updated); c3f5f781… moved to superseded/. The Owner copies the kit to
   OE10, installs and performs acceptance per OE_steps.md; MA-AGE grades the report.
+- 2026-12-09: OE10 check rerun without reinstall (final helper 4af55a1b): 14 PASS, 1 FAIL. The FAIL is the user
+  settings keys model and modelSettings, changed by the Owner on purpose; the Owner accepted it as a configuration
+  exception and kept the original result. Nested session denied through the designed "no confirmed role" branch.
+  Evidence: oe10_check_20261209T090823Z.txt. Open: /compact, resume, catchup.md, no-trading-impact confirmation.
