@@ -1012,4 +1012,11 @@ install block). Next: the Owner copies the files by Google Drive and runs guide 
   - Awaiting the Owner's acceptance of [B].
   - Separately pending: the Windows run of the fixed kit (DEC-20261209-005). The fixed kit was not yet copied to
     BO20, and MA-BO stopped correctly.
+- 2026-12-09: the Owner accepted [B]: "Owner nghiệm thu [B] trên BO20 theo b_grading_2026-12-09.md".
+  - [D-OG8] and [B] are both complete.
+  - AGE v1.4 governs the Claude sessions of the user Administrator on BO20 (read-only, no records there).
+  - Registry unchanged at the Owner's request: AGE `hosts: [OG8]`. Recording BO20 there is a separate Owner
+    decision.
+  - Before closing: DEC-20261209-005 (kit fix), its Windows check on BO20, and the replacement of the kit on Google
+    Drive.
 

@@ -5,16 +5,17 @@ dated line per event, pointing to DEC/TASK/commit. Authoritative detail lives in
 
 ## Now
 
-- Updated: 2026-12-09 by MA-AGE session d8b728d9 ([B] graded: all criteria PASS, awaiting Owner acceptance; kit fix DEC-20261209-005 proposed)
+- Updated: 2026-12-09 by MA-AGE session d8b728d9 ([B] accepted by the Owner; kit fix DEC-20261209-005 proposed)
 - Scope: local (OG8 / vm-og, workspace sen05_age, primary AGE repository); system-wide claims cite DEC/TASK/RISK
 - Branch: released @ 9136343 (framework 1.4, installed 69618a9); main ahead by records only; no other branches or worktrees
-- State: AGE v1.4 in force on OG8; legacy v1.3 runtime and Redis 6381 removed; evidence in ~/sen05_age_audit (only copy, RISK-017)
-- Done: [D-OG8] complete (DEC-20261208-011 deploy, og8_acceptance.md, DEC-20261209-002 clean-up, cleanup_2026-12-09.txt)
+- State: AGE v1.4 in force on OG8 and BO20 (BO20 read-only, accepted [B]); legacy v1.3 runtime and Redis 6381 removed; evidence in ~/sen05_age_audit (only copy, RISK-017)
+- Done: [D-OG8] complete (DEC-20261208-011, DEC-20261209-002); [B] accepted (DEC-20261209-003/-004, b_grading_2026-12-09.md)
 - Approved: DEC-20261209-003 ([B] BO20, 511fdc2), DEC-20261208-011 and -002 (executed), DEC-20261209-001 (English), DEC-20261208-009/010; DEC-20261209-004 (kit, db5dd8b; replaces the BO20 procedure of -003)
-- Pending: Owner accepts [B]; fixed kit (dc507d22) copied to BO20 and its check run there; Owner decides DEC-20261209-005 and replaces the Drive kit; close v1.4; MA-WE trims WE ## Now; RISK-017
-- Next: record the Owner's [B] acceptance; until then no record says AGE governs BO20
+- Pending: fixed kit (dc507d22) copied to BO20 and its check run there; Owner decides DEC-20261209-005 and replaces the Drive kit; close v1.4; MA-WE trims WE ## Now; RISK-017
+- Next: Windows check of the fixed kit on BO20, then Owner decides DEC-20261209-005; then close TASK-20261208-004 (v1.4)
 
 ## Log
+- 2026-12-09 [B] accepted by the Owner; AGE v1.4 governs BO20 (read-only)
 - 2026-12-09 [B] graded by MA-AGE: 19/19 criteria PASS (b_grading_2026-12-09.md); Owner acceptance pending
 - 2026-12-09 [B] run on BO20; kit encoding defect found; fix proposed (DEC-20261209-005, kit dc507d22)
 - 2026-12-09 DEC-20261209-004 approved at db5dd8b (kit; inner zip a978cc1b…da70888 verified)

@@ -170,3 +170,8 @@ The Owner set these requirements:
     - stop before any deletion if a check fails.
   - No redeploy on OG8, no new features, no architecture change. The Owner downloads the kit by Google Drive and
     runs the acceptance on BO20 (BO20_steps.md).
+- 2026-12-09: used for [B] on BO20. INSTALL OK, PILOT CLEAN-UP OK, [B] accepted by the Owner.
+  - Defect: `age_kit.py check` failed on Windows (cp1252 decoding of UTF-8 child output). The check was completed
+    with `-X utf8`, as the Owner allowed.
+  - Fix proposed in DEC-20261209-005; the kit of this decision is to be replaced by it.
+

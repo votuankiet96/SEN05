@@ -157,4 +157,11 @@ the install.
   - bo20_install.py, bo20_accept.py and the PowerShell blocks of bo20_deploy_guide.md are no longer used and stay
     as records.
   - The [B] scope, criteria and the SSH pilot conditions of this decision are unchanged.
+- 2026-12-09: executed by the Owner with the kit of DEC-20261209-004 (install 20261209T063428Z, SSH pilot removal
+  20261209T063326Z).
+  - Graded by MA-AGE: all 19 [B] criteria PASS (`records/evidence/DEC-20261209-004/bo20/b_grading_2026-12-09.md`,
+    a99fe12).
+  - Accepted by the Owner: "Owner nghiệm thu [B] trên BO20 theo b_grading_2026-12-09.md".
+  - SSH pilot fingerprint SHA256:xO+sIkX0xTFtSYZY6wBsAiwxAe/+dbxgsLSjEAdOWcs. The three files were removed after the
+    pre-checks; the backtest_system key was kept.
 
