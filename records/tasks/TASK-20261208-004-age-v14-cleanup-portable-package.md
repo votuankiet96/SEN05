@@ -1003,4 +1003,13 @@ install block). Next: the Owner copies the files by Google Drive and runs guide 
   and for its own stdout) and proposed DEC-20261209-005: kit zip dc507d22…846f, age_kit.py a9fb5cb8…e0cf.
   - Reproduced on OG8; fix tested under Windows-like encodings and on Linux (real OG8 check 14 PASS, 0 FAIL).
   - Windows test: one `check` on BO20 with the new kit. No reinstall.
+- 2026-12-09: MA-AGE d8b728d9 graded [B] from the BO20 evidence (install.log, pilot record, check report
+  check_20261209T064654Z, graphify 0.9.77, Robots settings e9909636…77a4): **all 19 mandatory [B] criteria PASS**,
+  B1 and B2 included (`records/evidence/DEC-20261209-004/bo20/b_grading_2026-12-09.md`).
+  - Check run: helper 8674a304 under `-X utf8`, allowed by the Owner. 15 PASS, 0 FAIL.
+  - SSH pilot fingerprint: SHA256:xO+sIkX0xTFtSYZY6wBsAiwxAe/+dbxgsLSjEAdOWcs; all three files removed; the
+    backtest_system key kept.
+  - Awaiting the Owner's acceptance of [B].
+  - Separately pending: the Windows run of the fixed kit (DEC-20261209-005). The fixed kit was not yet copied to
+    BO20, and MA-BO stopped correctly.
 
