@@ -83,3 +83,5 @@ good, with structure, design, EN/VI toggle, diagrams and gate simulator kept. Th
   - Kit 465822fe… is not released. The final kit, after the OE10 acceptance issue, carries this file byte for byte
     under its own decision, which supersedes this one.
   - The official kit stays aedcddba… (DEC-20261209-007) until then.
+- 2026-12-09: superseded in proposal by DEC-20261209-009 (final kit 5a40c07a…, which carries the white paper
+  1b048004… byte for byte).

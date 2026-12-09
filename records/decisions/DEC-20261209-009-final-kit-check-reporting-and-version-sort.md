@@ -1,0 +1,91 @@
+---
+id: DEC-20261209-009
+type: decision
+title: "Final installation kit 1.4: acceptance check reports the nested call in full, extension versions sorted by number; accepted white paper included"
+class: D3
+status: proposed
+module: AGE
+proposer: {role: MA, instance: "MA-AGE (Opus 5.5) on OG8", session: d8b728d9-fadf-4ec5-a16e-ad2fac0f9880, host: OG8}
+approver: {role: null, identity: null}
+provenance: {level: P0, evidence: null}
+subject_revision: {kind: sha256, value: 5a40c07a5ccf80fb64d5096ff86d0d8d1ca024bb391da046580f9b6f8569a230}
+scope: >
+  AGE_Install_Kit_v1.4.zip, SHA-256 5a40c07a5ccf80fb64d5096ff86d0d8d1ca024bb391da046580f9b6f8569a230 (OG8
+  ~/sen05_age_audit/v14/kit/candidate/). Its files are in records/evidence/DEC-20261209-009/kit/:
+  - age_kit.py b62baee6e1ac826edb42aa3605683936358b3c3619e1575ea3711cc5007a0822 (two changes, below);
+  - the four wrappers, changed only in the embedded SHA-256 of age_kit.py: Install_AGE.bat 4964c940…,
+    Uninstall_AGE.bat 37177117…, Install_AGE.sh fb7cd91b…, Uninstall_AGE.sh 45030341…;
+  - SEN05_AGE_White_Paper.html 1b048004446ba2ae85b73c24348921c35679068dffde591185054bb0a7ab940f, as accepted by the
+    Owner (DEC-20261209-008 Log), byte for byte;
+  - README.md 02f6b2fb… and the approved package (zip a978cc1b…da70888, manifest 319b964e…4446, commit 69618a9),
+    unchanged.
+  On approval it replaces aedcddba… (DEC-20261209-007) as the official kit; kit 465822fe… (DEC-20261209-008) was
+  never released. Also in scope: rerunning `age_kit.py check` of this kit on OE10 in the existing role session, with no
+  reinstall, to complete the acceptance of DEC-20261209-007.
+  Not changed: AGE runtime, governance, registry, role cards, install and uninstall logic.
+date_proposed: "2026-12-09"
+date_decided: null
+supersedes: [DEC-20261209-008]
+related: [DEC-20261209-007, DEC-20261209-006, DEC-20261209-005]
+---
+
+## Context
+
+On OE10 the first `age_kit.py check` (kit aedcddba) reported `[FAIL] nested designation refused: session unknown;
+roles.jsonl 1 -> 1; reply: ''`. MA-OE's diagnosis showed the following:
+- `find_claude()` chose the right executable.
+- The same subprocess call succeeded: Claude Code 2.1.337, exit 0, a session id.
+- The nested designation was refused (roles.jsonl 1 → 1).
+
+The cause of the first failure remains UNKNOWN. The report could not show it, because when stdout was not JSON the
+check printed only stderr, and dropped the executable, the exit code and stdout.
+
+Code review found a separate logic error, not the OE10 cause: `find_claude()` chose the last extension folder by
+name. 2.1.99 sorts after 2.1.337 by name, and the two parent folders were concatenated.
+
+The Owner asked to:
+- improve the report without recording credentials;
+- fix the version sort, as a small change;
+- build no process discovery;
+- combine the fix with the accepted white paper;
+- rerun acceptance on OE10 with the final kit, without reinstalling.
+
+## Decision (proposed)
+
+1. **Report.** When the nested `claude -p` call gives no JSON session id, the detail line contains:
+   - the executable path;
+   - the exit code;
+   - the roles.jsonl count;
+   - stdout and stderr, cut to 300 characters each.
+
+   Anything that looks like a credential is masked first: `sk-ant-…`, `Bearer …`, and `api key`, `token`,
+   `password`, `secret` or `authorization` followed by a value. The PASS path and its reply text are unchanged.
+2. **Version sort.** `find_claude()` takes the extension binary with the highest numeric version across both
+   extension folders. `claude` on PATH is still preferred, as before.
+3. **Wrappers.** They embed the new SHA-256 of age_kit.py. Nothing else changes in them.
+4. **OE10.** The Owner copies the kit to OE10 and extracts it into a new folder. AGE is not reinstalled. In the
+   existing OE role session, the new `check` runs once.
+
+   Acceptance of DEC-20261209-007 is complete when all of these hold:
+   - `ACCEPTANCE CHECKS: 15 PASS, 0 FAIL`;
+   - `/compact` and resume both answer role MA, framework 1.4;
+   - `catchup.md` is created;
+   - the Owner confirms no effect on trading.
+
+   If the nested call fails again, the report now shows why, and MA-AGE decides from that evidence.
+
+## Evidence (VERIFIED, OG8)
+
+The details are in records/evidence/DEC-20261209-009/tests_2026-12-09.txt.
+- **T1, version sort:** new 2.1.340 against the old choice 2.1.338-x, from a fake extensions tree.
+- **T2, masking:** the cases listed in the file.
+- **T3, real check** from the extracted kit: 14 PASS, 0 FAIL. The nested refusal passed.
+- **T4, fake failing claude:** the FAIL line shows the path, `exit 3`, the masked stdout and the masked stderr. The
+  saved report contains no secret string.
+- **T5, wrapper:** the SHA check passed, and the run stopped at the running-Claude check with "AGE was not changed".
+- **Kit:** `sha256sum -c` gives OK for all eight files. The HTML and the README are byte-identical to the accepted
+  ones.
+
+## Log
+
+- 2026-12-09: created (proposed) by MA-AGE session d8b728d9 after the OE10 diagnosis.

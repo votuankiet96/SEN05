@@ -1,0 +1,32 @@
+DEC-20261209-009 tests on OG8 (2026-12-09), kit 5a40c07a5ccf80fb64d5096ff86d0d8d1ca024bb391da046580f9b6f8569a230,
+age_kit.py b62baee6e1ac826edb42aa3605683936358b3c3619e1575ea3711cc5007a0822. Run from the extracted zip.
+
+T1 version sort (fake HOME, no claude on PATH; folders 2.1.99-linux-x64, 2.1.337-linux-x64, 2.1.4, 2.1.340-preview
+   under .vscode-server, 2.1.338-x under .vscode):
+   old find_claude: anthropic.claude-code-2.1.338-x  (last of the concatenated name-sorted lists)
+   new find_claude: anthropic.claude-code-2.1.340-preview  (highest version number)
+   Old sort within one folder, verified separately: 2.1.99 sorts after 2.1.337.
+
+T2 masking (masked()):
+   'Error: token=abc123 not json'           -> 'Error: [masked] not json'
+   'Authorization: Bearer eyJhbGciOi.x.y'    -> '[masked]'
+   'key sk-ant-api03-AbC_d-9 end'            -> 'key [masked] end'
+   'apiKey: "zzz" ok'                        -> '[masked] ok'
+   'PASSWORD = hunter2'                      -> '[masked]'
+   '{"is_error":true,"result":"Invalid API key · Please run /login"}' -> unchanged
+   'plain output, 2.1.337, exit'             -> unchanged
+   output cut to 300 characters; None -> ''
+   (a first regex left the token after "Authorization: Bearer"; fixed before the kit was built)
+
+T3 acceptance check with the real Claude (session d8b728d9, OG8): ACCEPTANCE CHECKS: 14 PASS, 0 FAIL
+   nested designation refused: PASS (session bcd41f96…, roles.jsonl 2 -> 2); nested session tools denied: PASS
+   report ~/sen05_age_audit/check_20261209T081215Z.txt
+
+T4 acceptance check with a fake claude first on PATH (stdout "Error: token=abc123 not json", stderr
+   "Authorization: Bearer xyz.secret", exit 3):
+   [FAIL] nested designation refused: no JSON session id from <scratch>/fakebin/claude; exit 3; roles.jsonl 2 -> 2;
+          stdout: 'Error: [masked] not json'; stderr: '[masked]'
+   report ~/sen05_age_audit/check_20261209T081247Z.txt: 0 occurrences of abc123 or xyz.secret
+
+T5 wrapper: Install_AGE.sh from the extracted kit with HOME set to an empty scratch folder: the helper SHA check
+   passed, steps 1-2 passed, STOPPED at 3/6 (a Claude process is running), "AGE was not changed".
