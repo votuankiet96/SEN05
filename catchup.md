@@ -1,31 +1,21 @@
 # catchup — AGE workspace (sen05_age)
 
-Handoff note between sessions. `## Now
-
-- Updated: 2026-12-09 by MA-AGE session d8b728d9 (final kit 940420b8 proposed; OE10 check rerun pending)
-- Scope: local (OG8 / vm-og, workspace sen05_age, primary AGE repository); system-wide claims cite DEC/TASK/RISK
-- Branch: released @ 9136343 (framework 1.4, installed 69618a9); main ahead by records only; no other branches or worktrees
-- State: AGE v1.4 in force on OG8 (primary) and BO20 (read-only); official kit aedcddba (DEC-20261209-007: bilingual HTML white paper, code as accepted on BO20); evidence ~/sen05_age_audit (only copy, RISK-017)
-- Done: TASK-20261208-004 closed; DEC-20261209-006 and -007 approved (production-host principle; kit aedcddba + OE10 trial)
-- Approved: DEC-20261209-007 (d933c2c), -006, -005 (kit, a4d9170), -004, -003, -002, -001, DEC-20261208-011, -009/010; registry option A (no change now)
-- Pending: Owner approves DEC-20261209-009 (final kit 940420b8: check reporting, version sort, white paper 1b048004; candidate/); then OE10 reruns check without reinstall, /compact, resume, catchup.md; Drive kit replacement; RISK-017
-- Next: grade the OE10 rerun against DEC-20261209-007; make kit 940420b8 official. No runtime, governance, registry or design change
-
-## Log` gets one
+Handoff note between sessions. `## Now` is replaced on each update (at most 1,500 characters); `## Log` gets one
 dated line per event, pointing to DEC/TASK/commit. Authoritative detail lives in `records/`; this file never copies it.
 
 ## Now
 
-- Updated: 2026-12-09 by MA-AGE session d8b728d9 (TASK-20261208-004 done; AGE v1.4 project open; OE/DE next)
+- Updated: 2026-12-09 by MA-AGE session d8b728d9 (white paper rewritten per Owner directive, draft for review; catchup.md structure repaired)
 - Scope: local (OG8 / vm-og, workspace sen05_age, primary AGE repository); system-wide claims cite DEC/TASK/RISK
 - Branch: released @ 9136343 (framework 1.4, installed 69618a9); main ahead by records only; no other branches or worktrees
-- State: AGE v1.4 in force on OG8 (primary) and BO20 (read-only); official kit c3f5f781 (DEC-20261209-005); evidence ~/sen05_age_audit (only copy, RISK-017)
-- Done: TASK-20261208-004 closed ([D-OG8], [B], kit fix + white paper)
-- Approved: DEC-20261209-005 (kit, a4d9170), -004, -003, -002, -001, DEC-20261208-011, -009/010; registry option A (no change now)
-- Pending: Owner reviews WHITE_PAPER.md, replaces the Drive kit; DEC-20261209-006 (production-host principle) proposed; OE and og18 host surveys; MA-WE trims WE ## Now; RISK-017
-- Next: on DEC-20261209-006 and the survey output, propose one D3 deployment decision per host (OE, then DE) using the kit unchanged
+- State: AGE v1.4 in force on OG8 (primary) and BO20 (read-only); OE10 installed (kit aedcddba), acceptance incomplete; official kit aedcddba; candidate 940420b8 (DEC-20261209-009); evidence ~/sen05_age_audit (only copy, RISK-017)
+- Done: DEC-20261209-006 and -007 approved; white paper rewritten (records/evidence/WP-20261209-rewrite/, not in any kit)
+- Approved: DEC-20261209-007 (d933c2c), -006, -005 (kit, a4d9170), -004, -003, -002, -001, DEC-20261208-011, -009/010; registry option A (no change now)
+- Pending: Owner reviews the rewritten white paper (no kit change until accepted); DEC-20261209-009 approval; OE10 rerun (check without reinstall, /compact, resume, catchup.md); Drive kit replacement; RISK-017
+- Next: act on the Owner's review; grade the OE10 rerun against DEC-20261209-007. No runtime, governance, registry or design change
 
 ## Log
+- 2026-12-09 white paper rewritten from its purpose (Owner directive), draft for review; catchup.md ## Now repaired (since d933c2c the stale block was injected)
 - 2026-12-09 OE10 diagnosis: find_claude correct, nested refusal works, first FAIL cause UNKNOWN; final kit 940420b8 proposed (DEC-20261209-009)
 - 2026-12-09 white paper HTML 1b048004 accepted by the Owner; kit 465822fe not released; final kit after the OE10 fix
 - 2026-12-09 OE10 installed (kit aedcddba): check 13 PASS, 1 FAIL (nested test did not start); white paper revised, DEC-20261209-008 proposed (kit 465822fe)
