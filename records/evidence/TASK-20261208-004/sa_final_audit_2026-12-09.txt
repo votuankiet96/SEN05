@@ -1,0 +1,184 @@
+SA FINAL AUDIT — AGE v1.4, ứng viên 69618a9 (TASK-20261208-004)
+=================================================================
+
+Ngày: 2026-12-09
+Người audit: SA (Senior Auditor), Opus 5.5, session 16de7af7-d01e-4e90-9ffb-8249ab1773cf, OG8 / vm-og,
+  workspace sen05_age; vai do Owner chỉ định (`ROLE: SA`)
+Đối tượng: source_commit 69618a9a180bf8ae5baf5bf70e40c826e14c18c4
+  manifest_sha256 319b964e91450415b788925091f961b1899ce2153fa516a049aea61f016a4446
+  zip_sha256      a978cc1bf0d58bd3b94233f85b2796e7467eb64f60ed62f9612f47d71da70888
+  tools/age_deploy.sh SHA-256 4d60d4744e1e8f9af959d1a271a52720b67f21e81a852d612a09180a9332fcff
+Phạm vi: sáu trọng tâm Owner bổ sung. Chỉ đọc:
+  - không chạy lại test đã có bằng chứng;
+  - không chạy công cụ hay script nào của ứng viên;
+  - không sửa implementation.
+  Nguồn đã đọc:
+  - TASK-20261208-004 (Plan, AC, Evidence, Log);
+  - ma_review_2026-12-09.txt, kết quả W0;
+  - git show 69618a9 của tools/age.py và tools/age_deploy.sh;
+  - mã graphify hook-guard bản trên OG8.
+
+Owner chấp nhận (2026-12-09; ghi danh, không xác thực):
+  "Owner chấp nhận kết quả Final Audit — CONDITIONAL PASS và toàn bộ điều kiện A1–A4, C1–C5, B1–B2."
+
+KẾT LUẬN: CONDITIONAL PASS
+- [D-OG8]: Owner có đủ căn cứ phê duyệt triển khai thực tế trên OG8, kèm điều kiện A1–A4.
+- Cleanup: chưa. Chỉ chạy sau nghiệm thu [D-OG8] và khi đủ C1–C5.
+- [B] BO20: quyết định riêng sau khi OG8 được nghiệm thu, kèm B1–B2.
+
+0. Căn cứ cho [D-OG8]
+- Artifact, VERIFIED 2026-12-09 (SA đo lại):
+  - SHA-256 của zip, digest MANIFEST.json và source_commit trong manifest đúng ba giá trị ở trên;
+  - age.py trong zip giống hệt blob tools/age.py của 69618a9;
+  - SHA-256 của tools/age_deploy.sh tại 69618a9 đúng giá trị ở trên;
+  - N2: git diff aa3268b main trên các đường dẫn whitelist rỗng.
+- Đường lùi: v1.3 giữ nguyên tới cleanup (age_redis.py qua revert, Redis 6381, state cũ). Cài trước, merge sau.
+  verify --repo lỗi thì tự rollback. Rollback đã diễn tập ở AC15.
+- Bằng chứng end-to-end chỉ có được sau khi triển khai (mục 1).
+- Không tiến trình giao dịch nào phụ thuộc AGE. Cleanup dừng nếu MainPID của redis-server, redis6380 hoặc we-worker
+  đổi.
+
+1. Bằng chứng ở mức thành phần và mức end-to-end
+- [U] AC01–AC10: thành phần. HOME tạm; chuỗi tiến trình được bơm vào.
+- [I] AC11–AC16: tích hợp cô lập, chưa phải E2E.
+  - Thật: binary Claude Code 2.1.339, cơ chế hook, /proc của OG8, lệnh gate đã cài.
+  - Giả lập hoặc loại trừ:
+    - settings test (--setting-sources project,local), model haiku;
+    - mọi phiên là `claude -p` chạy lồng dưới phiên IE;
+    - fixture: matcher bỏ Agent; output hook vào /dev/null; AC12 phiên A không có gate;
+    - AC15 dùng settings đã đổi đường dẫn, pgrep/systemctl/ss giả.
+- [W0]: hành vi nền tảng Windows (probe script), không chạy mã AGE.
+- Build lại: tái lập artifact (VERIFIED).
+- E2E trên cấu hình thật: chưa có. Chỉ [D-OG8] và [B] cung cấp được.
+- Phát hiện (INFERRED, từ mô tả [I] và đọc mã):
+  - Mọi phiên [I] đều chạy lồng. Vì vậy mọi designation trong [I] bị từ chối, và `role` trả "has not designated".
+  - Hệ quả: đường thành công của designation, role, thẻ vai và dòng roles.jsonl ở v1.4 chỉ có bằng chứng [U].
+  - Token (AC13) đo trên phiên haiku lồng, không phải VS Code thật.
+
+2. Chỉ định vai và phát hiện Claude lồng nhau trên cấu hình thật
+- Mã, VERIFIED:
+  - designate() chỉ nhận đúng `ROLE: SA|MA|IE`;
+  - nested_claude(): ≥ 2 tiến trình claude trong chuỗi cha là lồng; không đọc được thì coi là lồng;
+  - trên Windows, kiểm tra chạy ở UserPromptSubmit dạng thường, không dưới timeout.exe (đúng quyết định W0).
+- Khoảng trống: tiêu chí [D-OG8] có "role flow" nhưng không có phép thử lồng nhau trên cấu hình thật.
+- A1 (trong nghiệm thu [D-OG8], với hook thật đã cài):
+  (a) Chỉ định vai thành công ở panel VS Code và ở CLI trong terminal: designation, đúng một lệnh role, thẻ vai;
+      state/roles.jsonl có đúng một dòng mới, đủ các trường của Plan 4.
+  (b) Lồng nhau bị từ chối: từ một phiên đã có vai, trong thư mục tạm, dùng Bash tool chạy
+      `claude -p "ROLE: SA" --model haiku`. Kỳ vọng:
+      - "designation refused: … runs under another Claude process";
+      - không có <id>.designation;
+      - roles.jsonl không có dòng mới;
+      - mọi tool của phiên lồng bị từ chối.
+- Giới hạn đã biết (RISK-001): tiến trình tách cha (setsid, double fork) không bị phát hiện. Không bắt buộc test.
+- Windows: Toolhelp32 chưa từng chạy (UNKNOWN). Tiêu chí [B] "nested designation is refused" giữ là bắt buộc.
+
+3. Graphify hooks trên BO20 và hiệu lực deny của AGE
+- Dữ kiện:
+  - Robots\.claude\settings.json, VERIFIED (output W0 block 1 do Owner chạy):
+    - PreToolUse `Bash|Grep` gọi `graphify.EXE hook-guard search`;
+    - `Read|Glob` gọi `graphify.EXE hook-guard read`;
+    - lệnh đầy đủ, không có --strict; không có disableAllHooks.
+  - Mã graphify hook-guard trên OG8 (0.9.85):
+    - không bao giờ trả permissionDecision "allow";
+    - chỉ trả additionalContext, hoặc "deny" ở strict mode;
+    - lỗi thì không in gì, exit 0.
+  - AGE từ chối bằng exit 2 (W0 c2).
+- Đánh giá (INFERRED): theo mã đã đọc, graphify không có đường nào ghi đè deny của AGE. Còn UNKNOWN:
+  - phiên bản graphify.EXE trên BO20;
+  - quy tắc gộp nhiều quyết định PreToolUse;
+  - tổ hợp hai hook chưa chạy cùng nhau.
+- OG8: không file settings nào gọi graphify (VERIFIED). Không ảnh hưởng [D-OG8].
+- B1 (trong [B]): thử trong chính workspace Robots, với settings thật.
+  - Phiên chưa có vai: Bash (một lệnh grep), Grep, Read một file .cs, Glob đều bị từ chối, với thông điệp AGE GATE.
+  - Sau khi có vai: cả bốn chạy được; lời nhắc của graphify không chặn.
+  - Ghi `graphify.EXE --version`.
+  - Có tool nào chạy được khi chưa có vai: uninstall và báo Owner.
+
+4. Toàn vẹn khi chạy: giới hạn của việc gate chỉ kiểm manifest digest
+- Cơ chế, VERIFIED (đọc mã 69618a9):
+  - Nạp part 1–4, get, role, AGE UPDATE khi digest đổi: kiểm đầy đủ (verify_release): digest manifest so với
+    install.json, danh sách file chính xác, SHA-256 từng file.
+  - Gate: chỉ sha256(MANIFEST.json) == install.json.manifest_sha256, load markers và vai. Không hash file
+    governance, thẻ vai hay age.py.
+  - UserPromptSubmit: digest manifest không đổi thì dừng, không kiểm từng file.
+- Hệ quả:
+  (1) Text đã nạp vào context là bản đã kiểm; file bị sửa sau đó không làm hỏng context hiện có.
+  (2) Một file trong current/ bị sửa, manifest giữ nguyên: phiên đang chạy vẫn được cho qua. Lỗi lộ ra ở lần nạp kế
+      (phiên mới, /clear, /compact): gate từ chối. verify cũng phát hiện.
+  (3) age.py bị sửa thì chạy ngay ở lần gọi hook kế; không công cụ nào tự kiểm được chính nó.
+  (4) Tiến trình cùng tài khoản có thể viết lại nhất quán file, MANIFEST.json và install.json, và bản đó được chấp
+      nhận. install.json là gốc tin cậy nhưng mọi phiên ghi được (RISK-001).
+- Kết luận: cơ chế phát hiện hỏng hóc do vô ý và cài dở dang, không chống giả mạo.
+- So với v1.3 (INFERRED): v1.3 chạy tools/age_redis.py trong working tree của repo. v1.4 chạy từ thư mục cài, nên cách
+  ly tốt hơn. Không phải thoái lui.
+- A2:
+  - không đổi mã;
+  - `verify` (không --repo) bắt buộc trong nghiệm thu [D-OG8], trước cleanup và trước [B];
+  - giới hạn của gate được ghi trong Evidence của TASK và dưới RISK-001.
+
+5. Cleanup chỉ sau khi nghiệm thu và sau khi bảo toàn bằng chứng
+- Script tự kiểm (VERIFIED):
+  - không còn claude;
+  - verify --repo đạt;
+  - ứng viên đã merge;
+  - không settings nào gọi age_redis.py;
+  - legacy_session_roles.jsonl đã commit;
+  - EV3/EV4 sạch;
+  - đã có bundle;
+  - MainPID giao dịch không đổi.
+- Script không kiểm được việc Owner đã nghiệm thu. Việc này dựa vào hành vi.
+- Chưa được bảo toàn (VERIFIED 2026-12-09):
+  - G1: ~/.claude/settings.json.age-bak-20261208T155730015294Z và …509670Z (từ lần cài v1.3; một trong hai có thể là
+    settings gốc trước AGE, INFERRED, nội dung chưa đọc), cùng first_transition_backup. Cleanup xóa mọi backup có tên
+    ≤ first_transition_backup. Các file này không nằm trong bundle.
+  - G2: zip đã duyệt chỉ có ở ~/.cache/age_v14_test/dist/. [B] bắt buộc dùng đúng file này.
+  - G3: log thô của [I] (~/.cache/age_v14_test/it, 3,5 MB) và rehearse.sh chỉ nằm trong cache.
+  - G4: bundle ở ~/sen05_age_audit, cùng VM (RISK-017).
+- A3: cleanup tách khỏi triển khai; chỉ chạy khi đủ C1–C5:
+  - C1: Owner đã nghiệm thu [D-OG8], có trích dẫn. Mọi tiêu chí đạt, kể cả A1, A2. Bằng chứng nghiệm thu đã commit
+    lên main.
+  - C2: sao G1 vào ~/sen05_age_audit (quyền 700) kèm SHA-256, hoặc Owner ghi rõ chấp nhận xóa.
+  - C3: sao zip đã duyệt (kèm ba giá trị) và log [I] vào ~/sen05_age_audit kèm SHA-256. Nên làm trước deploy.
+  - C4: Owner sao bundle và thư mục audit ra ngoài VM, hoặc ghi lý do không làm.
+  - C5: verify đạt ngay trước cleanup. Không còn phiên Claude nào.
+- Tính đảo ngược: sau cleanup, state, Redis và backup cũ mất hẳn. Mã v1.3 vẫn quay lại được qua Git (revert, rồi
+  age_redis.py install); bằng chứng runtime cũ thì không.
+
+6. Phạm vi ảnh hưởng của rollback tới settings ngoài AGE (VERIFIED, đọc mã)
+- age_deploy.sh rollback (lần chuyển đổi đầu):
+  - uninstall tạo backup mới, rồi `cp -p first_transition_backup` vào ~/.claude/settings.json;
+  - mọi thay đổi khóa ngoài AGE trong file này kể từ lúc cài đều bị hoàn tác: model, quy tắc allow, plugin, hook khác;
+  - thực tế có xảy ra: Claude Code đã tự ghi `model` (3e0b383d… → ac96a935…, MA điểm 6; file hiện vẫn là ac96a935…);
+  - dữ liệu nằm trong backup của uninstall, nhưng không được gộp lại tự động.
+- age.py rollback: chỉ đổi current và previous, không chạm settings.
+- uninstall: khôi phục bytes trước khi cài chỉ khi phần ngoài AGE bằng bản backup; ngược lại chỉ gỡ hook AGE (AC04 [U]).
+- install: ghi lại toàn file dạng JSON chuẩn hóa. Giá trị giữ nguyên; định dạng có thể đổi.
+- Không đường lùi nào ghi vào settings.local.json, ~/.claude.json, settings project (WE, Robots), CLAUDE.md hay
+  memory.
+- A4: Owner ghi nhận đặc điểm này. Thủ tục:
+  - trước rollback: ghi sha256sum ~/.claude/settings.json;
+  - sau rollback: so phần ngoài AGE giữa backup của uninstall và file đã khôi phục, rồi áp lại bằng tay những thay đổi
+    muốn giữ.
+  - Không đổi script (đổi thì phải ràng buộc lại SHA-256).
+
+Ghi nhận khác (rủi ro thấp, không chặn)
+- O1 (INFERRED từ mã, chưa test): sau khi cài v1.4, global_installed() của v1.3 trả False.
+  - Hook project v1.3 trong worktree TASK-20261208-003 (.claude/settings.json) và trong
+    ~/.cache/age_v13_test/v/sen05_age hoạt động lại.
+  - Hai gate sẽ tự khóa nhau (fail-closed).
+  - Không mở phiên ở đó trong khoảng từ deploy đến cleanup.
+- O2: merge thất bại sau khi đã cài thì hook project v1.3 của sen05_age hoạt động lại tới khi rollback. Script đã yêu
+  cầu rollback.
+- O3: 2026-12-09 có nhiều tiến trình claude đang chạy (sen05_age, WE). Phải đóng hết trước deploy; script tự kiểm.
+- O4: nit của MA (python3 trong package/README.md trên BO20) xử lý trong hướng dẫn [B].
+
+Bảng điều kiện
+- A1, trong nghiệm thu [D-OG8]: role thành công (panel và CLI, có dòng roles.jsonl) và phép thử lồng nhau trên hook
+  thật.
+- A2, trong nghiệm thu [D-OG8]: verify; ghi giới hạn của gate vào Evidence và RISK-001.
+- A3, trong quyết định [D-OG8]: cleanup tách riêng, chỉ khi đủ C1–C5.
+- A4, trong quyết định [D-OG8]: ghi nhận phạm vi rollback tới settings ngoài AGE, cùng thủ tục.
+- C1–C5, trước cleanup: nghiệm thu đã ghi; backup settings; zip và log [I]; bản sao ngoài VM; verify.
+- B1, trong [B]: thử deny trong workspace Robots thật, với graphify hooks; ghi phiên bản graphify.
+- B2, trong [B]: giữ bắt buộc tiêu chí lồng nhau và Toolhelp32 trên Windows.
