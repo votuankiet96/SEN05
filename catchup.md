@@ -5,14 +5,14 @@ dated line per event, pointing to DEC/TASK/commit. Authoritative detail lives in
 
 ## Now
 
-- Updated: 2026-12-09 by MA-AGE session d8b728d9 (DEC-20261208-011 approved; ready to deploy)
+- Updated: 2026-12-09 by MA-AGE session d8b728d9 (AGE v1.4 deployed on OG8; acceptance in progress)
 - Scope: local (OG8 / vm-og, workspace sen05_age, primary AGE repository); system-wide claims cite DEC/TASK/RISK
-- Branch: released @ 4ee58af (framework 1.3); main = released + records only; branches/worktrees TASK-003 and TASK-004 kept
-- State: AGE v1.3 in force; v1.4 candidate 69618a9 reviewed (MA PASS, SA CONDITIONAL PASS accepted); evidence and wrappers in ~/sen05_age_audit/v14
-- Done: A1-A4/C1-C5/B1-B2 in TASK and DEC-011; run_deploy/run_rollback/run_cleanup.sh rehearsed in a temporary HOME; 5-step guide
-- Approved: DEC-20261208-011 (2026-12-09, deploy v1.4 on OG8 only, at ee186f1; A4 accepted), DEC-20261208-009 (candidate stage only), DEC-20261208-010 (WE, D1, known deviation); DEC-20261208-007/008 executed
-- Pending: Owner closes all Claude sessions, runs the step 3 block (run_deploy.sh), accepts with a new MA-AGE session; clean-up and [B] are later decisions
-- Next: Owner runs og8_deploy_guide.md step 3; no clean-up, Redis 6381 stop or BO20 action before their own approvals
+- Branch: released = main @ 9136343 (framework 1.4, installed 69618a9); branches/worktrees TASK-003 and TASK-004 kept until clean-up
+- State: v1.4 installed in ~/.local/share/sen05_age, verify OK; legacy v1.3 state and Redis 6381 still present (clean-up not done)
+- Done: deploy (wrapper stopped at 5/5 on user D-Bus, state verified, step 5 copies done); A1 panel and nested, A2, WE dry run, tokens
+- Approved: DEC-20261208-011 (deploy on OG8, executed), DEC-20261209-001 (English for installation deliverables), DEC-20261208-009/010
+- Pending: Owner CLI session (A1 CLI, handoff, /compact); Owner acceptance statement; then og8_acceptance.md and clean-up approval
+- Next: no clean-up before acceptance and approval; run_cleanup.sh gets D-Bus check and English first; no session in TASK-003 worktree or ~/.cache/age_v13_test
 
 ## Log
 - 2026-12-08 Phase 5 complete (DEC-20261208-006)
@@ -41,3 +41,4 @@ dated line per event, pointing to DEC/TASK/commit. Authoritative detail lives in
 - 2026-12-09 SA final audit recorded; DEC-20261208-011 proposed with the OG8 deploy guide; evidence preserved in ~/sen05_age_audit/v14 (TASK-20261208-004)
 - 2026-12-09: MA-AGE d8b728d9: Owner asked for KISS; the deploy procedure was cut to 5 Owner steps with self-checking wrappers (run_deploy/run_rollback/run_cleanup.sh), rehearsed in a temporary HOME; DEC-011 binds their digests. Nothing deployed.
 - 2026-12-09: MA-AGE d8b728d9: Owner approved DEC-20261208-011 at ee186f1 (OG8 only; A4 accepted; clean-up and BO20 excluded). Ready for the Owner to run step 3.
+- 2026-12-09: MA-AGE d8b728d9: v1.4 deployed on OG8 (merge 9136343); wrapper stopped at 5/5 on user D-Bus, Owner kept v1.4; state verified, step 5 copies done; acceptance checks run; DEC-20261209-001 English convention recorded.

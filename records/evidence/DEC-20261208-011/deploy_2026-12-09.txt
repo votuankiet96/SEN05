@@ -1,0 +1,76 @@
+AGE v1.4 deployment on OG8 (DEC-20261208-011): run record and post-deploy checks
+Recorded by MA-AGE session d8b728d9-fadf-4ec5-a16e-ad2fac0f9880, 2026-12-09, after the Owner ran guide step 3.
+Raw logs are in ~/sen05_age_audit/v14 (mode 600). Their SHA-256 values are listed below and in its SHA256SUMS.
+
+1. Runs of run_deploy.sh (68e13005...79c5) by the Owner
+
+   run_deploy_20261209T021834Z.log  dc18e0fa...0a4e
+     Stopped at step 1/5: a claude process was still running (the VS Code extension). Nothing installed.
+   run_deploy_20261209T022000Z.log  3d877c90...09e9
+     Steps 1-4 passed: no Claude session, zip and script digests, pre-state, age_deploy.sh deploy.
+     The deploy step:
+       - preflight OK;
+       - bundle sen05_age-20261209T022001Z.bundle (d9f80fe8...9234);
+       - export-evidence: 90 sessions, commit 8bc5d03;
+       - install of 1.4 (69618a9);
+       - settings backup settings.json.age-bak-20261209T022002958101Z;
+       - settings ac96a935... -> c7697992...;
+       - verify OK;
+       - merge 9136343;
+       - verify --repo OK.
+     Step 5/5 passed verify and verify --repo. It then stopped at the age-redis check with a FALSE reason:
+     "age-redis (Redis 6381) is no longer running".
+   run_deploy_20261209T022056Z.log  a0b9e723...929f
+   run_deploy_20261209T022110Z.log  b883a419...a847
+     Reruns. Both stopped at step 2/5 because an installation exists. This is correct; the wrapper does not deploy
+     twice.
+
+2. Wrapper defect (cause of the step 5 stop)
+   - VERIFIED: in the Owner's terminal, every `systemctl --user` call failed with "Failed to get properties: Process
+     org.freedesktop.systemd1 exited with status 1". The values of we-worker MainPID and age-redis state were
+     therefore empty, in pre_deploy_state.txt and in step 5. The empty before value equalled the empty after value,
+     so the PID comparison passed with no information. `systemctl --user is-active age-redis` failed, which gave the
+     false "not running" stop.
+   - VERIFIED: system-level `systemctl` (redis-server, redis6380) worked in the same terminal.
+   - VERIFIED (MA, 2026-12-09): with both variables unset, systemctl prints a different message ("$DBUS_SESSION_BUS_ADDRESS
+     and $XDG_RUNTIME_DIR not defined"). With XDG_RUNTIME_DIR=/run/user/1000 and
+     DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus it works. The Owner confirmed the same with these values.
+   - INFERRED: the Owner's terminal had DBUS_SESSION_BUS_ADDRESS pointing at a session bus without systemd
+     activation. UNKNOWN: which terminal setup produced it. No further investigation.
+   - Defect D-W1: step 3 accepted empty user-service values instead of stopping before any change. If it had
+     stopped, nothing would have been installed.
+   - Defect D-W2: after a complete deploy, the stop text told the Owner to run Rollback. The Owner checked instead
+     and kept v1.4, which was correct.
+   - Rehearsal limit: the rehearsal stubbed systemctl, so a failing user bus was not covered.
+   - Approved artifacts are unchanged. age_deploy.sh and the package worked as designed. run_deploy.sh is not
+     changed or rerun (Owner: no redeploy).
+
+3. Current state (MA, 2026-12-09, read only), all VERIFIED
+   - verify: OK (A2 after deploy). Framework 1.4, source_commit 69618a9, manifest 319b964e...4446, zip a978cc1b...0888.
+   - verify --repo: OK. `released` = `main` = 91363439abaceb969d0bb94e37ee2fdc91c4ee4a.
+   - redis-server MainPID 1282212 and redis6380 MainPID 1282169: unchanged from pre_deploy_state.txt.
+   - we-worker MainPID 1106196, active since 2026-12-06 06:56:41 UTC.
+   - age-redis MainPID 1200678, active since 2026-12-07 13:31:37 UTC (Redis 6381 listening).
+   - The pre-deploy value of we-worker was not captured (defect D-W1). The unchanged ActiveEnterTimestamp of
+     we-worker and age-redis, both before the deploy, show that neither was restarted.
+   - Bundle checksum OK (~/sen05_age_audit/bundles.sha256).
+   - first_transition_backup settings.json.age-bak-20261209T022002958101Z has SHA-256 ac96a935..., equal to the
+     pre-deploy settings.
+
+4. Step 5 items completed by MA (copies into the audit folder only; no service or install change)
+   - settings_backups/settings.json.age-bak-20261209T022002958101Z  ac96a935...9ab4 (C2)
+   - install.json.at-deploy-20261209T022522Z                       aeb8a5c6...9831
+   - post_deploy_state.txt                                         e3b52fb8...dd7f
+   - pre_deploy_state.txt 930f9fe5...060b and the four run logs were added to SHA256SUMS. The check reports 18
+     entries, all OK.
+   - Files in the audit folder set to mode 600; the folder stays 700.
+
+5. D-Bus and the clean-up
+   - VERIFIED: `age_deploy.sh cleanup` runs under `set -euo pipefail`. Its first user-bus call
+     (`before=$(... systemctl --user show ... we-worker)`) comes before any deletion. A test of the same construct
+     exits at the assignment. With a broken user bus, clean-up therefore stops before removing anything.
+   - To be done before the clean-up approval: run_cleanup.sh (not yet approved) sets
+     XDG_RUNTIME_DIR=/run/user/$(id -u) and DBUS_SESSION_BUS_ADDRESS=unix:path=$XDG_RUNTIME_DIR/bus. It stops
+     before any change unless `systemctl --user is-active` reports we-worker and age-redis active with non-empty
+     MainPIDs. Its messages move to English (Owner convention DEC-20261209-001). It is rehearsed, including a
+     failing user bus, and its new digest is bound in the clean-up approval.

@@ -734,25 +734,35 @@ current settings (ac96a935…); `SHA256SUMS`.
 
 ## Handoff
 
-**Next: the Owner closes every Claude session and runs guide step 3 ([D-OG8] on OG8).** DEC-20261208-011 was
-approved by the Owner on 2026-12-09 at commit ee186f1 (A4 accepted; clean-up and BO20 excluded).
+**Next: the [D-OG8] acceptance on OG8** (DEC-20261208-011, approved 2026-12-09). AGE v1.4 is installed and merged
+(`released` 9136343); record `records/evidence/DEC-20261208-011/deploy_2026-12-09.txt`.
 
-- Guide for the Owner: `records/evidence/DEC-20261208-011/og8_deploy_guide.md`. It has 5 steps:
-  1. approve;
-  2. close every Claude session;
-  3. run one block, which runs `~/sen05_age_audit/v14/run_deploy.sh` (checks, backup, preflight, deploy, verify, and
-     a stop with the reason on the first failure);
-  4. reopen Claude and accept with a new MA-AGE session (A1, A2);
-  5. approve the clean-up and run one block (`run_cleanup.sh`, which checks C1, C2, C3 and C5 itself).
-- Rollback before acceptance: one block (`run_rollback.sh`, A4).
-- Bound values:
-  - source_commit `69618a9…`, manifest `319b964e…4446`, zip `a978cc1b…0888`, `age_deploy.sh` `4d60d474…fcff`;
-  - run_deploy.sh `68e13005…79c5`, run_rollback.sh `f7a5fdee…c3a5`;
-  - run_cleanup.sh `7075bf39…6054`, bound in the clean-up approval.
-- Wrappers rehearsed in a temporary HOME: `records/evidence/DEC-20261208-011/rehearsal_2026-12-09.txt`.
-- The approval is recorded. The Owner closes every session (this MA session included) and runs step 3.
-- [B] is a separate decision after OG8 acceptance (B1, B2).
-- Nothing deployed yet: no merge, `released` 4ee58af, nothing installed, Redis 6381 running.
+[D-OG8] status (MA-AGE d8b728d9, 2026-12-09):
+- Passed (VERIFIED):
+  - sessions closed before the deploy;
+  - install with the three values;
+  - verify (A2 after deploy) and verify --repo;
+  - Redis 6379/6380 MainPIDs unchanged; we-worker and age-redis not restarted;
+  - resume of an old session: d8b728d9 started under v1.3 and was reloaded by the v1.4 hooks;
+  - REALITY correct;
+  - governance injected once, with no reinjection on later prompts;
+  - A1 panel: one roles.jsonl line with all 9 Plan 4 fields;
+  - A1 nested: `claude -p "ROLE: SA" --model haiku` in a scratch directory was refused ("runs under another Claude
+    process"), with no designation and no roles.jsonl line, and the installed gate returns exit 2 for that session;
+  - WE workspace (dry run, synthetic session): WE record and REALITY shown;
+  - tokens measured: 28,389 characters in 4 parts, about 8.1k tokens (estimate).
+- Finding, not an AGE defect: WE `## Now` is 1609 characters (limit 1500). The hook therefore points to the file
+  instead of injecting it. MA-WE should trim it; MA-AGE does not edit WE.
+- Open, needs the Owner:
+  - A1 CLI designation;
+  - handoff between two sessions;
+  - /compact.
+  One CLI session covers all three.
+- Then: the Owner's acceptance statement, `og8_acceptance.md` (C1), and the clean-up approval.
+  - Before that approval: run_cleanup.sh gets the user D-Bus check and English messages (DEC-20261209-001) and is
+    rehearsed again.
+  - C4 needs the Owner's statement.
+- [B] is a separate decision (B1, B2), in English (DEC-20261209-001).
 
 ## Log
 
@@ -898,3 +908,12 @@ approved by the Owner on 2026-12-09 at commit ee186f1 (A4 accepted; clean-up and
   - Read-only preflight parts checked on the real environment: N2 whitelist unchanged since aa3268b, `released` is an
     ancestor of main, 69618a9 not in main, reference scan clean.
   - Next: the Owner runs step 3. Status stays review until the [D-OG8] acceptance.
+- 2026-12-09: the Owner ran run_deploy.sh.
+  - age_deploy.sh deploy completed: install 69618a9, merge 9136343, verify and verify --repo OK.
+  - The wrapper stopped at step 5/5 on a false age-redis stop: `systemctl --user` failed in the Owner's terminal
+    (user D-Bus). Defects D-W1 (empty user-service values accepted in step 3) and D-W2 (rollback advice after a
+    complete deploy).
+  - The Owner kept v1.4. MA-AGE d8b728d9 verified the state, completed the step 5 copies (SHA256SUMS: 18 entries,
+    OK) and ran the acceptance checks listed in Handoff.
+  - Evidence: `records/evidence/DEC-20261208-011/deploy_2026-12-09.txt`.
+  - Owner convention DEC-20261209-001: English for installation deliverables.

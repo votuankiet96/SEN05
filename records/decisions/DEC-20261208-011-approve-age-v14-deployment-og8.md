@@ -171,3 +171,10 @@ Approve stage [D-OG8] as scoped above. The SA conditions map as follows.
   - The Owner accepted the A4 rollback scope.
   - Excluded: clean-up (run_cleanup.sh is not yet bound) and BO20 [B].
   - Next: the Owner closes every Claude session and runs guide step 3.
+- 2026-12-09: executed by the Owner with run_deploy.sh (run 20261209T022000Z).
+  - age_deploy.sh deploy completed: install of 69618a9, settings backup, merge 9136343, verify and verify --repo
+    OK.
+  - The wrapper stopped at step 5/5 on a false "age-redis not running": `systemctl --user` failed in the Owner's
+    terminal (user D-Bus; defects D-W1, D-W2).
+  - The Owner kept v1.4: no rollback, no redeploy, no service restart.
+  - MA verified the state and completed the step 5 copies: `deploy_2026-12-09.txt`. Acceptance is next.

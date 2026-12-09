@@ -1,0 +1,14 @@
+Owner statement to MA-AGE session d8b728d9-fadf-4ec5-a16e-ad2fac0f9880, OG8, 2026-12-09 (attributed, not authenticated; RISK-011).
+Verbatim; paragraph breaks as sent.
+
+Owner establishes English as the standard language for all AGE installation packages and technical deliverables.
+
+This includes installer scripts, deployment wrappers, console output, status messages, warnings, error messages, source code comments, README files, installation guides, and technical documentation.
+
+Do not use Vietnamese in installation-facing components.
+
+Apply this requirement to all future releases and deployments, including BO20.
+
+Preserve the integrity of the currently approved v1.4 artifacts. Do not modify approved artifacts without controlled change or repeat deployment solely for language consistency.
+
+Record this as a permanent project convention.
