@@ -5,16 +5,17 @@ dated line per event, pointing to DEC/TASK/commit. Authoritative detail lives in
 
 ## Now
 
-- Updated: 2026-12-09 by MA-AGE session d8b728d9 (white paper rewritten per Owner directive, draft for review; catchup.md structure repaired)
+- Updated: 2026-12-09 by MA-AGE session d8b728d9 (white paper final refinement 1269b437 for Owner review; OE10 acceptance continues with the existing kit)
 - Scope: local (OG8 / vm-og, workspace sen05_age, primary AGE repository); system-wide claims cite DEC/TASK/RISK
 - Branch: released @ 9136343 (framework 1.4, installed 69618a9); main ahead by records only; no other branches or worktrees
 - State: AGE v1.4 in force on OG8 (primary) and BO20 (read-only); OE10 installed (kit aedcddba), acceptance incomplete; official kit aedcddba; candidate 940420b8 (DEC-20261209-009); evidence ~/sen05_age_audit (only copy, RISK-017)
-- Done: DEC-20261209-006 and -007 approved; white paper rewritten (records/evidence/WP-20261209-rewrite/, not in any kit)
+- Done: DEC-20261209-006 and -007 approved; white paper rewrite f40913c6 reviewed by the Owner (7-part structure kept); refinement 1269b437 (records/evidence/WP-20261209-rewrite/, not in any kit)
 - Approved: DEC-20261209-007 (d933c2c), -006, -005 (kit, a4d9170), -004, -003, -002, -001, DEC-20261208-011, -009/010; registry option A (no change now)
-- Pending: Owner reviews the rewritten white paper (no kit change until accepted); DEC-20261209-009 approval; OE10 rerun (check without reinstall, /compact, resume, catchup.md); Drive kit replacement; RISK-017
-- Next: act on the Owner's review; grade the OE10 rerun against DEC-20261209-007. No runtime, governance, registry or design change
+- Pending: Owner reviews white paper 1269b437; DEC-20261209-009 approval; OE10 rerun (check without reinstall, /compact, resume, catchup.md); Drive kit replacement; RISK-017
+- Next: grade the OE10 rerun; after white paper acceptance and OE10 acceptance, build the official kit once (then DP6, DE). No runtime, governance, registry or design change
 
 ## Log
+- 2026-12-09 white paper refined per Owner review (time-bound test results removed, FAIL analysis, AI outside AGE vs governed session, four start conditions): 1269b437
 - 2026-12-09 white paper rewritten from its purpose (Owner directive), draft for review; catchup.md ## Now repaired (since d933c2c the stale block was injected)
 - 2026-12-09 OE10 diagnosis: find_claude correct, nested refusal works, first FAIL cause UNKNOWN; final kit 940420b8 proposed (DEC-20261209-009)
 - 2026-12-09 white paper HTML 1b048004 accepted by the Owner; kit 465822fe not released; final kit after the OE10 fix
