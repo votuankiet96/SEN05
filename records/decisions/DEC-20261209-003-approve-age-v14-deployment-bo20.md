@@ -151,3 +151,10 @@ the install.
   - Transfer by Google Drive. The guide was revised for the transfer, the pilot pre-check and one acceptance
     message; the scripts and package are unchanged.
   - Robots catchup.md: a separate step after a successful install.
+- 2026-12-09: the install procedure for [B] is replaced by DEC-20261209-004 (approved at db5dd8b): the universal kit
+  AGE_Install_Kit_v1.4.zip and Remove_SSH_Pilot_BO20.bat, following
+  records/evidence/DEC-20261209-004/bo20/BO20_steps.md.
+  - bo20_install.py, bo20_accept.py and the PowerShell blocks of bo20_deploy_guide.md are no longer used and stay
+    as records.
+  - The [B] scope, criteria and the SSH pilot conditions of this decision are unchanged.
+

@@ -3,12 +3,21 @@ id: DEC-20261209-004
 type: decision
 title: "Universal AGE 1.4 installation kit (Windows and Linux, per user) built around the unchanged approved package; [B] on BO20 run with it"
 class: D3
-status: proposed
+status: approved
 module: AGE
 proposer: {role: MA, instance: "MA-AGE (Opus 5.5) on OG8", session: d8b728d9-fadf-4ec5-a16e-ad2fac0f9880, host: OG8}
-approver: {role: null, identity: null}
-provenance: {level: P0, evidence: null}
-subject_revision: {kind: sha256, value: 8674a30467ae8697b2c227477bd5e0e26fd34bc8c8202ee260b3cbba075115bc}
+approver: {role: Owner, identity: "System Owner"}
+provenance:
+  level: P1
+  evidence: >
+    Owner statement to the MA-AGE session d8b728d9-fadf-4ec5-a16e-ad2fac0f9880, 2026-12-09 (attributed, not
+    authenticated; RISK-011): "Owner phê duyệt DEC-20261209-004 tại commit db5dd8b, với các artifact và SHA-256 được
+    ràng buộc trong quyết định." "Cho phép sử dụng Universal Installation Kit và Remove_SSH_Pilot_BO20.bat để thực
+    hiện [B] trên BO20." "Trước khi ghi phê duyệt, xác nhận package bên trong kit vẫn khớp SHA-256 đầy đủ của package
+    v1.4 đã nghiệm thu trên OG8." "Ghi nhận bộ cài mới thay thế quy trình cài BO20 trước đó." "Giữ nguyên các điều
+    kiện an toàn khi xóa SSH pilot." "Không triển khai lại OG8, không thêm tính năng hoặc mở rộng kiến trúc. Owner sẽ
+    tải bộ cài qua Google Drive và thực hiện nghiệm thu trên BO20."
+subject_revision: {kind: git-commit, value: db5dd8b2e66044ad891c58c9c6c9c60875c853dd}
 scope: >
   The installation kit AGE_Install_Kit_v1.4.zip, SHA-256
   337e5916cb30717a9f9d3690ae04ba016f1fd3e0adb3bd36e0004d302bd486b4 (OG8 ~/sen05_age_audit/v14/kit/), whose files are
@@ -32,7 +41,7 @@ scope: >
   DEC-20261209-003 are unchanged.
   Not approved: any change to the package; any host-specific step inside the kit; redeploying AGE on OG8.
 date_proposed: "2026-12-09"
-date_decided: null
+date_decided: "2026-12-09"
 supersedes: []
 related: [DEC-20261209-003, DEC-20261209-001, DEC-20261208-011, TASK-20261208-004, RISK-001, RISK-017]
 ---
@@ -135,3 +144,29 @@ The Owner set these requirements:
 
 - 2026-12-09: created (proposed) by MA-AGE session d8b728d9 at the Owner's request for a universal installation
   kit. Nothing installed on BO20. OG8 not redeployed.
+- 2026-12-09: approved by the Owner (statement quoted in provenance), recorded by MA-AGE session d8b728d9.
+  - Subject: this record at db5dd8b, with every digest in Scope (unchanged).
+  - Owner pre-condition, VERIFIED before recording: the package inside the kit has the full SHA-256 of the v1.4
+    package accepted on OG8. The value is a978cc1bf0d58bd3b94233f85b2796e7467eb64f60ed62f9612f47d71da70888, the
+    same in each of:
+    - `sen05_age-1.4-69618a9.zip` extracted from AGE_Install_Kit_v1.4.zip;
+    - zip_sha256 in OG8 ~/.local/share/sen05_age/install.json;
+    - the audit copy ~/sen05_age_audit/v14/ (byte-identical, cmp);
+    - DEC-20261208-011.
+
+    MANIFEST.json in it is 319b964e91450415b788925091f961b1899ce2153fa516a049aea61f016a4446, source_commit
+    69618a9a180bf8ae5baf5bf70e40c826e14c18c4.
+  - Reporting error found by the Owner: the MA reply proposing this decision abbreviated the zip digest as
+    "a978cc1b…0d88". The correct ending is "…0888". The records, SHA256SUMS, README and age_kit.py carry the full,
+    correct value; no artifact was affected.
+  - The kit and Remove_SSH_Pilot_BO20.bat replace the earlier BO20 install procedure (bo20_install.py,
+    bo20_accept.py and the PowerShell blocks of bo20_deploy_guide.md, DEC-20261209-003). Those stay as records only.
+  - The SSH pilot safety conditions of DEC-20261209-003 stay in force, implemented in Remove_SSH_Pilot_BO20.bat:
+    - label age-bo20-pilot;
+    - not the backtest_system key;
+    - referenced nowhere;
+    - fingerprint recorded;
+    - YES;
+    - stop before any deletion if a check fails.
+  - No redeploy on OG8, no new features, no architecture change. The Owner downloads the kit by Google Drive and
+    runs the acceptance on BO20 (BO20_steps.md).
