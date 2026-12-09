@@ -1,7 +1,7 @@
 ---
 id: DEC-20261209-012
 type: decision
-title: "DEC-B: Governance 1.5 — Global and Local Records, catchup ownership, white paper, release and update of five VMs"
+title: "DEC-B: Governance 1.5 — Global and Local Records, catchup ownership, white paper and one Universal Installation Kit for five VMs"
 class: D3
 status: proposed
 module: AGE
@@ -11,11 +11,11 @@ provenance: {level: P0, evidence: null}
 subject_revision: {kind: git-commit, value: null}
 scope: >
   Gate 1 (this approval): the exact text changes below to Level 5, the preamble, the three role cards,
-  records/README.md and one runtime text line; the list of white paper sections to update; the release, update and
+  records/README.md and one runtime text line; the white paper sections to update; the design of the 1.5 Universal
+  Installation Kit, which also creates the infrastructure of DEC-20261209-011; the test, release, update and
   acceptance plan. Gate 2 (a later Owner approval, as DEC-20261209-009): the built release (commit, package and
   manifest SHA-256), the kit SHA-256 and the white paper SHA-256, before any VM is updated. Levels 1-4, decision
   classes, registry, gate logic and every trading process, service, configuration or connection are out of scope.
-  Requires DEC-20261209-011 accepted first.
 date_proposed: "2026-12-09"
 date_decided: null
 supersedes: []
@@ -111,65 +111,178 @@ The gate reads only local state and the installed release (tools/age.py:712-735,
 
 | Part | Section | Change |
 |---|---|---|
-| 3 | The overview | one sentence: Global Records on the AGE primary host, read-only for other hosts; Local Records beside catchup.md |
+| 3 | The overview | one sentence: Global Records on the AGE primary host, read-only for the other hosts; Local Records beside catchup.md |
 | 3 | Who does what | session column: MA updates catchup.md; IE hands over in the task; SA in audit evidence and risks |
 | 3 | Limits of each mechanism | read-only is enforced by infrastructure; without the share, dependent work is UNKNOWN |
-| 4 | new subsection "Records and collaboration" | Central Authority, Global and Local Records, offline-first, MA-SA-IE flow (one short example), catchup ownership |
+| 4 | new subsection "Records and collaboration" | Central Authority, Global and Local Records, offline-first, the MA-SA-IE flow (one short example), catchup ownership, Local Records created by the MA with the Owner's consent |
 | 4 | The handoff file | one sentence: only the workspace's MA session, or one the Owner names, updates it |
-| 5 | C Installation / D Acceptance | version, commit and digests of 1.5 in the sample output |
-| 6 | Health check, Updating, Common messages, Uninstall and rollback | share check; message "Global Records UNKNOWN"; share rollback pointer |
+| 5 | B Prerequisites, C Installation, D Acceptance | the passwords the Owner types; the Global Records step and its two outcomes; acceptance reports AGE local and Global Records separately; 1.5 identifiers in the sample output |
+| 6 | Health check, Updating, Common messages, Uninstall and rollback | `Connect_Records`; "GLOBAL RECORDS: NOT VERIFIED"; what uninstall keeps and removes; `records-disconnect`, `records-server-remove` |
 | 7 | Package and provenance | 1.5 identifiers |
 
 The exact white paper revision is bound at Gate 2 by its SHA-256.
 
-### 6. Release and Universal Installation Kit
+### 6. Universal Installation Kit 1.5
 
-Build from `released` with `tools/age.py build`; rebuild the kit with the deterministic method of DEC-20261209-009:
-age_kit.py constants (VERSION "1.5", ZIP_NAME, ZIP_SHA, MANIFEST_SHA, COMMIT), the four wrappers (embedded
-age_kit.py SHA-256), README.md version, white paper, SHA256SUMS. Unit tests (tools/test_age.py,
-tools/test_age_check.py) and the kit rehearsal run on OG8 before Gate 2. Host-specific steps stay outside the kit.
+One kit for the five VMs, with the same steps for the Owner everywhere:
+1. `Uninstall_AGE` (1.4).
+2. `Install_AGE` (1.5), typing passwords when asked.
+3. Open Claude Code, send `ROLE: MA`, then the acceptance message.
 
-### 7. Update of the five VMs (after Gate 2)
+Host-specific values stay out of the kit. The share address and the client list are system values: the client
+IPs are read from the packaged `registry/systems.yaml` (DP6, OE, og18, BO20).
 
-Order: OG8, BO20, DP6, OE10, og18. On each, as the account that runs Claude Code:
-1. Close Claude Code sessions (no trading process is touched).
-2. `Uninstall_AGE` (type YES): removes AGE hooks and release; settings outside AGE, roles and state are kept.
-3. `Install_AGE` of the 1.5 kit: must end with INSTALL OK.
-4. Reload, open Claude Code in the module workspace, send `ROLE: MA`, then the ACCEPTANCE_MESSAGE.txt text.
-5. Send the MA guide (records/evidence/DEC-20261209-012/ma_guide_v15.md).
+**Detection.**
+- OS: from the platform, as today.
+- Primary or Client: by the runtime's own rule. The hostname is mapped to a VM through the packaged registry; the
+  host is Primary if that VM is in the AGE module's hosts (today OG8) and `~/Desktop/sen05_age/records` exists.
+  Every other host is a Client, including a hostname the registry does not know (DP6).
+- If the hostname maps to the primary but the repository is missing, the records step stops and reports.
+
+**Install.** Steps 1-6 are unchanged (local AGE). They end with `INSTALL OK (AGE local)` whatever the network does.
+Step 7, Global Records, follows:
+- **Primary (OG8):**
+  - If the server already matches DEC-20261209-011, the kit only verifies it.
+  - Otherwise it shows the exact system changes, asks for YES, then runs them through sudo; the Owner types the sudo
+    password and, at `smbpasswd`, the records password.
+  - Server tests S1-S5 run, then the four ufw rules are added.
+- **Windows client:**
+  - An existing `cmdkey` entry for the share host is used if it works.
+  - If there is none, `cmdkey /add … /pass` prompts the Owner.
+  - An existing connection to that host under another user is reported and left alone.
+- **Linux client:**
+  - An identical fstab line is used.
+  - If there is none and the path is free, the kit shows the changes and asks for YES. Then, through sudo, it
+    installs cifs-utils if absent, writes the root-only credentials file (the password is read without echo and
+    sent only to `sudo tee`), creates the mount point, appends the fstab line (a copy of fstab is kept in the
+    install audit folder), and starts the automount.
+  - A different line or mount on that path stops the step.
+- Then, on every host, the read-only test C1-C6 runs against the probe of DEC-20261209-011, each operation in a
+  child process limited to 30 s.
+- The last line is `GLOBAL RECORDS: VERIFIED read-only` or `GLOBAL RECORDS: NOT VERIFIED: <reason>; run
+  Connect_Records later`.
+- Answering anything but YES skips the step: AGE local stays installed and Global Records are NOT VERIFIED.
+
+**New commands.** Two small wrappers per OS, `Connect_Records.bat` and `Connect_Records.sh`, both running
+`age_kit.py records`: connect if needed, then verify. Repeatable; no reinstall. There is no wrapper for these:
+- `age_kit.py records-disconnect` (client): removes only the credential or fstab line, credentials file and empty
+  mount point that match what the kit writes;
+- `age_kit.py records-server-remove` (primary): undoes DEC-20261209-011 on OG8 after showing the list and YES;
+- `age_kit.py records-rehearse` (primary): runs the Linux client path against 127.0.0.1 on a temporary mount
+  point, then disconnects and checks that fstab is restored byte for byte. Used once, before og18.
+
+**Acceptance check.** `age_kit.py check` keeps its 15 items. From the Claude session it adds the Global Records test
+C1-C6 and reports separately: `ACCEPTANCE CHECKS: 15 PASS, 0 FAIL` and `GLOBAL RECORDS: VERIFIED | NOT VERIFIED`.
+Full acceptance of a host needs both. The single acceptance message the Owner sends stays one prompt.
+
+**Credentials.** No password is held in the zip, code, logs, records or chat:
+- prompts are by `cmdkey`, `smbpasswd`, `sudo` or a no-echo read;
+- the kit logs that a password was entered, never its value.
+
+**What uninstall keeps and removes.**
+
+| Item | `Uninstall_AGE` | `records-disconnect` / `records-server-remove` |
+|---|---|---|
+| AGE hooks, installed release | removed | — |
+| User settings outside AGE, role log and state, audit folder | kept | kept |
+| Global Records connection (Windows credential; og18 fstab line, credentials file, mount point) | kept, so an upgrade needs no password | removed, only if it matches the kit's own |
+| cifs-utils on og18 | kept | kept |
+| Samba server on OG8 (DEC-20261209-011) | kept | removed by `records-server-remove` |
+| Local Records, catchup.md, workspaces, business configuration, trading | never touched | never touched |
+
+The installer never creates Local Records or changes a workspace. The MA creates Local Records under Level 5 after
+the Owner allows it.
+
+The kit is built with the deterministic method of DEC-20261209-009. The changed files are:
+- age_kit.py: constants VERSION "1.5", ZIP_NAME, ZIP_SHA, MANIFEST_SHA and COMMIT, plus the records step, the
+  commands and the check;
+- the four wrappers, plus Connect_Records.bat and Connect_Records.sh;
+- README.md;
+- the white paper;
+- SHA256SUMS.
+
+The MA guide (records/evidence/DEC-20261209-012/ma_guide_v15.md) is replaced by the kit and Level 5 and stays as a
+record.
+
+### 7. Tests before Gate 2
+
+- tools/test_age.py and tools/test_age_check.py.
+- New unit tests for the records step, with every system command replaced by a fake:
+  - primary and client detection;
+  - stop conditions;
+  - reuse of existing configuration;
+  - no password in any log;
+  - the disconnect matching rules;
+  - the L5 share path equal to the kit constant.
+- Kit rehearsal T1-T5 as for DEC-20261209-009.
+- The server path cannot be run before Gate 2 without changing OG8. Its first real run is the OG8 install after
+  Gate 2, verified by S1-S5 and N1-N2, with `records-server-remove` as rollback.
+
+### 8. Update of the five VMs (after Gate 2)
+
+Order: OG8, BO20, DP6, OE10, og18.
+1. OG8 (primary): creates and verifies the share.
+2. `records-rehearse` on OG8.
+3. BO20: the first Windows client.
+4. DP6 and OE10.
+5. og18 last.
+
+On each host, as the account that runs Claude Code:
+1. Close Claude Code sessions; no trading process is touched.
+2. Run `Uninstall_AGE`.
+3. Run `Install_AGE`.
+4. Open Claude Code in the module workspace, send `ROLE: MA`, then the ACCEPTANCE_MESSAGE.txt text.
 
 Running sessions that miss the update are denied by the gate with "governance changed … the next message reloads".
-The installation on OE10 and og18 is the AI user account only; DEC-20261209-006 conditions apply; this decision is
-their per-host D3 decision for the update.
+On OE10 and og18 only the AI user account and the share client change; DEC-20261209-006 conditions apply. This
+decision is their per-host D3 decision for the update.
 
 ## Operational acceptance
 
 On each VM:
-- INSTALL OK; `ACCEPTANCE CHECKS: 15 PASS, 0 FAIL` (OE10: the Owner-approved settings exception of DEC-20261209-007
-  may recur and is accepted as before);
-- the session's governance shows framework 1.5 and the new Level 5 sentence;
-- MA guide steps pass: Global Record read (probe SHA-256 of DEC-20261209-011), status of DEC-20261209-012 read and
-  quoted, catchup.md unchanged by the update.
+- INSTALL OK (AGE local).
+- `ACCEPTANCE CHECKS: 15 PASS, 0 FAIL`. On OE10, the Owner-approved settings exception of DEC-20261209-007 may recur
+  and is accepted as before.
+- `GLOBAL RECORDS: VERIFIED` from the Claude session.
+- The session shows framework 1.5 and the new Level 5 sentence.
+- catchup.md is unchanged by the update.
 
-Once, on BO20 (research host, no production): a D1 documentation-only drill. MA-BO writes `TASK-BO-…` naming
-DEC-20261209-012 (Global) as context; IE-BO verifies the task and the Global decision itself, writes a one-file
-evidence note and its Handoff; SA-BO writes a short review note; MA-BO reviews, closes the task and updates
-catchup.md. No code changes.
+Once all clients are verified: the offline and reconnect tests O1-O4 of DEC-20261209-011.
+
+Once, on BO20 (research host, no production), a D1 documentation-only drill with no code changes:
+1. MA-BO writes `TASK-BO-…` naming DEC-20261209-012 (Global) as context.
+2. IE-BO verifies the task and the Global decision itself, then writes a one-file evidence note and its Handoff.
+3. SA-BO writes a short review note.
+4. MA-BO reviews, closes the task and updates catchup.md.
 
 ## Consequences and limits
 
-- About 1,300 more characters (about 380 tokens) per governance load; latency unchanged.
-- Global Records remain P1 (attributed, not authenticated, RISK-011); read access is not approval.
+- About 1,300 more characters (about 380 tokens) per governance load; latency unchanged. The gate never reads the
+  share.
+- age_kit.py grows by the records step. The kit gains root actions, but only after a list and YES, with the Owner's
+  sudo password, and only those named in DEC-20261209-011.
+- The earlier convention "host-specific steps stay outside the universal kit" is kept for host values. The Owner
+  directive brings system-level share setup into the kit.
+- Global Records remain P1 (attributed, not authenticated; RISK-011). Read access is not approval.
 - Concurrent edits of catchup.md are governed by the single-MA rule and a re-read, not by locking (RISK-009).
-- Cross-module drafts reach MA-AGE by one Owner paste; no reverse connection is built.
+- Cross-module drafts reach MA-AGE by one Owner paste. No reverse connection is built.
 
 ## Rollback
 
-Per VM: `Uninstall_AGE`, then `Install_AGE` of the official 1.4 kit 94a284cd (superseded/ keeps it). Local Records
-and catchup.md are plain files and stay. The repository change is reverted by a new commit; `released` is moved
-back only with the Owner's approval.
+- Per VM: `Uninstall_AGE`, then `Install_AGE` of the official 1.4 kit 94a284cd, kept in superseded/ after the
+  release. The Global Records connection stays until `records-disconnect`.
+- Local Records and catchup.md are plain files and stay.
+- The repository change is reverted by a new commit. `released` is moved back only with the Owner's approval.
 
 ## Log
 
 - 2026-12-09: created (proposed) by MA-AGE session d8b728d9, with DEC-20261209-011, on the Owner decision "AGE 1.5
   Architecture and Deployment". No governance, runtime, role card, registry, kit or white paper file changed.
+- 2026-12-09: revised before any approval on the Owner directive "Simplify AGE 1.5 Deployment":
+  - one Universal Installation Kit detects OS and Primary or Client, installs AGE locally, then sets up and verifies
+    Global Records;
+  - connectivity is reported apart from local installation;
+  - the uninstall matrix was added;
+  - the MA guide is replaced.
+
+  Governance text sections 1-4 unchanged. Nothing implemented.
