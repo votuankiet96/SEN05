@@ -5,16 +5,17 @@ dated line per event, pointing to DEC/TASK/commit. Authoritative detail lives in
 
 ## Now
 
-- Updated: 2026-12-09 by MA-AGE session d8b728d9 (DP6 check 15 PASS, 0 FAIL; DE on og18 needs a per-host D3 decision)
+- Updated: 2026-12-09 by MA-AGE session d8b728d9 (og18 survey graded; DEC-20261209-010 proposed)
 - Scope: local (OG8 / vm-og, workspace sen05_age, primary AGE repository); system-wide claims cite DEC/TASK/RISK
 - Branch: released @ 9136343 (framework 1.4, installed 69618a9); main ahead by records only; no other branches or worktrees
 - State: AGE v1.4 frozen; in force on OG8 (primary) and BO20 (read-only); OE10 accepted (kit aedcddba installed); DP6 installed with 94a284cd, check 15 PASS (manual steps open); official kit 94a284cd at ~/sen05_age_audit/v14/kit/ with white paper 5f5bd342 beside it (SHA256SUMS there); evidence ~/sen05_age_audit (only copy, RISK-017)
 - Done: DEC-20261209-009 approved and released; OE10 acceptance closed; white paper final 5f5bd342; RISK-018 recorded (option A)
 - Approved: DEC-20261209-009 (official kit 94a284cd), -007 (d933c2c), -006, -005 (kit, a4d9170), -004, -003, -002, -001, DEC-20261208-011, -009/010; registry option A (no change now)
-- Pending: DP6 /compact, resume, catchup.md state; og18 read-only survey (host_survey.md) and per-host D3 decision (DEC-20261209-006) before DE install; Owner uploads kit and white paper to Drive; RISK-017; RISK-018
-- Next: grade the og18 survey, propose the og18 D3 decision; after Owner approval, DE install with kit 94a284cd. No runtime, governance, registry, role card or document change
+- Pending: Owner approval of DEC-20261209-010 (og18, D3); DP6 /compact, resume, catchup.md state; Owner uploads kit and white paper to Drive; RISK-017; RISK-018
+- Next: after approval the Owner installs kit 94a284cd on og18 per DEC-20261209-010; MA-AGE grades. No runtime, governance, registry, role card or document change
 
 ## Log
+- 2026-12-09 og18 survey graded (clean; 2 interactive Claude processes to close); DEC-20261209-010 proposed (D3, DE host og18, kit 94a284cd)
 - 2026-12-09 DP6 installed with kit 94a284cd: check 15 PASS, 0 FAIL (DEC-20261209-009 Log); DE (og18, production) waits for its survey and D3 decision per DEC-20261209-006
 - 2026-12-09 DEC-20261209-009 approved by the Owner; kit 94a284cd released unchanged (aedcddba superseded); AGE 1.4 frozen; next: DP6, then DE
 - 2026-12-09 Owner approved option A (RISK-018) and the final document change: white paper Resume cell (EN, VI) and README phrase; kit rebuilt as 94a284cd (DEC-20261209-009 Log), a40d2dac superseded, never released

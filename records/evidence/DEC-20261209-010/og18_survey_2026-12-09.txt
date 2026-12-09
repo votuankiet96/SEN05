@@ -1,0 +1,58 @@
+og18 host survey (records/evidence/DEC-20261209-006/host_survey.md, Linux block), run by the Owner as the account to
+be governed and relayed to MA-AGE session d8b728d9 on 2026-12-09. Read only; key names only.
+
+----- output as relayed -----
+== identity
+host og18  user administrator  Ubuntu 26.04.1 LTS
+== prerequisites
+python3: Python 3.14.4
+timeout: /usr/bin/timeout
+sha256sum: /usr/bin/sha256sum
+bash: /usr/bin/bash
+== Claude Code
+claude on PATH: none
+anthropic.claude-code-2.1.332-linux-x64
+anthropic.claude-code-2.1.333-linux-x64
+anthropic.claude-code-2.1.334-linux-x64
+anthropic.claude-code-2.1.335-linux-x64
+anthropic.claude-code-2.1.336-linux-x64
+anthropic.claude-code-2.1.337-linux-x64
+anthropic.claude-code-2.1.339-linux-x64
+anthropic.claude-code-2.1.340-linux-x64
+running claude processes: 2
+== user settings (key names only)
+6f98718f631ad7c530edcbbd6a3baf2bc464a45710e65502e4adebd71b20531f
+keys: ['model', 'modelSettings']
+disableAllHooks: False
+== earlier AGE
+(end)
+== automation that could start Claude (names only)
+crontab lines mentioning claude: 0
+user units mentioning claude:
+system units mentioning claude:
+== Claude workspaces used by this user (folder names)
+-home-administrator
+-home-administrator-Desktop
+-home-administrator-Desktop-decision-engine
+----- end -----
+
+MA-AGE grading (2026-12-09)
+- Identity: host og18, account administrator, Ubuntu 26.04.1 LTS. The hostname matches registry:systems og18, so
+  REALITY will show VM og18.
+- Prerequisites: all present. Python 3.14.4 is the version on OG8, where the kit was tested.
+- Claude Code: VS Code server extension only (2.1.332-2.1.340), no claude on PATH. The check selects the highest
+  numeric version (2.1.340, the DEC-20261209-009 fix).
+- Running claude processes: 2. The installer refuses to run while any Claude process runs. INFERRED: these are the
+  Owner's interactive VS Code sessions. If any remains after the Owner closes every VS Code window on og18, stop and
+  report it: it may be automation.
+- User settings: valid JSON, keys model and modelSettings only, no hooks, hooks not disabled. The same keys as on
+  OE10, where a model change between install and check produced the only FAIL. Do not change the model before the
+  check.
+- Earlier AGE: none.
+- Automation: no crontab line, user unit or system unit in /etc/systemd/system mentions claude. Not covered:
+  /etc/cron.d, /etc/cron.*, timers and units in /usr/lib/systemd/system. Covered by the extra read-only check in
+  DEC-20261209-010 step 2.
+- Workspace: -home-administrator-Desktop-decision-engine is ~/Desktop/decision_engine. Claude Code writes every
+  non-alphanumeric character as "-", as on OG8, where sen05_age becomes sen05-age. Registry DE has no workspace
+  field, so REALITY will show module UNKNOWN (registry option A, as on OE).
+- Free disk space: not in the survey; checked in step 2.
