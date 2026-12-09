@@ -15,7 +15,7 @@ provenance:
     File: AGE_Install_Kit_v1.4.zip SHA-256: 94a284cdf899c8b269118101ad04f18ec4bb88585374f2c85010d1be713b305b White
     Paper SHA-256: 5f5bd3429386e407c3046538e6567ba5d49f01dd97bb9db2a6c5af97375a219f" "Chính thức đóng băng AGE 1.4.
     Không bổ sung tính năng, sửa tài liệu hoặc thay đổi Runtime, Governance, Registry và Role Cards."
-subject_revision: {kind: sha256, value: 94a284cdf899c8b269118101ad04f18ec4bb88585374f2c85010d1be713b305b}
+subject_revision: {kind: git-commit, value: 4f90768733b6b0a72a94da2ce5e38970df039b7b}
 scope: >
   AGE_Install_Kit_v1.4.zip, SHA-256 94a284cdf899c8b269118101ad04f18ec4bb88585374f2c85010d1be713b305b (OG8
   ~/sen05_age_audit/v14/kit/candidate/). Its files are in records/evidence/DEC-20261209-009/kit/:
@@ -115,3 +115,7 @@ The details are in records/evidence/DEC-20261209-009/tests_2026-12-09.txt.
   `sha256sum -c` passes. The former official kit aedcddba… moved to superseded/. AGE 1.4 is frozen: no feature,
   document, runtime, governance, registry or role card change. RISK-018 stays open for a future improvement.
   The Owner deploys this kit on DP6 (Windows), then DE (Linux).
+- 2026-12-09: subject_revision bound to commit 4f90768 (this record with scope 94a284cd… and every kit file but
+  the package, which DEC-20261209-005 approved), as in DEC-20261209-005 and -007: the validator accepts a sha256 subject
+  only for a tracked file, and the zip is kept outside the repository. The zip SHA-256 stays in scope and in the
+  Owner's quoted approval.
