@@ -3,11 +3,18 @@ id: DEC-20261209-009
 type: decision
 title: "Final installation kit 1.4: acceptance check reports the nested call in full, extension versions sorted by number; accepted white paper included"
 class: D3
-status: proposed
+status: approved
 module: AGE
 proposer: {role: MA, instance: "MA-AGE (Opus 5.5) on OG8", session: d8b728d9-fadf-4ec5-a16e-ad2fac0f9880, host: OG8}
-approver: {role: null, identity: null}
-provenance: {level: P0, evidence: null}
+approver: {role: Owner, identity: "System Owner"}
+provenance:
+  level: P1
+  evidence: >
+    Owner statement to the MA-AGE session d8b728d9-fadf-4ec5-a16e-ad2fac0f9880, 2026-12-09 (attributed, not
+    authenticated; RISK-011): "Owner chính thức phê duyệt DEC-20261209-009 và Universal Installation Kit của AGE 1.4:
+    File: AGE_Install_Kit_v1.4.zip SHA-256: 94a284cdf899c8b269118101ad04f18ec4bb88585374f2c85010d1be713b305b White
+    Paper SHA-256: 5f5bd3429386e407c3046538e6567ba5d49f01dd97bb9db2a6c5af97375a219f" "Chính thức đóng băng AGE 1.4.
+    Không bổ sung tính năng, sửa tài liệu hoặc thay đổi Runtime, Governance, Registry và Role Cards."
 subject_revision: {kind: sha256, value: 94a284cdf899c8b269118101ad04f18ec4bb88585374f2c85010d1be713b305b}
 scope: >
   AGE_Install_Kit_v1.4.zip, SHA-256 94a284cdf899c8b269118101ad04f18ec4bb88585374f2c85010d1be713b305b (OG8
@@ -26,7 +33,7 @@ scope: >
   reinstall, to complete the acceptance of DEC-20261209-007.
   Not changed: AGE runtime, governance, registry, role cards, install and uninstall logic.
 date_proposed: "2026-12-09"
-date_decided: null
+date_decided: "2026-12-09"
 supersedes: [DEC-20261209-008]
 related: [DEC-20261209-007, DEC-20261209-006, DEC-20261209-005]
 ---
@@ -102,3 +109,9 @@ The details are in records/evidence/DEC-20261209-009/tests_2026-12-09.txt.
   (never released) became 94a284cd…. Entry by entry against 940420b8: only README.md, SEN05_AGE_White_Paper.html and
   SHA256SUMS differ; age_kit.py, the four wrappers and the package are byte-identical; the package's 19 files match
   manifest 319b964e; governance, registry, role cards and tools unchanged in the repository. Tests not rerun (Owner).
+- 2026-12-09: approved by the Owner (P1, quoted above). Released without rebuilding: the approved zip was
+  checked (94a284cd…) and moved unchanged to ~/sen05_age_audit/v14/kit/AGE_Install_Kit_v1.4.zip; the white paper
+  (5f5bd342…) was extracted byte for byte beside it; SHA256SUMS there lists both and Remove_SSH_Pilot_BO20.bat, and
+  `sha256sum -c` passes. The former official kit aedcddba… moved to superseded/. AGE 1.4 is frozen: no feature,
+  document, runtime, governance, registry or role card change. RISK-018 stays open for a future improvement.
+  The Owner deploys this kit on DP6 (Windows), then DE (Linux).
