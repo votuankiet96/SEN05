@@ -373,7 +373,7 @@ cache v1.3, worktree TASK-003.
   - C1: Owner nghiệm thu [D-OG8], câu nghiệm thu được trích nguyên văn trong record; mọi tiêu chí đạt, kể cả A1, A2;
     bằng chứng nghiệm thu đã commit lên main.
   - C2: backup settings đã sao vào `~/sen05_age_audit` kèm SHA-256 (bản v1.3: đã sao 2026-12-09;
-    `first_transition_backup` và `install.json`: guide Block 2.3), hoặc Owner ghi rõ chấp nhận xóa.
+    `first_transition_backup` và `install.json`: run_deploy.sh bước 5), hoặc Owner ghi rõ chấp nhận xóa.
   - C3: zip đã duyệt và log [I] đã có trong `~/sen05_age_audit/v14` kèm SHA-256 (đã làm 2026-12-09).
   - C4: Owner sao bundle và thư mục audit ra ngoài VM (RISK-017), hoặc ghi lý do không làm.
   - C5: `verify` đạt ngay trước cleanup; không còn session Claude.
@@ -417,8 +417,8 @@ cache v1.3, worktree TASK-003.
   - Redis 6381, credentials và state cũ vẫn còn. Vì vậy v1.3 chạy lại như trước.
   - Rollback được diễn tập ở AC15.
   - **Phạm vi với settings ngoài AGE (SA A4):** settings được khôi phục đúng từng byte như lúc cài, nên mọi thay đổi
-    ngoài AGE sau khi cài (ví dụ `model`) bị hoàn tác. Dữ liệu nằm trong backup do `uninstall` tạo. Guide
-    Block 4.2 liệt kê tên khóa khác nhau; Owner áp lại bằng tay.
+    ngoài AGE sau khi cài (ví dụ `model`) bị hoàn tác. Dữ liệu nằm trong backup do `uninstall` tạo. run_rollback.sh
+    liệt kê tên khóa khác nhau; Owner áp lại bằng tay.
 - **Sau khi đã có package:** `age.py rollback` đổi `current` và `previous`.
 - **BO20:** `uninstall`. Phần settings không thuộc AGE giống hệt như trước.
 
@@ -734,19 +734,25 @@ current settings (ac96a935…); `SHA256SUMS`.
 
 ## Handoff
 
-**Next: the Owner decides DEC-20261208-011 ([D-OG8] on OG8).** Proposed 2026-12-09 by MA-AGE d8b728d9.
+**Next: the Owner decides DEC-20261208-011 ([D-OG8] on OG8).** Proposed 2026-12-09 by MA-AGE d8b728d9; simplified
+the same day at the Owner's request.
 
-- Guide for the Owner: `records/evidence/DEC-20261208-011/og8_deploy_guide.md`.
-  - Part 1: close all sessions, check the files, record the state.
-  - Part 2: preflight, deploy, post-checks.
-  - Part 3: acceptance with A1, A2.
-  - Part 4: rollback with A4.
-  - Part 5: clean-up is excluded.
-- Bound values: source_commit `69618a9…`, manifest `319b964e…4446`, zip `a978cc1b…0888`, `age_deploy.sh` `4d60d474…fcff`.
+- Guide for the Owner: `records/evidence/DEC-20261208-011/og8_deploy_guide.md`. It has 5 steps:
+  1. approve;
+  2. close every Claude session;
+  3. run one block, which runs `~/sen05_age_audit/v14/run_deploy.sh` (checks, backup, preflight, deploy, verify, and
+     a stop with the reason on the first failure);
+  4. reopen Claude and accept with a new MA-AGE session (A1, A2);
+  5. approve the clean-up and run one block (`run_cleanup.sh`, which checks C1, C2, C3 and C5 itself).
+- Rollback before acceptance: one block (`run_rollback.sh`, A4).
+- Bound values:
+  - source_commit `69618a9…`, manifest `319b964e…4446`, zip `a978cc1b…0888`, `age_deploy.sh` `4d60d474…fcff`;
+  - run_deploy.sh `68e13005…79c5`, run_rollback.sh `f7a5fdee…c3a5`;
+  - run_cleanup.sh `7075bf39…6054`, bound in the clean-up approval.
+- Wrappers rehearsed in a temporary HOME: `records/evidence/DEC-20261208-011/rehearsal_2026-12-09.txt`.
 - After the Owner's approval, the MA records it. The Owner then closes every session (this MA session included) and
-  runs the guide.
-- A new MA-AGE session, designated under v1.4, grades Part 3 and records the result.
-- Clean-up is a separate decision after acceptance and C1–C5. [B] is a separate decision after OG8 acceptance (B1, B2).
+  runs step 3.
+- [B] is a separate decision after OG8 acceptance (B1, B2).
 - Nothing deployed yet: no merge, `released` 4ee58af, nothing installed, Redis 6381 running.
 
 ## Log
@@ -879,3 +885,11 @@ current settings (ac96a935…); `SHA256SUMS`.
 
   The MA preserved the zip, test logs and settings backups in `~/sen05_age_audit/v14`. DEC-20261208-011 is proposed
   with the deployment guide. No IE work, no rebuild.
+- 2026-12-09: MA-AGE d8b728d9, at the Owner's request (Minimum Necessary Complexity, KISS), cut the Owner's
+  procedure to 5 steps with one command block each.
+  - The MA added run_deploy.sh, run_rollback.sh and run_cleanup.sh. They wrap the approved `age_deploy.sh` and stop
+    with the reason on the first failure.
+  - The wrappers were rehearsed in a temporary HOME (cases A–F as expected) and copied to `~/sen05_age_audit/v14`
+    (SHA256SUMS checked).
+  - The guide was rewritten, and DEC-20261208-011 binds the wrapper digests.
+  - The package, the code and the SA conditions are unchanged. No IE work. Status stays review.

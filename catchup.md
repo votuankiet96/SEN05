@@ -4,13 +4,14 @@ Handoff note between sessions. `## Now` is replaced on each update (at most 1,50
 dated line per event, pointing to DEC/TASK/commit. Authoritative detail lives in `records/`; this file never copies it.
 
 ## Now
-- Updated: 2026-12-09 by MA-AGE session d8b728d9 (DEC-20261208-011 proposed: deploy v1.4 on OG8)
+
+- Updated: 2026-12-09 by MA-AGE session d8b728d9 (DEC-20261208-011 proposed, simplified to 5 Owner steps)
 - Scope: local (OG8 / vm-og, workspace sen05_age, primary AGE repository); system-wide claims cite DEC/TASK/RISK
 - Branch: released @ 4ee58af (framework 1.3); main = released + records only; branches/worktrees TASK-003 and TASK-004 kept
-- State: AGE v1.3 in force; v1.4 candidate 69618a9 reviewed (MA PASS, SA CONDITIONAL PASS accepted); evidence in ~/sen05_age_audit/v14
-- Done: SA audit recorded; A1-A4/C1-C5/B1-B2 in TASK and DEC-011; zip, test logs, settings backups preserved; deploy guide written
+- State: AGE v1.3 in force; v1.4 candidate 69618a9 reviewed (MA PASS, SA CONDITIONAL PASS accepted); evidence and wrappers in ~/sen05_age_audit/v14
+- Done: A1-A4/C1-C5/B1-B2 in TASK and DEC-011; run_deploy/run_rollback/run_cleanup.sh rehearsed in a temporary HOME; 5-step guide
 - Approved: DEC-20261208-009 (candidate stage only), DEC-20261208-010 (WE, D1, known deviation); DEC-20261208-007/008 executed
-- Pending: Owner decision on DEC-20261208-011; then Owner runs og8_deploy_guide.md Parts 1-3; clean-up and [B] are later decisions
+- Pending: Owner decision on DEC-20261208-011; then close sessions, run the step 3 block, accept with a new MA-AGE session; clean-up and [B] are later decisions
 - Next: no deployment before the Owner approves DEC-011; no clean-up, Redis 6381 stop or BO20 action
 
 ## Log
@@ -38,3 +39,4 @@ dated line per event, pointing to DEC/TASK/commit. Authoritative detail lives in
 - 2026-12-08 W0 block 2: extension also Git Bash, tool Bash; F1 denies missing interpreter and abort; settings unchanged; F1 final (AC17 passed)
 - 2026-12-09 MA independent review of the v1.4 candidate 69618a9: PASS; rebuild identical; handed to the SA final audit (TASK-20261208-004)
 - 2026-12-09 SA final audit recorded; DEC-20261208-011 proposed with the OG8 deploy guide; evidence preserved in ~/sen05_age_audit/v14 (TASK-20261208-004)
+- 2026-12-09: MA-AGE d8b728d9: Owner asked for KISS; the deploy procedure was cut to 5 Owner steps with self-checking wrappers (run_deploy/run_rollback/run_cleanup.sh), rehearsed in a temporary HOME; DEC-011 binds their digests. Nothing deployed.
