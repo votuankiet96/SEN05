@@ -106,3 +106,7 @@ The registry, runtime and design are unchanged, and the scope is not widened.
   settings keys model and modelSettings, changed by the Owner on purpose; the Owner accepted it as a configuration
   exception and kept the original result. Nested session denied through the designed "no confirmed role" branch.
   Evidence: oe10_check_20261209T090823Z.txt. Open: /compact, resume, catchup.md, no-trading-impact confirmation.
+- 2026-12-09: OE10 acceptance closed by the Owner within the approved scope (oe10_acceptance_close_2026-12-09.md):
+  check 14 PASS, 1 FAIL as an accepted settings exception; /compact and resume PASS (role MA, framework 1.4);
+  catchup.md created and injected after /compact (Owner statement); no explicit no-trading-impact sentence in the
+  record, OE operational issues handled separately (Owner). Resume context freshness recorded as RISK-018.

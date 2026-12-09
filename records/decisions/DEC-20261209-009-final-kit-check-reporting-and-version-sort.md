@@ -8,15 +8,15 @@ module: AGE
 proposer: {role: MA, instance: "MA-AGE (Opus 5.5) on OG8", session: d8b728d9-fadf-4ec5-a16e-ad2fac0f9880, host: OG8}
 approver: {role: null, identity: null}
 provenance: {level: P0, evidence: null}
-subject_revision: {kind: sha256, value: 940420b897c4ab6b7c5a80b6081c16cfd95f3a132a8686ca23d43581c29e6aff}
+subject_revision: {kind: sha256, value: a40d2dac6d620fa0514fd212f3586eb052b3a253f6042c3dd52eb822f2c5ef58}
 scope: >
-  AGE_Install_Kit_v1.4.zip, SHA-256 940420b897c4ab6b7c5a80b6081c16cfd95f3a132a8686ca23d43581c29e6aff (OG8
+  AGE_Install_Kit_v1.4.zip, SHA-256 a40d2dac6d620fa0514fd212f3586eb052b3a253f6042c3dd52eb822f2c5ef58 (OG8
   ~/sen05_age_audit/v14/kit/candidate/). Its files are in records/evidence/DEC-20261209-009/kit/:
   - age_kit.py 4af55a1bf33c31efee338fca9c0431f9370751fd8367672e8e522000c47a2da9 (two changes, below);
   - the four wrappers, changed only in the embedded SHA-256 of age_kit.py: Install_AGE.bat a9c3cea3…,
     Uninstall_AGE.bat 92ffd145…, Install_AGE.sh d70ddffe…, Uninstall_AGE.sh 3813166b…;
-  - SEN05_AGE_White_Paper.html 1b048004446ba2ae85b73c24348921c35679068dffde591185054bb0a7ab940f, as accepted by the
-    Owner (DEC-20261209-008 Log), byte for byte;
+  - SEN05_AGE_White_Paper.html 1269b4370b3325a773080ea23e182e20b794585075aad83f7a89705c0305c4bf (rewrite, commit
+    2dbeccf, records/evidence/WP-20261209-rewrite/), content frozen and named for the kit by the Owner, byte for byte;
   - README.md 02f6b2fb… and the approved package (zip a978cc1b…da70888, manifest 319b964e…4446, commit 69618a9),
     unchanged.
   On approval it replaces aedcddba… (DEC-20261209-007) as the official kit; kit 465822fe… (DEC-20261209-008) was
@@ -91,3 +91,7 @@ The details are in records/evidence/DEC-20261209-009/tests_2026-12-09.txt.
 - 2026-12-09: created (proposed) by MA-AGE session d8b728d9 after the OE10 diagnosis.
 - 2026-12-09: rebuilt before any approval: the constant SECRET was renamed CREDENTIAL_LIKE, because the name tripped the
   repository secrets check. Kit 5a40c07a… became 940420b8…; T1-T5 were rerun with the same results.
+- 2026-12-09: rebuilt before any approval with white paper 1269b437 (Owner: package the official kit with white
+  paper 1269b437 and helper 4af55a1b). Kit 940420b8… became a40d2dac…; only SEN05_AGE_White_Paper.html and
+  SHA256SUMS differ (entry by entry comparison; the same build method reproduces 940420b8 exactly). T1-T5 not rerun:
+  no executable file changed. The OE10 rerun in scope is done (DEC-20261209-007 Log). 940420b8 moved to superseded/.
