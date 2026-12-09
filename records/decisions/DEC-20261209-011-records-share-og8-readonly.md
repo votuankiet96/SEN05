@@ -3,12 +3,23 @@ id: DEC-20261209-011
 type: decision
 title: "DEC-A: read-only SMB3 share of the AGE records on OG8 for BO20, OE10, DP6 and og18, set up by the 1.5 kit"
 class: D3
-status: proposed
+status: approved
 module: AGE
 proposer: {role: MA, instance: "MA-AGE (Opus 5.5) on OG8", session: d8b728d9-fadf-4ec5-a16e-ad2fac0f9880, host: OG8}
-approver: {role: null, identity: null}
-provenance: {level: P0, evidence: null}
-subject_revision: {kind: git-commit, value: null}
+approver: {role: Owner, identity: "System Owner"}
+provenance:
+  level: P1
+  evidence: >
+    Owner statement to the MA-AGE session d8b728d9-fadf-4ec5-a16e-ad2fac0f9880, 2026-12-09 (attributed, not
+    authenticated; RISK-011): "Owner chấp thuận hướng thiết kế của: DEC-20261209-011 — Global Records Infrastructure.
+    DEC-20261209-012 — Governance 1.5, Global and Local Records. Owner phê duyệt Gate 1 về kiến trúc, phạm vi
+    implementation, thiết kế Universal Installation Kit, cập nhật Governance, Role Cards, White Paper và kế hoạch
+    nghiệm thu như báo cáo tại commit 32ff8b8." Implementation notes: "Không tự thiết lập Samba Server nếu chưa xác
+    định chắc chắn host là AGE Primary và chưa có xác nhận của Owner." "Trên OG8, kiểm chứng read-only qua SMB bằng
+    tài khoản đọc; không nhầm với quyền ghi hợp lệ tại đường dẫn gốc của AGE." "Chỉ tái sử dụng credentials đúng tài
+    khoản đọc được phê duyệt." "INSTALL OK (AGE local) chỉ được báo khi các kiểm tra cài đặt local thực sự đạt, bất kể
+    trạng thái kết nối Global Records." No installation or infrastructure change on any VM before Gate 2.
+subject_revision: {kind: git-commit, value: 32ff8b817a4187aaf3c437abb7dcf6ecf7467ddd}
 scope: >
   The infrastructure below, created only by the AGE 1.5 Universal Installation Kit (DEC-20261209-012) with the
   Owner typing every sudo and share password. On OG8: the samba package, a read-only bind mount of
@@ -19,7 +30,7 @@ scope: >
   credential or mount; any trading process, service, configuration or connection; Redis, SQL Server, DE, OE, DF;
   any reboot.
 date_proposed: "2026-12-09"
-date_decided: null
+date_decided: "2026-12-09"
 supersedes: []
 related: [DEC-20261209-012, DEC-20261209-006, RISK-001, RISK-006, RISK-017]
 ---
@@ -200,3 +211,4 @@ AGE runtime and every session keep working throughout.
   infrastructure is now created by the 1.5 kit instead of manual commands. Rules for existing configuration and
   `records-disconnect` were added. prechecks.md is replaced by the kit's own stop conditions and stays as a record.
   Nothing installed or configured.
+- 2026-12-09: approved by the Owner at Gate 1 (P1, quoted above), bound to commit 32ff8b8. Gate 1 approved (design and scope); the infrastructure is created only by the 1.5 kit after Gate 2 of DEC-20261209-012.

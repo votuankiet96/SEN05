@@ -3,12 +3,23 @@ id: DEC-20261209-012
 type: decision
 title: "DEC-B: Governance 1.5 — Global and Local Records, catchup ownership, white paper and one Universal Installation Kit for five VMs"
 class: D3
-status: proposed
+status: approved
 module: AGE
 proposer: {role: MA, instance: "MA-AGE (Opus 5.5) on OG8", session: d8b728d9-fadf-4ec5-a16e-ad2fac0f9880, host: OG8}
-approver: {role: null, identity: null}
-provenance: {level: P0, evidence: null}
-subject_revision: {kind: git-commit, value: null}
+approver: {role: Owner, identity: "System Owner"}
+provenance:
+  level: P1
+  evidence: >
+    Owner statement to the MA-AGE session d8b728d9-fadf-4ec5-a16e-ad2fac0f9880, 2026-12-09 (attributed, not
+    authenticated; RISK-011): "Owner chấp thuận hướng thiết kế của: DEC-20261209-011 — Global Records Infrastructure.
+    DEC-20261209-012 — Governance 1.5, Global and Local Records. Owner phê duyệt Gate 1 về kiến trúc, phạm vi
+    implementation, thiết kế Universal Installation Kit, cập nhật Governance, Role Cards, White Paper và kế hoạch
+    nghiệm thu như báo cáo tại commit 32ff8b8." Implementation notes: "Không tự thiết lập Samba Server nếu chưa xác
+    định chắc chắn host là AGE Primary và chưa có xác nhận của Owner." "Trên OG8, kiểm chứng read-only qua SMB bằng
+    tài khoản đọc; không nhầm với quyền ghi hợp lệ tại đường dẫn gốc của AGE." "Chỉ tái sử dụng credentials đúng tài
+    khoản đọc được phê duyệt." "INSTALL OK (AGE local) chỉ được báo khi các kiểm tra cài đặt local thực sự đạt, bất kể
+    trạng thái kết nối Global Records." No installation or infrastructure change on any VM before Gate 2.
+subject_revision: {kind: git-commit, value: 32ff8b817a4187aaf3c437abb7dcf6ecf7467ddd}
 scope: >
   Gate 1 (this approval): the exact text changes below to Level 5, the preamble, the three role cards,
   records/README.md and one runtime text line; the white paper sections to update; the design of the 1.5 Universal
@@ -17,7 +28,7 @@ scope: >
   manifest SHA-256), the kit SHA-256 and the white paper SHA-256, before any VM is updated. Levels 1-4, decision
   classes, registry, gate logic and every trading process, service, configuration or connection are out of scope.
 date_proposed: "2026-12-09"
-date_decided: null
+date_decided: "2026-12-09"
 supersedes: []
 related: [DEC-20261209-011, DEC-20261209-006, DEC-20261209-009, DEC-20261209-010, RISK-001, RISK-009, RISK-011, RISK-018]
 ---
@@ -286,3 +297,4 @@ Once, on BO20 (research host, no production), a D1 documentation-only drill with
   - the MA guide is replaced.
 
   Governance text sections 1-4 unchanged. Nothing implemented.
+- 2026-12-09: approved by the Owner at Gate 1 (P1, quoted above), bound to commit 32ff8b8. Gate 1 approved; implementation and tests in a safe environment up to Gate 2 allowed; nothing installed before Gate 2.
