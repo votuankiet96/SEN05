@@ -1,6 +1,17 @@
 # catchup — AGE workspace (sen05_age)
 
-Handoff note between sessions. `## Now` is replaced on each update (at most 1,500 characters); `## Log` gets one
+Handoff note between sessions. `## Now
+
+- Updated: 2026-12-09 by MA-AGE session d8b728d9 (scope narrowed by the Owner: HTML white paper in the kit; OE10 trial)
+- Scope: local (OG8 / vm-og, workspace sen05_age, primary AGE repository); system-wide claims cite DEC/TASK/RISK
+- Branch: released @ 9136343 (framework 1.4, installed 69618a9); main ahead by records only; no other branches or worktrees
+- State: AGE v1.4 in force on OG8 (primary) and BO20 (read-only); official kit c3f5f781; candidate kit aedcddba (bilingual HTML white paper, code unchanged) in ~/sen05_age_audit/v14/kit/candidate; evidence ~/sen05_age_audit (only copy, RISK-017)
+- Done: TASK-20261208-004 closed; DEC-20261209-006 approved (production-host principle)
+- Approved: DEC-20261209-006, -005 (kit, a4d9170), -004, -003, -002, -001, DEC-20261208-011, -009/010; registry option A (no change now)
+- Pending: Owner reviews SEN05_AGE_White_Paper.html and approves DEC-20261209-007 (kit aedcddba + OE trial per OE_steps.md); Drive kit replacement; RISK-017
+- Next: on approval, the Owner runs OE_steps.md on OE10 and pastes the report; MA-AGE grades it against DEC-20261209-007. No registry, runtime or design change
+
+## Log` gets one
 dated line per event, pointing to DEC/TASK/commit. Authoritative detail lives in `records/`; this file never copies it.
 
 ## Now
@@ -15,6 +26,7 @@ dated line per event, pointing to DEC/TASK/commit. Authoritative detail lives in
 - Next: on DEC-20261209-006 and the survey output, propose one D3 deployment decision per host (OE, then DE) using the kit unchanged
 
 ## Log
+- 2026-12-09 DEC-20261209-006 approved; bilingual HTML white paper; kit aedcddba and OE10 trial proposed (DEC-20261209-007)
 - 2026-12-09 DEC-20261209-005 approved (a4d9170); TASK-20261208-004 done; DEC-20261209-006 proposed; OE/DE survey blocks ready
 - 2026-12-09 fixed kit (helper a9fb5cb8) passed on BO20: 15 PASS, no -X utf8
 - 2026-12-09 white paper written, added to the kit (DEC-20261209-005 revised, kit c3f5f781); registry review: option A proposed
