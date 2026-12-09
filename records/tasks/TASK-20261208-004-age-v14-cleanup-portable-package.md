@@ -1030,4 +1030,9 @@ install block). Next: the Owner copies the files by Google Drive and runs guide 
     names are to be confirmed at their acceptance, then one registry revision in the next release.
   - Not yet received: the BO20 output of the fixed-kit check and the Owner's approval sentence for
     DEC-20261209-005. The TASK stays in review until then.
+- 2026-12-09: the fixed kit passed on Windows (BO20, 15 PASS, 0 FAIL, without -X utf8;
+  `records/evidence/DEC-20261209-005/bo20_check_20261209T070557Z.txt`). Awaiting the Owner's decision on
+  DEC-20261209-005 (a4d9170); then this TASK closes.
+  - Observation, BO workspace (not AGE): Robots catchup `## Now` is 2,025 characters, over the 1,500 limit, so the
+    hook points to the file instead of injecting it. MA-BO asked the Owner to trim it.
 

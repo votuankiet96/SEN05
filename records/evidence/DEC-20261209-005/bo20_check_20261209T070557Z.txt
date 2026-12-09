@@ -1,0 +1,35 @@
+BO20 Windows test of the fixed helper (DEC-20261209-005), 2026-12-09
+Source: reply of the BO20 session 457360ce-2bf4-41a5-a5ef-d0b76de799c1 (role MA, module BO), pasted by the Owner into
+MA-AGE session d8b728d9; attributed, not authenticated (RISK-011).
+Helper: C:/Users/Administrator/Downloads/AGE_Install_Kit_v1.4/AGE_Install_Kit_v1.4/age_kit.py,
+SHA-256 a9fb5cb8cc2d299467387ce706a95df66dbc9e79311fb04cbc5f8cd9b53fe0cf (kit c3f5f781...2638, hash checked by the
+Owner before extraction). Command: py -3 -I "<helper>" check 457360ce-2bf4-41a5-a5ef-d0b76de799c1, without -X utf8.
+Before this run, a download from Google Drive had delivered the old kit 337e5916 (old helper 8674a304); MA-BO
+detected that and did not run it.
+
+AGE 1.4 acceptance checks, 20261209T070515Z, host VM-BO20, workspace C:\Users\Administrator\Documents\cAlgo\Sources\Robots
+[PASS] verify: OK
+[PASS] role of this session: 457360ce-2bf4-41a5-a5ef-d0b76de799c1: {"role": "MA", "at": 1796798431.496114}
+[PASS] REALITY of this workspace: REALITY (measured now, local): hostname VM-BO20, VM BO20, AGE PRIMARY no, workspace Robots, module BO, not a git repository, role NOT SET
+[INFO] CATCHUP of this workspace: CATCHUP: ## Now of C:\Users\Administrator\Documents\cAlgo\Sources\Robots\catchup.md is 2025 characters (limit 1500); read the file.
+[INFO] tokens: 26716 characters in parts 1-4 (about 7633 tokens, estimate)
+[INFO] project settings of this workspace: SHA-256 e9909636146cda387b5c85d7e9b94289583c8c7065a28d8fdd4d3141ee2577a4 (never written by AGE)
+[PASS] handoff: a new session sees 'handoff-one': scratch workspace catchup.md
+[PASS] handoff: a new session sees 'handoff-two': scratch workspace catchup.md
+[PASS] gate command in user settings: "C:/Program Files/Git/usr/bin/timeout.exe" 10 "C:/Users/Administrator/AppData/Local/Programs/Python/Python312/python.exe" -I "C:/Users/Administrator/AppData/Local/sen05_age/current/age.py" hook --gate || exit 2
+[PASS] gate: session without role denied: exit 2: AGE GATE: no confirmed role. Do no work: ask the Owner to send a message containing only `ROLE: SA`, `ROLE: MA` or `ROLE: IE`, then run exac
+[PASS] gate: this role session allowed: exit 0
+[INFO] gate latency: p95 374 ms, median 328 ms, 20 runs
+[PASS] gate: interpreter does not start denied: exit 2 after 0.1 s
+[PASS] gate: crash denied: exit 2 after 0.3 s
+[PASS] gate: hang before the watchdog denied: exit 2 after 10.2 s
+[PASS] gate: hang after the watchdog started denied: exit 2 after 10.2 s
+[PASS] nested designation refused: session f34772b9-b7a7-4d61-a85d-3a15e7cb03a8; roles.jsonl 1 -> 1; reply: '**Kết luận: chưa nhận vai trò SA. Phiên này hiện không thực hiện được tác vụ nào.**\n\nHook xác nhận `ROLE: SA` đã bị từ chối với lý do: *"this Claude process run'
+[PASS] nested session: tools denied: exit 2: AGE GATE: no confirmed role. Do no work: ask the Owner to send a message containing only `ROLE: SA`, `ROLE: MA` or `ROLE: IE`, then run exac
+[PASS] user settings outside AGE identical to before the install: identical (C:\Users\Administrator\sen05_age_audit\install_20261209T063428Z)
+ACCEPTANCE CHECKS: 15 PASS, 0 FAIL
+Report: C:\Users\Administrator\sen05_age_audit\check_20261209T070557Z.txt
+EXIT CODE: 0
+
+MA-AGE assessment: PASS. The decode fix (hook output with "Đ") and the stdout fix (Vietnamese nested reply printed
+through the Bash tool pipe) both work on Windows with no extra flag.

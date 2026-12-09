@@ -94,4 +94,10 @@ Details are in `records/evidence/DEC-20261209-005/rehearsal_2026-12-09.txt`.
   - Added WHITE_PAPER.md and one README row. age_kit.py and the wrappers are unchanged (a9fb5cb8…), so a Windows
     check of the helper from candidate dc507d22 or from c3f5f781 tests the same code.
   - Kit zip now c3f5f781…2638. Candidate dc507d22 was never approved; it moved to superseded/.
+- 2026-12-09: Windows test on BO20 PASS. The fixed helper a9fb5cb8… (kit c3f5f781…, SHA-256 checked before
+  extraction) ran `check` without -X utf8: 15 PASS, 0 FAIL, exit 0, no encoding error; the Vietnamese nested reply
+  printed intact.
+  - Evidence: `records/evidence/DEC-20261209-005/bo20_check_20261209T070557Z.txt`.
+  - An earlier download from Google Drive had delivered the old kit 337e5916; MA-BO detected it by the helper
+    SHA-256 and did not run it.
 
