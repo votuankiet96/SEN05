@@ -4,7 +4,7 @@ type: task
 title: "AGE v1.4: legacy clean-up and portable release package for Linux and Windows (candidate stage; acceptance on OG8, then BO20)"
 module: AGE
 class: D3
-status: review
+status: done
 owner_role: MA
 assignee: {role: IE, instance: IE-AGE, session: 55751893-e741-4f2b-99c9-1f6311ee4831}
 approval: DEC-20261208-009
@@ -734,6 +734,9 @@ current settings (ac96a935…); `SHA256SUMS`.
 
 ## Handoff
 
+**Closed 2026-12-09 (status done).** [D-OG8] and [B] are accepted, and the kit is approved (DEC-20261209-005).
+Follow-up work belongs to the AGE v1.4 project, as listed in the last Log line. The text below is history.
+
 **[D-OG8] is complete on OG8** (2026-12-09).
 - Deployed under DEC-20261208-011 and accepted by the Owner (`og8_acceptance.md`).
 - Cleaned up under DEC-20261209-002 (`cleanup_2026-12-09.txt`).
@@ -1035,4 +1038,15 @@ install block). Next: the Owner copies the files by Google Drive and runs guide 
   DEC-20261209-005 (a4d9170); then this TASK closes.
   - Observation, BO workspace (not AGE): Robots catchup `## Now` is 2,025 characters, over the 1,500 limit, so the
     hook points to the file instead of injecting it. MA-BO asked the Owner to trim it.
+- 2026-12-09: **done.** Closed by the Owner: "Owner phê duyệt DEC-20261209-005 tại commit a4d9170: kit AGE_Install_Kit_v1.4.zip (c3f5f78194e3add79e424d520105ab7f969f54f24d85a4e868e4222241682638), gồm bản sửa encoding và WHITE_PAPER.md." "Đóng TASK-20261208-004 và hồ sơ triển khai OG8/BO20. Dự án AGE v1.4 vẫn để mở."
+  - [D-OG8]: deployed (DEC-20261208-011), accepted, cleaned up (DEC-20261209-002).
+  - [B]: deployed with the kit (DEC-20261209-003, -004), accepted (b_grading_2026-12-09.md).
+  - Kit: fixed and integrated with the white paper (DEC-20261209-005, approved at a4d9170).
+  - Open beyond this task, under the AGE v1.4 project:
+    - RISK-017;
+    - MA-WE trims the WE `## Now`;
+    - the white paper review;
+    - registry option A (approved: no change now);
+    - the production-host principle;
+    - deployment on OE, then DE.
 

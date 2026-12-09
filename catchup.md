@@ -5,16 +5,17 @@ dated line per event, pointing to DEC/TASK/commit. Authoritative detail lives in
 
 ## Now
 
-- Updated: 2026-12-09 by MA-AGE session d8b728d9 ([B] accepted; DEC-20261209-005 kit fix + white paper proposed)
+- Updated: 2026-12-09 by MA-AGE session d8b728d9 (TASK-20261208-004 done; AGE v1.4 project open; OE/DE next)
 - Scope: local (OG8 / vm-og, workspace sen05_age, primary AGE repository); system-wide claims cite DEC/TASK/RISK
 - Branch: released @ 9136343 (framework 1.4, installed 69618a9); main ahead by records only; no other branches or worktrees
-- State: AGE v1.4 in force on OG8 and BO20 (BO20 read-only, accepted [B]); legacy v1.3 runtime and Redis 6381 removed; evidence in ~/sen05_age_audit (only copy, RISK-017)
-- Done: [D-OG8] complete (DEC-20261208-011, DEC-20261209-002); [B] accepted (DEC-20261209-003/-004, b_grading_2026-12-09.md)
-- Approved: DEC-20261209-003 ([B] BO20, 511fdc2), DEC-20261208-011 and -002 (executed), DEC-20261209-001 (English), DEC-20261208-009/010; DEC-20261209-004 (kit, db5dd8b; replaces the BO20 procedure of -003)
-- Pending: Owner decides DEC-20261209-005 (fixed kit passed on BO20) and replaces the Drive kit; registry option A/B; then OE, DE; MA-WE trims WE ## Now; RISK-017
-- Next: on that check and approval, close TASK-20261208-004 (v1.4 project stays open)
+- State: AGE v1.4 in force on OG8 (primary) and BO20 (read-only); official kit c3f5f781 (DEC-20261209-005); evidence ~/sen05_age_audit (only copy, RISK-017)
+- Done: TASK-20261208-004 closed ([D-OG8], [B], kit fix + white paper)
+- Approved: DEC-20261209-005 (kit, a4d9170), -004, -003, -002, -001, DEC-20261208-011, -009/010; registry option A (no change now)
+- Pending: Owner reviews WHITE_PAPER.md, replaces the Drive kit; DEC-20261209-006 (production-host principle) proposed; OE and og18 host surveys; MA-WE trims WE ## Now; RISK-017
+- Next: on DEC-20261209-006 and the survey output, propose one D3 deployment decision per host (OE, then DE) using the kit unchanged
 
 ## Log
+- 2026-12-09 DEC-20261209-005 approved (a4d9170); TASK-20261208-004 done; DEC-20261209-006 proposed; OE/DE survey blocks ready
 - 2026-12-09 fixed kit (helper a9fb5cb8) passed on BO20: 15 PASS, no -X utf8
 - 2026-12-09 white paper written, added to the kit (DEC-20261209-005 revised, kit c3f5f781); registry review: option A proposed
 - 2026-12-09 [B] accepted by the Owner; AGE v1.4 governs BO20 (read-only)

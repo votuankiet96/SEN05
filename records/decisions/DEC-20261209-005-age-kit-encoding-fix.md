@@ -3,12 +3,16 @@ id: DEC-20261209-005
 type: decision
 title: "Installation kit 1.4: read child output and write console output as UTF-8 (Windows encoding defect found in [B]); white paper added"
 class: D3
-status: proposed
+status: approved
 module: AGE
 proposer: {role: MA, instance: "MA-AGE (Opus 5.5) on OG8", session: d8b728d9-fadf-4ec5-a16e-ad2fac0f9880, host: OG8}
-approver: {role: null, identity: null}
-provenance: {level: P0, evidence: null}
-subject_revision: {kind: sha256, value: a9fb5cb8cc2d299467387ce706a95df66dbc9e79311fb04cbc5f8cd9b53fe0cf}
+approver: {role: Owner, identity: "System Owner"}
+provenance:
+  level: P1
+  evidence: >
+    Owner statement to the MA-AGE session d8b728d9-fadf-4ec5-a16e-ad2fac0f9880, 2026-12-09 (attributed, not
+    authenticated; RISK-011): "Owner phê duyệt DEC-20261209-005 tại commit a4d9170: kit AGE_Install_Kit_v1.4.zip (c3f5f78194e3add79e424d520105ab7f969f54f24d85a4e868e4222241682638), gồm bản sửa encoding và WHITE_PAPER.md." "Đóng TASK-20261208-004 và hồ sơ triển khai OG8/BO20. Dự án AGE v1.4 vẫn để mở."
+subject_revision: {kind: git-commit, value: a4d9170c2010b1ed26b08538ea46624f65ed711c}
 scope: >
   Replaces the kit of DEC-20261209-004 with AGE_Install_Kit_v1.4.zip, SHA-256
   c3f5f78194e3add79e424d520105ab7f969f54f24d85a4e868e4222241682638 (OG8 ~/sen05_age_audit/v14/kit/; the replaced zip
@@ -30,7 +34,7 @@ scope: >
   install, uninstall and check.
   Not changed: the AGE runtime package, governance, role cards, registry, Remove_SSH_Pilot_BO20.bat.
 date_proposed: "2026-12-09"
-date_decided: null
+date_decided: "2026-12-09"
 supersedes: []
 related: [DEC-20261209-004, DEC-20261209-003, TASK-20261208-004, RISK-001]
 ---
@@ -100,4 +104,9 @@ Details are in `records/evidence/DEC-20261209-005/rehearsal_2026-12-09.txt`.
   - Evidence: `records/evidence/DEC-20261209-005/bo20_check_20261209T070557Z.txt`.
   - An earlier download from Google Drive had delivered the old kit 337e5916; MA-BO detected it by the helper
     SHA-256 and did not run it.
+- 2026-12-09: approved by the Owner (statement quoted in provenance) at a4d9170, with every digest in Scope
+  (unchanged since; 074d90a only added the Windows test to this Log). Recorded by MA-AGE session d8b728d9.
+  - The official kit is AGE_Install_Kit_v1.4.zip c3f5f781…2638. It supersedes the kit of DEC-20261209-004.
+  - Next: the Owner replaces the kit on Google Drive and removes the older files of the same name.
+  - The white paper is for the Owner to review before the toolkit is distributed widely.
 
