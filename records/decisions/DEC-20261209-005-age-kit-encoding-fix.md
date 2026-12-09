@@ -1,7 +1,7 @@
 ---
 id: DEC-20261209-005
 type: decision
-title: "Installation kit 1.4: read child output and write console output as UTF-8 (Windows encoding defect found in [B])"
+title: "Installation kit 1.4: read child output and write console output as UTF-8 (Windows encoding defect found in [B]); white paper added"
 class: D3
 status: proposed
 module: AGE
@@ -11,14 +11,16 @@ provenance: {level: P0, evidence: null}
 subject_revision: {kind: sha256, value: a9fb5cb8cc2d299467387ce706a95df66dbc9e79311fb04cbc5f8cd9b53fe0cf}
 scope: >
   Replaces the kit of DEC-20261209-004 with AGE_Install_Kit_v1.4.zip, SHA-256
-  dc507d2267b10d344173f37ead1a62764dfa92f4ed49e5d7e8893719f004846f (OG8 ~/sen05_age_audit/v14/kit/; the replaced zip
-  337e5916… moved to its superseded/ folder). Its files are in records/evidence/DEC-20261209-005/kit/:
+  c3f5f78194e3add79e424d520105ab7f969f54f24d85a4e868e4222241682638 (OG8 ~/sen05_age_audit/v14/kit/; the replaced zip
+  337e5916… and the earlier candidate dc507d22… without the white paper are in its superseded/ folder). Its files are in records/evidence/DEC-20261209-005/kit/:
   - age_kit.py a9fb5cb8cc2d299467387ce706a95df66dbc9e79311fb04cbc5f8cd9b53fe0cf (the only code change);
   - Install_AGE.bat 68ba82182411ca1feb8f8a284bf7f894823581ebee1f3010a26e145471d8b2f4;
   - Uninstall_AGE.bat e42017d0f2df4ee26353b964b8045fdbc463bd529a5d27fbc94bf4384311c8b5;
   - Install_AGE.sh daac80cf82465e81b747dddaa290df2efb62a01d8872e68a17f6805496aa4c2e;
   - Uninstall_AGE.sh 770a5c8607604f4b0e00fb57a44e67e2d8462408c64fae024889fc1d55eb14fa;
-  - README.md a088743a3eb171243d4010c904c54e7406abec575f9e4bff75a7bc8368f2e2a4 (unchanged);
+  - README.md ddd7a080ec0eb5f0a898106282bf274f741a653f0e425475b3aeaf137e60e727 (one row added: WHITE_PAPER.md);
+  - WHITE_PAPER.md 0132685425a22414e6e78bf787ecb07fe4f4a6aa08c4f5886a8237b5d1a4be91 (new: the as-built white
+    paper, English, for human readers);
   - the approved package, unchanged: zip a978cc1bf0d58bd3b94233f85b2796e7467eb64f60ed62f9612f47d71da70888, manifest
     319b964e91450415b788925091f961b1899ce2153fa516a049aea61f016a4446, source_commit
     69618a9a180bf8ae5baf5bf70e40c826e14c18c4.
@@ -88,3 +90,8 @@ Details are in `records/evidence/DEC-20261209-005/rehearsal_2026-12-09.txt`.
 
 - 2026-12-09: created (proposed) by MA-AGE session d8b728d9 after the BO20 report and the Owner's request for a
   minimal fix.
+- 2026-12-09: revised (still proposed) at the Owner's request to integrate the white paper into the official kit.
+  - Added WHITE_PAPER.md and one README row. age_kit.py and the wrappers are unchanged (a9fb5cb8…), so a Windows
+    check of the helper from candidate dc507d22 or from c3f5f781 tests the same code.
+  - Kit zip now c3f5f781…2638. Candidate dc507d22 was never approved; it moved to superseded/.
+

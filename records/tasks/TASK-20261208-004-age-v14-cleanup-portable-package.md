@@ -1019,4 +1019,15 @@ install block). Next: the Owner copies the files by Google Drive and runs guide 
     decision.
   - Before closing: DEC-20261209-005 (kit fix), its Windows check on BO20, and the replacement of the kit on Google
     Drive.
+- 2026-12-09: Owner requests: close TASK-20261208-004 and the OG8/BO20 deployment records once the fixed kit is
+  checked on BO20 and DEC-20261209-005 is approved; keep the AGE v1.4 project open; write an English as-built white
+  paper and add it to the official kit; review the registry (identity versus deployment state) and propose a minimal
+  option before any change; then deploy from scratch on OE (Windows) and DE (Linux) with the kit.
+  - MA-AGE d8b728d9 wrote WHITE_PAPER.md and revised DEC-20261209-005 (still proposed) to include it: kit
+    c3f5f781…2638.
+  - Registry review, read only: `records/evidence/TASK-20261208-004/registry_review_2026-12-09.md`. Recommendation
+    A: no registry change now. `AGE.hosts` stays [OG8] because it marks the primary host. OE and DE workspace
+    names are to be confirmed at their acceptance, then one registry revision in the next release.
+  - Not yet received: the BO20 output of the fixed-kit check and the Owner's approval sentence for
+    DEC-20261209-005. The TASK stays in review until then.
 

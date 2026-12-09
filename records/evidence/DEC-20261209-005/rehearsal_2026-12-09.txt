@@ -42,3 +42,7 @@ Tests
   the new kit is refused by both wrappers ("differs from the approved SHA-256").
 
 Not exercised on OG8: a real Windows run of the fixed helper. To be run on BO20 as `check` only (no reinstall).
+- R8 kit with the white paper (zip c3f5f781...2638): sha256sum -c SHA256SUMS all OK after extraction, including
+  WHITE_PAPER.md; age_kit.py and wrappers byte-identical to R1-R7; Install_AGE.sh reaches the helper and stops at
+  the real Claude process check.
+

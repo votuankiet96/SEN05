@@ -17,6 +17,7 @@ The flow is: download, extract, install, open Claude, assign the role, work.
 | `sen05_age-1.4-69618a9.zip` | The approved AGE package, unchanged. |
 | `age_kit.py` | Helper that the four wrappers run: install, uninstall, acceptance check. |
 | `README.md` | This file. |
+| `WHITE_PAPER.md` | How AGE works, as built: governance model, architecture, deployment, limits. |
 | `SHA256SUMS` | SHA-256 of every file above. |
 
 Approved package:
