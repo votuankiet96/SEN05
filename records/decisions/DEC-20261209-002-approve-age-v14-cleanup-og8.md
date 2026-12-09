@@ -130,3 +130,7 @@ The SA conditions are met as follows:
     RISK-017 stays open and unresolved; after the clean-up, the bundle and audit folder on OG8 are the only copy of
     the legacy evidence that is not in Git.
   - Next: the Owner closes every Claude session and runs the block in Decision.
+- 2026-12-09: executed by the Owner (run_cleanup.sh run 20261209T025108Z): CLEANUP OK, all four steps passed.
+  - MA independently confirmed the final state: legacy paths, age-redis.service, port 6381, worktrees and task
+    branches are gone; trading MainPIDs unchanged; v1.4 verify OK.
+  - Evidence: `records/evidence/DEC-20261208-011/cleanup_2026-12-09.txt`. RISK-017 stays open (C4 deferred).

@@ -5,14 +5,14 @@ dated line per event, pointing to DEC/TASK/commit. Authoritative detail lives in
 
 ## Now
 
-- Updated: 2026-12-09 by MA-AGE session d8b728d9 (v1.4 accepted on OG8; clean-up approved, ready to run)
+- Updated: 2026-12-09 by MA-AGE session d8b728d9 (OG8 done: v1.4 deployed, accepted, cleaned up; BO20 [B] being prepared)
 - Scope: local (OG8 / vm-og, workspace sen05_age, primary AGE repository); system-wide claims cite DEC/TASK/RISK
-- Branch: released @ 9136343 (framework 1.4, installed 69618a9), main ahead by records only; branches/worktrees TASK-003 and TASK-004 kept until clean-up
-- State: v1.4 installed in ~/.local/share/sen05_age, verify OK; legacy v1.3 state and Redis 6381 still present (clean-up not done)
-- Done: deploy; [D-OG8] accepted by the Owner (og8_acceptance.md, C1); run_cleanup.sh a6de1660 (English, D-Bus) rehearsed G1-G8
-- Approved: DEC-20261209-002 (clean-up, 935d7cd; C4 deferred, RISK-017 open), DEC-20261208-011 (deploy on OG8, executed), DEC-20261209-001 (English for installation deliverables), DEC-20261208-009/010
-- Pending: Owner closes all Claude sessions and runs the clean-up block (run_cleanup.sh a6de1660); then MA checks the output and closes TASK-004
-- Next: no clean-up before DEC-20261209-002 is approved; no session in TASK-003 worktree or ~/.cache/age_v13_test; MA-WE to trim WE ## Now
+- Branch: released @ 9136343 (framework 1.4, installed 69618a9); main ahead by records only; no other branches or worktrees
+- State: AGE v1.4 in force on OG8; legacy v1.3 runtime and Redis 6381 removed; evidence in ~/sen05_age_audit (only copy, RISK-017)
+- Done: [D-OG8] complete (DEC-20261208-011 deploy, og8_acceptance.md, DEC-20261209-002 clean-up, cleanup_2026-12-09.txt)
+- Approved: DEC-20261208-011, DEC-20261209-002 (both executed), DEC-20261209-001 (English deliverables), DEC-20261208-009/010
+- Pending: [B] BO20 preparation by MA (copy, one-command install, open Claude, role, acceptance), then Owner decision; MA-WE trims WE ## Now; RISK-017 off-VM copy
+- Next: no install on BO20 before the Owner approves the [B] decision; no record may say AGE governs BO20 before [B] passes
 
 ## Log
 - 2026-12-08 Phase 5 complete (DEC-20261208-006)
@@ -45,3 +45,4 @@ dated line per event, pointing to DEC/TASK/commit. Authoritative detail lives in
 - 2026-12-09: MA-AGE d8b728d9: Owner CLI session 411cb212: A1 CLI, handoff and /compact passed; all [D-OG8] checks passed; waiting for the Owner's acceptance statement.
 - 2026-12-09: MA-AGE d8b728d9: Owner accepted [D-OG8]; og8_acceptance.md recorded; run_cleanup.sh a6de1660 rehearsed; DEC-20261209-002 (clean-up) proposed.
 - 2026-12-09: MA-AGE d8b728d9: Owner approved DEC-20261209-002 (clean-up) at 935d7cd; C4 deferred, RISK-017 open; ready to run.
+- 2026-12-09: MA-AGE d8b728d9: clean-up done by the Owner (CLEANUP OK), verified independently; [D-OG8] complete on OG8. Next: prepare [B] on BO20.

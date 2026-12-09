@@ -734,18 +734,20 @@ current settings (ac96a935…); `SHA256SUMS`.
 
 ## Handoff
 
-**Next: the Owner closes every Claude session and runs the clean-up block (DEC-20261209-002, approved 2026-12-09 at
-935d7cd; C4 deferred, RISK-017 open).** [D-OG8] was accepted by the Owner on 2026-12-09
-(`records/evidence/DEC-20261208-011/og8_acceptance.md`, C1). AGE v1.4 is installed and merged (`released` 9136343).
-- Clean-up:
-  - one block that runs `~/sen05_age_audit/v14/run_cleanup.sh` (a6de1660…3f94);
-  - the script checks the environment (D-Bus included), C1, A3/C4, C2, C3 and C5 before any change;
-  - rehearsed: `rehearsal_cleanup_2026-12-09.txt`, G1–G8.
-- C4 needs the Owner's statement in the approval.
-- After the approval the MA records it. The Owner closes every Claude session, runs the block, then reopens Claude
-  in sen05_age with `ROLE: MA` and pastes the output.
-- After the clean-up: the MA checks the result and sets this TASK to done if all criteria hold. [B] (BO20) stays a
-  separate decision (B1, B2, DEC-20261209-001).
+**[D-OG8] is complete on OG8** (2026-12-09).
+- Deployed under DEC-20261208-011 and accepted by the Owner (`og8_acceptance.md`).
+- Cleaned up under DEC-20261209-002 (`cleanup_2026-12-09.txt`).
+- Open: RISK-017 (off-VM copy deferred); MA-WE to trim the WE `## Now`.
+
+**Next: [B] on BO20.** The Owner asked the MA to prepare it with this procedure:
+1. copy the package;
+2. install with one command;
+3. open Claude;
+4. assign the role;
+5. acceptance.
+
+The same approved zip is used. Everything is in English (DEC-20261209-001). There is no new dependency and no
+cross-VM sync. Nothing is installed before the Owner approves. TASK status stays review until [B] is decided.
 
 [D-OG8] status (MA-AGE d8b728d9, 2026-12-09):
 - Passed (VERIFIED):
@@ -940,3 +942,8 @@ current settings (ac96a935…); `SHA256SUMS`.
 - 2026-12-09: the Owner approved DEC-20261209-002 at 935d7cd (run_cleanup.sh a6de1660…3f94).
   - C4: off-VM copy deferred; the audit folder stays whole on OG8; RISK-017 stays open.
   - Recorded by MA-AGE d8b728d9. Next: the Owner runs the clean-up block.
+- 2026-12-09: the Owner ran the clean-up (DEC-20261209-002): CLEANUP OK.
+  - MA verified the final state independently (`cleanup_2026-12-09.txt`). [D-OG8] is complete.
+  - Settings note: the key `tui` was added at 02:38:26Z during the Owner's CLI test (INFERRED: written by Claude
+    Code). It is not an AGE change; the AGE hooks are intact (10 commands).
+  - Next: prepare [B] on BO20 as the Owner asked.

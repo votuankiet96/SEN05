@@ -48,3 +48,15 @@ Known items carried forward:
 - Wrapper defects D-W1 and D-W2 (`deploy_2026-12-09.txt`). Approved artifacts are not changed.
 - The clean-up of TASK-20261208-004 Plan section 6 is not part of this acceptance. It needs its own approval
   (DEC-20261209-002) and C2–C5.
+
+## Clean-up (completed 2026-12-09)
+
+DEC-20261209-002 (approved at 935d7cd; C4 deferred, RISK-017 open) was run by the Owner:
+- run_cleanup.sh a6de1660…3f94, log run_cleanup_20261209T025108Z.log 66735007…41c4: CLEANUP OK.
+- MA's independent check is in `cleanup_2026-12-09.txt`:
+  - the legacy v1.3 runtime and Redis 6381 are removed;
+  - Redis 6379/6380 and we-worker MainPIDs are unchanged;
+  - v1.4 verify OK;
+  - the audit folder is complete (SHA256SUMS 20 entries OK).
+
+With this, every [D-OG8] criterion of TASK-20261208-004 holds on OG8. [B] (BO20) is a separate decision.
