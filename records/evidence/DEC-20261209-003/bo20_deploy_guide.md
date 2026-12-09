@@ -39,6 +39,7 @@ Close every Claude Code session on BO20: every panel and tab in VS Code, and eve
 this block into PowerShell on BO20:
 
 ```powershell
+& { $ErrorActionPreference = 'Stop'
 $d = "$env:USERPROFILE\Downloads\sen05_age_v14"; $ssh = "$env:USERPROFILE\.ssh"; $ok = $true
 $want = [ordered]@{ 'sen05_age-1.4-69618a9.zip' = 'A978CC1BF0D58BD3B94233F85B2796E7467EB64F60ED62F9612F47D71DA70888'; 'bo20_install.py' = '01E1786546FF87C78079A50B2E7C051C37A3C07285C09B4F4C5E2C1CFD8BA4FD'; 'bo20_accept.py' = '0EE8EF701F816051BBEB44C40416AB3605061B14BC59C1E58C1170C3CB34A6EA' }
 foreach ($f in $want.Keys) { $p = Join-Path $d $f; if (-not (Test-Path $p)) { "STOPPED: missing $p"; $ok = $false } elseif ((Get-FileHash $p -Algorithm SHA256).Hash -ne $want[$f]) { "STOPPED: $f differs from the approved SHA-256"; $ok = $false } else { "checksum OK: $f" } }
@@ -47,7 +48,8 @@ if ($ok -and (Test-Path $key) -and -not (Test-Path $pub)) { 'STOPPED: age_bo20_p
 if ($ok -and (Test-Path $pub)) { $parts = (Get-Content $pub -Raw).Trim() -split '\s+'; if ($parts[-1] -notlike 'age-bo20-pilot*' -or $parts[1] -eq 'AAAAC3NzaC1lZDI1NTE5AAAAIE3XwArXh339qOIhEr26nb9dPs09Igkm5C7dMxgTPghg') { "STOPPED: $pub is not the AGE pilot key (comment '$($parts[-1])'); nothing installed or deleted"; $ok = $false } else { 'SSH pilot key confirmed: comment age-bo20-pilot, not the backtest_system key that OG8 accepts' } }
 $files = @("$ssh\config", "$env:USERPROFILE\.claude\settings.json", "$env:USERPROFILE\Documents\cAlgo\Sources\Robots\.claude\settings.json") | Where-Object { Test-Path $_ }
 if ($ok -and $files -and (Select-String -Path $files -Pattern 'age_bo20_pilot|known_hosts_age_pilot' -List)) { 'STOPPED: the SSH pilot files are still referenced in ssh config or Claude settings; nothing installed or deleted'; $ok = $false }
-if ($ok) { Set-Location $d; py -3 -I .\bo20_install.py }
+if (-not $ok) { return }
+Set-Location $d; py -3 -I .\bo20_install.py }
 ```
 
 The block checks the three SHA-256 values. It then confirms that the SSH pilot files belong only to the old AGE
@@ -56,7 +58,8 @@ pilot and are no longer used:
 - it is not the `backtest_system@BO20` key that OG8 accepts, which is left untouched;
 - the three names appear in no ssh config or Claude settings file.
 
-OG8 no longer accepts the pilot key. If any check fails, the block stops before installing or deleting anything.
+OG8 no longer accepts the pilot key. The block runs as one unit: a failed check, or any PowerShell error, stops it
+before installing or deleting anything.
 
 `bo20_install.py` then does the following:
 - checks the environment (VM-BO20, no Claude process, Python, Git for Windows, not yet installed, settings valid);
