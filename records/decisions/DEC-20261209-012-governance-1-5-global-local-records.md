@@ -317,3 +317,22 @@ Once, on BO20 (research host, no production), a D1 documentation-only drill with
   Change made: tools/age.py PARTS = {1: constitution+protocol, 2: domain+roles, 3: system} (one constant and its
   comment); tests: test_no_git_no_repository checks the new layout and, added, that each level appears exactly once;
   test_update_too_large reads part 3 for system. Nothing else in age.py changed.
+- 2026-12-09: INCIDENT, out of approved scope: a kit integration test run by MA-AGE installed the 1.5 candidate
+  (b3de5eb) as the real AGE release of administrator on OG8 at 16:40:39Z, before Gate 2. Root cause (VERIFIED): the
+  test patched home() only inside the kit; the package installer of step 6 runs as a child process with the real
+  HOME and installed there; the next step failed, so the test's uninstall never ran. Impact (VERIFIED): only
+  ~/.local/share/sen05_age changed (current = 1.5, previous = 1.4, install.json); ~/.claude/settings.json unchanged
+  (02:38:26, SHA-256 0f07f202...); roles.jsonl unchanged; one Claude process on OG8 (this session); no sudo entry in
+  the journal 16:00-17:00; no Samba, account, share, fstab or firewall change; Redis 6379/6380 still listening and
+  we-worker active (not connected to, not restarted); the two failed mounts /mnt/sen05 and /mnt/dp6_share date from
+  2026-11-14 and 2026-11-27. Evidence kept before recovery: ~/sen05_age_audit/incident_20261209T164321Z/. Recovery
+  (Owner approved): previous verified as 1.4 (19/19 files, manifest 319b964e...), one `age.py rollback`; afterwards
+  `verify` OK, install.json 1.4 / 69618a9 / 319b964e, ten hooks on current/age.py, settings and roles.jsonl
+  identical, this session reloaded 1.4. Residual: `previous` on OG8 now holds the 1.5 candidate, so `age.py
+  rollback` there would load it; do not run it on OG8 until 1.5 is decided (the Gate 2 update by Uninstall_AGE and
+  Install_AGE replaces both). Corrective: test_age_kit.py sets HOME, USERPROFILE and LOCALAPPDATA in os.environ per
+  test (as tools/test_age.py does), refuses to run unless the kit base is inside the test folder, and fingerprints
+  the real installation, settings and audit folder before and after the run; rerun 26/26 OK with the real
+  environment unchanged (also checked from outside). Preventive: tests that install, uninstall or change the OS run
+  only with process-level isolation and that before/after check; root, Samba, firewall and fstab paths are tested
+  only with fakes until the approved deployment.

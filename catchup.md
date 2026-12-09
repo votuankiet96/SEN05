@@ -5,16 +5,17 @@ dated line per event, pointing to DEC/TASK/commit. Authoritative detail lives in
 
 ## Now
 
-- Updated: 2026-12-09 by MA-AGE session d8b728d9 (Gate 1 approved; 1.5 text committed ecc1fee; blocked on the part-3 size limit)
+- Updated: 2026-12-09 by MA-AGE session d8b728d9 (incident: 1.5 candidate installed on OG8 by a test, rolled back to 1.4, verified; work resumes to Gate 2)
 - Scope: local (OG8 / vm-og, workspace sen05_age, primary AGE repository); system-wide claims cite DEC/TASK/RISK
 - Branch: released @ 9136343 (framework 1.4, installed 69618a9); main ahead by records only; no other branches or worktrees
 - State: AGE 1.4 in operation on five VMs (rollout closed); 1.5 designed, nothing installed or changed; official kit 94a284cd at ~/sen05_age_audit/v14/kit/; evidence ~/sen05_age_audit (only copy, RISK-017)
-- Done: Gate 1 recorded (d7dcb72); governance 1.5 text, role cards, records README, runtime text line: candidate ecc1fee (validator clean)
+- Done: PARTS rebalanced (402410e) and verified; kit 1.5 helper and tests (26/26, isolated); OG8 restored to 1.4 69618a9 (DEC-20261209-012 Log)
 - Approved: DEC-20261209-010, -009, -007, -006, -005, -004, -003, -002, -001, DEC-20261208-011, -009/010; registry option A
-- Pending: Owner decision on the part-3 overflow (DEC-20261209-012 Log): rebalance PARTS or shorter Level 5 text; then kit 1.5, white paper, tests, Gate 2; og18 trading-impact sentence; RISK-017; RISK-018
-- Next: after the Owner decides, fix the overflow, then build kit 1.5 and the white paper up to Gate 2. ecc1fee is not releasable as it stands; nothing installed
+- Pending: wrappers, README, white paper EN/VI, kit build, Gate 2; do not run age.py rollback on OG8 (previous = 1.5 candidate); og18 trading-impact sentence; RISK-017; RISK-018
+- Next: finish kit 1.5 and the white paper up to Gate 2; nothing installed on any VM before Gate 2
 
 ## Log
+- 2026-12-09 incident: a kit test installed the 1.5 candidate on OG8 (16:40Z); rolled back to 1.4 and verified; test isolation fixed (DEC-20261209-012 Log)
 - 2026-12-09 Gate 1 approved; governance 1.5 candidate ecc1fee; part 3 (L4+L5) exceeds the 9,500-character hook limit: waits for the Owner (DEC-20261209-012 Log)
 - 2026-12-09 Owner directive "Simplify AGE 1.5 Deployment": DEC-20261209-011 and -012 revised (kit creates the share, connectivity reported apart, uninstall matrix); still proposed
 - 2026-12-09 Owner approved the AGE 1.5 direction (central Global Records, read-only SMB3 share, offline-first); DEC-20261209-011 (share) and DEC-20261209-012 (governance 1.5) proposed
