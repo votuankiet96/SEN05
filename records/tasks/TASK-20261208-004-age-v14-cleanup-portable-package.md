@@ -753,11 +753,14 @@ current settings (ac96a935…); `SHA256SUMS`.
   - tokens measured: 28,389 characters in 4 parts, about 8.1k tokens (estimate).
 - Finding, not an AGE defect: WE `## Now` is 1609 characters (limit 1500). The hook therefore points to the file
   instead of injecting it. MA-WE should trim it; MA-AGE does not edit WE.
-- Open, needs the Owner:
-  - A1 CLI designation;
-  - handoff between two sessions;
-  - /compact.
-  One CLI session covers all three.
+- Passed in the Owner's CLI session 411cb212-aaa8-4289-bb40-dbe6456daba3 (VERIFIED from its transcript and state):
+  - A1 CLI: exactly one new roles.jsonl line with all 9 fields; 2 lines in total;
+  - handoff: the session reported this session's `## Now` correctly, and it found a stale "released = main" in
+    catchup, now fixed;
+  - /compact: the SessionStart compact hooks reloaded parts 1-4 (framework 1.4), and the role stayed MA without a
+    new designation.
+- Observation: state of a session aea67ae0 (source startup, 02:38:06Z, sen05_age, no role, no transcript). INFERRED:
+  a Claude startup in the Owner's CLI test before 411cb212. It has no role and no effect.
 - Then: the Owner's acceptance statement, `og8_acceptance.md` (C1), and the clean-up approval.
   - Before that approval: run_cleanup.sh gets the user D-Bus check and English messages (DEC-20261209-001) and is
     rehearsed again.
@@ -917,3 +920,5 @@ current settings (ac96a935…); `SHA256SUMS`.
     OK) and ran the acceptance checks listed in Handoff.
   - Evidence: `records/evidence/DEC-20261208-011/deploy_2026-12-09.txt`.
   - Owner convention DEC-20261209-001: English for installation deliverables.
+- 2026-12-09: Owner CLI session 411cb212 passed A1 CLI, handoff and /compact. Every [D-OG8] check before clean-up
+  has passed. WE `## Now` over its limit is noted for MA-WE. Waiting for the Owner's acceptance statement (C1).
