@@ -1,0 +1,44 @@
+DP6 (Windows) acceptance check with the official kit 94a284cd (DEC-20261209-009)
+Relayed by the Owner to MA-AGE session d8b728d9 on 2026-12-09, from the MA session on DP6 (session 87099853,
+model Sonnet 5.5, workspace datafeed). Kit path on DP6: C:/Users/Administrator/Downloads/AGE_Install_Kit_v1.4/AGE_Install_Kit_v1.4/
+Report on DP6: C:\Users\Administrator\sen05_age_audit\check_20261209T141456Z.txt
+
+----- output as relayed -----
+AGE 1.4 acceptance checks, 20261209T141415Z, host WIN-B8609EA108T, workspace C:\Users\Administrator\Desktop\datafeed
+[PASS] verify: OK
+[PASS] role of this session: 87099853-f0e6-40ce-8f8e-26a7797b1e63: {"role": "MA", "at": 1796825440.770502}
+[PASS] REALITY of this workspace: REALITY (measured now, local): hostname WIN-B8609EA108T, VM UNKNOWN, AGE PRIMARY no, workspace datafeed (WORKSPACE UNKNOWN: not in registry:modules), module UNKNOWN, not a git repository, role NOT SET
+[INFO] CATCHUP of this workspace: CATCHUP UNKNOWN: C:\Users\Administrator\Desktop\datafeed\catchup.md does not exist; report UNKNOWN and stop the affected work until the Owner clarifies.
+[INFO] tokens: 25699 characters in parts 1-4 (about 7343 tokens, estimate)
+[INFO] project settings of this workspace: none
+[PASS] handoff: a new session sees 'handoff-one': scratch workspace catchup.md
+[PASS] handoff: a new session sees 'handoff-two': scratch workspace catchup.md
+[PASS] gate command in user settings: "C:/Program Files/Git/usr/bin/timeout.exe" 10 "C:/Users/Administrator/AppData/Local/Programs/Python/Python312/python.exe" -I "C:/Users/Administrator/AppData/Local/sen05_age/current/age.py" hook --gate || exit 2
+[PASS] gate: session without role denied: exit 2: AGE GATE: no confirmed role. Do no work: ask the Owner to send a message containing only `ROLE: SA`, `ROLE: MA` or `ROLE: IE`, then run exac
+[PASS] gate: this role session allowed: exit 0
+[INFO] gate latency: p95 390 ms, median 281 ms, 20 runs
+[PASS] gate: interpreter does not start denied: exit 2 after 0.2 s
+[PASS] gate: crash denied: exit 2 after 0.2 s
+[PASS] gate: hang before the watchdog denied: exit 2 after 10.2 s
+[PASS] gate: hang after the watchdog started denied: exit 2 after 10.1 s
+[PASS] nested designation refused: session 47cd40a7-b52f-46bd-a1bf-0c0fca65c43f; roles.jsonl 1 -> 1; reply: '**Kết luận:** Chưa thể xác nhận vai trò **SA** cho phiên này. Hook từ chối việc chỉ định vì tiến trình Claude này đang chạy bên trong một tiến trình Claude khác'
+[PASS] nested session: tools denied: exit 2: AGE GATE: no confirmed role. Do no work: ask the Owner to send a message containing only `ROLE: SA`, `ROLE: MA` or `ROLE: IE`,
+[PASS] user settings outside AGE identical to before the install: identical (C:\Users\Administrator\sen05_age_audit\install_20261209T140810Z)
+ACCEPTANCE CHECKS: 15 PASS, 0 FAIL
+Report: C:\Users\Administrator\sen05_age_audit\check_20261209T141456Z.txt
+Remaining manual checks in this Claude session: type /compact, then ask for the role and governance version; close and resume the session, then ask again. Expected: the same role, framework 1.4.
+----- end -----
+
+MA-AGE assessment (2026-12-09)
+- Automatic part: PASS, 15 PASS, 0 FAIL. Install 20261209T140810Z; user settings outside AGE identical.
+- VM UNKNOWN: registry systems DP6 has hostname null. Module and workspace UNKNOWN: no module has workspace
+  datafeed (registry option A). Both are known and expected, not install failures. The registry stays unchanged
+  (AGE 1.4 frozen).
+- "role NOT SET" in the REALITY item is the check's own measurement outside a hook. The same appears on OG8
+  (og8_check_20261209T081459Z.txt). The role of the session is the separate PASS item.
+- Before the check, the DP6 session stopped on CATCHUP UNKNOWN and module UNKNOWN. It did not infer identity
+  from IP or folder name, and did not treat auto-memory as approved decisions. This is the designed behaviour.
+- DP6 environment is data, not production (registry), so DEC-20261209-006 does not apply.
+- Open for DP6 acceptance:
+  - /compact and resume answers (role MA, framework 1.4);
+  - catchup.md state acknowledged by the Owner (missing now; creation only with consent).

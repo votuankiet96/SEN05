@@ -119,3 +119,7 @@ The details are in records/evidence/DEC-20261209-009/tests_2026-12-09.txt.
   the package, which DEC-20261209-005 approved), as in DEC-20261209-005 and -007: the validator accepts a sha256 subject
   only for a tracked file, and the zip is kept outside the repository. The zip SHA-256 stays in scope and in the
   Owner's quoted approval.
+- 2026-12-09: DP6 (Windows, data host) installed with kit 94a284cd (install 20261209T140810Z); check 15 PASS,
+  0 FAIL (dp6_check_20261209T141456Z.txt). VM and module UNKNOWN as expected (registry). Open: /compact, resume and
+  the catchup.md state. DE runs on og18, a production host: DEC-20261209-006 requires a per-host D3 decision based on
+  the read-only survey of host_survey.md before install.
