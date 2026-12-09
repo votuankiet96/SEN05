@@ -53,8 +53,8 @@ acceptance_criteria:
   - "AC16 [I] No interference, before/after: real main and released hashes, SHA-256 of ~/.claude/settings.json, WE HEAD and status line count, MainPID of redis-server, redis6380 and age-redis, ~/.config/sen05_age list and mtimes, listing of ~/.local/state/sen05_age; branch diff has no records/ or catchup.md"
   - "AC17 [W0] Real BO20, scratch folder only, the Claude Code 2.1.339 binary bundled in the VS Code extension called by its absolute path (no claude, bash or pwsh on PATH needed) plus one session in the extension UI: the shell that runs hooks is identified from the probe output, not inferred from ComSpec or the PowerShell version, and the extension session gives the same answer as the bundled binary; the key names and hook commands of the BO workspace project .claude/settings.json are read (no disableAllHooks or conflicting hooks, else reported); the real user settings SHA-256 stays B98A4B0D…ED19; Claude Code's handling of a PreToolUse hook that exceeds its timeout, of an interpreter that does not start and of exit code 2 is observed; on the allow path, for each candidate gate form, the hook's stdin JSON reaches Python and the tool_name of the shell tool that runs a shell command is recorded, also in the extension session (SA note N1); the MA fixes the Windows command form against the rule of Plan section 4 and records it, or stops and reports to the Owner when no form meets the rule"
   - "Package: the IE builds the candidate zip from the final candidate commit; the MA rebuilds it independently from the same commit and gets the same zip SHA-256 and manifest digest; the three values (source_commit, manifest digest, zip SHA-256) go to the deployment decision"
-  - "[D-OG8] (later Owner decision): every Claude session closed; preconditions of Plan section 6 met; install of the approved zip with the three values; verify passes; merge and verify --repo shows released equal to the manifest; Owner sessions in VS Code: governance once, REALITY right, role flow, handoff between two sessions, /compact, resume of an old session; WE workspace shows the WE record and WE catchup; tokens measured on the real install; Redis 6379/6380 MainPIDs unchanged; after Owner acceptance the clean-up of Plan section 6 is done and checked"
-  - "[B] (same later decision, after OG8 acceptance): every Claude session on BO20 closed (the survey saw one running); user settings SHA-256 B98A4B0D…ED19 and the BO workspace project settings SHA-256 recorded before; the same zip (same SHA-256) with install.cmd, no new dependency installed; verify passes; REALITY in C:\\Users\\Administrator\\Documents\\cAlgo\\Sources\\Robots shows BO20 / VM-BO20, workspace Robots, module BO, `not a git repository`, and CATCHUP UNKNOWN with the creation hint (catchup.md is not created by AGE; creating it in the BO workspace is the Owner's decision); handoff is tested in a scratch workspace; the BO workspace project settings SHA-256 is unchanged after install, rollback and uninstall; gate latency p95 measured; on the real Windows Claude Code extension: a session without role denied, interpreter not starting denied, crash denied, hang after and before the watchdog denied, role assignment works and a nested designation is refused; /compact and resume; handoff between two sessions; tokens; rollback and uninstall keep non-AGE settings identical and uninstall restores SHA-256 B98A4B0D…ED19; no Redis or SSH used; the SSH pilot remnants (age_bo20_pilot, age_bo20_pilot.pub, known_hosts_age_pilot) are removed by the Owner, the private key is never copied, the public key fingerprint is recorded. Any failure of a mandatory [B] criterion: uninstall on BO20, report to the Owner, and no record or registry entry may say that AGE governs BO20"
+  - "[D-OG8] (later Owner decision): every Claude session closed; preconditions of Plan section 6 met; install of the approved zip with the three values; verify passes; merge and verify --repo shows released equal to the manifest; Owner sessions in VS Code: governance once, REALITY right, role flow, handoff between two sessions, /compact, resume of an old session; WE workspace shows the WE record and WE catchup; tokens measured on the real install; Redis 6379/6380 MainPIDs unchanged; after Owner acceptance the clean-up of Plan section 6 is done and checked; SA condition A1 (DEC-20261208-011): a designation succeeds in the VS Code panel and in the terminal CLI, each with exactly one new state/roles.jsonl line holding all Plan 4 fields, and from a role session a nested `claude -p \"ROLE: SA\" --model haiku` in a scratch directory is refused (no <id>.designation, no new roles.jsonl line, its tools denied); SA condition A2: `verify` (without --repo) passes after deploy and again before clean-up and before [B]"
+  - "[B] (same later decision, after OG8 acceptance): every Claude session on BO20 closed (the survey saw one running); user settings SHA-256 B98A4B0D…ED19 and the BO workspace project settings SHA-256 recorded before; the same zip (same SHA-256) with install.cmd, no new dependency installed; verify passes; REALITY in C:\\Users\\Administrator\\Documents\\cAlgo\\Sources\\Robots shows BO20 / VM-BO20, workspace Robots, module BO, `not a git repository`, and CATCHUP UNKNOWN with the creation hint (catchup.md is not created by AGE; creating it in the BO workspace is the Owner's decision); handoff is tested in a scratch workspace; the BO workspace project settings SHA-256 is unchanged after install, rollback and uninstall; gate latency p95 measured; on the real Windows Claude Code extension: a session without role denied, interpreter not starting denied, crash denied, hang after and before the watchdog denied, role assignment works and a nested designation is refused; /compact and resume; handoff between two sessions; tokens; rollback and uninstall keep non-AGE settings identical and uninstall restores SHA-256 B98A4B0D…ED19; no Redis or SSH used; the SSH pilot remnants (age_bo20_pilot, age_bo20_pilot.pub, known_hosts_age_pilot) are removed by the Owner, the private key is never copied, the public key fingerprint is recorded. Any failure of a mandatory [B] criterion: uninstall on BO20, report to the Owner, and no record or registry entry may say that AGE governs BO20; SA condition B1 (DEC-20261208-011): in the real workspace Robots with its real project settings (graphify PreToolUse hooks), a session without role is denied Bash (a grep), Grep, Read of a .cs file and Glob with the `AGE GATE` message, and with a role all four run and the graphify reminder blocks nothing; `graphify.EXE --version` recorded; SA condition B2: the nested-designation refusal and the Toolhelp32 check on Windows stay mandatory"
 created: "2026-12-08"
 updated: "2026-12-08"
 related: [DEC-20261208-009, DEC-20261208-008, TASK-20261208-003, RISK-001, RISK-010, RISK-011, RISK-017]
@@ -369,6 +369,14 @@ Legacy giữ nguyên tới khi Owner nghiệm thu: age-redis.service, `~/.config
 cache v1.3, worktree TASK-003.
 
 **`cleanup` (chỉ sau khi Owner nghiệm thu OG8):**
+- **Quyết định riêng của Owner** (SA A3, DEC-20261208-011), chỉ được đề xuất khi đủ C1–C5:
+  - C1: Owner nghiệm thu [D-OG8], câu nghiệm thu được trích nguyên văn trong record; mọi tiêu chí đạt, kể cả A1, A2;
+    bằng chứng nghiệm thu đã commit lên main.
+  - C2: backup settings đã sao vào `~/sen05_age_audit` kèm SHA-256 (bản v1.3: đã sao 2026-12-09;
+    `first_transition_backup` và `install.json`: guide Block 2.3), hoặc Owner ghi rõ chấp nhận xóa.
+  - C3: zip đã duyệt và log [I] đã có trong `~/sen05_age_audit/v14` kèm SHA-256 (đã làm 2026-12-09).
+  - C4: Owner sao bundle và thư mục audit ra ngoài VM (RISK-017), hoặc ghi lý do không làm.
+  - C5: `verify` đạt ngay trước cleanup; không còn session Claude.
 - Legacy runtime:
   - kiểm tra không còn entry `age_redis.py` trong mọi file settings;
   - xóa `~/.local/state/sen05_age` (chỉ sau khi export ở trên đã commit);
@@ -408,6 +416,9 @@ cache v1.3, worktree TASK-003.
     `tools/age_redis.py` có lại.
   - Redis 6381, credentials và state cũ vẫn còn. Vì vậy v1.3 chạy lại như trước.
   - Rollback được diễn tập ở AC15.
+  - **Phạm vi với settings ngoài AGE (SA A4):** settings được khôi phục đúng từng byte như lúc cài, nên mọi thay đổi
+    ngoài AGE sau khi cài (ví dụ `model`) bị hoàn tác. Dữ liệu nằm trong backup do `uninstall` tạo. Guide
+    Block 4.2 liệt kê tên khóa khác nhau; Owner áp lại bằng tay.
 - **Sau khi đã có package:** `age.py rollback` đổi `current` và `previous`.
 - **BO20:** `uninstall`. Phần settings không thuộc AGE giống hệt như trước.
 
@@ -693,6 +704,23 @@ documents of 69618a9 against the Plan; not the IE summary alone.
 Real environment unchanged by the candidate stage (VERIFIED 2026-12-09): no `~/.local/share/sen05_age`, released
 4ee58af, Redis 6379/6380 and we-worker MainPIDs unchanged, age-redis active.
 
+### SA Final Audit, 2026-12-09: CONDITIONAL PASS, accepted by the Owner with A1–A4, C1–C5, B1–B2
+
+Report: `records/evidence/TASK-20261208-004/sa_final_audit_2026-12-09.txt` (SA, e30fc6e). Conditions mapped in
+DEC-20261208-011 (proposed) and in the [D-OG8] and [B] criteria, Plan 6 (cleanup) and Plan 7 (rollback) above.
+
+**Gate integrity limit (SA A2, recorded as required):** at every tool call the gate checks only
+`sha256(MANIFEST.json) == install.json.manifest_sha256`, the load markers and the role. It hashes no governance file,
+role card or `age.py`; the full check (`verify_release`) runs when parts load, on `get`, `role` and AGE UPDATE. A file
+in `current/` changed while the manifest stays is noticed at the next load (gate denies) and by `verify`. A changed
+`age.py`, or a consistent rewrite of the files, `MANIFEST.json` and `install.json` by a process of the same account, is
+not detected. This detects accidental damage and incomplete installs; it is not tamper protection (RISK-001).
+
+Preserved 2026-12-09 by the MA (SA C2, C3, at the Owner's request): `~/sen05_age_audit/v14/` (700/600) with the
+approved zip, `age_deploy.sh` from the 69618a9 blob, `deploy_vars.sh`, `ie_tests_2026-12-08.tar.gz` (it, rehearsal,
+rehearse.sh, before/after, v13), the two v1.3 settings backups (SHA-256 3b016ecd…, the settings before AGE) and the
+current settings (ac96a935…); `SHA256SUMS`.
+
 ## Open questions and blockers
 
 1. Đã đóng 2026-12-08: kết quả khảo sát BO20 đã nhận (Evidence).
@@ -706,17 +734,20 @@ Real environment unchanged by the candidate stage (VERIFIED 2026-12-09): no `~/.
 
 ## Handoff
 
-**MA review: PASS** for the candidate stage (2026-12-09, MA-AGE d8b728d9; Evidence). Next: **SA final audit**.
+**Next: the Owner decides DEC-20261208-011 ([D-OG8] on OG8).** Proposed 2026-12-09 by MA-AGE d8b728d9.
 
-- Candidate `69618a9a180bf8ae5baf5bf70e40c826e14c18c4`, branch `task/TASK-20261208-004-v14`; zip
-  `~/.cache/age_v14_test/dist/sen05_age-1.4-69618a9.zip`; manifest `319b964e91450415b788925091f961b1899ce2153fa516a049aea61f016a4446`;
-  zip `a978cc1bf0d58bd3b94233f85b2796e7467eb64f60ed62f9612f47d71da70888`; `tools/age_deploy.sh`
-  `4d60d4744e1e8f9af959d1a271a52720b67f21e81a852d612a09180a9332fcff`. Rebuilt by the MA: identical.
-- For the SA: review points 5 to 9 of the MA review (limits of the variant tests, settings digest, part 4 and nested
-  detection, deployment script, nits).
-- Then the Owner decides [D-OG8], binding the three values and the script digest. [B] needs its own later decision.
-- Not merged, `released` unchanged, nothing installed, Redis 6381 running, no clean-up. `~/.cache/age_v14_test/` is
-  kept for the SA.
+- Guide for the Owner: `records/evidence/DEC-20261208-011/og8_deploy_guide.md`.
+  - Part 1: close all sessions, check the files, record the state.
+  - Part 2: preflight, deploy, post-checks.
+  - Part 3: acceptance with A1, A2.
+  - Part 4: rollback with A4.
+  - Part 5: clean-up is excluded.
+- Bound values: source_commit `69618a9…`, manifest `319b964e…4446`, zip `a978cc1b…0888`, `age_deploy.sh` `4d60d474…fcff`.
+- After the Owner's approval, the MA records it. The Owner then closes every session (this MA session included) and
+  runs the guide.
+- A new MA-AGE session, designated under v1.4, grades Part 3 and records the result.
+- Clean-up is a separate decision after acceptance and C1–C5. [B] is a separate decision after OG8 acceptance (B1, B2).
+- Nothing deployed yet: no merge, `released` 4ee58af, nothing installed, Redis 6381 running.
 
 ## Log
 
@@ -839,3 +870,12 @@ Real environment unchanged by the candidate stage (VERIFIED 2026-12-09): no `~/.
   part 4 overflow degrades without denial (IE note corrected); settings digest change outside the AGE hooks (cause
   INFERRED: model choice). Evidence ma_review_2026-12-09.txt (deafb6c0…). Next: SA final audit. Status stays review.
 - 2026-12-09: SA final audit of candidate 69618a9 (SA session 16de7af7-d01e-4e90-9ffb-8249ab1773cf, role designated by the Owner; read only, no test rerun, no candidate tool or script run): **CONDITIONAL PASS**. The Owner accepted the result and all conditions (attributed, not authenticated): "Owner chấp nhận kết quả Final Audit — CONDITIONAL PASS và toàn bộ điều kiện A1–A4, C1–C5, B1–B2." [D-OG8] may be approved with A1 (real-config role flow and nested refusal), A2 (`verify`; gate checks only the manifest digest, recorded under RISK-001), A3 (clean-up separate, only after C1–C5: acceptance recorded, settings backups, approved zip and [I] logs preserved in ~/sen05_age_audit, off-VM copy, `verify`) and A4 (first-transition rollback restores all of ~/.claude/settings.json, non-AGE keys included); [B] separate, with B1 (deny tested in the real Robots workspace with the graphify hooks) and B2. Evidence sa_final_audit_2026-12-09.txt (SHA-256 3ed9430d…6c74). Status stays review.
+- 2026-12-09: MA-AGE d8b728d9, after the SA record above and the Owner's acceptance of A1–A4, C1–C5, B1–B2 (Owner to
+  MA-AGE). The MA added:
+  - A1 and A2 to the [D-OG8] criteria;
+  - B1 and B2 to the [B] criteria;
+  - C1–C5 to Plan 6 cleanup and A4 to Plan 7;
+  - the gate limit to Evidence and RISK-001.
+
+  The MA preserved the zip, test logs and settings backups in `~/sen05_age_audit/v14`. DEC-20261208-011 is proposed
+  with the deployment guide. No IE work, no rebuild.

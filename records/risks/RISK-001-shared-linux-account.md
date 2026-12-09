@@ -11,7 +11,7 @@ principles: [C04, C05]
 follow_up_owner: Owner
 pilot_handling: record-only
 created: "2026-12-07"
-updated: "2026-12-07"
+updated: "2026-12-09"
 related: [TASK-20261207-001]
 ---
 
@@ -30,3 +30,11 @@ Recorded only. Level 5 'Security boundaries' states that the first two control l
 ## Log
 
 - 2026-12-07: recorded during Phase 1 by the OG8 WE Claude Code session (no AGE role).
+- 2026-12-09: AGE v1.4 (SA final audit condition A2, TASK-20261208-004 Evidence, DEC-20261208-011).
+  - The per-call gate compares only the manifest digest with `install.json`.
+  - A changed `age.py`, or a consistent rewrite of the installed files, `MANIFEST.json` and `install.json` by any
+    session of this account, is not detected.
+  - `install.json` is the root of trust and is writable by every session.
+  - Detection covers accidental damage and incomplete installs only.
+  - A nested Claude session launched detached (`setsid`, double fork) breaks the process chain and is not detected,
+    on Linux and on Windows.
