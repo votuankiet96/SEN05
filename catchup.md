@@ -4,14 +4,14 @@ Handoff note between sessions. `## Now` is replaced on each update (at most 1,50
 dated line per event, pointing to DEC/TASK/commit. Authoritative detail lives in `records/`; this file never copies it.
 
 ## Now
-- Updated: 2026-12-08 by MA-AGE session d8b728d9 (W0 done: Windows gate form F1 final; IE may start)
+- Updated: 2026-12-09 by MA-AGE session d8b728d9 (MA review of the v1.4 candidate: PASS)
 - Scope: local (OG8 / vm-og, workspace sen05_age, primary AGE repository); system-wide claims cite DEC/TASK/RISK
-- Branch: released @ 4ee58af (framework 1.3); main = released + records only; task branch and worktree TASK-20261208-003 kept
-- State: AGE v1.3 in force on OG8; TASK-20261208-004 approved (base aa3268b), candidate stage only; no IE work started
-- Done: DEC-20261208-009 approved; SA notes N1/N2 recorded and applied (AC15, AC17, Plan 5/6); W0 rev 2 and IE prompt issued; DEC-20261208-010 verified
-- Approved: DEC-20261208-009 (candidate stage), DEC-20261208-010 (WE, D1, known deviation); DEC-20261208-007/008 executed
-- Pending: IE session designated by the Owner; Owner may delete C:\age_w0 on BO20
-- Next: IE implements per TASK (F1 on Windows); MA reviews independently; no merge, released change, install, Redis 6381 stop or legacy removal
+- Branch: released @ 4ee58af (framework 1.3); main = released + records only; branches/worktrees TASK-003 and TASK-004 kept
+- State: AGE v1.3 in force on OG8; v1.4 candidate 69618a9 built (manifest 319b964e…, zip a978cc1b…), MA rebuild identical; nothing installed
+- Done: W0 (F1); IE candidate (TASK-20261208-004 Evidence); MA independent review PASS (ma_review_2026-12-09.txt)
+- Approved: DEC-20261208-009 (candidate stage only), DEC-20261208-010 (WE, D1, known deviation); DEC-20261208-007/008 executed
+- Pending: SA final audit of the candidate; then the Owner's [D-OG8] decision (three values + age_deploy.sh 4d60d474…)
+- Next: no merge, released change, install, Redis 6381 stop or clean-up before the Owner decides
 
 ## Log
 - 2026-12-08 Phase 5 complete (DEC-20261208-006)
@@ -36,3 +36,4 @@ dated line per event, pointing to DEC/TASK/commit. Authoritative detail lives in
 - 2026-12-08 SA notes N1/N2 recorded verbatim and applied; W0 revision 2 (allow path: stdin, tool_name); IE may start (TASK-20261208-004 Log)
 - 2026-12-08 W0 block 1 on BO20: hooks run in Git Bash, hook timeout fails open, F1 provisional, Bash and PowerShell tools (TASK-20261208-004 Log)
 - 2026-12-08 W0 block 2: extension also Git Bash, tool Bash; F1 denies missing interpreter and abort; settings unchanged; F1 final (AC17 passed)
+- 2026-12-09 MA independent review of the v1.4 candidate 69618a9: PASS; rebuild identical; handed to the SA final audit (TASK-20261208-004)

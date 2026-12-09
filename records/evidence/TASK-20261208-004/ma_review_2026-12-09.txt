@@ -1,0 +1,51 @@
+# MA-AGE independent review of the AGE v1.4 candidate, TASK-20261208-004 / DEC-20261208-009.
+# MA-AGE session d8b728d9 (Opus 5.5), OG8 vm-og, 2026-12-09. Commands run by the MA, read only for the real
+# environment; scratch folder /tmp/claude-1000/s/790393633057/scratchpad/rev004 (not kept).
+
+== 1. Rebuild from the source commit (own clone of the primary repository, Python 3.14.4)
+git clone -q --no-local ~/Desktop/sen05_age clone; git -C clone checkout --detach 69618a9a180bf8ae5baf5bf70e40c826e14c18c4
+python3 -I clone/tools/age.py build --commit 69618a9a180bf8ae5baf5bf70e40c826e14c18c4 --out <scratch>/dist
+  source_commit:   69618a9a180bf8ae5baf5bf70e40c826e14c18c4
+  manifest_sha256: 319b964e91450415b788925091f961b1899ce2153fa516a049aea61f016a4446
+  zip_sha256:      a978cc1bf0d58bd3b94233f85b2796e7467eb64f60ed62f9612f47d71da70888
+cmp with ~/.cache/age_v14_test/dist/sen05_age-1.4-69618a9.zip: IDENTICAL
+
+== 2. Package contents checked without the build code (python zipfile + git cat-file of 69618a9)
+20 members = MANIFEST.json + 19 whitelist files; every member SHA-256 = manifest = git blob of its source path; no
+extra member; all stored, date 1980-01-01. Manifest: framework 1.4, schema age.manifest/1, source_sha256 508b03ec…85c5.
+Legacy scan of the unzipped package (redis|6381|age_remote|ssh|age_redis|systemctl|known_hosts|id_rsa|bo20_pilot):
+  age.py: 2 hits only: line 391 `systems.split("\nredis_instances:")` (registry parsing), line 909 recognition of the
+  v1.3 hook `tools/age_redis.py` (replaced at install). No Redis client, no 6381, no SSH, no age_remote.
+  Other hits: descriptive facts about other systems in registry/governance text; TD marks the Redis plan historical.
+
+== 3. Tests on the clean clone of 69618a9
+age_check: passed checks 1285, failures 0; test_age_check: 21 tests OK; test_age: 42 tests OK
+max characters per part: {1: 6967, 2: 7124, 3: 9039, 4: 9232}
+L1-L4 bodies (after front matter) byte-identical to aa3268b; v1.4 source SHA-256 508b03ec…85c5.
+WE deployment string in registry/modules.yaml: 572 characters, SHA-256 a6453f1117ab…4b29e (as approved).
+
+== 4. Part 4 over the limit (MA test: WE workspace, role MA, ## Now 1500 characters, limit lowered in-process)
+limit 8932 (normal 9232): out 8814, marker mandatory_full=True, gate rc=0, replaced: RETRIEVAL
+limit 7732: out 6407, mandatory_full=True, gate rc=0, replaced: MODULE WE record (pointer to `get registry:modules`)
+limit 6232: out 5990, mandatory_full=True, gate rc=0, replaced: MODULE WE record and RETRIEVAL
+=> an overflow of part 4 degrades (record becomes on demand); conventions, role card and catchup stay; the gate allows.
+
+== 5. Global Claude settings ~/.claude/settings.json (keys and hook commands only; no values of secrets printed)
+mtime 2026-12-08 17:07:15.358Z, 2774 bytes, SHA-256 ac96a935834aeb3a0b2110489d57ec7e18a6572505d873a1358ee9237a7c9ab4
+top-level keys: model, effortLevel, modelSettings, switchModelsOnFlag, remoteControlAtStartup, agentPushNotifEnabled, theme, hooks
+hooks: the 10 v1.3 entries `python3 -I "/home/administrator/Desktop/sen05_age/tools/age_redis.py" hook ... --global`
+python3 -I tools/age_redis.py install --check  ->  "settings.json: installed", released 4ee58af, rc 0
+model = "sonnet"; IE transcript 55751893 first entry 2026-12-08T17:11:47Z (4.5 min after the write)
+No slash command found in transcripts between 17:05 and 17:08.
+
+== 6. Preflight reference scan, dry run on the real files (same list and exclusions as age_deploy.sh)
+205 files scanned; 0 hits for tools/age_redis.py or sen05_age/tools.
+
+== 7. Spot checks of the IE [I] logs (~/.cache/age_v14_test/it)
+28 nested session ids, none with a file in ~/.local/state/sen05_age/sessions; only tok_v13_* (the v1.3 measurement)
+mention age_redis.py. Token totals from the raw result usage: none 17330, v1.3 26867, v1.4 27082 (two runs each, equal).
+Fail-closed transcripts t4_{nointerp,crash,hangearly,hanglate}: the Bash call did not run in each.
+
+== 8. Real environment now
+~/.local/share/sen05_age absent; released 4ee58af; main 42f0ab2 (before this review's commit); redis-server MainPID
+1282212, redis6380 1282169, we-worker 1106196 (unchanged); age-redis active, 127.0.0.1:6381 listening; WE a61f44b.

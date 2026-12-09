@@ -637,6 +637,62 @@ Chưa kiểm (UNKNOWN):
 Quan sát: part 4 còn cách ngưỡng 268 ký tự (WE, `## Now` đầy 1500); vượt thì khối bị thay và gate từ chối. SHA-256 của
 `~/.claude/settings.json` là ac96a935… từ lúc IE bắt đầu, khác 3e0b383d… MA đã ghi; IE không ghi file này, ai đổi là UNKNOWN.
 
+### MA-AGE independent review (session d8b728d9), 2026-12-09: **PASS** for the candidate stage
+
+Evidence: `records/evidence/TASK-20261208-004/ma_review_2026-12-09.txt` (SHA-256 `deafb6c0…`). Reviewed the code and
+documents of 69618a9 against the Plan; not the IE summary alone.
+
+1. Scope (VERIFIED): aa3268b..69618a9 changes only the paths of Plan 3 (34 files); no `records/` or `catchup.md`.
+   IE deviations accepted: F1 only (W0 decision); absolute `/usr/bin/timeout` (AC03); `uninstall` removes only package
+   hooks and `age_deploy.sh rollback` restores `first_transition_backup` after it (same end state); the gate checks the
+   manifest digest, the part hooks check every file.
+2. Rebuild (VERIFIED): own clone, `build --commit 69618a9…` gives manifest `319b964e…4446` and zip `a978cc1b…0888`,
+   byte-identical to the IE zip. 20 members checked against the git blobs without the build code.
+3. Legacy (VERIFIED in the package and the candidate tree): no Redis client, 6381, SSH or age_remote; two `redis`
+   strings in age.py are registry parsing and recognition of the v1.3 hook for replacement. Removed:
+   `tools/age_redis.py`, `tools/age_remote.py`, `.claude/settings.json` (duplicate project hooks), `design/redis_6381.md`,
+   registry `OG8-6381`. The legacy runtime (age-redis.service, `~/.config/sen05_age`, legacy state) stays until
+   `cleanup` after OG8 acceptance, as planned.
+4. Preserved (VERIFIED by tests and reading): L1-L4 bodies byte-identical; v1.4 source 508b03ec…85c5; designation,
+   `role`, gate, load completeness, AGE UPDATE, REALITY without git, catchup `## Now` with the creation hint, handoff
+   (AC12); AGE never writes catchup.md or project settings. Tokens: v1.4 27082 against v1.3 26867 (+215, +0.8%),
+   raw logs checked; no part injected twice.
+5. Variant tests: valid as component and isolated integration evidence, **not** end to end on the real
+   configuration. Limits: [I] excludes the real user settings by design; the role command was run with the hook
+   output sent to /dev/null because haiku, after reading the governance, refused to run it; the subagent case used a
+   gate matcher without `Agent`; AC12 session A ran without the gate; AC15 used a settings copy with rewritten paths and
+   a fake `pgrep` (and fake `systemctl`/`ss` for `cleanup`). Nothing of age.py or install.cmd has run on Windows.
+   The real role flow, /compact, resume and handoff are proven only by [D-OG8]; Windows only by [B].
+6. Global settings SHA-256 3e0b383d… → ac96a935… (VERIFIED facts, INFERRED cause): the AGE hooks are exactly the
+   v1.3 entries (`age_redis.py install --check`: installed); the file was written 2026-12-08 17:07:15Z, 4.5 min before
+   the IE session started, and `model` is now `sonnet`. Cause INFERRED: Claude Code wrote the model choice for the IE
+   session. Which non-AGE keys changed is UNKNOWN (the earlier bytes are not kept). No AGE hook was changed.
+   Consequence for deployment: `rollback` restores the settings bytes of install time, so a non-AGE setting changed
+   after install is undone by a rollback.
+7. Part 4 margin 268 characters (WE, role MA, `## Now` of 1500): the IE note "gate denies" is **not correct**. MA test:
+   an overflow replaces RETRIEVAL first, then the module record, with pointers; conventions, card and catchup stay,
+   the marker stays complete and the gate allows. Risk low (degradation, not denial). Part 3 (9039, fixed text) would
+   deny on overflow, but it changes only with a governance release and `test_every_output_under_limit` catches it:
+   run `tools/test_age.py` before every new package (build runs only the validator).
+   Nested Claude on Windows: the plain-form chain reaches claude.exe in the binary and the extension (W0, VERIFIED);
+   the Toolhelp32 code of age.py has not run on Windows (UNKNOWN). If it fails, every designation on BO20 is refused
+   (fail closed, visible at once). A nested session whose chain is broken (a detached launch) is not detected, on
+   Linux as on Windows: a guardrail limit under RISK-001, not new in v1.4. Covered by the [B] criterion.
+8. `tools/age_deploy.sh` (SHA-256 4d60d474…fcff), read in full: matches Plan 6 and 7. `preflight` refuses while
+   `claude` runs, on a dirty or wrong branch, on N2, on a wrong zip triple and on legacy references (MA dry run on the
+   real files today: 205 files, 0 hits). Evidence before any change: git bundle in `~/sen05_age_audit` (never deleted),
+   session-role export, v1.3 script checked against 478ae593…5875, secret scan before commit. Install before merge;
+   `verify --repo` failure rolls back. `cleanup` only after a merge, with evidence committed and a bundle present;
+   it touches only the user unit `age-redis.service` and AGE folders, and stops if the MainPID of redis-server,
+   redis6380 or we-worker changes. `~/.cache/age_v13_deploy/state` is not copied; its values (PRE_SHA 3b016ecd…,
+   merge 4ee58af, backup path) are already in TASK-20261208-003. Not run on the real environment (not authorised).
+9. Nits, not blocking: package/README.md shows `python3 -I` for verify/rollback/uninstall, which does not exist on
+   BO20 (`py -3 -I` or `python -I`), and its "Use" step 3 does not say "with the Bash tool" (the hook text does).
+   MA gives the exact Windows commands in the [B] instructions; fix in the next release.
+
+Real environment unchanged by the candidate stage (VERIFIED 2026-12-09): no `~/.local/share/sen05_age`, released
+4ee58af, Redis 6379/6380 and we-worker MainPIDs unchanged, age-redis active.
+
 ## Open questions and blockers
 
 1. Đã đóng 2026-12-08: kết quả khảo sát BO20 đã nhận (Evidence).
@@ -650,14 +706,17 @@ Quan sát: part 4 còn cách ngưỡng 268 ký tự (WE, `## Now` đầy 1500); 
 
 ## Handoff
 
-**Giai đoạn ứng viên, phần IE: xong, chờ MA review** (2026-12-08, IE-AGE 55751893). Chi tiết ở Evidence.
+**MA review: PASS** for the candidate stage (2026-12-09, MA-AGE d8b728d9; Evidence). Next: **SA final audit**.
 
-- Commit ứng viên `69618a9`, nhánh `task/TASK-20261208-004-v14`, worktree sạch.
-- Zip `~/.cache/age_v14_test/dist/sen05_age-1.4-69618a9.zip`; ba giá trị ở Evidence.
-- Còn lại: MA review độc lập và build lại cùng commit (phải ra cùng hai digest), SA xác nhận B1/C1/C2, Owner quyết định triển khai
-  (ràng buộc ba giá trị và SHA-256 của `tools/age_deploy.sh`).
-- Chưa merge, chưa đổi `released`, chưa cài thật, không đụng Redis, WE, BO20.
-- Thư mục test `~/.cache/age_v14_test/` còn giữ để MA xem; session lồng nhau để lại transcript trong `~/.claude/projects/`.
+- Candidate `69618a9a180bf8ae5baf5bf70e40c826e14c18c4`, branch `task/TASK-20261208-004-v14`; zip
+  `~/.cache/age_v14_test/dist/sen05_age-1.4-69618a9.zip`; manifest `319b964e91450415b788925091f961b1899ce2153fa516a049aea61f016a4446`;
+  zip `a978cc1bf0d58bd3b94233f85b2796e7467eb64f60ed62f9612f47d71da70888`; `tools/age_deploy.sh`
+  `4d60d4744e1e8f9af959d1a271a52720b67f21e81a852d612a09180a9332fcff`. Rebuilt by the MA: identical.
+- For the SA: review points 5 to 9 of the MA review (limits of the variant tests, settings digest, part 4 and nested
+  detection, deployment script, nits).
+- Then the Owner decides [D-OG8], binding the three values and the script digest. [B] needs its own later decision.
+- Not merged, `released` unchanged, nothing installed, Redis 6381 running, no clean-up. `~/.cache/age_v14_test/` is
+  kept for the SA.
 
 ## Log
 
@@ -775,3 +834,7 @@ Quan sát: part 4 còn cách ngưỡng 268 ký tự (WE, `## Now` đầy 1500); 
   - The IE sets the single Windows constant to F1 and keeps the F2 code only if removing it is no simpler.
   - The Owner may delete C:\age_w0 on BO20: the outputs are recorded here.
 - 2026-12-08: IE-AGE 55751893: candidate 69618a9 built; [U] and [I] pass (Evidence); status review. Not merged, not deployed.
+- 2026-12-09: MA-AGE d8b728d9 independent review of 69618a9: **PASS** for the candidate stage. Rebuild identical
+  (manifest 319b964e…, zip a978cc1b…); tests on a clean clone 1285/0, 21/21, 42/42; legacy absent from the package;
+  part 4 overflow degrades without denial (IE note corrected); settings digest change outside the AGE hooks (cause
+  INFERRED: model choice). Evidence ma_review_2026-12-09.txt (deafb6c0…). Next: SA final audit. Status stays review.
