@@ -92,3 +92,6 @@ Kit 1.5 (32192689, ~/sen05_age_audit/v15/kit/) by Uninstall_AGE then Install_AGE
   9ec49b7f01c00baca514a90fea8271e19028ffbac44a81a4b43b38ab62aa78a6 (built twice: identical). Kit 594226c2 and
   white paper d83aa821 superseded, never approved (~/sen05_age_audit/v16/superseded_594226c2/). Package, age_kit.py,
   README and wrappers unchanged. Tests: tests_2026-12-10.txt (R6). Waits for the Owner.
+- 2026-12-10: Owner approved updating the public claude.ai page of the white paper ("Ok, đồng ý"); page
+  https://claude.ai/artifact/4FCG7EYQCnAAFvM5uJkw6S now shows white paper 43f85878 plus one claude:search meta tag
+  (page file 379e6a02efaea511b0ad4f1ad1446b3349a46cf11b2bac9d207b0beee3f1942b). The page is not an approval of 1.6.
