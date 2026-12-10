@@ -434,3 +434,12 @@ Once, on BO20 (research host, no production), a D1 documentation-only drill with
   lines 15-17 (non-AGE) unchanged; `findmnt --verify` 0 errors; records/ clean. N1 from DEV22 (10.11.12.22):
   `Test-NetConnection 10.11.12.8 -Port 445` TcpTestSucceeded False (ping True). Manual check after `/compact`:
   role MA, framework 1.5 (verify OK, manifest 92af147c). Resume check pending. Next: BO20 (cmdkey read first).
+- 2026-12-10: BO20 installed with kit 32192689 (Owner, interactive logon; install_20261210T032220Z): `cmdkey
+  /list:10.11.12.8` read first, `* NONE *` (Advisor finding 3); INSTALL OK (AGE local) 1.5 / b3de5eb, settings
+  outside AGE identical; Global Records C1-C6 PASS from that logon. MA-BO session 533759cf (via SSH from DEV22):
+  check_20261210T032700Z 15 PASS, 0 FAIL; GLOBAL RECORDS NOT VERIFIED (C1 errno 22, key-based SSH logon); CATCHUP
+  UNKNOWN (bold labels in ## Now; MA-BO rewrites it). Owner decision (quoted in DEC-20261209-011 Log): sessions run
+  from DEV22 by SSH; the records share is removed and DEC-20261209-011 revoked. Acceptance on the remaining hosts
+  is therefore INSTALL OK and ACCEPTANCE CHECKS 15 PASS, 0 FAIL; at step 7/7 the Owner answers anything but YES and
+  GLOBAL RECORDS NOT VERIFIED is expected. O1-O4 dropped. The BO20 drill takes the Global decision from an Owner
+  paste. OG8 after removal: check_20261210T034801Z 15 PASS, 0 FAIL.

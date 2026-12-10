@@ -3,7 +3,7 @@ id: DEC-20261209-011
 type: decision
 title: "DEC-A: read-only SMB3 share of the AGE records on OG8 for BO20, OE10, DP6 and og18, set up by the 1.5 kit"
 class: D3
-status: approved
+status: revoked
 module: AGE
 proposer: {role: MA, instance: "MA-AGE (Opus 5.5) on OG8", session: d8b728d9-fadf-4ec5-a16e-ad2fac0f9880, host: OG8}
 approver: {role: Owner, identity: "System Owner"}
@@ -215,3 +215,23 @@ AGE runtime and every session keep working throughout.
 - 2026-12-10: infrastructure deployment authorized by the Owner with Gate 2 of DEC-20261209-012 (quoted there),
   by the official kit ac121296… only. OG8 pre-check (read-only, VERIFIED): no Samba, account age_ro, server path,
   fstab line or listener on 139/445; the probe hash matches. ufw rules still UNKNOWN until the kit reads them as root.
+- 2026-12-10: revoked by the Owner (P1, MA-AGE session edf57712). Cause, VERIFIED on BO20: the Windows client test
+  C1-C6 passed from the interactive logon (install_20261210T032220Z), but the Claude session reached from DEV22 by
+  key-based SSH could not read the share (check_20261210T032700Z: C1 `OSError errno 22 winerror None`), the limit
+  stated under Sessions above. Owner: "b nhé, tôi sẽ chạy trên DEV22 và ssh qua các máy để code, nên claude code vẫn
+  sẽ mở từ VS Code tại DEV22. ... quan trọng làm tại local và các AI đó làm theo quy chuẩn. Nếu phần global quá phức
+  tạp thì remove luôn"; MA-AGE recommended removal (no Windows session can use the share; it costs an SMB service,
+  account and ufw rules; og18 alone would need a production fstab change); the Owner ran the removal. Removed:
+  OG8 by `records-server-remove` (records_server_remove_20261210T034001Z: four ufw 445 rules deleted, smbd disabled,
+  AGE fstab line removed, age_ro removed, nmbd unmasked, samba purged, smb.conf.dist restored) plus, by the Owner,
+  `umount` and `rmdir /srv/sen05_age_records` (kit defect: `os.path.ismount` does not detect a bind mount on the same
+  filesystem, so the kit skipped umount); BO20 credential by `cmdkey /delete:10.11.12.8` (kit defect: filtered
+  `cmdkey /list:<host>` prints `Target: 10.11.12.8`, the kit expects `target=`, so `records-disconnect` stopped
+  safely with "could not be read"; the Owner deletes it by hand after the one-entry age_ro output was read;
+  `* NONE *` to be confirmed in the BO20 re-check). Verified on OG8:
+  ufw identical to the 03:07Z baseline (active, default deny incoming, no 445 rule); no 139/445 listener; smbd and
+  nmbd inactive; age_ro absent; samba purged; fstab without the AGE line, `findmnt --verify` 0 errors; age.py verify
+  OK; check_20261210T034801Z 15 PASS 0 FAIL, GLOBAL RECORDS NOT VERIFIED (share absent, as intended). Left on
+  purpose: samba-common, samba-common-bin, group sambashare (harmless); kit unchanged (both defects affect only the
+  removed share path). Governance and runtime unchanged: Level 5 still names the share; sessions on other hosts
+  report a Global Record as UNKNOWN and the Owner pastes it when needed. O1-O4 no longer apply.
