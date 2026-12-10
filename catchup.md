@@ -5,16 +5,18 @@ dated line per event, pointing to DEC/TASK/commit. Authoritative detail lives in
 
 ## Now
 
-- Updated: 2026-12-09 by MA-AGE session d8b728d9 (AGE 1.5 release candidate ready for Gate 2; OG8 on 1.4)
+- Updated: 2026-12-10 by MA-AGE session b5d0c2c2 (Gate 2 approved; AGE 1.5 released; OG8 install next)
 - Scope: local (OG8 / vm-og, workspace sen05_age, primary AGE repository); system-wide claims cite DEC/TASK/RISK
-- Branch: released @ 9136343 (framework 1.4, installed 69618a9); main ahead by records only; no other branches or worktrees
-- State: AGE 1.4 in operation on five VMs (rollout closed); 1.5 designed, nothing installed or changed; official kit 94a284cd at ~/sen05_age_audit/v14/kit/; evidence ~/sen05_age_audit (only copy, RISK-017)
-- Done: governance 1.5, PARTS, kit 1.5 (ac121296), white paper 60ddcf39, tests (tests_gate2_2026-12-09.txt); incident recovered (DEC-20261209-012 Log)
-- Approved: DEC-20261209-010, -009, -007, -006, -005, -004, -003, -002, -001, DEC-20261208-011, -009/010; registry option A
-- Pending: Owner Gate 2 of DEC-20261209-012; do not run age.py rollback on OG8 (previous = 1.5 candidate); og18 trading-impact sentence; RISK-017; RISK-018
-- Next: after Gate 2, released merges b3de5eb; the Owner updates OG8, BO20, DP6, OE10, og18 with kit 1.5; MA-AGE grades. Nothing installed before Gate 2
+- Branch: released @ b3de5eb (framework 1.5, fast-forward); main ahead by records only; installed on OG8 still 1.4 (69618a9)
+- State: official kit 1.5 ac121296 and white paper 60ddcf39 in ~/sen05_age_audit/v15/kit/; kit 1.4 94a284cd stays in v14/kit/ for rollback; evidence ~/sen05_age_audit (only copy, RISK-017)
+- Done: Gate 2 recorded (DEC-20261209-012 Log, DEC-20261209-011 Log); OG8 read-only pre-check clean
+- Approved: DEC-20261209-012 Gate 2, -011 deployment; earlier DECs as recorded
+- Pending: Owner installs 1.5 on OG8 (Uninstall_AGE, Install_AGE, ROLE: MA, acceptance); records-rehearse; then BO20, DP6, OE10, og18; O1-O4; BO20 drill; og18 trading-impact sentence; RISK-017; RISK-018
+- Do not: run age.py rollback on OG8 before the 1.5 install (previous = candidate); rebuild or change approved artifacts; restart a VM or touch trading
+- Next: MA-AGE grades OG8 acceptance (15 PASS and GLOBAL RECORDS: VERIFIED, framework 1.5), then guides BO20
 
 ## Log
+- 2026-12-10 Gate 2 of DEC-20261209-012 approved by the Owner; kit ac121296 and white paper 60ddcf39 released unchanged to v15/kit/; released fast-forwarded to b3de5eb
 - 2026-12-09 AGE 1.5 release candidate ready for Gate 2: kit ac121296, package c044edec (b3de5eb), white paper 60ddcf39 (DEC-20261209-012 Log)
 - 2026-12-09 incident: a kit test installed the 1.5 candidate on OG8 (16:40Z); rolled back to 1.4 and verified; test isolation fixed (DEC-20261209-012 Log)
 - 2026-12-09 Gate 1 approved; governance 1.5 candidate ecc1fee; part 3 (L4+L5) exceeds the 9,500-character hook limit: waits for the Owner (DEC-20261209-012 Log)

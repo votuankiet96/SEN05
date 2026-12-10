@@ -19,6 +19,15 @@ provenance:
     tài khoản đọc; không nhầm với quyền ghi hợp lệ tại đường dẫn gốc của AGE." "Chỉ tái sử dụng credentials đúng tài
     khoản đọc được phê duyệt." "INSTALL OK (AGE local) chỉ được báo khi các kiểm tra cài đặt local thực sự đạt, bất kể
     trạng thái kết nối Global Records." No installation or infrastructure change on any VM before Gate 2.
+    Gate 2: Owner statement to the MA-AGE session b5d0c2c2-2186-42e4-9e77-4a0b391daae2, 2026-12-10 (attributed, not
+    authenticated; RISK-011): "Owner chính thức phê duyệt Gate 2 của DEC-20261209-012 và cho phép triển khai hạ tầng
+    theo DEC-20261209-011." Source commit b3de5ebca4a6687f9773131f461509afeb5bd7ff; package SHA-256
+    c044edecde48a36ba1399558070b789545ad426145f50637da229ad3aed1cea3; manifest SHA-256
+    92af147cdd364920dc21a21e3b4748d1c09026b09fb38bb5559f12c4a2b2d754; Universal Installation Kit SHA-256
+    ac121296bcd8871f1b956dcf4c94c5027c26b70426c20dea4ba860c80010e0e5; White Paper SHA-256
+    60ddcf39c6d1ad0f0f324bcb9219b53d6d3da68c25dd65026140054f390a042b. "Không build lại hoặc thay đổi nội dung."
+    "Không restart VM hoặc can thiệp vào trading processes." "Không sử dụng age.py rollback trên OG8 khi previous vẫn
+    chứa candidate chưa được triển khai chính thức. Sử dụng kit 1.4 đã được phê duyệt nếu cần khôi phục."
 subject_revision: {kind: git-commit, value: 32ff8b817a4187aaf3c437abb7dcf6ecf7467ddd}
 scope: >
   Gate 1 (this approval): the exact text changes below to Level 5, the preamble, the three role cards,
@@ -341,3 +350,19 @@ Once, on BO20 (research host, no production), a D1 documentation-only drill with
   7d2d696f..., build_kit.py), white paper 60ddcf39..., in ~/sen05_age_audit/v15/candidate/ with SHA256SUMS. Files in
   records/evidence/DEC-20261209-012/kit/; tests and what is not verified: tests_gate2_2026-12-09.txt. The MA guide
   and the DEC-20261209-011 pre-check sheet are replaced by the kit and stay as records.
+- 2026-12-10: Gate 2 approved by the Owner (P1, quoted in provenance) in MA-AGE session b5d0c2c2. Before recording,
+  MA-AGE checked every approved value against the files (VERIFIED): kit ac121296…, package c044edec…, white paper
+  60ddcf39…; MANIFEST.json in the package 92af147c…, source_commit b3de5eb, framework 1.5; inside the kit
+  `sha256sum -c SHA256SUMS` 10/10 OK, the inner package and white paper byte-identical to the separate files, and
+  age_kit.py constants VERSION, ZIP_SHA, MANIFEST_SHA and COMMIT equal to the approved values. Released without
+  rebuilding: the approved files were moved unchanged to ~/sen05_age_audit/v15/kit/ (AGE_Install_Kit_v1.5.zip,
+  SEN05_AGE_White_Paper.html, SHA256SUMS of both, `sha256sum -c` OK) and the package to
+  ~/sen05_age_audit/v15/sen05_age-1.5-b3de5eb.zip; the candidate folder's SHA256SUMS is kept as
+  v15/SHA256SUMS.candidate. `released` fast-forwarded from 9136343 to b3de5eb (an ancestor; no merge commit, so the
+  branch points to the approved commit, README.md line 14); the package's 19 files equal `released`. The official
+  1.4 kit 94a284cd… stays in ~/sen05_age_audit/v14/kit/ for rollback (path unchanged rather than moved to
+  superseded/, so the known rollback path stays valid). Next: the Owner installs on OG8 (Uninstall_AGE of the 1.5
+  kit, which runs the installed 1.4 `age.py uninstall` and removes `current` and `previous`, so the incident
+  residual goes; then Install_AGE). Read-only pre-check of OG8 the same day: hostname vm-og maps to OG8 (primary);
+  samba not installed, smbd and nmbd inactive, no age_ro, no /srv/sen05_age_records, no fstab line, no
+  policy-rc.d, nothing on 139/445; share_probe.txt 6a6da6aa… intact.

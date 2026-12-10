@@ -212,3 +212,6 @@ AGE runtime and every session keep working throughout.
   `records-disconnect` were added. prechecks.md is replaced by the kit's own stop conditions and stays as a record.
   Nothing installed or configured.
 - 2026-12-09: approved by the Owner at Gate 1 (P1, quoted above), bound to commit 32ff8b8. Gate 1 approved (design and scope); the infrastructure is created only by the 1.5 kit after Gate 2 of DEC-20261209-012.
+- 2026-12-10: infrastructure deployment authorized by the Owner with Gate 2 of DEC-20261209-012 (quoted there),
+  by the official kit ac121296… only. OG8 pre-check (read-only, VERIFIED): no Samba, account age_ro, server path,
+  fstab line or listener on 139/445; the probe hash matches. ufw rules still UNKNOWN until the kit reads them as root.
