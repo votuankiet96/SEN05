@@ -29,3 +29,14 @@ R4 kit zip extracted with an empty HOME: sha256sum -c SHA256SUMS 8/8 OK; Install
 
 Not verified before approval (needs the approved deployment): age_kit.py check in a real 1.6 Claude session
 (the check logic is unchanged from 1.5 except the removed GLOBAL RECORDS line); Windows run of the .bat files.
+
+R5 white paper presentation revision (same day, Owner request; DEC-20261210-001 Log):
+   White paper d83aa821ea0dd218c9db3bdacabe10fd4a64bd577c5bf4a77ebc56b90cdc49e9 replaces 9daca43d; produced by a
+   script from 9daca43d. Every text fragment of 9daca43d longer than 25 characters is still in the page except the
+   reader paragraph (replaced by a card map) and the removed password phrase (EN and VI). HTML nesting: 0 errors.
+   Rendered with headless Chrome at 1280 px (EN and VI) and 400 px; screenshots checked by MA.
+   Kit AGE_Install_Kit_v1.6.zip 594226c22331dabb6868a27291e1cf11cd8d18669fb1ed7c4fc476d12a3f5f97 (replaces
+   8b57aec5): built twice, identical bytes; only SEN05_AGE_White_Paper.html and SHA256SUMS differ from 8b57aec5's
+   contents; age_kit.py 690a40da and wrappers unchanged. Extracted: sha256sum -c 8/8 OK.
+   test_age_kit.py: 6/6 OK, real environment unchanged (24 fingerprints).
+   Candidate folder ~/sen05_age_audit/v16/candidate/: sha256sum -c 2/2 OK.

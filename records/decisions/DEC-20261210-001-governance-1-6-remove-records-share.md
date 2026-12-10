@@ -71,3 +71,12 @@ Kit 1.5 (32192689, ~/sen05_age_audit/v15/kit/) by Uninstall_AGE then Install_AGE
   9daca43d68d465e3dac9ff455d173094b31c017ea53a2824cd95fbb65db28223; files in ~/sen05_age_audit/v16/candidate/.
   `released` stays at b3de5eb until approval. Deployment after approval: OG8, BO20, DP6, OE10, og18 by Uninstall_AGE
   then Install_AGE of kit 1.6 (OE10 and og18 under DEC-20261209-006 conditions; this decision is their per-host D3).
+- 2026-12-10: white paper presentation revised on the Owner request "về file html hướng dẫn, nội dung đã tốt, nhưng tôi
+  muốn nên visualization nhiều hơn và trực quan hơn, chữ quá nhiều ko hay": diagrams, cards and flows lead each
+  section; the longer prose moved into collapsed "Read the details" blocks (no paragraph, table or list removed, except
+  the reader paragraph, now a three-card map); one stale 1.5 phrase removed ("type the passwords the kit asks for",
+  EN and VI; kit 1.6 asks no password). Governance, package, age_kit.py, README and wrappers unchanged. New white
+  paper d83aa821ea0dd218c9db3bdacabe10fd4a64bd577c5bf4a77ebc56b90cdc49e9; new kit AGE_Install_Kit_v1.6.zip
+  594226c22331dabb6868a27291e1cf11cd8d18669fb1ed7c4fc476d12a3f5f97 (built twice: identical). Kit 8b57aec5 and
+  white paper 9daca43d superseded, never approved (~/sen05_age_audit/v16/superseded_8b57aec5/). Tests in
+  tests_2026-12-10.txt (R5). Waits for the Owner.

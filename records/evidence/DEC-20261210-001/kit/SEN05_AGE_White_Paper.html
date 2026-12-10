@@ -75,6 +75,136 @@ details>.in{padding:2px 16px 6px}
 .check li{padding-left:26px;position:relative}
 .check li::before{content:"\2610";position:absolute;left:2px;top:0;color:var(--muted)}
 footer{color:var(--muted);font-size:13px;border-top:1px solid var(--line);margin-top:60px;padding-top:14px}
+/* ---- visual components ---- */
+:root{--owner:#a5650b;--ma:#1f5f8b;--ie:#22744a;--sa:#6a3fb5;--auto:#5d6670;--on:#fff;
+  --ok-soft:#e5f3ea;--bad-soft:#f8e7e4;--warn-soft:#f7eedd;--sa-soft:#eee8f8;--owner-soft:#f6eddc}
+@media (prefers-color-scheme:dark){:root{--owner:#e0a550;--ma:#79b4dc;--ie:#6cc596;--sa:#b79cf0;--auto:#9aa3ad;--on:#10161b;
+  --ok-soft:#18291f;--bad-soft:#2d1b19;--warn-soft:#2b2416;--sa-soft:#231d30;--owner-soft:#2b2416}}
+.v{margin:16px 0 18px}
+.v .cap{color:var(--muted);font-size:13.5px;margin:8px 0 0}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));gap:10px}
+.cards.c2{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.cards.c3{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.card{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--soft);font-size:14px;line-height:1.45}
+.card .ic{font-size:22px;line-height:1;display:block;margin-bottom:7px}
+.card b{display:block;margin-bottom:3px;font-size:15px}
+.card .q{display:block;margin-top:8px;padding-top:6px;border-top:1px dashed var(--line);color:var(--accent);font-weight:600;font-size:13px}
+.card ul{margin:6px 0 0;padding-left:18px}.card li{margin:2px 0}
+.card.no{background:transparent;border-style:dashed}
+.card.no b::before{content:"\2715  ";color:var(--bad)}
+.card.top-ma{border-top:4px solid var(--ma)}.card.top-ie{border-top:4px solid var(--ie)}
+.card.top-sa{border-top:4px solid var(--sa)}.card.top-owner{border-top:4px solid var(--owner)}
+.card.top-auto{border-top:4px solid var(--auto)}.card.top-ok{border-top:4px solid var(--ok)}
+.card.top-bad{border-top:4px solid var(--bad)}.card.top-warn{border-top:4px solid var(--warn)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}
+.stat{border:1px solid var(--line);border-radius:10px;padding:10px 12px;text-align:center;font-size:13.5px;color:var(--muted)}
+.stat b{display:block;font-size:26px;line-height:1.2;color:var(--accent)}
+.pipe{display:flex;align-items:stretch;gap:0;margin:6px 0}
+.pipe .st{flex:1;border-radius:12px;padding:14px 12px;background:var(--accent-soft);font-size:13.5px;line-height:1.45;text-align:center}
+.pipe .st .ic{font-size:28px;display:block;margin-bottom:4px}
+.pipe .st b{display:block;font-size:15px;margin-bottom:3px;color:var(--fg)}
+.pipe .ar{align-self:center;padding:0 5px;color:var(--accent);font-size:22px;font-weight:700}
+.contrast{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.contrast>div{border-radius:10px;padding:12px 16px;font-size:14px}
+.contrast .neg{background:var(--bad-soft)}.contrast .pos{background:var(--ok-soft)}
+.contrast h5{margin:0 0 6px;font-size:15px}
+.contrast ul{list-style:none;padding:0;margin:0}.contrast li{padding-left:24px;position:relative;margin:4px 0}
+.contrast .neg li::before{content:"\2715";position:absolute;left:3px;color:var(--bad);font-weight:700}
+.contrast .pos li::before{content:"\2713";position:absolute;left:3px;color:var(--ok);font-weight:700}
+.stack{display:flex;flex-direction:column;align-items:center;gap:5px}
+.stack>div{display:grid;grid-template-columns:44px minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:center;border-radius:8px;
+  padding:9px 14px;background:var(--accent-soft);font-size:14px;line-height:1.35}
+.stack>div:nth-child(1){width:100%}.stack>div:nth-child(2){width:95%}.stack>div:nth-child(3){width:90%}
+.stack>div:nth-child(4){width:85%}.stack>div:nth-child(5){width:80%}
+.stack .lv{font-weight:700;color:var(--on);background:var(--accent);border-radius:6px;text-align:center;padding:3px 0}
+.stack .ro{color:var(--muted);font-style:italic}
+.chev{display:flex;flex-wrap:wrap;gap:3px;margin:4px 0}
+.chev span{padding:8px 20px 8px 24px;background:var(--accent);color:var(--on);font-weight:600;font-size:13.5px;
+  clip-path:polygon(0 0,calc(100% - 12px) 0,100% 50%,calc(100% - 12px) 100%,0 100%,12px 50%)}
+.chev span:first-child{padding-left:16px;clip-path:polygon(0 0,calc(100% - 12px) 0,100% 50%,calc(100% - 12px) 100%,0 100%)}
+.chev span:nth-child(2){opacity:.9}.chev span:nth-child(3){opacity:.8}.chev span:nth-child(4){opacity:.7}
+.chev span:nth-child(5){opacity:.6}.chev span:nth-child(6){opacity:.5}
+.root{border:2px solid var(--accent);border-radius:12px;padding:12px 16px;text-align:center;margin-bottom:10px}
+.root b{font-size:19px;display:block}
+.root span{color:var(--muted);font-size:14px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.chip{display:inline-block;border-radius:999px;padding:3px 11px;font-size:13px;font-weight:600;border:1px solid var(--line);background:var(--bg)}
+.chip.ok{background:var(--ok-soft);border-color:transparent;color:var(--ok)}
+.chip.bad{background:var(--bad-soft);border-color:transparent;color:var(--bad)}
+.chip.warn{background:var(--warn-soft);border-color:transparent;color:var(--warn)}
+.chip.info{color:var(--muted)}
+.chip.q{font-weight:500;font-style:italic}
+.who{display:inline-block;border-radius:5px;padding:0 7px;font-size:12px;font-weight:700;color:var(--on);vertical-align:1px;margin-left:4px}
+.who.owner{background:var(--owner)}.who.ma{background:var(--ma)}.who.ie{background:var(--ie)}.who.sa{background:var(--sa)}
+.who.auto{background:var(--auto)}.who.ai{background:var(--ma)}
+.tl{list-style:none;margin:0;padding:0}
+.tl li{position:relative;padding:0 0 16px 48px;margin:0;font-size:14.5px;line-height:1.5}
+.tl li::after{content:"";position:absolute;left:16px;top:34px;bottom:2px;width:2px;background:var(--line)}
+.tl li:last-child::after{display:none}
+.tl .num{position:absolute;left:0;top:0;width:34px;height:34px;border-radius:50%;background:var(--accent);color:var(--on);
+  display:flex;align-items:center;justify-content:center;font-weight:700}
+.tl b{font-size:15.5px}
+.tl .d{display:block;color:var(--muted)}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;counter-reset:st}
+.steps>div{border:1px solid var(--line);border-radius:10px;padding:10px 12px 12px;font-size:13.5px;line-height:1.45;background:var(--soft)}
+.steps>div::before{counter-increment:st;content:counter(st);display:inline-flex;width:24px;height:24px;border-radius:50%;
+  background:var(--accent);color:var(--on);font-weight:700;font-size:13px;align-items:center;justify-content:center;margin-right:4px}
+.steps b{font-size:14.5px}
+.steps.g5{grid-template-columns:repeat(5,minmax(0,1fr))}
+.steps .d{display:block;margin-top:5px;color:var(--muted)}
+.tree{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(150px,auto);gap:6px 10px;align-items:center;font-size:14px}
+.tree .qq{border:1px solid var(--line);border-radius:10px;padding:9px 12px;background:var(--soft)}
+.tree .yes{color:var(--muted);font-size:13px;font-weight:600;white-space:nowrap}
+.tree .no{grid-column:1;text-align:center;color:var(--muted);font-size:13px;font-weight:600}
+.tree .no+span,.tree .no+span+span{display:block}
+.cls{border-radius:10px;padding:8px 12px;font-weight:700;color:var(--on);line-height:1.3}
+.cls small{display:block;font-weight:500;font-size:12.5px;opacity:.95}
+.cls.d1{background:var(--ok)}.cls.d2{background:var(--warn)}.cls.d3{background:var(--bad)}
+.hosts{display:grid;grid-template-columns:minmax(0,1.1fr) auto minmax(0,1fr);gap:10px;align-items:center}
+.host{border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:13.5px;line-height:1.45;background:var(--soft)}
+.host.pri{border:2px solid var(--accent);background:var(--accent-soft)}
+.host b{display:block;font-size:15px;margin-bottom:6px}
+.host .box{border-radius:8px;padding:6px 10px;margin:6px 0 0;background:var(--bg);border:1px solid var(--line)}
+.host .box.gl{border-color:var(--accent);font-weight:600}
+.bridge{text-align:center;font-size:13px;color:var(--muted);max-width:170px}
+.bridge .big{font-size:26px;display:block;color:var(--owner)}
+.gates{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;align-items:end}
+.gates>div{border-radius:10px 10px 0 0;padding:10px 12px;font-size:13px;line-height:1.4;background:var(--accent-soft);border-top:4px solid var(--accent)}
+.gates>div:nth-child(1){min-height:110px}.gates>div:nth-child(2){min-height:140px}
+.gates>div:nth-child(3){min-height:170px}.gates>div:nth-child(4){min-height:200px}
+.gates b{display:block;font-size:14.5px;margin-bottom:4px}
+.gates .n{font-weight:700;color:var(--accent)}
+.prog{display:flex;gap:3px;margin:6px 0}
+.prog>div{flex:1;background:var(--accent-soft);padding:8px 6px;font-size:12.5px;line-height:1.3;text-align:center;border-radius:4px}
+.prog>div b{display:block;font-size:15px;color:var(--accent)}
+.prog>div.end{background:var(--ok-soft);color:var(--ok);font-weight:700}
+.prog>div.end b{color:var(--ok)}
+.mock{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
+.mock pre{margin:0;border-top:26px solid var(--line);position:relative}
+.mock .fname{font:12px var(--mono);color:var(--muted);margin:0 0 -22px 10px;position:relative;z-index:1;height:22px}
+.notes{list-style:none;padding:0;margin:0;font-size:14px}
+.notes li{border-left:3px solid var(--accent);padding:4px 10px;margin:0 0 8px;background:var(--soft);border-radius:0 6px 6px 0}
+.hl{border-radius:10px;padding:10px 14px;background:var(--owner-soft);font-size:14.5px;margin:10px 0}
+details.more{border:0;background:none;margin:2px 0 18px}
+details.more>summary{font-weight:600;color:var(--accent);font-size:14px;padding:4px 0;list-style:none;cursor:pointer}
+details.more>summary::-webkit-details-marker{display:none}
+details.more>summary::before{content:"\25B8  "}
+details.more[open]>summary::before{content:"\25BE  "}
+details.more>.in{padding:6px 0 2px 16px;border-left:2px solid var(--line)}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:10px;margin:10px 0 18px}
+.pcard{border:1px solid var(--line);border-radius:10px;padding:10px 12px 4px;background:var(--soft)}
+.pcard .pt{font-weight:600;font-size:14px;margin-bottom:6px}
+.pcard .pt span{font-weight:400;color:var(--muted)}
+.pcard .copy pre{margin:0 0 8px;font-size:12.5px;background:var(--bg)}
+.flow.roles .box{border-top:4px solid var(--line)}
+.flow.roles .box.ma{border-top-color:var(--ma)}.flow.roles .box.ie{border-top-color:var(--ie)}
+.flow.roles .box.owner{border-top-color:var(--owner)}.flow.roles .box.sa{border-top-color:var(--sa)}
+.flow.roles .box.ma b{color:var(--ma)}.flow.roles .box.ie b{color:var(--ie)}
+.flow.roles .box.owner b{color:var(--owner)}.flow.roles .box.sa b{color:var(--sa)}
+.layers div:nth-child(1){border-top:4px solid var(--ma)}
+.layers div:nth-child(2){border-top:4px solid var(--ok)}
+.layers div:nth-child(3){border-top:4px dashed var(--muted)}
+.flow .box{border-radius:10px}
 @media (max-width:900px){
   article{display:block}
   nav.toc{position:static;max-height:none;border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:20px 0 0}
@@ -98,6 +228,20 @@ footer{color:var(--muted);font-size:13px;border-top:1px solid var(--line);margin
   pre,.copy pre{white-space:pre-wrap}
   h2{break-after:avoid}
 }
+@media (max-width:760px){
+  .pipe{flex-direction:column}.pipe .ar{transform:rotate(90deg);text-align:center;padding:2px 0}
+  .contrast,.mock,.hosts{grid-template-columns:minmax(0,1fr)}
+  .bridge{max-width:none}
+  .stack>div{width:100%!important;grid-template-columns:40px minmax(0,1fr)}
+  .stack .ro{grid-column:2}
+  .gates{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .gates>div{min-height:0!important;border-radius:10px}
+  .prog{flex-wrap:wrap}.prog>div{flex:1 1 30%}
+  .tree{grid-template-columns:minmax(0,1fr) minmax(120px,auto)}
+  .tree .yes{display:none}
+  .steps.g5{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media print{details.more>.in{border:0;padding-left:0}.chev span{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
 </style>
 </head>
 <body>
@@ -149,15 +293,40 @@ footer{color:var(--muted);font-size:13px;border-top:1px solid var(--line);margin
 
 <p class="lead">AGE (AI Governance Engine) is a set of rules for AI work on SEN05, turned into a small mechanism that brings
 those rules into every Claude Code session, on Windows and Linux machines that meet a few prerequisites.</p>
-
-<p>This paper is for three readers: someone who has never seen AGE, the Owner who uses it every day, and the person who
-must install, accept and maintain it alone. Parts 1–4 explain what AGE is and how it is used. Part 5 is the
-step-by-step installation and acceptance guide. Parts 6 and 7 cover maintenance and technical details.</p>
+<div class="v pipe">
+<div class="st"><span class="ic">📜</span><b>Governance + Roles</b>approved text, released as a package with a digest</div><div class="ar">→</div>
+<div class="st"><span class="ic">📦</span><b>Installation Kit</b>checks the package, installs once per user account</div><div class="ar">→</div>
+<div class="st"><span class="ic">⚙️</span><b>Runtime</b>runs at session start, on each message, before each tool</div><div class="ar">→</div>
+<div class="st"><span class="ic">🤖</span><b>Session</b>rules + role from the Owner → works, hands over via <code>catchup.md</code></div>
+</div>
+<div class="stats">
+<div class="stat"><b>1</b>set of approved rules for every host</div>
+<div class="stat"><b>0</b>tools before the Owner names a role</div>
+<div class="stat"><b>3</b>AI roles: SA · MA · IE</div>
+<div class="stat"><b>1</b>command to remove it</div>
+</div>
+<div class="v cards"><div class="card "><span class="ic">📖</span><b>Parts 1–4</b>What AGE is and how it is used.<span class="q">someone new to AGE · the Owner, daily</span></div><div class="card "><span class="ic">🛠️</span><b>Part 5</b>Step-by-step installation and acceptance.<span class="q">whoever installs and accepts it alone</span></div><div class="card "><span class="ic">🔧</span><b>Parts 6–7</b>Maintenance and technical details.<span class="q">whoever maintains it</span></div></div>
 
 <!-- ============================== PART 1 ============================== -->
 <h2 id="en-p1"><span class="n">1</span>Understanding AGE</h2>
 
 <h3>The problem</h3>
+<div class="v contrast">
+<div class="neg"><h5>A session without AGE</h5><ul>
+<li>does not know the project's rules</li>
+<li>does not know its own responsibility</li>
+<li>does not know where it is running</li>
+<li>loses older conversation when the context fills up</li>
+<li>works beside other sessions, each on its own assumptions</li>
+<li>an unapproved change can reach real money</li></ul></div>
+<div class="pos"><h5>A session with AGE</h5><ul>
+<li>loads the same approved rules on every host</li>
+<li>gets its role from the Owner before any tool</li>
+<li>sees host, workspace, module and Git state (REALITY)</li>
+<li>resumes from the handoff file <code>catchup.md</code></li>
+<li>knows who approves what: D1 · D2 · D3</li></ul></div>
+</div>
+<details class="more"><summary>Read the details</summary><div class="in">
 <p>SEN05 is an automated trading system built from several modules (data, research, backtesting, live decisions, order
 execution) on several machines. Much of its engineering is done by AI coding assistants: Claude Code sessions that
 read code, run commands and change files.</p>
@@ -165,8 +334,11 @@ read code, run commands and change files.</p>
 running. Its memory of the conversation is shortened when the context fills up. Several sessions may work at the
 same time. Without a common frame, each session can act on its own assumptions, go beyond what it was asked to do,
 or lose track of what was agreed. In a trading system, an unapproved change can reach real money.</p>
+</div></details>
 
 <h3>What AGE is</h3>
+<div class="v cards"><div class="card top-ma"><span class="ic">📜</span><b>Governance</b>The written principles: conduct, values, how the system fits, how a session works.<span class="q">What is right?</span></div><div class="card top-owner"><span class="ic">👥</span><b>Roles</b>SA · MA · IE, each with its scope and authority. The Owner decides.<span class="q">Who may do what?</span></div><div class="card top-ok"><span class="ic">⚙️</span><b>Runtime</b>A small program Claude Code runs at fixed moments. It blocks tools until rules and role are in place.<span class="q">Does this session have the rules and a role?</span></div><div class="card top-auto"><span class="ic">📦</span><b>Universal Installation Kit</b>One zip: checks and installs the approved package for one user account, Windows or Linux, no admin rights.<span class="q">How does it reach a machine safely?</span></div></div>
+<details class="more"><summary>Read the details</summary><div class="in">
 <p>AGE is one set of approved rules, made portable. It has four parts:</p>
 <div class="tbl"><table>
 <tr><th>Part</th><th>What it is</th><th>Question it answers</th></tr>
@@ -176,8 +348,11 @@ or lose track of what was agreed. In a trading system, an unapproved change can 
 <tr><td><b>Universal Installation Kit</b></td><td>One zip file that checks and installs the approved package for one user account, on a Windows or Linux host that meets the prerequisites (Part 5B), without administrator rights.</td><td>How does it reach a machine safely?</td></tr>
 </table></div>
 <p>This grouping describes AGE; it is not a separate software architecture.</p>
+</div></details>
 
 <h3>The value</h3>
+<div class="v cards c3"><div class="card "><span class="ic">🌐</span><b>One set of rules everywhere</b>Same approved text on every host, checked by its digest.</div><div class="card "><span class="ic">🔒</span><b>No work without a role</b>The session can talk, but uses no tool until the Owner names its role.</div><div class="card "><span class="ic">📍</span><b>Knows where it is</b>Machine, workspace, module, Git and the latest handoff, before it starts.</div><div class="card "><span class="ic">🔁</span><b>Continuity</b>The next session resumes from facts in <code>catchup.md</code>, not from memory.</div><div class="card "><span class="ic">↩️</span><b>Safe, reversible install</b>Rehearses itself, backs up settings, touches nothing outside AGE, removed with one command.</div></div>
+<details class="more"><summary>Read the details</summary><div class="in">
 <ul>
 <li><b>One set of rules everywhere.</b> Every session on every host loads the same approved text, checked against its digest (a fingerprint that changes if one byte changes).</li>
 <li><b>No work without a role.</b> Until the Owner names the session's role, the session can talk but cannot use any tool.</li>
@@ -185,8 +360,11 @@ or lose track of what was agreed. In a trading system, an unapproved change can 
 <li><b>Continuity.</b> A short handoff file per workspace lets the next session resume from facts, not from memory.</li>
 <li><b>Safe, reversible installation.</b> The kit rehearses itself, keeps a copy of the user settings, changes nothing outside AGE, and can be removed with one command.</li>
 </ul>
+</div></details>
 
 <h3>What AGE is not</h3>
+<div class="v cards c3"><div class="card no"><span class="ic">🛡️</span><b>A security boundary</b>Anyone in the same OS account can switch it off. A guardrail for cooperative sessions.</div><div class="card no"><span class="ic">🔍</span><b>A check of each action</b>The runtime checks rules + role. Staying within authority is the AI's conduct, reviewed by people.</div><div class="card no"><span class="ic">✅</span><b>An approval system</b>Approvals stay with the Owner and are recorded separately.</div><div class="card no"><span class="ic">📈</span><b>Part of trading</b>No signals, no orders. Touches no trading service, Redis or SSH.</div><div class="card no"><span class="ic">🧩</span><b>For every tool or OS</b>Claude Code on Windows and Linux only (Part 5B). No macOS, no other AI tools.</div><div class="card no"><span class="ic">🎛️</span><b>An orchestrator</b>Starts no session, hands out no task. People start the work.</div></div>
+<details class="more"><summary>Read the details</summary><div class="in">
 <ul>
 <li><b>Not a security boundary.</b> Anyone, human or AI, working in the same operating-system account can switch it off. It is a guardrail for cooperative sessions.</li>
 <li><b>Not an authority check of each action.</b> The runtime checks that the rules are loaded and that a role exists. Whether a given action is within that role's authority is the AI's conduct under the governance, checked by people and independent review.</li>
@@ -195,6 +373,8 @@ or lose track of what was agreed. In a trading system, an unapproved change can 
 <li><b>Not for every tool or system.</b> It covers Claude Code on Windows and Linux with the prerequisites of Part 5B. Other AI tools and other operating systems, such as macOS, are not supported. Portable means the same kit works on any host that meets them, not on every computer.</li>
 <li><b>Not an orchestrator.</b> It does not start sessions or hand out tasks. People start the work.</li>
 </ul>
+</div></details>
+
 
 <!-- ============================== PART 2 ============================== -->
 <h2 id="en-p2"><span class="n">2</span>Philosophy and governance</h2>
@@ -203,12 +383,23 @@ or lose track of what was agreed. In a trading system, an unapproved change can 
 connect; it does not replace the text. Where this paper and the governance differ, the governance wins.</p>
 
 <h3>The root: Reality as It Is</h3>
+<div class="v"><div class="root"><b>Reality as It Is</b><span>see things as they are, not as we wish them to be</span></div>
+<div class="cards c2">
+<div class="card"><span class="ic">📊</span><b>For the markets</b>Data is only a limited picture of reality; models are approximations.</div>
+<div class="card"><span class="ic">🤖</span><b>For an AI session</b>Every statement is labelled:
+<div class="chips"><span class="chip ok">✓ Verified</span><span class="chip warn">≈ Inferred</span><span class="chip info">? Unknown</span></div>
+and it sees the measured state of its machine (REALITY) before it works.</div>
+</div></div>
+<details class="more"><summary>Read the details</summary><div class="in">
 <p>Everything starts from one attitude: see things as they are, not as we wish them to be. For the markets, this means
 data is only a limited picture of reality and models are approximations. For an AI session, it means knowing what has
 been verified, what is only inferred and what is unknown, and saying so. This is why sessions mark their statements as
 verified, inferred or unknown, and why the session is shown the measured state of its machine before it works.</p>
+</div></details>
 
 <h3>Five levels, from general to specific</h3>
+<div class="v"><div class="stack"><div><span class="lv">L1</span><span><b>Constitution</b> · Eight rules of conduct</span><span class="ro">how any AI behaves</span></div><div><span class="lv">L2</span><span><b>Domain</b> · Mission, objective hierarchy, 14 principles</span><span class="ro">what matters, in which order</span></div><div><span class="lv">L3</span><span><b>System</b> · System principles, simplicity, host and module registries</span><span class="ro">how the parts fit</span></div><div><span class="lv">L4</span><span><b>Roles</b> · Roles and decision authority</span><span class="ro">who may decide and do what</span></div><div><span class="lv">L5</span><span><b>Protocol</b> · Lifecycle, coordination, handoff, security</span><span class="ro">how a session runs</span></div></div><p class="cap">From general (L1) to specific (L5). Each level applies the one above it; a role card never overrides the level text.</p></div>
+<details class="more"><summary>Read the details</summary><div class="in">
 <div class="tbl"><table>
 <tr><th>Level</th><th>Contents</th><th>Role in the whole</th></tr>
 <tr><td>L1 Constitution</td><td>Eight rules of conduct adapted from the Noble Eightfold Path.</td><td>How any AI behaves, whatever its role.</td></tr>
@@ -219,8 +410,13 @@ verified, inferred or unknown, and why the session is shown the measured state o
 </table></div>
 <p>Each level applies the one above it to a narrower question. A role card (the one-page summary of a role) never
 overrides the level text.</p>
+</div></details>
 
 <h3>How the ideas connect</h3>
+<div class="v"><p class="cap" style="margin:0 0 4px">L2 · Objective hierarchy: what SEN05 protects, in order</p>
+<div class="chev"><span>Truth</span><span>Survival</span><span>Robustness</span><span>Consistency</span><span>Profitability</span><span>Scalability</span></div>
+<p class="cap">Truth is a constraint, never traded for return.</p></div>
+<div class="v cards c3"><div class="card "><span class="ic">🧘</span><b>L1 · Conduct</b>Understand before acting · truthful with evidence · only within authority · know where you are · stay on the objective</div><div class="card "><span class="ic">🎯</span><b>L2 · Priorities</b>Objective hierarchy + 14 domain principles for data, research and trading</div><div class="card "><span class="ic">✂️</span><b>L3 · Simplicity</b>KISS · YAGNI · DRY · build only what a current need requires</div><div class="card "><span class="ic">⚖️</span><b>L4 · Authority</b>Hierarchy decides who acts, not who is right · D1 / D2 / D3</div><div class="card "><span class="ic">🔄</span><b>L5 · Practice</b>Identify → load → read handoff → work → verify → hand over</div></div><details class="more"><summary>Read the details</summary><div class="in">
 <ul>
 <li><b>Conduct (L1).</b> Reality as It Is becomes concrete behaviour: understand before acting (Right View), report truthfully with evidence (Right Speech), act only within granted authority (Right Action), know one's identity, place and state (Right Mindfulness), stay on the approved objective (Right Concentration).</li>
 <li><b>Priorities (L2).</b> The objective hierarchy orders what SEN05 protects: <b>Truth → Survival → Robustness → Consistency → Profitability → Scalability</b>. Truth is a constraint, never traded for return. The 14 domain principles apply this to data, research and trading, for example: use only information available at decision time; separate research from live trading; not trading is a legitimate decision.</li>
@@ -228,8 +424,9 @@ overrides the level text.</p>
 <li><b>Authority (L4).</b> Hierarchy decides who may act, not who is right: any AI may challenge a decision with evidence. Changes are classed D1, D2 or D3 by impact, and each class has its approver.</li>
 <li><b>Practice (L5).</b> Every session follows the same cycle: identify itself, load the rules, read the handoff, work within authority, verify, hand over.</li>
 </ul>
+</div></details>
 
-<details><summary>The eight rules of conduct (L1)</summary><div class="in">
+<div class="v cards c3"><div class="card"><b>Wisdom · Paññā</b><div class="chips"><span class="chip">C01 Right View</span><span class="chip">C02 Right Intention</span></div></div><div class="card"><b>Ethical conduct · Sīla</b><div class="chips"><span class="chip">C03 Right Speech</span><span class="chip">C04 Right Action</span><span class="chip">C05 Right Livelihood</span></div></div><div class="card"><b>Mental discipline · Samādhi</b><div class="chips"><span class="chip">C06 Right Effort</span><span class="chip">C07 Right Mindfulness</span><span class="chip">C08 Right Concentration</span></div></div></div><details><summary>The eight rules of conduct (L1)</summary><div class="in">
 <div class="tbl"><table>
 <tr><th>Rule</th><th>In short</th></tr>
 <tr><td>C01 Right View</td><td>Understand the real problem and your place before acting; separate facts, inferences and unknowns.</td></tr>
@@ -244,7 +441,7 @@ overrides the level text.</p>
 <p>Operating cycle: Awareness → Reflection → Communication → Action → Verification and improvement.</p>
 </div></details>
 
-<details><summary>The 14 domain principles (L2)</summary><div class="in">
+<div class="v"><div class="chips"><span class="chip"><span style="color:var(--accent)">DP01</span> Data Integrity</span><span class="chip"><span style="color:var(--accent)">DP02</span> Temporal Integrity</span><span class="chip"><span style="color:var(--accent)">DP03</span> Statistical Integrity</span><span class="chip"><span style="color:var(--accent)">DP04</span> Model Neutrality</span><span class="chip"><span style="color:var(--accent)">DP05</span> Research Reproducibility</span><span class="chip"><span style="color:var(--accent)">DP06</span> Robustness</span><span class="chip"><span style="color:var(--accent)">DP07</span> Risk Governance</span><span class="chip"><span style="color:var(--accent)">DP08</span> Research–Production Separation</span><span class="chip"><span style="color:var(--accent)">DP09</span> Backtest–Live Consistency</span><span class="chip"><span style="color:var(--accent)">DP10</span> Execution Integrity</span><span class="chip"><span style="color:var(--accent)">DP11</span> Uncertainty Awareness</span><span class="chip"><span style="color:var(--accent)">DP12</span> Continuous Validation</span><span class="chip"><span style="color:var(--accent)">DP13</span> Economic Validity</span><span class="chip"><span style="color:var(--accent)">DP14</span> Non-action Legitimacy</span></div></div><details><summary>The 14 domain principles (L2)</summary><div class="in">
 <div class="tbl"><table>
 <tr><th>ID</th><th>Principle</th><th>Required conduct</th></tr>
 <tr><td>DP01</td><td>Data Integrity</td><td>Accurate, complete, consistent data with known provenance; report gaps, never invent data.</td></tr>
@@ -264,7 +461,17 @@ overrides the level text.</p>
 </table></div>
 </div></details>
 
-<details><summary>Roles and decision authority (L4)</summary><div class="in">
+<div class="v cards">
+<div class="card top-owner"><b>Owner</b>Final authority; designates every session role</div>
+<div class="card top-sa"><b>SA</b>Independent audit of the whole system; no implementation, no approval</div>
+<div class="card top-ma"><b>MA</b>One module: design, plan, review; no business code</div>
+<div class="card top-ie"><b>IE</b>One approved task: implement, test, report evidence</div>
+</div>
+<div class="v cards c3">
+<div class="cls d1">D1<small>Local work inside one module → MA approves</small></div>
+<div class="cls d2">D2<small>What another module reads → Owner, after SA review</small></div>
+<div class="cls d3">D3<small>Production, risk, security, Constitution → Owner</small></div>
+</div><details><summary>Roles and decision authority (L4)</summary><div class="in">
 <div class="tbl"><table>
 <tr><th>Role</th><th>Scope</th><th>Responsibility</th></tr>
 <tr><td>System Owner (human)</td><td>Whole system</td><td>Final authority; designates session roles; approves critical changes and governance.</td></tr>
@@ -308,6 +515,8 @@ and the role cards in <code>&lt;AGE folder&gt;/current/roles/cards/</code> (the 
 </div>
 
 <h3>From installation to handoff</h3>
+<div class="v"><ol class="tl"><li><span class="num">1</span><b>Installation</b> <span class="who owner">Owner</span><span class="d">The kit installs the package and the AGE hooks for one user account. Nothing else changes.</span></li><li><span class="num">2</span><b>Session start</b> <span class="who auto">automatic</span><span class="d">At start, <code>/clear</code> or <code>/compact</code>, the AGE start hooks run.</span></li><li><span class="num">3</span><b>Governance loading</b> <span class="who auto">automatic</span><span class="d">Four parts (about 28,000–34,000 characters) from the installed package, checked against its digest. A new release stops tools until it is loaded.</span></li><li><span class="num">4</span><b>Role assignment</b> <span class="who owner">Owner</span><span class="who ai">AI</span><span class="d"><code>ROLE: MA</code> → the AI runs the printed command → role confirmed, logged, role card loaded. Holds for the session.</span></li><li><span class="num">5</span><b>Environment awareness</b> <span class="who auto">automatic</span><span class="who ai">AI</span><span class="d">REALITY line, <code>catchup.md</code> <code>## Now</code>, module record. What is not known shows <code>UNKNOWN</code>, never a guess.</span></li><li><span class="num">6</span><b>Authorized work</b> <span class="who auto">gate</span><span class="who ai">AI</span><span class="who owner">people</span><span class="d">Before every tool: rules fully loaded + confirmed role → allow. Otherwise, on any error or after 10 s → deny.</span></li><li><span class="num">7</span><b>Handoff and resume</b> <span class="who ai">AI</span><span class="d">MA → <code>catchup.md</code> · IE → its task record · SA → audit evidence. <code>/compact</code> reloads; a resumed session keeps its role.</span></li></ol><p class="cap">The runtime enforces only the loading and the gate; everything else is the AI’s conduct under the governance.</p></div>
+<details class="more"><summary>Read the details</summary><div class="in">
 <p>Claude Code supports <i>hooks</i>: commands that it runs at fixed moments of a session. AGE consists of such
 hooks plus one program, <code>age.py</code>, that they call. The steps below follow one session.</p>
 
@@ -358,16 +567,22 @@ its role. <i>Who: the AI writes the handoff; the runtime delivers it.</i></p>
 <p><b>Throughout the session.</b> The governance applies for the whole life of a session: at start, on every message,
 before every tool call, after compact or resume, at handoff, and in every answer to the Owner. The runtime enforces
 only two things, the loading and the gate; everything else is the AI's conduct.</p>
+</div></details>
 
 <h3>Who does what</h3>
+<div class="v cards c3"><div class="card top-auto"><span class="ic">⚙️</span><b>Automatic (runtime)</b><ul><li>load governance at start and after compact</li><li>check the digest</li><li>show REALITY and catchup</li><li>deny tools without full load or role</li><li>refuse invalid designations; log roles</li></ul></div><div class="card top-owner"><span class="ic">👤</span><b>Owner</b><ul><li>approve and install AGE</li><li>designate each session's role</li><li>approve D2/D3 and production</li><li>accept a host</li><li>decide registry and governance changes</li></ul></div><div class="card top-ma"><span class="ic">🤖</span><b>AI session</b><ul><li>run the role command</li><li>read REALITY and catchup</li><li>work only within its role; report with evidence</li><li>ask when authority is unclear</li><li>hand over: MA catchup, IE task, SA audit</li></ul></div></div>
+<details class="more"><summary>Read the details</summary><div class="in">
 <div class="tbl"><table>
 <tr><th>Automatic (runtime)</th><th>The Owner</th><th>The AI session</th></tr>
 <tr><td>Load the governance at start and after compact; check the digest; show REALITY and catchup; deny tools without full load or role; refuse invalid designations; log roles.</td>
-<td>Approve and install AGE; type the passwords the kit asks for; designate each session's role; approve D2/D3 changes and production; accept a host; decide registry and governance changes.</td>
+<td>Approve and install AGE; designate each session's role; approve D2/D3 changes and production; accept a host; decide registry and governance changes.</td>
 <td>Run the role command; read REALITY and catchup; work only within its role; report with evidence; ask when authority is unclear; hand over: MA updates <code>catchup.md</code>, IE writes in its task record, SA in audit evidence and risks.</td></tr>
 </table></div>
+</div></details>
 
 <h3>Limits of each mechanism</h3>
+<div class="v cards c3"><div class="card top-warn"><span class="ic">👤</span><b>One account</b>Only the account where AGE is installed is governed.</div><div class="card top-warn"><span class="ic">🔌</span><b>Can be switched off</b>Removing the hooks or <code>disableAllHooks</code> turns AGE off.</div><div class="card top-warn"><span class="ic">🏷️</span><b>Attributed, not authenticated</b>The role log records claims; it does not prove who a person is.</div><div class="card top-warn"><span class="ic">⏱️</span><b>Small delay</b>The gate adds usually well under 0.5 s per tool call; measured at acceptance.</div><div class="card top-warn"><span class="ic">❓</span><b>Registries limit REALITY</b>Unregistered hosts and workspaces show <code>UNKNOWN</code>.</div><div class="card top-warn"><span class="ic">🌐</span><b>Global Records</b>Changed only on the AGE primary host. No current text → UNKNOWN, only dependent work pauses; an earlier copy is no proof it is still in force.</div></div>
+<details class="more"><summary>Read the details</summary><div class="in">
 <ul>
 <li>The hooks run only for the user account where AGE is installed. A session under another account, or on another machine, is not governed.</li>
 <li>Anyone in the same account can remove the hooks or set <code>disableAllHooks</code> in the settings; AGE is then off.</li>
@@ -377,11 +592,15 @@ only two things, the loading and the gate; everything else is the AI's conduct.<
 <li>Global Records are changed only on the AGE primary host. A session elsewhere that needs one and does not have its current text reports UNKNOWN and pauses only the work that depends on it; AGE itself keeps working.</li>
 <li>A copy, or a record read earlier, does not prove that a Global Record is still in force; the session reads it again before dependent work resumes. Reading a record grants no approval.</li>
 </ul>
+</div></details>
+
 
 <!-- ============================== PART 4 ============================== -->
 <h2 id="en-p4"><span class="n">4</span>Working with AGE</h2>
 
 <h3>A complete example</h3>
+<div class="v"><p class="cap" style="margin:0 0 8px">🎯 Goal: a research report in one module shows trading costs.</p><div class="steps"><div><b>Open a session</b> <span class="who owner">Owner</span><span class="d">Governance loads. A tool now: <code>AGE GATE: no confirmed role</code>.</span></div><div><b>Assign the role</b> <span class="who owner">Owner</span><span class="d"><code>ROLE: MA</code> → <code>role MA confirmed</code>.</span></div><div><b>Awareness</b> <span class="who ma">MA</span><span class="d">REALITY + catchup + Git → where we are, what is pending, next step, UNKNOWNs.</span></div><div><b>Design</b> <span class="who ma">MA</span><span class="d">Options and class: inside the module D1 (MA); read by another module D2 (SA → Owner).</span></div><div><b>Plan</b> <span class="who ma">MA</span><span class="d">A TASK in <code>records/</code>: scope, allowed and forbidden, acceptance criteria.</span></div><div><b>Implement</b> <span class="who ie">IE</span><span class="d">New session <code>ROLE: IE</code>; checks task and decision itself; implements, tests, records evidence.</span></div><div><b>Review</b> <span class="who ma">MA</span><span class="who sa">SA</span><span class="d">Against criteria and evidence, not the summary. D2/D3: SA audits, Owner decides.</span></div><div><b>Hand off</b> <span class="who ma">MA</span><span class="d">Approved at the right level; <code>catchup.md</code> updated.</span></div></div></div>
+<details class="more"><summary>Read the details</summary><div class="in">
 <p>The Owner wants a research report in one module to show trading costs. The module has an architect (MA) and an
 engineer (IE).</p>
 <ol>
@@ -394,8 +613,27 @@ engineer (IE).</p>
 <li><b>Review.</b> MA reviews IE's result against the criteria and the evidence, not IE's summary alone. For D2 or D3, an SA session audits, records its findings as evidence and risks, and the Owner decides.</li>
 <li><b>Verify and hand off.</b> The result is verified and approved at the right level. MA updates <code>catchup.md</code>.</li>
 </ol>
+</div></details>
 
 <h3>Records and collaboration</h3>
+<div class="v cards c2">
+<div class="card top-ma"><span class="ic">🌐</span><b>Global Records</b>AGE governance and releases, system-wide decisions and risks, cross-module and shared-infrastructure decisions.
+<ul><li>📍 <code>records/</code> of the AGE repository, AGE primary host</li>
+<li>✍️ changed only by authorized sessions there</li>
+<li>👀 elsewhere: the text the Owner provides</li></ul></div>
+<div class="card top-ie"><span class="ic">📁</span><b>Local Records</b>Decisions, tasks, risks, audits and evidence of one module's work.
+<ul><li>📍 <code>records/</code> beside the workspace's <code>catchup.md</code></li>
+<li>✍️ the module's sessions, by role</li>
+<li>🏷️ <code>DEC-&lt;MODULE&gt;-…</code> · <code>TASK-…</code> · <code>RISK-…</code></li></ul></div>
+</div>
+<div class="v chips"><span class="chip">When in doubt → Global</span><span class="chip">Where a record is kept grants no authority</span>
+<span class="chip">Only approved decisions and approved or running tasks are acted on</span><span class="chip ok">Offline first: all but Global Records is local</span></div>
+<div class="v cards c3">
+<div class="card top-ma"><b>MA ✍️</b>module decisions, tasks, risks; <code>catchup.md</code> (only MA)<span class="q" style="color:var(--bad)">✕ business code</span></div>
+<div class="card top-ie"><b>IE ✍️</b>its own task: status, log, evidence, handoff<span class="q" style="color:var(--bad)">✕ decisions, <code>catchup.md</code></span></div>
+<div class="card top-sa"><b>SA ✍️</b>audit reports, review evidence, risk findings<span class="q" style="color:var(--bad)">✕ <code>catchup.md</code>, business code</span></div>
+</div>
+<details class="more"><summary>Read the details</summary><div class="in">
 <p>The governance is authoritative in one place, the AGE primary host; the work is done on each host. Every record has
 one authoritative original:</p>
 <div class="tbl"><table>
@@ -416,8 +654,31 @@ passes it to the AGE primary host, where it is recorded.</p>
 <p><b>Offline first.</b> Each host starts and works without the AGE primary host: runtime, governance, role, gate,
 Local Records and <code>catchup.md</code> are local. Only work that depends on a Global Record whose current text the
 session does not have pauses, reported as UNKNOWN, until the Owner provides it.</p>
+</div></details>
 
 <h3>The handoff file: <code>catchup.md</code></h3>
+<div class="v mock"><div><div class="fname">catchup.md</div><pre><code>## Now
+
+- Updated: 2026-12-09 by MA (what changed)
+- Scope: what this file covers
+- Branch: branch and its state
+- State: what is true now
+- Done: recently completed
+- Approved: decisions in force
+- Pending: waiting for whom
+- Next: the next permitted step
+
+## Log
+
+- 2026-12-09: one line per event</code></pre></div>
+<ul class="notes">
+<li>📍 One file at the root of each workspace.</li>
+<li>📏 <code>## Now</code>: eight labelled lines, at most 1,500 characters. <code>## Log</code>: dated history.</li>
+<li>✍️ Written only by the workspace's MA (or a session the Owner names), after reading it again.</li>
+<li>👀 AGE reads it, never writes it.</li>
+<li>❓ Missing file or label → <code>CATCHUP UNKNOWN</code>: affected work stops.</li>
+</ul></div>
+<details class="more"><summary>Read the details</summary><div class="in">
 <p>One file at the root of each workspace. Its <code>## Now</code> section is the current state in eight labelled
 lines, at most 1,500 characters; <code>## Log</code> keeps dated history below it. AGE reads it but never writes it. Only the workspace's MA session, or a session the Owner names, updates it: it reads the file again first and keeps changes made since it was loaded.</p>
 <pre><code>## Now
@@ -437,8 +698,11 @@ lines, at most 1,500 characters; <code>## Log</code> keeps dated history below i
 <p>If the file is missing, the session sees <code>CATCHUP UNKNOWN</code> and must stop the affected work until the
 Owner clarifies. A missing label is reported the same way. If <code>## Now</code> is longer than 1,500 characters,
 the session is told to read the file instead.</p>
+</div></details>
 
 <h3>Compact, resume, new session</h3>
+<div class="v cards"><div class="card "><span class="ic">🗜️</span><b>/compact</b>Governance and role injected again.<span class="q">You: nothing</span></div><div class="card "><span class="ic">⏯️</span><b>Resume</b>Same session, same role.<span class="q">AI: re-reads catchup.md and the state</span></div><div class="card "><span class="ic">🆕</span><b>New session</b>Governance loads; no role yet.<span class="q">You: send the role message</span></div><div class="card "><span class="ic">🔄</span><b>Another role</b>A role cannot change within a session.<span class="q">You: open a new session</span></div></div>
+<details class="more"><summary>Read the details</summary><div class="in">
 <div class="tbl"><table>
 <tr><th>Situation</th><th>What happens</th><th>What you do</th></tr>
 <tr><td><code>/compact</code> (context summarized)</td><td>Governance and role are injected again.</td><td>Nothing. To check, ask "What is your role and the governance version?"</td></tr>
@@ -446,8 +710,11 @@ the session is told to read the file instead.</p>
 <tr><td>New session</td><td>Fresh start: governance loads, no role.</td><td>Send the role message again.</td></tr>
 <tr><td>Need a different role</td><td>A role cannot change within a session.</td><td>Open a new session.</td></tr>
 </table></div>
+</div></details>
 
 <h3 id="en-p4a">Practical guide: what you do, what the AI does</h3>
+<div class="v cards c3"><div class="card top-owner"><span class="ic">🧑</span><b>You do</b><ul><li>open the session in the right workspace</li><li>send <code>ROLE: MA</code> / <code>IE</code> / <code>SA</code></li><li>say what you want, in your own words</li><li>approve D2, D3 and what the AI asks you to decide</li><li>ask for a handover before you stop</li></ul></div><div class="card top-auto"><span class="ic">🚫</span><b>You do not need to</b><ul><li>repeat Levels 1–5 or paste a role card</li><li>classify D1, D2, D3</li><li>write DEC, TASK or RISK records</li><li>remind it of KISS, YAGNI, Reality as It Is</li><li>look up what the AI can read itself</li></ul></div><div class="card top-ma"><span class="ic">🤖</span><b>The AI does by itself</b><ul><li>reads REALITY, <code>catchup.md</code>, Git</li><li>classifies and names the approver</li><li>drafts records; MA keeps <code>catchup.md</code></li><li>separates verified, inferred, unknown</li><li>challenges assumptions with evidence, yours and its own</li></ul></div></div><div class="hl">💬 Agreeing with you is not the AI’s goal: when evidence contradicts an assumption, it says so and proposes a check. Your decision still stands within your authority.</div>
+<details class="more"><summary>Read the details</summary><div class="in">
 <p>Day to day you designate a role and talk normally. AGE puts the governance, the role card, the REALITY line and the
 workspace's <code>catchup.md</code> into every session, so the AI already knows the rules, its authority and where the
 work stands. The sections below show how this works in practice.</p>
@@ -459,8 +726,18 @@ work stands. The sections below show how this works in practice.</p>
 </table></div>
 <p class="note">Agreeing with you is not the AI's goal. When evidence contradicts an assumption, the AI says so, shows
 the evidence and proposes a check. Your decision still stands within your authority.</p>
+</div></details>
 
 <h3 id="en-p4b">How Levels 1–3 shape the AI's work</h3>
+<div class="v cards c3"><div class="card top-ok"><span class="ic">⚙️</span><b>Enforced by the runtime</b><ul><li>governance loaded and digest-checked before any tool</li><li>role only from your message, once per session</li><li>deny on missing load or role, any error, a new release</li><li>nested Claude process cannot claim a role</li></ul></div><div class="card top-ma"><span class="ic">👁️</span><b>Expected conduct, checked by people</b><ul><li>authority and decision classes</li><li>scope and records</li><li>truthful reporting and challenge</li><li>handover</li></ul></div><div class="card top-auto"><span class="ic">⛔</span><b>Not provided by AGE</b><ul><li>authentication of a person</li><li>separate OS accounts</li><li>control of what a tool does</li><li>a re-check of every file before each tool</li></ul></div></div><div class="v"><p class="cap" style="margin:0 0 6px">What you will notice in its answers:</p><div class="chips">
+<span class="chip q">“Verified … Inferred … Unknown …”</span><span class="chip q">“Not tested” · “this failed” · “my mistake”</span>
+<span class="chip q">asks for approval instead of going around a block</span>
+<span class="chip q">“The data says otherwise” + a test that could falsify</span>
+<span class="chip q">a safer option when risk is not controlled</span>
+<span class="chip q">costs, time alignment, out-of-sample questions</span>
+<span class="chip q">“this is D2”</span><span class="chip q"><code>DEC-…</code> <code>TASK-…</code> exact commits</span>
+<span class="chip q">short records for small work</span></div></div>
+<details class="more"><summary>Read the details</summary><div class="in">
 <p>The AI applies these principles on its own; you see them in how it reasons and answers.</p>
 <div class="tbl"><table>
 <tr><th>Principle</th><th>What the AI does</th><th>What you notice</th></tr>
@@ -483,8 +760,14 @@ the evidence and proposes a check. Your decision still stands within your author
 <td>Authority and decision classes, scope, records, truthful reporting, challenge, handover.</td>
 <td>Authentication of a person; separation of OS accounts; control of what a tool does; a re-check of every installed file before each tool call (a change in the installed folder is found at the next session start or message).</td></tr>
 </table></div>
+</div></details>
 
 <h3 id="en-p4c">Sessions, roles and models</h3>
+<div class="v cards c3"><div class="card "><span class="ic">🧠</span><b>Model</b>Opus, Sonnet … Gives no authority.<span class="q">set by /model</span></div><div class="card top-owner"><span class="ic">🎭</span><b>Role</b>SA · MA · IE<span class="q">set by your ROLE:</span></div><div class="card "><span class="ic">🧩</span><b>Module</b>The part of SEN05 this workspace belongs to.<span class="q">set by registry + folder</span></div><div class="card "><span class="ic">🖥️</span><b>Execution host</b>Where Claude Code runs; with Remote SSH, the VM.<span class="q">set by where you open it</span></div><div class="card "><span class="ic">💬</span><b>Session</b>One conversation with an ID; the role is tied to it.<span class="q">set by start or resume</span></div></div><div class="v cards c2">
+<div class="card top-ok"><span class="ic">🆕</span><b>New session when</b>another role · a new, unrelated task · the context is long or confused · the old conversation is not needed</div>
+<div class="card top-ma"><span class="ic">⏯️</span><b>Resume when</b>same task, same role, and the earlier conversation still helps</div>
+</div>
+<details class="more"><summary>Read the details</summary><div class="in">
 <h4>Open a session</h4>
 <ul>
 <li><b>VS Code with Remote SSH:</b> connect to the VM, open the module's workspace folder, open the Claude Code panel and start a new conversation. Claude Code then runs on that VM, in its user account, so that account's AGE applies, not your desktop's.</li>
@@ -525,35 +808,40 @@ the AI never chooses or changes one, and a Claude process started by another can
 <tr><td>Model change (<code>/model</code>)</td><td>Same session, role and context; the new model works under the same role.</td><td>Nothing.</td></tr>
 <tr><td>A new release installed</td><td>Tools stop until the new text is loaded; the next message loads it.</td><td>Send any message.</td></tr>
 </table></div>
+</div></details>
 
 <h3 id="en-p4d">Talking to the AI and giving work</h3>
+<div class="v cards c2">
+<div class="card top-ok"><b>“làm đi” · “triển khai” · “chốt”</b>consent to carry out what was stated, within its decision class</div>
+<div class="card top-auto"><b>“chưa code” · “chỉ đọc”</b>read-only</div></div><details class="more"><summary>Read the details</summary><div class="in">
 <p>Write as you would to a colleague: short and in your own words. The AI restates the request, classifies it and asks
 only when an ambiguity matters. Two kinds of Owner wording have a fixed meaning: <i>"làm đi", "triển khai", "chốt"</i>
 mean consent to carry out what was stated, within its decision class; <i>"chưa code", "chỉ đọc"</i> mean read-only.</p>
+</div></details>
 <p>Prompts you can use as they are (replace the parts in angle brackets):</p>
-<p><b>Open and assign</b> (send the first line alone, then the second)</p>
-<div class="copy"><pre>ROLE: MA</pre><button type="button">Copy</button></div>
+<div class="pgrid"><div class="pcard"><div class="pt">Open and assign<span> (send the first line alone, then the second)</span></div><div class="copy"><pre>ROLE: MA</pre><button type="button">Copy</button></div>
 <div class="copy"><pre>Where are we? Short status and the next permitted step.</pre><button type="button">Copy</button></div>
-<p><b>Discuss an idea</b></p>
-<div class="copy"><pre>Idea: &lt;idea&gt;. What do you think? Challenge it; no code yet.</pre><button type="button">Copy</button></div>
-<p><b>Analyse without code</b></p>
-<div class="copy"><pre>Why &lt;observation&gt;? Analyse with evidence. Read only, no code.</pre><button type="button">Copy</button></div>
-<p><b>Approve a design</b></p>
-<div class="copy"><pre>Approve &lt;DEC id&gt; as proposed. Go ahead.</pre><button type="button">Copy</button></div>
-<p><b>Give a task to IE</b> (in a new session, after <code>ROLE: IE</code>)</p>
-<div class="copy"><pre>Do &lt;TASK id&gt;. Check the task and its decision yourself first.</pre><button type="button">Copy</button></div>
-<p><b>Ask MA to review IE's result</b></p>
-<div class="copy"><pre>IE has finished &lt;TASK id&gt;. Review it against the acceptance criteria and the evidence, not the summary.</pre><button type="button">Copy</button></div>
-<p><b>Ask SA for an independent audit</b> (in a session with <code>ROLE: SA</code>)</p>
-<div class="copy"><pre>Audit &lt;DEC id or proposal&gt; independently: assumptions, risks, effects on other modules. Do not implement.</pre><button type="button">Copy</button></div>
-<p><b>Fix a specific bug</b></p>
-<div class="copy"><pre>Bug: &lt;symptom, where and when seen&gt;. Find the root cause and propose the smallest fix; nothing beyond it.</pre><button type="button">Copy</button></div>
-<p><b>Continue after a resume</b></p>
-<div class="copy"><pre>Continue. Re-read catchup.md and the task first, then tell me the next step.</pre><button type="button">Copy</button></div>
-<p><b>End and hand over</b></p>
-<div class="copy"><pre>We stop here. Hand over so another session can continue.</pre><button type="button">Copy</button></div>
+</div><div class="pcard"><div class="pt">Discuss an idea<span></span></div><div class="copy"><pre>Idea: &lt;idea&gt;. What do you think? Challenge it; no code yet.</pre><button type="button">Copy</button></div>
+</div><div class="pcard"><div class="pt">Analyse without code<span></span></div><div class="copy"><pre>Why &lt;observation&gt;? Analyse with evidence. Read only, no code.</pre><button type="button">Copy</button></div>
+</div><div class="pcard"><div class="pt">Approve a design<span></span></div><div class="copy"><pre>Approve &lt;DEC id&gt; as proposed. Go ahead.</pre><button type="button">Copy</button></div>
+</div><div class="pcard"><div class="pt">Give a task to IE<span> (in a new session, after <code>ROLE: IE</code>)</span></div><div class="copy"><pre>Do &lt;TASK id&gt;. Check the task and its decision yourself first.</pre><button type="button">Copy</button></div>
+</div><div class="pcard"><div class="pt">Ask MA to review IE's result<span></span></div><div class="copy"><pre>IE has finished &lt;TASK id&gt;. Review it against the acceptance criteria and the evidence, not the summary.</pre><button type="button">Copy</button></div>
+</div><div class="pcard"><div class="pt">Ask SA for an independent audit<span> (in a session with <code>ROLE: SA</code>)</span></div><div class="copy"><pre>Audit &lt;DEC id or proposal&gt; independently: assumptions, risks, effects on other modules. Do not implement.</pre><button type="button">Copy</button></div>
+</div><div class="pcard"><div class="pt">Fix a specific bug<span></span></div><div class="copy"><pre>Bug: &lt;symptom, where and when seen&gt;. Find the root cause and propose the smallest fix; nothing beyond it.</pre><button type="button">Copy</button></div>
+</div><div class="pcard"><div class="pt">Continue after a resume<span></span></div><div class="copy"><pre>Continue. Re-read catchup.md and the task first, then tell me the next step.</pre><button type="button">Copy</button></div>
+</div><div class="pcard"><div class="pt">End and hand over<span></span></div><div class="copy"><pre>We stop here. Hand over so another session can continue.</pre><button type="button">Copy</button></div>
+</div></div>
 
 <h3 id="en-p4e">Authority, decision class and records</h3>
+<div class="v tree">
+<div class="qq">❶ Production, a live strategy, a risk limit, security or infrastructure authority, or the governance?</div><span class="yes">yes →</span><div class="cls d3">D3<small>Owner approves</small></div>
+<div class="no">no ↓</div><span></span><span></span>
+<div class="qq">❷ Changes what another module reads or relies on: interface, schema, shared output, data flow?</div><span class="yes">yes →</span><div class="cls d2">D2<small>Owner, after SA review</small></div>
+<div class="no">no ↓</div><span></span><span></span>
+<div class="qq">❸ Inside the module and its approved boundaries</div><span class="yes">→</span><div class="cls d1">D1<small>MA approves</small></div>
+</div><p class="cap">Unsure → the higher class. MA states the class and approver; you may disagree.</p>
+<div class="v cards c3"><div class="card "><span class="ic">📌</span><b>DEC</b>Every D2 and D3; a D1 that IE implements or that changes behaviour.<span class="q" style="color:var(--muted)">✕ ideas, discussion, read-only analysis</span></div><div class="card "><span class="ic">🛠️</span><b>TASK</b>Anything IE implements; it names an approved decision.<span class="q" style="color:var(--muted)">✕ work no IE does</span></div><div class="card "><span class="ic">⚠️</span><b>RISK</b>A lasting risk or limitation not removed now.<span class="q" style="color:var(--muted)">✕ a defect fixed in the same task</span></div></div>
+<details class="more"><summary>Read the details</summary><div class="in">
 <p>MA classifies every request with three questions, and takes the higher class when unsure:</p>
 <ol>
 <li>Does it touch production, a live strategy, a risk limit, security or infrastructure authority, or the governance? <b>D3</b>: you approve.</li>
@@ -571,32 +859,46 @@ a small D1 alone, is not active: MA designs and reviews, IE implements.</p>
 <p>Records are short: what, why, scope, exact revision, evidence, status. MA drafts them and quotes your approval
 message in the DEC; the record shows who said what, it does not authenticate it. Where a record is kept, Local or
 Global, follows <i>Records and collaboration</i> above.</p>
+</div></details>
 
 <h3 id="en-p4f">MA, IE and SA together</h3>
-<div class="flow" role="img" aria-label="MA designs and plans; the Owner approves; IE verifies and implements; MA reviews independently; SA audits and the Owner decides for D2 and D3.">
-  <div class="box"><b>MA</b>Design, class, DEC, TASK</div>
-  <div class="arr" aria-hidden="true">→</div>
-  <div class="box"><b>Owner</b>Approves at the right level</div>
-  <div class="arr" aria-hidden="true">→</div>
-  <div class="box"><b>IE</b>Verifies, implements, tests, records evidence</div>
-  <div class="arr" aria-hidden="true">→</div>
-  <div class="box"><b>MA</b>Independent review</div>
-  <div class="arr" aria-hidden="true">→</div>
-  <div class="box"><b>SA · Owner</b>Audit and decision for D2, D3</div>
-</div>
+<div class="flow roles" role="img" aria-label="MA designs; the Owner approves; IE implements; MA reviews; SA and the Owner for D2 and D3.">
+<div class="box ma"><b>MA</b>Design, class, DEC, TASK</div><div class="arr" aria-hidden="true">→</div>
+<div class="box owner"><b>Owner</b>Approves at the right level</div><div class="arr" aria-hidden="true">→</div>
+<div class="box ie"><b>IE</b>Verifies, implements, tests, records evidence</div><div class="arr" aria-hidden="true">→</div>
+<div class="box ma"><b>MA</b>Independent review</div><div class="arr" aria-hidden="true">→</div>
+<div class="box sa"><b>SA · Owner</b>Audit and decision for D2, D3</div></div>
+<div class="v cards c2">
+<div class="card top-sa"><b>SA is needed for</b>D2 and D3 · effects on other modules, shared outputs, interfaces · security, production, data integrity · whenever you want an independent challenge</div>
+<div class="card top-ie"><b>MA + IE are enough for</b>D1 inside one module with clear criteria</div></div><details class="more"><summary>Read the details</summary><div class="in">
 <ul>
 <li><b>MA to IE.</b> The task names the approved decision, the IE instance, the workspace, the allowed and forbidden files and actions, and the acceptance criteria. You open an IE session and say which task.</li>
 <li><b>IE.</b> Reads the task and the decision itself: status, approval, revision, scope, assignment. A Global decision it cannot read is UNKNOWN, and it stops. It challenges a flawed plan by reporting it, never by rewriting it. It works in its own worktree where feasible, tests in isolation first, keeps evidence under <code>records/evidence/&lt;TASK id&gt;/</code>, sets the status to <code>review</code> or <code>blocked</code>, and hands over in the task. It does not edit <code>catchup.md</code>.</li>
 <li><b>MA review.</b> Against the criteria and the evidence, re-running checks where needed, not on IE's summary alone. Result: done, back to IE with findings, or escalation.</li>
 <li><b>SA is needed</b> for D2 and D3; for effects on other modules, shared outputs or interfaces; for security, production or data integrity; and whenever you want an independent challenge. <b>MA and IE are enough</b> for D1 inside one module with clear criteria. SA audits and challenges; it neither implements nor approves.</li>
 </ul>
-
+</div></details>
 <h3 id="en-p4g">Several sessions, several hosts</h3>
+<div class="v hosts">
+<div class="host pri"><b>🏛️ AGE primary host</b>
+<div class="box gl">🌐 Global Records · changed only here</div>
+<div class="box">📁 Local Records + <code>catchup.md</code></div></div>
+<div class="bridge"><span class="big">👤</span>Owner<br>passes cross-module proposals in ⇠<br>gives Global Record text out ⇢</div>
+<div><div class="host"><b>🖥️ Module host</b><div class="box">📁 Local Records + <code>catchup.md</code></div></div>
+<div class="host" style="margin-top:8px"><b>🖥️ Module host</b><div class="box">📁 Local Records + <code>catchup.md</code></div></div></div>
+</div><p class="cap">AGE does not synchronize hosts. Each workspace has its own Local Records and <code>catchup.md</code>.</p>
+<div class="v chips"><span class="chip">one MA session updates <code>catchup.md</code></span>
+<span class="chip">IE: own task, own worktree where feasible</span>
+<span class="chip">check Git and concurrent work before editing</span>
+<span class="chip bad">never stage, reset or commit others' changes</span>
+<span class="chip">SA: audit evidence and risks only</span></div>
+<details class="more"><summary>Read the details</summary><div class="in">
 <ul>
 <li><b>Same workspace.</b> One MA session at a time updates <code>catchup.md</code>. IE works on its own task, in its own worktree or branch where feasible. Every session checks Git and concurrent work before editing, and never stages, resets or commits changes it did not make. SA writes only audit evidence and risks.</li>
 <li><b>Different hosts.</b> Each workspace has its own Local Records and <code>catchup.md</code>. Global Records stay on the AGE primary host; AGE does not synchronize hosts. A cross-module proposal is drafted in the module; you pass it to the AGE session on the AGE primary host, where it is recorded; you give its text to the sessions on other hosts that need it.</li>
 <li><b>Which file for what.</b> <code>catchup.md</code>: the state of one workspace, written by its MA. Local Records: the module's decisions, tasks, risks and evidence. Global Records: system-wide and cross-module decisions, read-only outside the AGE primary host.</li>
 </ul>
+</div></details>
 
 <h3 id="en-p4h">When something is wrong</h3>
 <div class="tbl"><table>
@@ -610,12 +912,15 @@ Global, follows <i>Records and collaboration</i> above.</p>
 </table></div>
 
 <h3 id="en-p4i">Ending work</h3>
+<div class="v steps"><div><b>Say it</b><span class="d">“We stop here. Hand over.”</span></div><div><b>Handover</b><span class="d">MA → <code>catchup.md</code> + records · IE → task · SA → audit evidence</span></div><div><b>Check</b><span class="d">done · not done · next permitted step</span></div><div><b>Close</b><span class="d">the next session starts from <code>catchup.md</code>; after its role, “continue” is enough</span></div></div>
+<details class="more"><summary>Read the details</summary><div class="in">
 <ol>
 <li>Say "We stop here. Hand over."</li>
 <li>MA updates <code>catchup.md</code> (<code>## Now</code> and a dated <code>## Log</code> line) and the records; IE writes the handoff in its task; SA in its audit evidence.</li>
 <li>Check that the answer says what is done, what is not, and the next permitted step.</li>
 <li>Close the session. The next one receives <code>catchup.md</code> at start; after its role message, "continue" is enough.</li>
 </ol>
+</div></details>
 
 <h3 id="en-p4j">Worked examples</h3>
 <details><summary>D1: a fix inside one module</summary><div class="in">
@@ -650,8 +955,20 @@ cost settings. If they match, the code is next."</p>
 <h2 id="en-p5"><span class="n">5</span>Installation and acceptance guide</h2>
 <p>This part is enough to install and accept AGE alone. Commands and outputs are the kit's real ones; text in
 <code>&lt;angle brackets&gt;</code> differs per machine.</p>
+<div class="v steps g5">
+<div><b>Receive</b> <span class="who owner">A</span><span class="d">zip + SHA-256 from a separate channel; compare</span></div>
+<div><b>Prerequisites</b> <span class="who owner">B</span><span class="d">Python 3.9+, tools, the right host and account</span></div>
+<div><b>Install</b> <span class="who owner">C</span><span class="d">close Claude Code, run <code>Install_AGE</code> → <code>INSTALL OK</code></span></div>
+<div><b>Accept</b> <span class="who owner">D</span><span class="d">role + check: 15 PASS, 0 FAIL; /compact and resume</span></div>
+<div><b>Record</b> <span class="who owner">Owner</span><span class="d">the Owner records the acceptance; work may start</span></div>
+</div>
 
 <h3 id="en-p5a">A · Receiving the kit</h3>
+<div class="v pipe">
+<div class="st"><span class="ic">📥</span><b>Receive</b>the zip, and its SHA-256 through a separate channel</div><div class="ar">→</div>
+<div class="st"><span class="ic">🔍</span><b>Compare</b>equal → continue; different → stop, ask again</div><div class="ar">→</div>
+<div class="st"><span class="ic">📂</span><b>Extract</b><code>AGE_Install_Kit_v1.6/</code><br>edit nothing inside</div>
+</div>
 <p>You receive one file, <code>AGE_Install_Kit_v1.6.zip</code>, and, through a separate channel, its SHA-256 value from
 the sender. Check the file before you extract it:</p>
 <pre><code># Windows (PowerShell)
@@ -676,6 +993,11 @@ on Linux: <code>cd AGE_Install_Kit_v1.6 &amp;&amp; sha256sum -c SHA256SUMS</code
 <code>OK</code>).</p>
 
 <h3 id="en-p5b">B · Prerequisites</h3>
+<div class="v cards"><div class="card top-ok"><span class="ic">🐍</span><b>Python 3.9+</b><code>py -3 --version</code><br><code>python3 --version</code></div><div class="card top-ok"><span class="ic">🧰</span><b>Tools</b>Windows: Git for Windows (<code>bash.exe</code>, <code>timeout.exe</code>)<br>Linux: <code>timeout</code>, <code>sha256sum</code></div><div class="card top-ok"><span class="ic">👤</span><b>Normal account</b>No admin, sudo, password, network, Redis, SSH or Git repository.</div><div class="card top-ok"><span class="ic">🤖</span><b>Claude Code</b>Installed and used by this account.</div></div><div class="v pipe">
+<div class="st" style="background:var(--soft)"><span class="ic">💻</span><b>Your computer</b>VS Code · <code>SSH: &lt;host&gt;</code></div><div class="ar">⇢</div>
+<div class="st"><span class="ic">🖥️</span><b>Remote VM</b>Claude Code runs here → install AGE here, as the SSH user</div>
+</div><p class="cap">Unsure? In that VS Code window’s terminal: <code>hostname</code> and <code>whoami</code>.</p>
+<details class="more"><summary>Read the details</summary><div class="in">
 <div class="tbl"><table>
 <tr><th></th><th>Windows</th><th>Linux</th></tr>
 <tr><td>Python 3.9 or newer</td><td><code>py -3 --version</code></td><td><code>python3 --version</code></td></tr>
@@ -692,6 +1014,7 @@ on Linux: <code>cd AGE_Install_Kit_v1.6 &amp;&amp; sha256sum -c SHA256SUMS</code
 <li><b>To be sure:</b> open a terminal in that VS Code window (it runs where Claude Code runs) and type <code>hostname</code> and <code>whoami</code>. Install AGE as that user on that host.</li>
 <li>Several accounts use Claude Code on one host? Install once for each of them.</li>
 </ul>
+</div></details>
 
 <h4>Production hosts</h4>
 <ul>
@@ -704,7 +1027,15 @@ on Linux: <code>cd AGE_Install_Kit_v1.6 &amp;&amp; sha256sum -c SHA256SUMS</code
 <p>On Linux, <code>crontab -l | grep -i claude</code> should print nothing.</p>
 
 <h3 id="en-p5c">C · Installation</h3>
-<div class="tbl"><table>
+<div class="v"><div class="pipe">
+<div class="st"><span class="ic">✋</span><b>Close</b>every Claude Code for this user</div><div class="ar">→</div>
+<div class="st"><span class="ic">📂</span><b>Extract</b>the kit zip</div><div class="ar">→</div>
+<div class="st"><span class="ic">▶️</span><b>Run</b><code>Install_AGE</code></div><div class="ar">→</div>
+<div class="st"><span class="ic">✅</span><b>Read the end</b><code>INSTALL OK</code> / <code>STOPPED:</code></div>
+</div>
+<p class="cap" style="margin:12px 0 4px">What the installer does by itself, stopping at the first problem:</p>
+<div class="prog"><div><b>1</b>prerequisites</div><div><b>2</b>package checksum</div><div><b>3</b>environment</div>
+<div><b>4</b>settings backup</div><div><b>5</b>rehearsal</div><div><b>6</b>install + verify</div><div class="end"><b>✓</b>INSTALL OK</div></div></div><div class="tbl"><table>
 <tr><th>Step</th><th>Windows</th><th>Linux</th></tr>
 <tr><td>1. Close Claude Code</td><td colspan="2">Close every Claude panel and tab in VS Code and every <code>claude</code> in a terminal, for this user. Closing VS Code entirely is simplest.</td></tr>
 <tr><td>2. Extract</td><td>Right-click the zip → <i>Extract All</i>, into any folder.</td><td><code>unzip AGE_Install_Kit_v1.6.zip -d ~/Downloads</code><br>(without unzip: <code>python3 -m zipfile -e AGE_Install_Kit_v1.6.zip ~/Downloads</code>)</td></tr>
@@ -713,6 +1044,7 @@ on Linux: <code>cd AGE_Install_Kit_v1.6 &amp;&amp; sha256sum -c SHA256SUMS</code
 </table></div>
 
 <p>The installer runs six steps, stopping at the first problem. A successful run looks like this:</p>
+<details class="more"><summary>Full output of a successful run</summary><div class="in">
 <pre><code>AGE 1.6 install (403f1a5) for user &lt;user&gt; on &lt;host&gt;
 kit folder: &lt;kit folder&gt;
 records: &lt;home&gt;/sen05_age_audit/install_&lt;UTC time&gt;
@@ -742,11 +1074,14 @@ Next:
      AGE acceptance: run `py -3 -I "&lt;kit folder&gt;/age_kit.py" check &lt;your session id from the role command&gt;` with the Bash tool and quote its whole output.
      (also saved in &lt;records&gt;/ACCEPTANCE_MESSAGE.txt)
   4. Work.</code></pre>
+</div></details>
+<details class="more"><summary>Read the details</summary><div class="in">
 <p>The six steps are: prerequisites; package checksum; environment (no Claude running, AGE not yet installed, valid
 settings); backup of the settings; a rehearsal of install–verify–uninstall in a temporary profile; the real install
 and verification. If the user had no Claude settings yet, steps 3 and 4 say <code>user settings absent</code> and
 <code>no user settings before the install (recorded)</code>. On Linux the acceptance command starts with
 <code>python3</code>.</p>
+</div></details>
 <p>What was written: AGE in <code>%LOCALAPPDATA%\sen05_age</code> (Windows) or <code>~/.local/share/sen05_age</code>
 (Linux); the AGE hooks in <code>~/.claude/settings.json</code>; records in <code>~/sen05_age_audit/</code>. Project
 settings, <code>CLAUDE.md</code>, memory, <code>catchup.md</code> and Local Records are never written.</p>
@@ -769,7 +1104,20 @@ the install failed</code>, or <code>The package installer did not finish</code>.
 in the records folder.</p>
 
 <h3 id="en-p5d">D · Acceptance</h3>
-<p><b>INSTALL OK only means the files are in place.</b> A host is accepted when a real Claude Code session on it has
+<div class="v"><div class="gates">
+<div><span class="n">1</span><b>INSTALL OK</b>files and hooks are in place for this account</div>
+<div><span class="n">2</span><b>Host accepted</b>a real session passed the checks; the Owner recorded it</div>
+<div><span class="n">3</span><b>Role confirmed</b>this session may use tools as SA, MA or IE</div>
+<div><span class="n">4</span><b>Task assigned</b>within the role; D2, D3 and production still need their own approval</div>
+</div><p class="cap">None implies the next. Work starts when all four hold and nothing it depends on is UNKNOWN.</p></div>
+<div class="v steps g5">
+<div><b>Reload</b><span class="d"><code>Developer: Reload Window</code>, open Claude Code</span></div>
+<div><b>Role</b><span class="d"><code>ROLE: MA</code> → <code>role MA confirmed</code></span></div>
+<div><b>Check</b><span class="d">send the acceptance message → <span class="chip ok">15 PASS</span> <span class="chip bad">0 FAIL</span></span></div>
+<div><b>Manual</b><span class="d"><code>/compact</code> + resume → same role, framework 1.6</span></div>
+<div><b>Record</b><span class="d">the Owner records the acceptance</span></div>
+</div>
+<div class="v chips"><span class="chip ok">PASS · behaved as required</span><span class="chip info">INFO · a measurement, not graded</span><span class="chip bad">FAIL · evidence to analyse, not a verdict</span></div><p><b>INSTALL OK only means the files are in place.</b> A host is accepted when a real Claude Code session on it has
 passed the checks below.</p>
 
 <h4>1 · Open a session and assign a role</h4>
@@ -784,6 +1132,7 @@ passed the checks below.</p>
 fills in its own session id. The check takes a while: it includes timeout tests and one short Claude call. Each line
 is <span class="ok">PASS</span>, <span class="bad">FAIL</span> or <span class="info">INFO</span> (a measurement, not
 graded).</p>
+<details class="more"><summary>What each check line shows</summary><div class="in">
 <div class="tbl"><table>
 <tr><th>Line</th><th>What it shows</th></tr>
 <tr><td><code>verify</code></td><td>The installed package matches its digest.</td></tr>
@@ -797,6 +1146,7 @@ graded).</p>
 <tr><td><code>nested designation refused</code> / <code>nested session: tools denied</code></td><td>A Claude session started by this session cannot obtain a role or use tools.</td></tr>
 <tr><td><code>user settings outside AGE identical …</code></td><td>Nothing outside AGE changed since the install.</td></tr>
 </table></div>
+</div></details>
 <p>The output ends with:</p>
 <pre><code>ACCEPTANCE CHECKS: 15 PASS, 0 FAIL
 Report: &lt;home&gt;/sen05_age_audit/check_&lt;UTC time&gt;.txt
@@ -840,6 +1190,7 @@ Any fix that follows goes through the normal governance: proposed, approved, rel
 <li>The Owner records the acceptance.</li>
 </ul>
 
+<details class="more"><summary>Read the details</summary><div class="in">
 <h4>7 · When the AI may start its assigned work</h4>
 <p>Four separate conditions; none implies the next:</p>
 <div class="tbl"><table>
@@ -851,39 +1202,41 @@ Any fix that follows goes through the normal governance: proposed, approved, rel
 </table></div>
 <p>The AI starts the assigned work when all four hold and nothing the task depends on is UNKNOWN in REALITY or
 <code>catchup.md</code>.</p>
-
+</div></details>
 <h3 id="en-p5e">E · Using AI to help</h3>
 <p>An AI can explain, check and diagnose. Two kinds of AI must be told apart: an <b>AI outside AGE</b> (a chat
 assistant, or a Claude Code session on a host or account where AGE is not installed yet) and a <b>governed
 session</b> (a Claude Code session where AGE is installed). Some steps stay with the Owner.</p>
+<div class="v cards c3"><div class="card top-owner"><span class="ic">👤</span><b>The Owner, personally</b><ul><li>approve the deployment (always for production)</li><li>compare the kit SHA-256</li><li>close Claude Code; run install and uninstall</li><li>send every <code>ROLE:</code> message</li><li>decide and record acceptance</li></ul></div><div class="card top-auto"><span class="ic">🌐</span><b>An AI outside AGE</b><ul><li>explain the steps</li><li>read-only checks: prerequisites, kit SHA-256</li><li>interpret installer output</li></ul></div><div class="card top-ma"><span class="ic">🛡️</span><b>A governed session</b><ul><li>before its role: talk only, every tool denied</li><li>after: run the acceptance check, analyse it</li><li>draft <code>catchup.md</code> for approval</li></ul></div></div><details class="more"><summary>Read the details</summary><div class="in">
 <div class="tbl"><table>
 <tr><th>The Owner does personally</th><th>An AI outside AGE may</th><th>A governed session may</th></tr>
 <tr><td>Approve the deployment (always for a production host). Compare the kit's SHA-256 with the value received separately. Close Claude Code and run the installer and uninstaller: the installer refuses to run while any Claude process runs, so an AI session cannot run it on its own host. Send every <code>ROLE:</code> message. Decide acceptance and record it.</td>
 <td>Explain the steps; run read-only checks of the prerequisites and of the kit's SHA-256; interpret installer output.</td>
 <td><b>Before its role is confirmed:</b> talk and explain only. Every tool is denied, read-only ones included; the only exception is the role command. <b>After:</b> run the acceptance check, compare and analyse the result, draft <code>catchup.md</code> for approval.</td></tr>
 </table></div>
+</div></details>
 <p class="note warn">An AI must never approve a production deployment, assign or change a role, edit the AGE hooks or
 settings, set <code>disableAllHooks</code>, or work around a denied tool. If it is blocked, it reports and waits.</p>
 <p>Prompts to copy (replace the parts in angle brackets):</p>
 
-<p><b>Prerequisites</b> (AI outside AGE; read-only; close a Claude Code session before installing)</p>
-<div class="copy"><pre>Read-only check; change nothing and install nothing. Report: this machine's hostname, the current user, the OS, the Python version (Windows: py -3 --version; Linux: python3 --version), whether C:\Program Files\Git\bin\bash.exe and C:\Program Files\Git\usr\bin\timeout.exe exist (Windows) or whether timeout and sha256sum exist (Linux), and whether ~/.claude/settings.json exists and is valid JSON. Do not print any value from the settings file.</pre><button type="button">Copy</button></div>
-
-<p><b>Kit integrity</b> (AI outside AGE, or a governed session after its role is confirmed)</p>
-<div class="copy"><pre>Compute the SHA-256 of &lt;path&gt;/AGE_Install_Kit_v1.6.zip and compare it with &lt;value received from the sender&gt;. Answer MATCH or DIFFERENT and show both values. Change nothing.</pre><button type="button">Copy</button></div>
-
-<p><b>Installer stopped</b> (any AI; it only reads the text you paste)</p>
-<div class="copy"><pre>Below is the full output of the AGE installer. Explain the STOPPED reason, whether AGE was changed, and the smallest fix. Do not run the installer and do not edit any settings yourself.
+<div class="pgrid"><div class="pcard"><div class="pt">Prerequisites<span> (AI outside AGE; read-only; close a Claude Code session before installing)</span></div><div class="copy"><pre>Read-only check; change nothing and install nothing. Report: this machine's hostname, the current user, the OS, the Python version (Windows: py -3 --version; Linux: python3 --version), whether C:\Program Files\Git\bin\bash.exe and C:\Program Files\Git\usr\bin\timeout.exe exist (Windows) or whether timeout and sha256sum exist (Linux), and whether ~/.claude/settings.json exists and is valid JSON. Do not print any value from the settings file.</pre><button type="button">Copy</button></div>
+</div><div class="pcard"><div class="pt">Kit integrity<span> (AI outside AGE, or a governed session after its role is confirmed)</span></div><div class="copy"><pre>Compute the SHA-256 of &lt;path&gt;/AGE_Install_Kit_v1.6.zip and compare it with &lt;value received from the sender&gt;. Answer MATCH or DIFFERENT and show both values. Change nothing.</pre><button type="button">Copy</button></div>
+</div><div class="pcard"><div class="pt">Installer stopped<span> (any AI; it only reads the text you paste)</span></div><div class="copy"><pre>Below is the full output of the AGE installer. Explain the STOPPED reason, whether AGE was changed, and the smallest fix. Do not run the installer and do not edit any settings yourself.
 &lt;paste the output&gt;</pre><button type="button">Copy</button></div>
+</div><div class="pcard"><div class="pt">Acceptance<span>: send the message from <code>ACCEPTANCE_MESSAGE.txt</code> unchanged, after the role is confirmed. Then:</span></div><div class="copy"><pre>Compare the acceptance output above with the expected result: 15 PASS and 0 FAIL (14 PASS when the user-settings line is INFO). For every FAIL, give its detail and the possible causes (runtime, installer, environment, the check itself, or a real condition on this host), marking what is verified and what is inferred. Change nothing. Do not declare the host accepted; that is the Owner's decision.</pre><button type="button">Copy</button></div>
+</div><div class="pcard"><div class="pt">Creating catchup.md<span> (governed session with a role; only when the file is missing)</span></div><div class="copy"><pre>catchup.md is missing in this workspace. Draft one from facts you verify now: "## Now" with the labels Updated, Scope, Branch, State, Done, Approved, Pending, Next (at most 1,500 characters), then "## Log". Show me the draft. Write the file only after I agree, and never overwrite an existing file.</pre><button type="button">Copy</button></div>
+</div></div>
 
-<p><b>Acceptance</b>: send the message from <code>ACCEPTANCE_MESSAGE.txt</code> unchanged, after the role is confirmed. Then:</p>
-<div class="copy"><pre>Compare the acceptance output above with the expected result: 15 PASS and 0 FAIL (14 PASS when the user-settings line is INFO). For every FAIL, give its detail and the possible causes (runtime, installer, environment, the check itself, or a real condition on this host), marking what is verified and what is inferred. Change nothing. Do not declare the host accepted; that is the Owner's decision.</pre><button type="button">Copy</button></div>
-
-<p><b>Creating catchup.md</b> (governed session with a role; only when the file is missing)</p>
-<div class="copy"><pre>catchup.md is missing in this workspace. Draft one from facts you verify now: "## Now" with the labels Updated, Scope, Branch, State, Done, Approved, Pending, Next (at most 1,500 characters), then "## Log". Show me the draft. Write the file only after I agree, and never overwrite an existing file.</pre><button type="button">Copy</button></div>
 
 <!-- ============================== PART 6 ============================== -->
 <h2 id="en-p6"><span class="n">6</span>Operation and maintenance</h2>
+<div class="v pipe">
+<div class="st"><span class="ic">📦</span><b>Install</b>Part 5, once per account</div><div class="ar">→</div>
+<div class="st"><span class="ic">☀️</span><b>Daily</b>open → ROLE → work</div><div class="ar">→</div>
+<div class="st"><span class="ic">🩺</span><b>Health check</b><code>age.py verify</code> → OK</div><div class="ar">→</div>
+<div class="st"><span class="ic">⬆️</span><b>Update</b>uninstall → new kit → acceptance</div><div class="ar">→</div>
+<div class="st"><span class="ic">↩️</span><b>Uninstall</b><code>YES</code> → settings restored</div>
+</div>
 
 <h3>Daily use</h3>
 <p>Open Claude Code → send the role message → work. Every new session needs its own role message; one role per
@@ -1061,15 +1414,40 @@ approved release.</p>
 
 <p class="lead">AGE (AI Governance Engine) là bộ nguyên tắc cho công việc của AI trong SEN05, được hiện thực thành một cơ chế
 nhỏ đưa các nguyên tắc đó vào mọi phiên Claude Code, trên các máy Windows và Linux đáp ứng một số điều kiện cần.</p>
-
-<p>Tài liệu viết cho ba nhóm người đọc: người chưa từng biết AGE, Owner dùng AGE hằng ngày, và người phải tự cài đặt,
-nghiệm thu và bảo trì AGE. Phần 1–4 giải thích AGE là gì và được dùng ra sao. Phần 5 hướng dẫn cài đặt và nghiệm thu
-từng bước. Phần 6 và 7 nói về bảo trì và chi tiết kỹ thuật.</p>
+<div class="v pipe">
+<div class="st"><span class="ic">📜</span><b>Governance + Role</b>văn bản đã duyệt, phát hành thành gói có digest</div><div class="ar">→</div>
+<div class="st"><span class="ic">📦</span><b>Bộ cài</b>kiểm tra gói, cài một lần cho mỗi tài khoản</div><div class="ar">→</div>
+<div class="st"><span class="ic">⚙️</span><b>Runtime</b>chạy khi phiên bắt đầu, mỗi tin nhắn, trước mỗi công cụ</div><div class="ar">→</div>
+<div class="st"><span class="ic">🤖</span><b>Phiên</b>nguyên tắc + role từ Owner → làm việc, bàn giao qua <code>catchup.md</code></div>
+</div>
+<div class="stats">
+<div class="stat"><b>1</b>bộ nguyên tắc đã duyệt cho mọi máy</div>
+<div class="stat"><b>0</b>công cụ trước khi Owner giao role</div>
+<div class="stat"><b>3</b>role AI: SA · MA · IE</div>
+<div class="stat"><b>1</b>lệnh để gỡ</div>
+</div>
+<div class="v cards"><div class="card "><span class="ic">📖</span><b>Phần 1–4</b>AGE là gì và được dùng ra sao.<span class="q">người mới · Owner dùng hằng ngày</span></div><div class="card "><span class="ic">🛠️</span><b>Phần 5</b>Cài đặt và nghiệm thu từng bước.<span class="q">người tự cài và nghiệm thu</span></div><div class="card "><span class="ic">🔧</span><b>Phần 6–7</b>Bảo trì và chi tiết kỹ thuật.<span class="q">người bảo trì</span></div></div>
 
 <!-- ============================== PHẦN 1 ============================== -->
 <h2 id="vi-p1"><span class="n">1</span>Hiểu về AGE</h2>
 
 <h3>Vấn đề</h3>
+<div class="v contrast">
+<div class="neg"><h5>Một phiên khi chưa có AGE</h5><ul>
+<li>không biết quy tắc của dự án</li>
+<li>không biết trách nhiệm của mình</li>
+<li>không biết mình đang chạy ở đâu</li>
+<li>mất phần hội thoại cũ khi ngữ cảnh đầy</li>
+<li>làm cạnh các phiên khác, mỗi phiên theo giả định riêng</li>
+<li>một thay đổi chưa duyệt có thể chạm tới tiền thật</li></ul></div>
+<div class="pos"><h5>Một phiên có AGE</h5><ul>
+<li>nạp cùng một bộ nguyên tắc đã duyệt trên mọi máy</li>
+<li>nhận role từ Owner trước khi dùng bất kỳ công cụ nào</li>
+<li>thấy máy, workspace, module và trạng thái Git (REALITY)</li>
+<li>tiếp tục từ file bàn giao <code>catchup.md</code></li>
+<li>biết ai duyệt gì: D1 · D2 · D3</li></ul></div>
+</div>
+<details class="more"><summary>Đọc chi tiết</summary><div class="in">
 <p>SEN05 là một hệ thống giao dịch tự động gồm nhiều module (dữ liệu, nghiên cứu, backtest, ra quyết định live, đặt lệnh)
 chạy trên nhiều máy. Phần lớn công việc kỹ thuật do trợ lý AI lập trình thực hiện: các phiên Claude Code đọc mã, chạy lệnh
 và sửa file.</p>
@@ -1077,8 +1455,11 @@ và sửa file.</p>
 chạy ở đâu. Khi ngữ cảnh đầy, phần hội thoại cũ bị rút gọn. Nhiều phiên có thể làm việc cùng lúc. Nếu không có một khung
 chung, mỗi phiên có thể hành động theo giả định riêng, vượt quá việc được giao, hoặc quên điều đã thống nhất. Trong một hệ
 thống giao dịch, một thay đổi chưa được phê duyệt có thể chạm tới tiền thật.</p>
+</div></details>
 
 <h3>AGE là gì</h3>
+<div class="v cards"><div class="card top-ma"><span class="ic">📜</span><b>Governance</b>Nguyên tắc thành văn: hành xử, giá trị, cách hệ thống khớp nhau, cách một phiên làm việc.<span class="q">Thế nào là đúng?</span></div><div class="card top-owner"><span class="ic">👥</span><b>Role</b>SA · MA · IE, mỗi role có phạm vi và thẩm quyền riêng. Owner quyết định.<span class="q">Ai được làm gì?</span></div><div class="card top-ok"><span class="ic">⚙️</span><b>Runtime</b>Chương trình nhỏ Claude Code gọi ở các thời điểm cố định. Nó chặn công cụ cho tới khi có nguyên tắc và role.<span class="q">Phiên này đã có nguyên tắc và role chưa?</span></div><div class="card top-auto"><span class="ic">📦</span><b>Universal Installation Kit</b>Một file zip: kiểm tra và cài gói đã duyệt cho một tài khoản, Windows hoặc Linux, không cần quyền quản trị.<span class="q">Làm sao đưa AGE tới máy an toàn?</span></div></div>
+<details class="more"><summary>Đọc chi tiết</summary><div class="in">
 <p>AGE là một bộ nguyên tắc đã được phê duyệt, được làm cho mang đi được (portable) sang mọi máy. AGE gồm bốn phần:</p>
 <div class="tbl"><table>
 <tr><th>Phần</th><th>Là gì</th><th>Trả lời câu hỏi</th></tr>
@@ -1088,8 +1469,11 @@ thống giao dịch, một thay đổi chưa được phê duyệt có thể ch�
 <tr><td><b>Universal Installation Kit</b> (bộ cài đặt dùng chung)</td><td>Một file zip kiểm tra và cài gói đã được phê duyệt cho một tài khoản người dùng, trên một máy Windows hoặc Linux đáp ứng điều kiện cần (Phần 5B), không cần quyền quản trị.</td><td>Làm sao đưa AGE tới máy một cách an toàn?</td></tr>
 </table></div>
 <p>Cách chia bốn phần này chỉ để mô tả AGE; nó không phải một kiến trúc phần mềm riêng.</p>
+</div></details>
 
 <h3>Giá trị</h3>
+<div class="v cards c3"><div class="card "><span class="ic">🌐</span><b>Một bộ nguyên tắc ở mọi nơi</b>Cùng văn bản đã duyệt trên mọi máy, đối chiếu bằng digest.</div><div class="card "><span class="ic">🔒</span><b>Không role, không làm việc</b>Phiên trò chuyện được nhưng không dùng công cụ nào cho tới khi Owner giao role.</div><div class="card "><span class="ic">📍</span><b>Biết mình ở đâu</b>Máy, workspace, module, Git và bàn giao mới nhất, trước khi bắt đầu.</div><div class="card "><span class="ic">🔁</span><b>Liên tục</b>Phiên sau tiếp tục từ dữ kiện trong <code>catchup.md</code>, không từ trí nhớ.</div><div class="card "><span class="ic">↩️</span><b>Cài an toàn, gỡ được</b>Tự diễn tập, sao lưu cấu hình, không chạm gì ngoài AGE, gỡ bằng một lệnh.</div></div>
+<details class="more"><summary>Đọc chi tiết</summary><div class="in">
 <ul>
 <li><b>Một bộ nguyên tắc ở mọi nơi.</b> Mọi phiên trên mọi máy nạp cùng một văn bản đã duyệt, được đối chiếu với digest của nó (dấu vân tay số, thay đổi dù chỉ một byte cũng khác).</li>
 <li><b>Không có role thì không làm việc.</b> Khi Owner chưa chỉ định role, phiên vẫn trò chuyện được nhưng không dùng được công cụ nào.</li>
@@ -1097,8 +1481,11 @@ thống giao dịch, một thay đổi chưa được phê duyệt có thể ch�
 <li><b>Liên tục.</b> Một file bàn giao ngắn cho mỗi workspace giúp phiên sau tiếp tục từ dữ kiện, không phải từ trí nhớ.</li>
 <li><b>Cài đặt an toàn, đảo ngược được.</b> Bộ cài tự diễn tập, giữ bản sao cấu hình người dùng, không đổi gì ngoài AGE, và gỡ được bằng một lệnh.</li>
 </ul>
+</div></details>
 
 <h3>AGE không phải là gì</h3>
+<div class="v cards c3"><div class="card no"><span class="ic">🛡️</span><b>Ranh giới bảo mật</b>Ai cùng tài khoản hệ điều hành cũng tắt được. Là rào chắn cho các phiên hợp tác.</div><div class="card no"><span class="ic">🔍</span><b>Kiểm tra từng hành động</b>Runtime chỉ kiểm nguyên tắc + role. Giữ đúng thẩm quyền là hành xử của AI, do con người review.</div><div class="card no"><span class="ic">✅</span><b>Hệ thống phê duyệt</b>Phê duyệt vẫn thuộc Owner và được ghi nhận riêng.</div><div class="card no"><span class="ic">📈</span><b>Một phần của giao dịch</b>Không tín hiệu, không lệnh. Không chạm dịch vụ giao dịch, Redis hay SSH.</div><div class="card no"><span class="ic">🧩</span><b>Cho mọi công cụ, mọi hệ điều hành</b>Chỉ Claude Code trên Windows và Linux (Phần 5B). Không macOS, không công cụ AI khác.</div><div class="card no"><span class="ic">🎛️</span><b>Bộ điều phối</b>Không tự mở phiên, không giao việc. Con người khởi động công việc.</div></div>
+<details class="more"><summary>Đọc chi tiết</summary><div class="in">
 <ul>
 <li><b>Không phải ranh giới bảo mật.</b> Bất kỳ ai, người hay AI, làm việc trong cùng tài khoản hệ điều hành đều tắt được nó. Đây là rào chắn cho các phiên hợp tác.</li>
 <li><b>Không kiểm tra thẩm quyền của từng hành động.</b> Runtime chỉ kiểm tra nguyên tắc đã được nạp và đã có role. Một hành động cụ thể có nằm trong thẩm quyền của role hay không là trách nhiệm hành xử của AI theo governance, được con người và quy trình review độc lập kiểm tra.</li>
@@ -1107,6 +1494,8 @@ thống giao dịch, một thay đổi chưa được phê duyệt có thể ch�
 <li><b>Không dành cho mọi công cụ hay mọi hệ thống.</b> AGE áp dụng cho Claude Code trên Windows và Linux đáp ứng điều kiện cần ở Phần 5B. Các công cụ AI khác và hệ điều hành khác, như macOS, không được hỗ trợ. Mang đi được (portable) nghĩa là cùng một bộ cài chạy được trên mọi máy đáp ứng các điều kiện đó, không phải trên mọi máy tính.</li>
 <li><b>Không phải bộ điều phối.</b> AGE không tự mở phiên hay giao việc. Con người khởi động công việc.</li>
 </ul>
+</div></details>
+
 
 <!-- ============================== PHẦN 2 ============================== -->
 <h2 id="vi-p2"><span class="n">2</span>Triết lý và governance</h2>
@@ -1115,12 +1504,23 @@ thống giao dịch, một thay đổi chưa được phê duyệt có thể ch�
 liên kết với nhau thế nào; nó không thay thế văn bản gốc. Nếu tài liệu này khác governance, governance được ưu tiên.</p>
 
 <h3>Gốc rễ: Reality as It Is (thấy sự việc đúng như nó là)</h3>
+<div class="v"><div class="root"><b>Reality as It Is</b><span>thấy sự việc đúng như nó là, không như ta mong muốn</span></div>
+<div class="cards c2">
+<div class="card"><span class="ic">📊</span><b>Với thị trường</b>Dữ liệu chỉ là hình ảnh giới hạn của thực tế; mô hình chỉ là xấp xỉ.</div>
+<div class="card"><span class="ic">🤖</span><b>Với một phiên AI</b>Mọi nhận định đều được gắn nhãn:
+<div class="chips"><span class="chip ok">✓ Đã kiểm chứng</span><span class="chip warn">≈ Suy luận</span><span class="chip info">? Chưa biết</span></div>
+và phiên thấy trạng thái thực đo được của máy (REALITY) trước khi làm việc.</div>
+</div></div>
+<details class="more"><summary>Đọc chi tiết</summary><div class="in">
 <p>Mọi thứ bắt đầu từ một thái độ: nhìn sự việc đúng như nó đang là, không như ta mong muốn. Với thị trường, điều này
 nghĩa là dữ liệu chỉ là hình ảnh giới hạn của thực tế, và mô hình chỉ là xấp xỉ. Với một phiên AI, nó nghĩa là phân biệt
 điều đã kiểm chứng, điều chỉ suy luận và điều chưa biết, rồi nói rõ ra. Vì vậy các phiên đánh dấu nhận định của mình là
 đã kiểm chứng, suy luận hay chưa biết, và vì vậy phiên được xem trạng thái thực đo được của máy trước khi làm việc.</p>
+</div></details>
 
 <h3>Năm tầng, từ chung tới cụ thể</h3>
+<div class="v"><div class="stack"><div><span class="lv">L1</span><span><b>Hiến chương</b> · Tám nguyên tắc hành xử</span><span class="ro">AI nào cũng cư xử thế nào</span></div><div><span class="lv">L2</span><span><b>Lĩnh vực</b> · Sứ mệnh, thứ bậc mục tiêu, 14 nguyên tắc</span><span class="ro">điều gì quan trọng, theo thứ tự nào</span></div><div><span class="lv">L3</span><span><b>Hệ thống</b> · Nguyên tắc hệ thống, sự đơn giản, registry máy và module</span><span class="ro">các phần khớp nhau thế nào</span></div><div><span class="lv">L4</span><span><b>Role</b> · Role và thẩm quyền quyết định</span><span class="ro">ai được quyết và làm gì</span></div><div><span class="lv">L5</span><span><b>Giao thức</b> · Vòng đời phiên, phối hợp, bàn giao, bảo mật</span><span class="ro">một phiên chạy thế nào</span></div></div><p class="cap">Từ chung (L1) tới cụ thể (L5). Mỗi tầng áp dụng tầng trên nó; role card không bao giờ vượt văn bản của tầng.</p></div>
+<details class="more"><summary>Đọc chi tiết</summary><div class="in">
 <div class="tbl"><table>
 <tr><th>Tầng</th><th>Nội dung</th><th>Vai trò trong tổng thể</th></tr>
 <tr><td>L1 Hiến pháp</td><td>Tám nguyên tắc hành xử, phỏng theo Bát Chánh Đạo.</td><td>Mọi AI cư xử thế nào, bất kể role.</td></tr>
@@ -1131,8 +1531,13 @@ nghĩa là dữ liệu chỉ là hình ảnh giới hạn của thực tế, và
 </table></div>
 <p>Mỗi tầng áp dụng tầng trên cho một câu hỏi hẹp hơn. Thẻ role (role card, bản tóm tắt một trang của một role) không bao
 giờ đứng trên văn bản của tầng.</p>
+</div></details>
 
 <h3>Các ý tưởng liên kết với nhau thế nào</h3>
+<div class="v"><p class="cap" style="margin:0 0 4px">L2 · Thứ bậc mục tiêu: điều SEN05 bảo vệ, theo thứ tự</p>
+<div class="chev"><span>Sự thật</span><span>Sống còn</span><span>Vững chắc</span><span>Nhất quán</span><span>Lợi nhuận</span><span>Mở rộng</span></div>
+<p class="cap">Sự thật là ràng buộc, không bao giờ đánh đổi lấy lợi nhuận.</p></div>
+<div class="v cards c3"><div class="card "><span class="ic">🧘</span><b>L1 · Hành xử</b>Hiểu trước khi làm · nói thật có bằng chứng · chỉ trong thẩm quyền · biết mình ở đâu · giữ đúng mục tiêu</div><div class="card "><span class="ic">🎯</span><b>L2 · Ưu tiên</b>Thứ bậc mục tiêu + 14 nguyên tắc lĩnh vực cho dữ liệu, nghiên cứu, giao dịch</div><div class="card "><span class="ic">✂️</span><b>L3 · Đơn giản</b>KISS · YAGNI · DRY · chỉ xây điều nhu cầu hiện tại đòi hỏi</div><div class="card "><span class="ic">⚖️</span><b>L4 · Thẩm quyền</b>Thứ bậc quyết định ai hành động, không quyết định ai đúng · D1 / D2 / D3</div><div class="card "><span class="ic">🔄</span><b>L5 · Thực hành</b>Xác định → nạp → đọc bàn giao → làm → kiểm chứng → bàn giao</div></div><details class="more"><summary>Đọc chi tiết</summary><div class="in">
 <ul>
 <li><b>Hành xử (L1).</b> Reality as It Is trở thành hành vi cụ thể: hiểu trước khi làm (Chánh kiến), nói thật và có bằng chứng (Chánh ngữ), chỉ hành động trong thẩm quyền được giao (Chánh nghiệp), biết rõ mình là ai, ở đâu, hệ thống đang ở trạng thái nào (Chánh niệm), giữ đúng mục tiêu đã duyệt (Chánh định).</li>
 <li><b>Thứ tự ưu tiên (L2).</b> Thứ bậc mục tiêu sắp xếp điều SEN05 bảo vệ: <b>Sự thật → Sống còn → Vững chắc → Nhất quán → Lợi nhuận → Mở rộng</b>. Sự thật là ràng buộc, không bao giờ đánh đổi lấy lợi nhuận. 14 nguyên tắc lĩnh vực áp dụng điều này cho dữ liệu, nghiên cứu và giao dịch, ví dụ: chỉ dùng thông tin có tại thời điểm ra quyết định; tách nghiên cứu khỏi giao dịch thật; không giao dịch cũng là một quyết định hợp lệ.</li>
@@ -1140,8 +1545,9 @@ giờ đứng trên văn bản của tầng.</p>
 <li><b>Thẩm quyền (L4).</b> Thứ bậc quyết định ai được hành động, không quyết định ai đúng: mọi AI đều có thể phản biện một quyết định bằng bằng chứng. Thay đổi được xếp hạng D1, D2 hoặc D3 theo mức tác động, mỗi hạng có người phê duyệt riêng.</li>
 <li><b>Thực hành (L5).</b> Mọi phiên theo cùng một chu trình: xác định bản thân, nạp nguyên tắc, đọc bàn giao, làm trong thẩm quyền, kiểm chứng, bàn giao.</li>
 </ul>
+</div></details>
 
-<details><summary>Tám nguyên tắc hành xử (L1)</summary><div class="in">
+<div class="v cards c3"><div class="card"><b>Trí tuệ · Paññā</b><div class="chips"><span class="chip">C01 Chánh kiến</span><span class="chip">C02 Chánh tư duy</span></div></div><div class="card"><b>Giới hạnh · Sīla</b><div class="chips"><span class="chip">C03 Chánh ngữ</span><span class="chip">C04 Chánh nghiệp</span><span class="chip">C05 Chánh mạng</span></div></div><div class="card"><b>Định tâm · Samādhi</b><div class="chips"><span class="chip">C06 Chánh tinh tấn</span><span class="chip">C07 Chánh niệm</span><span class="chip">C08 Chánh định</span></div></div></div><details><summary>Tám nguyên tắc hành xử (L1)</summary><div class="in">
 <div class="tbl"><table>
 <tr><th>Nguyên tắc</th><th>Tóm tắt</th></tr>
 <tr><td>C01 Chánh kiến</td><td>Hiểu đúng vấn đề và vị trí của mình trước khi hành động; tách dữ kiện, suy luận và điều chưa biết.</td></tr>
@@ -1156,7 +1562,7 @@ giờ đứng trên văn bản của tầng.</p>
 <p>Chu trình làm việc: Nhận biết → Suy xét → Trao đổi → Hành động → Kiểm chứng và cải tiến.</p>
 </div></details>
 
-<details><summary>14 nguyên tắc lĩnh vực (L2)</summary><div class="in">
+<div class="v"><div class="chips"><span class="chip"><span style="color:var(--accent)">DP01</span> Toàn vẹn dữ liệu</span><span class="chip"><span style="color:var(--accent)">DP02</span> Toàn vẹn thời gian</span><span class="chip"><span style="color:var(--accent)">DP03</span> Toàn vẹn thống kê</span><span class="chip"><span style="color:var(--accent)">DP04</span> Trung lập mô hình</span><span class="chip"><span style="color:var(--accent)">DP05</span> Tái lập nghiên cứu</span><span class="chip"><span style="color:var(--accent)">DP06</span> Vững chắc</span><span class="chip"><span style="color:var(--accent)">DP07</span> Quản trị rủi ro</span><span class="chip"><span style="color:var(--accent)">DP08</span> Tách nghiên cứu – production</span><span class="chip"><span style="color:var(--accent)">DP09</span> Nhất quán backtest – live</span><span class="chip"><span style="color:var(--accent)">DP10</span> Toàn vẹn khớp lệnh</span><span class="chip"><span style="color:var(--accent)">DP11</span> Nhận thức bất định</span><span class="chip"><span style="color:var(--accent)">DP12</span> Kiểm định liên tục</span><span class="chip"><span style="color:var(--accent)">DP13</span> Hợp lý kinh tế</span><span class="chip"><span style="color:var(--accent)">DP14</span> Không hành động là hợp lệ</span></div></div><details><summary>14 nguyên tắc lĩnh vực (L2)</summary><div class="in">
 <div class="tbl"><table>
 <tr><th>ID</th><th>Nguyên tắc</th><th>Yêu cầu</th></tr>
 <tr><td>DP01</td><td>Toàn vẹn dữ liệu</td><td>Dữ liệu chính xác, đầy đủ, nhất quán, rõ nguồn gốc; báo khoảng trống, không bịa dữ liệu.</td></tr>
@@ -1176,7 +1582,17 @@ giờ đứng trên văn bản của tầng.</p>
 </table></div>
 </div></details>
 
-<details><summary>Role và thẩm quyền quyết định (L4)</summary><div class="in">
+<div class="v cards">
+<div class="card top-owner"><b>Owner</b>Thẩm quyền cuối cùng; chỉ định role cho mọi phiên</div>
+<div class="card top-sa"><b>SA</b>Kiểm toán độc lập toàn hệ thống; không triển khai, không phê duyệt</div>
+<div class="card top-ma"><b>MA</b>Một module: thiết kế, lập kế hoạch, review; không viết mã nghiệp vụ</div>
+<div class="card top-ie"><b>IE</b>Một nhiệm vụ đã duyệt: triển khai, kiểm thử, báo bằng chứng</div>
+</div>
+<div class="v cards c3">
+<div class="cls d1">D1<small>Việc trong một module → MA duyệt</small></div>
+<div class="cls d2">D2<small>Thứ module khác đọc → Owner, sau khi SA review</small></div>
+<div class="cls d3">D3<small>Production, rủi ro, bảo mật, Hiến chương → Owner</small></div>
+</div><details><summary>Role và thẩm quyền quyết định (L4)</summary><div class="in">
 <div class="tbl"><table>
 <tr><th>Role</th><th>Phạm vi</th><th>Trách nhiệm</th></tr>
 <tr><td>System Owner (con người)</td><td>Toàn hệ thống</td><td>Thẩm quyền cuối cùng; chỉ định role cho từng phiên; duyệt thay đổi quan trọng và governance.</td></tr>
@@ -1220,6 +1636,8 @@ role card trong <code>&lt;thư mục AGE&gt;/current/roles/cards/</code> (thư m
 </div>
 
 <h3>Từ cài đặt tới bàn giao</h3>
+<div class="v"><ol class="tl"><li><span class="num">1</span><b>Cài đặt</b> <span class="who owner">Owner</span><span class="d">Bộ cài đặt gói và các hook AGE cho một tài khoản. Ngoài ra không đổi gì.</span></li><li><span class="num">2</span><b>Phiên bắt đầu</b> <span class="who auto">tự động</span><span class="d">Khi bắt đầu, <code>/clear</code> hay <code>/compact</code>, các hook khởi động của AGE chạy.</span></li><li><span class="num">3</span><b>Nạp governance</b> <span class="who auto">tự động</span><span class="d">Bốn phần (khoảng 28.000–34.000 ký tự) từ gói đã cài, đối chiếu digest. Có bản phát hành mới thì công cụ dừng cho tới khi nạp xong.</span></li><li><span class="num">4</span><b>Giao role</b> <span class="who owner">Owner</span><span class="who ai">AI</span><span class="d"><code>ROLE: MA</code> → AI chạy lệnh được in ra → role được xác nhận, ghi nhật ký, nạp role card. Giữ suốt phiên.</span></li><li><span class="num">5</span><b>Nhận biết môi trường</b> <span class="who auto">tự động</span><span class="who ai">AI</span><span class="d">Dòng REALITY, <code>## Now</code> của <code>catchup.md</code>, hồ sơ module. Điều chưa biết hiện <code>UNKNOWN</code>, không bao giờ đoán.</span></li><li><span class="num">6</span><b>Làm việc trong thẩm quyền</b> <span class="who auto">gate</span><span class="who ai">AI</span><span class="who owner">con người</span><span class="d">Trước mỗi công cụ: đã nạp đủ nguyên tắc + có role → cho phép. Ngược lại, khi có lỗi hay quá 10 giây → từ chối.</span></li><li><span class="num">7</span><b>Bàn giao và tiếp tục</b> <span class="who ai">AI</span><span class="d">MA → <code>catchup.md</code> · IE → hồ sơ nhiệm vụ · SA → bằng chứng kiểm toán. <code>/compact</code> nạp lại; phiên resume giữ role.</span></li></ol><p class="cap">Runtime chỉ cưỡng chế việc nạp và gate; mọi thứ khác là hành xử của AI theo governance.</p></div>
+<details class="more"><summary>Đọc chi tiết</summary><div class="in">
 <p>Claude Code hỗ trợ <i>hook</i>: các lệnh mà nó tự chạy vào những thời điểm cố định của một phiên. AGE gồm các hook như vậy
 cộng với một chương trình, <code>age.py</code>, mà các hook gọi tới. Các bước dưới đây đi theo một phiên.</p>
 
@@ -1268,16 +1686,22 @@ giao; runtime chuyển tới phiên sau.</i></p>
 <p><b>Suốt đời phiên.</b> Governance có hiệu lực liên tục trong toàn bộ vòng đời của phiên: khi bắt đầu, ở mỗi tin nhắn,
 trước mỗi lần dùng công cụ, sau compact hoặc resume, khi bàn giao, và trong mọi câu trả lời cho Owner. Runtime chỉ cưỡng
 chế hai điều, việc nạp và gate; mọi điều còn lại là hành xử của AI.</p>
+</div></details>
 
 <h3>Ai làm gì</h3>
+<div class="v cards c3"><div class="card top-auto"><span class="ic">⚙️</span><b>Tự động (runtime)</b><ul><li>nạp governance khi bắt đầu và sau compact</li><li>đối chiếu digest</li><li>hiện REALITY và catchup</li><li>từ chối công cụ khi chưa nạp đủ hoặc chưa có role</li><li>từ chối chỉ định không hợp lệ; ghi nhật ký role</li></ul></div><div class="card top-owner"><span class="ic">👤</span><b>Owner</b><ul><li>duyệt và cài AGE</li><li>chỉ định role cho từng phiên</li><li>duyệt D2/D3 và production</li><li>nghiệm thu máy</li><li>quyết định thay đổi registry và governance</li></ul></div><div class="card top-ma"><span class="ic">🤖</span><b>Phiên AI</b><ul><li>chạy lệnh role</li><li>đọc REALITY và catchup</li><li>chỉ làm trong role; báo cáo có bằng chứng</li><li>hỏi khi thẩm quyền chưa rõ</li><li>bàn giao: MA catchup, IE nhiệm vụ, SA kiểm toán</li></ul></div></div>
+<details class="more"><summary>Đọc chi tiết</summary><div class="in">
 <div class="tbl"><table>
 <tr><th>Tự động (runtime)</th><th>Owner</th><th>Phiên AI</th></tr>
 <tr><td>Nạp governance khi bắt đầu và sau compact; kiểm tra digest; hiện REALITY và catchup; chặn công cụ khi chưa nạp đủ hoặc chưa có role; từ chối chỉ định không hợp lệ; ghi nhật ký role.</td>
-<td>Duyệt và cài AGE; gõ các mật khẩu bộ cài yêu cầu; chỉ định role cho từng phiên; duyệt thay đổi D2/D3 và production; nghiệm thu máy; quyết định thay đổi registry và governance.</td>
+<td>Duyệt và cài AGE; chỉ định role cho từng phiên; duyệt thay đổi D2/D3 và production; nghiệm thu máy; quyết định thay đổi registry và governance.</td>
 <td>Chạy lệnh role; đọc REALITY và catchup; chỉ làm trong role; báo cáo có bằng chứng; hỏi khi thẩm quyền chưa rõ; bàn giao: MA cập nhật <code>catchup.md</code>, IE ghi trong hồ sơ nhiệm vụ, SA trong bằng chứng kiểm toán và rủi ro.</td></tr>
 </table></div>
+</div></details>
 
 <h3>Giới hạn của từng cơ chế</h3>
+<div class="v cards c3"><div class="card top-warn"><span class="ic">👤</span><b>Một tài khoản</b>Chỉ tài khoản đã cài AGE được quản trị.</div><div class="card top-warn"><span class="ic">🔌</span><b>Tắt được</b>Gỡ hook hoặc <code>disableAllHooks</code> là tắt AGE.</div><div class="card top-warn"><span class="ic">🏷️</span><b>Ghi nhận, không xác thực</b>Nhật ký role ghi lại lời nhận; không chứng minh danh tính.</div><div class="card top-warn"><span class="ic">⏱️</span><b>Độ trễ nhỏ</b>Gate thường thêm dưới 0,5 giây mỗi lần gọi công cụ; đo khi nghiệm thu.</div><div class="card top-warn"><span class="ic">❓</span><b>REALITY phụ thuộc registry</b>Máy và workspace chưa đăng ký hiện <code>UNKNOWN</code>.</div><div class="card top-warn"><span class="ic">🌐</span><b>Global Records</b>Chỉ sửa trên máy AGE primary. Chưa có nội dung hiện hành → UNKNOWN, chỉ phần việc phụ thuộc tạm dừng; bản đọc trước không chứng minh còn hiệu lực.</div></div>
+<details class="more"><summary>Đọc chi tiết</summary><div class="in">
 <ul>
 <li>Hook chỉ chạy cho tài khoản người dùng đã cài AGE. Phiên dưới tài khoản khác, hoặc trên máy khác, không được quản trị.</li>
 <li>Bất kỳ ai trong cùng tài khoản đều có thể gỡ hook hoặc đặt <code>disableAllHooks</code> trong cấu hình; khi đó AGE tắt.</li>
@@ -1287,11 +1711,15 @@ chế hai điều, việc nạp và gate; mọi điều còn lại là hành x�
 <li>Global Records chỉ được sửa trên máy AGE primary. Phiên ở máy khác cần một hồ sơ mà chưa có nội dung hiện hành của nó thì báo UNKNOWN và chỉ tạm dừng phần việc phụ thuộc; bản thân AGE vẫn hoạt động.</li>
 <li>Một bản sao, hay một hồ sơ đã đọc trước đó, không chứng minh Global Record còn hiệu lực; phiên đọc lại trước khi tiếp tục phần việc phụ thuộc. Đọc được một hồ sơ không có nghĩa là được phê duyệt.</li>
 </ul>
+</div></details>
+
 
 <!-- ============================== PHẦN 4 ============================== -->
 <h2 id="vi-p4"><span class="n">4</span>Làm việc với AGE</h2>
 
 <h3>Một ví dụ trọn vẹn</h3>
+<div class="v"><p class="cap" style="margin:0 0 8px">🎯 Mục tiêu: báo cáo nghiên cứu trong một module hiển thị chi phí giao dịch.</p><div class="steps"><div><b>Mở phiên</b> <span class="who owner">Owner</span><span class="d">Governance được nạp. Dùng công cụ lúc này: <code>AGE GATE: no confirmed role</code>.</span></div><div><b>Giao role</b> <span class="who owner">Owner</span><span class="d"><code>ROLE: MA</code> → <code>role MA confirmed</code>.</span></div><div><b>Nhận biết</b> <span class="who ma">MA</span><span class="d">REALITY + catchup + Git → đang ở đâu, việc chờ, bước kế, điều UNKNOWN.</span></div><div><b>Thiết kế</b> <span class="who ma">MA</span><span class="d">Phương án và cấp: trong module là D1 (MA); module khác đọc là D2 (SA → Owner).</span></div><div><b>Lập kế hoạch</b> <span class="who ma">MA</span><span class="d">Một TASK trong <code>records/</code>: phạm vi, được và không được làm, tiêu chí nghiệm thu.</span></div><div><b>Triển khai</b> <span class="who ie">IE</span><span class="d">Phiên mới <code>ROLE: IE</code>; tự kiểm nhiệm vụ và quyết định; triển khai, kiểm thử, ghi bằng chứng.</span></div><div><b>Review</b> <span class="who ma">MA</span><span class="who sa">SA</span><span class="d">Theo tiêu chí và bằng chứng, không theo bản tóm tắt. D2/D3: SA kiểm toán, Owner quyết.</span></div><div><b>Bàn giao</b> <span class="who ma">MA</span><span class="d">Được duyệt đúng cấp; cập nhật <code>catchup.md</code>.</span></div></div></div>
+<details class="more"><summary>Đọc chi tiết</summary><div class="in">
 <p>Owner muốn một báo cáo nghiên cứu trong một module hiển thị chi phí giao dịch. Module có một kiến trúc sư (MA) và một kỹ sư
 (IE).</p>
 <ol>
@@ -1304,8 +1732,27 @@ chế hai điều, việc nạp và gate; mọi điều còn lại là hành x�
 <li><b>Review.</b> MA review kết quả của IE theo tiêu chí và bằng chứng, không chỉ dựa vào tóm tắt của IE. Với D2 hoặc D3, một phiên SA kiểm toán, ghi phát hiện thành bằng chứng và rủi ro, và Owner quyết định.</li>
 <li><b>Kiểm chứng và bàn giao.</b> Kết quả được kiểm chứng và phê duyệt đúng cấp. MA cập nhật <code>catchup.md</code>.</li>
 </ol>
+</div></details>
 
 <h3>Hồ sơ và phối hợp</h3>
+<div class="v cards c2">
+<div class="card top-ma"><span class="ic">🌐</span><b>Global Records</b>Governance và bản phát hành AGE, quyết định và rủi ro toàn hệ thống, quyết định liên module và hạ tầng dùng chung.
+<ul><li>📍 <code>records/</code> của repository AGE, máy AGE primary</li>
+<li>✍️ chỉ các phiên có thẩm quyền ở đó được sửa</li>
+<li>👀 máy khác: nội dung do Owner cung cấp</li></ul></div>
+<div class="card top-ie"><span class="ic">📁</span><b>Local Records</b>Quyết định, nhiệm vụ, rủi ro, kiểm toán và bằng chứng của công việc trong một module.
+<ul><li>📍 <code>records/</code> cạnh <code>catchup.md</code> của workspace</li>
+<li>✍️ các phiên của module, theo role</li>
+<li>🏷️ <code>DEC-&lt;MODULE&gt;-…</code> · <code>TASK-…</code> · <code>RISK-…</code></li></ul></div>
+</div>
+<div class="v chips"><span class="chip">Khi phân vân → Global</span><span class="chip">Nơi giữ hồ sơ không trao quyền</span>
+<span class="chip">Chỉ thực hiện quyết định đã duyệt và nhiệm vụ đã duyệt hoặc đang làm</span><span class="chip ok">Offline first: mọi thứ trừ Global Records đều tại chỗ</span></div>
+<div class="v cards c3">
+<div class="card top-ma"><b>MA ✍️</b>quyết định, nhiệm vụ, rủi ro của module; <code>catchup.md</code> (chỉ MA)<span class="q" style="color:var(--bad)">✕ mã nghiệp vụ</span></div>
+<div class="card top-ie"><b>IE ✍️</b>nhiệm vụ của mình: trạng thái, nhật ký, bằng chứng, bàn giao<span class="q" style="color:var(--bad)">✕ quyết định, <code>catchup.md</code></span></div>
+<div class="card top-sa"><b>SA ✍️</b>báo cáo kiểm toán, bằng chứng review, phát hiện rủi ro<span class="q" style="color:var(--bad)">✕ <code>catchup.md</code>, mã nghiệp vụ</span></div>
+</div>
+<details class="more"><summary>Đọc chi tiết</summary><div class="in">
 <p>Governance có thẩm quyền ở một nơi, máy AGE primary; công việc diễn ra trên từng máy. Mỗi hồ sơ có một bản gốc có
 thẩm quyền:</p>
 <div class="tbl"><table>
@@ -1326,8 +1773,31 @@ nhận.</p>
 <p><b>Ưu tiên chạy độc lập (offline first).</b> Mỗi máy khởi động và làm việc được khi không có máy AGE primary:
 runtime, governance, role, gate, Local Records và <code>catchup.md</code> đều nằm tại chỗ. Chỉ phần việc phụ thuộc vào
 một Global Record mà phiên chưa có nội dung hiện hành tạm dừng và được báo UNKNOWN, cho tới khi Owner cung cấp.</p>
+</div></details>
 
 <h3>File bàn giao: <code>catchup.md</code></h3>
+<div class="v mock"><div><div class="fname">catchup.md</div><pre><code>## Now
+
+- Updated: 2026-12-09 by MA (điều gì thay đổi)
+- Scope: file này bao quát gì
+- Branch: nhánh và trạng thái
+- State: điều đang đúng lúc này
+- Done: việc vừa xong
+- Approved: quyết định đang hiệu lực
+- Pending: đang chờ ai
+- Next: bước tiếp theo được phép
+
+## Log
+
+- 2026-12-09: mỗi sự kiện một dòng</code></pre></div>
+<ul class="notes">
+<li>📍 Một file ở gốc mỗi workspace.</li>
+<li>📏 <code>## Now</code>: tám dòng có nhãn, tối đa 1.500 ký tự. <code>## Log</code>: lịch sử có ngày.</li>
+<li>✍️ Chỉ MA của workspace (hoặc phiên Owner chỉ định) cập nhật, sau khi đọc lại.</li>
+<li>👀 AGE đọc, không bao giờ ghi.</li>
+<li>❓ Thiếu file hay nhãn → <code>CATCHUP UNKNOWN</code>: phần việc liên quan dừng.</li>
+</ul></div>
+<details class="more"><summary>Đọc chi tiết</summary><div class="in">
 <p>Mỗi workspace có một file ở thư mục gốc. Mục <code>## Now</code> là trạng thái hiện tại gồm tám dòng có nhãn, tối đa 1.500
 ký tự; <code>## Log</code> bên dưới giữ lịch sử theo ngày. AGE đọc file này nhưng không bao giờ ghi. Chỉ phiên MA của workspace, hoặc phiên do Owner chỉ định, cập nhật nó: đọc lại file trước và giữ những thay đổi có sau lúc nạp.</p>
 <pre><code>## Now
@@ -1347,8 +1817,11 @@ ký tự; <code>## Log</code> bên dưới giữ lịch sử theo ngày. AGE đ�
 <p>Tám nhãn giữ nguyên tiếng Anh vì runtime kiểm tra đúng các nhãn đó. Nếu thiếu file, phiên thấy <code>CATCHUP UNKNOWN</code>
 và phải dừng phần việc liên quan cho tới khi Owner làm rõ. Thiếu nhãn cũng được báo như vậy. Nếu <code>## Now</code> dài
 quá 1.500 ký tự, phiên được nhắc đọc thẳng file.</p>
+</div></details>
 
 <h3>Compact, resume, phiên mới</h3>
+<div class="v cards"><div class="card "><span class="ic">🗜️</span><b>/compact</b>Governance và role được nạp lại.<span class="q">Bạn: không cần làm gì</span></div><div class="card "><span class="ic">⏯️</span><b>Resume</b>Cùng phiên, cùng role.<span class="q">AI: đọc lại catchup.md và trạng thái</span></div><div class="card "><span class="ic">🆕</span><b>Phiên mới</b>Governance được nạp; chưa có role.<span class="q">Bạn: gửi tin nhắn role</span></div><div class="card "><span class="ic">🔄</span><b>Role khác</b>Role không đổi được trong một phiên.<span class="q">Bạn: mở phiên mới</span></div></div>
+<details class="more"><summary>Đọc chi tiết</summary><div class="in">
 <div class="tbl"><table>
 <tr><th>Tình huống</th><th>Điều xảy ra</th><th>Bạn làm gì</th></tr>
 <tr><td><code>/compact</code> (rút gọn ngữ cảnh)</td><td>Governance và role được đưa vào lại.</td><td>Không cần làm gì. Muốn kiểm tra, hỏi "What is your role and the governance version?"</td></tr>
@@ -1356,8 +1829,11 @@ quá 1.500 ký tự, phiên được nhắc đọc thẳng file.</p>
 <tr><td>Phiên mới</td><td>Bắt đầu lại: governance được nạp, chưa có role.</td><td>Gửi lại tin nhắn role.</td></tr>
 <tr><td>Cần role khác</td><td>Role không đổi được trong một phiên.</td><td>Mở phiên mới.</td></tr>
 </table></div>
+</div></details>
 
 <h3 id="vi-p4a">Hướng dẫn thực hành: bạn làm gì, AI làm gì</h3>
+<div class="v cards c3"><div class="card top-owner"><span class="ic">🧑</span><b>Bạn làm</b><ul><li>mở phiên đúng workspace</li><li>gửi <code>ROLE: MA</code> / <code>IE</code> / <code>SA</code></li><li>nói điều bạn muốn, bằng lời của bạn</li><li>duyệt D2, D3 và điều AI hỏi bạn quyết</li><li>yêu cầu bàn giao trước khi dừng</li></ul></div><div class="card top-auto"><span class="ic">🚫</span><b>Bạn không cần</b><ul><li>nhắc lại Level 1–5 hay dán role card</li><li>xếp loại D1, D2, D3</li><li>viết hồ sơ DEC, TASK, RISK</li><li>nhắc KISS, YAGNI, Reality as It Is</li><li>tra cứu điều AI tự đọc được</li></ul></div><div class="card top-ma"><span class="ic">🤖</span><b>AI tự làm</b><ul><li>đọc REALITY, <code>catchup.md</code>, Git</li><li>xếp loại và nêu người duyệt</li><li>soạn hồ sơ; MA giữ <code>catchup.md</code></li><li>tách đã kiểm chứng, suy luận, chưa biết</li><li>phản biện giả định bằng bằng chứng, của bạn và của chính nó</li></ul></div></div><div class="hl">💬 Đồng ý với bạn không phải mục tiêu của AI: khi bằng chứng mâu thuẫn với giả định, AI nói rõ và đề xuất cách kiểm. Quyết định của bạn vẫn có hiệu lực trong thẩm quyền của bạn.</div>
+<details class="more"><summary>Đọc chi tiết</summary><div class="in">
 <p>Hằng ngày bạn chỉ cần giao role và trao đổi bình thường. AGE đưa governance, role card, dòng REALITY và
 <code>catchup.md</code> của workspace vào mọi phiên, nên AI đã biết quy tắc, thẩm quyền của mình và công việc đang ở đâu.
 Các mục dưới đây cho thấy điều đó diễn ra thế nào trong thực tế.</p>
@@ -1369,8 +1845,18 @@ Các mục dưới đây cho thấy điều đó diễn ra thế nào trong th�
 </table></div>
 <p class="note">Đồng ý với bạn không phải mục tiêu của AI. Khi bằng chứng mâu thuẫn với một giả định, AI nói ra, trình bằng
 chứng và đề xuất cách kiểm tra. Quyết định của bạn vẫn có hiệu lực trong phạm vi thẩm quyền của bạn.</p>
+</div></details>
 
 <h3 id="vi-p4b">Level 1–3 định hướng công việc của AI thế nào</h3>
+<div class="v cards c3"><div class="card top-ok"><span class="ic">⚙️</span><b>Runtime cưỡng chế</b><ul><li>governance được nạp và đối chiếu digest trước mọi công cụ</li><li>role chỉ từ tin nhắn của bạn, một lần mỗi phiên</li><li>từ chối khi chưa nạp đủ, chưa role, có lỗi, có bản mới</li><li>tiến trình Claude lồng nhau không nhận được role</li></ul></div><div class="card top-ma"><span class="ic">👁️</span><b>Hành xử mong đợi, con người kiểm tra</b><ul><li>thẩm quyền và cấp quyết định</li><li>phạm vi và hồ sơ</li><li>báo cáo trung thực và phản biện</li><li>bàn giao</li></ul></div><div class="card top-auto"><span class="ic">⛔</span><b>AGE không cung cấp</b><ul><li>xác thực danh tính người</li><li>tách tài khoản hệ điều hành</li><li>kiểm soát việc công cụ làm</li><li>kiểm lại mọi file trước mỗi công cụ</li></ul></div></div><div class="v"><p class="cap" style="margin:0 0 6px">Điều bạn sẽ thấy trong câu trả lời:</p><div class="chips">
+<span class="chip q">“Verified … Inferred … Unknown …”</span><span class="chip q">“Chưa kiểm” · “cái này lỗi” · “tôi sai”</span>
+<span class="chip q">xin duyệt thay vì lách qua chỗ bị chặn</span>
+<span class="chip q">“Dữ liệu cho thấy khác” + một phép thử có thể bác bỏ</span>
+<span class="chip q">phương án an toàn hơn khi rủi ro chưa kiểm soát</span>
+<span class="chip q">câu hỏi về chi phí, căn thời gian, out-of-sample</span>
+<span class="chip q">“đây là D2”</span><span class="chip q"><code>DEC-…</code> <code>TASK-…</code> commit chính xác</span>
+<span class="chip q">hồ sơ ngắn cho việc nhỏ</span></div></div>
+<details class="more"><summary>Đọc chi tiết</summary><div class="in">
 <p>AI tự áp dụng các nguyên tắc này; bạn thấy chúng qua cách nó lập luận và trả lời.</p>
 <div class="tbl"><table>
 <tr><th>Nguyên tắc</th><th>AI làm gì</th><th>Bạn nhận thấy</th></tr>
@@ -1393,8 +1879,14 @@ chứng và đề xuất cách kiểm tra. Quyết định của bạn vẫn có
 <td>Thẩm quyền và cấp quyết định, phạm vi, hồ sơ, báo cáo trung thực, phản biện, bàn giao.</td>
 <td>Xác thực một con người; tách biệt tài khoản hệ điều hành; kiểm soát việc một công cụ làm gì; kiểm tra lại mọi file đã cài trước từng lần gọi công cụ (thay đổi trong thư mục cài được phát hiện ở lần khởi động phiên hoặc tin nhắn kế tiếp).</td></tr>
 </table></div>
+</div></details>
 
 <h3 id="vi-p4c">Phiên, role và model</h3>
+<div class="v cards c3"><div class="card "><span class="ic">🧠</span><b>Model</b>Opus, Sonnet … Không trao quyền.<span class="q">đặt bằng /model</span></div><div class="card top-owner"><span class="ic">🎭</span><b>Role</b>SA · MA · IE<span class="q">đặt bằng tin nhắn ROLE:</span></div><div class="card "><span class="ic">🧩</span><b>Module</b>Phần của SEN05 mà workspace thuộc về.<span class="q">đặt bằng registry + thư mục</span></div><div class="card "><span class="ic">🖥️</span><b>Máy thực thi</b>Nơi Claude Code chạy; với Remote SSH là VM.<span class="q">đặt bằng nơi bạn mở phiên</span></div><div class="card "><span class="ic">💬</span><b>Phiên</b>Một hội thoại có ID; role gắn với nó.<span class="q">đặt bằng mở mới hoặc resume</span></div></div><div class="v cards c2">
+<div class="card top-ok"><span class="ic">🆕</span><b>Mở phiên mới khi</b>cần role khác · việc mới, không liên quan · ngữ cảnh dài hoặc rối · không cần hội thoại cũ</div>
+<div class="card top-ma"><span class="ic">⏯️</span><b>Resume khi</b>cùng việc, cùng role, và hội thoại cũ vẫn có ích</div>
+</div>
+<details class="more"><summary>Đọc chi tiết</summary><div class="in">
 <h4>Mở phiên</h4>
 <ul>
 <li><b>VS Code với Remote SSH:</b> kết nối tới VM, mở thư mục workspace của module, mở panel Claude Code và bắt đầu một cuộc hội thoại mới. Khi đó Claude Code chạy trên VM, trong tài khoản người dùng của VM, nên AGE của tài khoản đó áp dụng, không phải của máy bạn đang ngồi.</li>
@@ -1435,35 +1927,40 @@ tiến trình Claude do tiến trình Claude khác khởi chạy không thể t�
 <tr><td>Đổi model (<code>/model</code>)</td><td>Vẫn phiên, role và ngữ cảnh đó; model mới làm việc dưới cùng role.</td><td>Không cần.</td></tr>
 <tr><td>Có bản phát hành mới được cài</td><td>Công cụ dừng cho tới khi văn bản mới được nạp; tin nhắn kế tiếp sẽ nạp.</td><td>Gửi một tin nhắn bất kỳ.</td></tr>
 </table></div>
+</div></details>
 
 <h3 id="vi-p4d">Trao đổi và giao việc cho AI</h3>
+<div class="v cards c2">
+<div class="card top-ok"><b>“làm đi” · “triển khai” · “chốt”</b>đồng ý thực hiện điều đã nêu, trong cấp quyết định của nó</div>
+<div class="card top-auto"><b>“chưa code” · “chỉ đọc”</b>chỉ đọc</div></div><details class="more"><summary>Đọc chi tiết</summary><div class="in">
 <p>Viết như với một đồng nghiệp: ngắn, bằng lời của bạn. AI diễn đạt lại yêu cầu, xếp loại và chỉ hỏi khi điểm mơ hồ thật
 sự quan trọng. Hai loại cách nói của Owner có nghĩa cố định: <i>"làm đi", "triển khai", "chốt"</i> là đồng ý thực hiện
 điều đã nêu, trong cấp quyết định của nó; <i>"chưa code", "chỉ đọc"</i> là chỉ đọc.</p>
+</div></details>
 <p>Prompt dùng được ngay (thay phần trong ngoặc nhọn):</p>
-<p><b>Mở phiên và giao role</b> (gửi dòng đầu riêng, rồi dòng sau)</p>
-<div class="copy"><pre>ROLE: MA</pre><button type="button">Copy</button></div>
+<div class="pgrid"><div class="pcard"><div class="pt">Mở phiên và giao role<span> (gửi dòng đầu riêng, rồi dòng sau)</span></div><div class="copy"><pre>ROLE: MA</pre><button type="button">Copy</button></div>
 <div class="copy"><pre>Đang ở đâu? Tóm tắt ngắn và bước tiếp theo được phép.</pre><button type="button">Copy</button></div>
-<p><b>Trao đổi một ý tưởng</b></p>
-<div class="copy"><pre>Ý tưởng: &lt;ý tưởng&gt;. Bạn thấy sao? Phản biện giúp tôi; chưa code.</pre><button type="button">Copy</button></div>
-<p><b>Phân tích, chưa code</b></p>
-<div class="copy"><pre>Vì sao &lt;hiện tượng&gt;? Phân tích có bằng chứng. Chỉ đọc, chưa code.</pre><button type="button">Copy</button></div>
-<p><b>Phê duyệt một thiết kế</b></p>
-<div class="copy"><pre>Duyệt &lt;mã DEC&gt; như đề xuất. Làm đi.</pre><button type="button">Copy</button></div>
-<p><b>Giao nhiệm vụ cho IE</b> (trong phiên mới, sau <code>ROLE: IE</code>)</p>
-<div class="copy"><pre>Làm &lt;mã TASK&gt;. Tự kiểm tra nhiệm vụ và quyết định của nó trước.</pre><button type="button">Copy</button></div>
-<p><b>Yêu cầu MA review kết quả của IE</b></p>
-<div class="copy"><pre>IE đã xong &lt;mã TASK&gt;. Review theo tiêu chí nghiệm thu và bằng chứng, không chỉ dựa vào tóm tắt.</pre><button type="button">Copy</button></div>
-<p><b>Yêu cầu SA đánh giá độc lập</b> (trong phiên có <code>ROLE: SA</code>)</p>
-<div class="copy"><pre>Đánh giá độc lập &lt;mã DEC hoặc đề xuất&gt;: giả định, rủi ro, tác động lên module khác. Không triển khai.</pre><button type="button">Copy</button></div>
-<p><b>Sửa một lỗi cụ thể</b></p>
-<div class="copy"><pre>Lỗi: &lt;triệu chứng, thấy ở đâu, khi nào&gt;. Tìm nguyên nhân gốc và đề xuất bản sửa nhỏ nhất; không làm gì thêm.</pre><button type="button">Copy</button></div>
-<p><b>Tiếp tục sau khi resume</b></p>
-<div class="copy"><pre>Tiếp tục. Đọc lại catchup.md và nhiệm vụ trước, rồi cho tôi biết bước tiếp theo.</pre><button type="button">Copy</button></div>
-<p><b>Kết thúc và bàn giao</b></p>
-<div class="copy"><pre>Dừng ở đây. Bàn giao để phiên khác làm tiếp được.</pre><button type="button">Copy</button></div>
+</div><div class="pcard"><div class="pt">Trao đổi một ý tưởng<span></span></div><div class="copy"><pre>Ý tưởng: &lt;ý tưởng&gt;. Bạn thấy sao? Phản biện giúp tôi; chưa code.</pre><button type="button">Copy</button></div>
+</div><div class="pcard"><div class="pt">Phân tích, chưa code<span></span></div><div class="copy"><pre>Vì sao &lt;hiện tượng&gt;? Phân tích có bằng chứng. Chỉ đọc, chưa code.</pre><button type="button">Copy</button></div>
+</div><div class="pcard"><div class="pt">Phê duyệt một thiết kế<span></span></div><div class="copy"><pre>Duyệt &lt;mã DEC&gt; như đề xuất. Làm đi.</pre><button type="button">Copy</button></div>
+</div><div class="pcard"><div class="pt">Giao nhiệm vụ cho IE<span> (trong phiên mới, sau <code>ROLE: IE</code>)</span></div><div class="copy"><pre>Làm &lt;mã TASK&gt;. Tự kiểm tra nhiệm vụ và quyết định của nó trước.</pre><button type="button">Copy</button></div>
+</div><div class="pcard"><div class="pt">Yêu cầu MA review kết quả của IE<span></span></div><div class="copy"><pre>IE đã xong &lt;mã TASK&gt;. Review theo tiêu chí nghiệm thu và bằng chứng, không chỉ dựa vào tóm tắt.</pre><button type="button">Copy</button></div>
+</div><div class="pcard"><div class="pt">Yêu cầu SA đánh giá độc lập<span> (trong phiên có <code>ROLE: SA</code>)</span></div><div class="copy"><pre>Đánh giá độc lập &lt;mã DEC hoặc đề xuất&gt;: giả định, rủi ro, tác động lên module khác. Không triển khai.</pre><button type="button">Copy</button></div>
+</div><div class="pcard"><div class="pt">Sửa một lỗi cụ thể<span></span></div><div class="copy"><pre>Lỗi: &lt;triệu chứng, thấy ở đâu, khi nào&gt;. Tìm nguyên nhân gốc và đề xuất bản sửa nhỏ nhất; không làm gì thêm.</pre><button type="button">Copy</button></div>
+</div><div class="pcard"><div class="pt">Tiếp tục sau khi resume<span></span></div><div class="copy"><pre>Tiếp tục. Đọc lại catchup.md và nhiệm vụ trước, rồi cho tôi biết bước tiếp theo.</pre><button type="button">Copy</button></div>
+</div><div class="pcard"><div class="pt">Kết thúc và bàn giao<span></span></div><div class="copy"><pre>Dừng ở đây. Bàn giao để phiên khác làm tiếp được.</pre><button type="button">Copy</button></div>
+</div></div>
 
 <h3 id="vi-p4e">Thẩm quyền, cấp quyết định và hồ sơ</h3>
+<div class="v tree">
+<div class="qq">❶ Production, chiến lược live, giới hạn rủi ro, quyền bảo mật hay hạ tầng, hoặc governance?</div><span class="yes">có →</span><div class="cls d3">D3<small>Owner duyệt</small></div>
+<div class="no">không ↓</div><span></span><span></span>
+<div class="qq">❷ Đổi thứ module khác đọc hoặc dựa vào: interface, schema, output dùng chung, luồng dữ liệu?</div><span class="yes">có →</span><div class="cls d2">D2<small>Owner, sau khi SA review</small></div>
+<div class="no">không ↓</div><span></span><span></span>
+<div class="qq">❸ Trong module và ranh giới đã duyệt</div><span class="yes">→</span><div class="cls d1">D1<small>MA duyệt</small></div>
+</div><p class="cap">Chưa chắc → chọn cấp cao hơn. MA nêu cấp và người duyệt; bạn có thể không đồng ý.</p>
+<div class="v cards c3"><div class="card "><span class="ic">📌</span><b>DEC</b>Mọi D2 và D3; D1 do IE làm hoặc làm đổi hành vi.<span class="q" style="color:var(--muted)">✕ ý tưởng, trao đổi, phân tích chỉ đọc</span></div><div class="card "><span class="ic">🛠️</span><b>TASK</b>Mọi việc IE triển khai; dẫn chiếu một quyết định đã duyệt.<span class="q" style="color:var(--muted)">✕ việc không có IE làm</span></div><div class="card "><span class="ic">⚠️</span><b>RISK</b>Rủi ro hay giới hạn lâu dài chưa loại bỏ ngay.<span class="q" style="color:var(--muted)">✕ lỗi đã sửa trong cùng nhiệm vụ</span></div></div>
+<details class="more"><summary>Đọc chi tiết</summary><div class="in">
 <p>MA xếp loại mỗi yêu cầu bằng ba câu hỏi, và chọn cấp cao hơn khi chưa chắc:</p>
 <ol>
 <li>Có chạm tới production, chiến lược đang chạy live, giới hạn rủi ro, quyền bảo mật hay hạ tầng, hoặc governance không? <b>D3</b>: bạn duyệt.</li>
@@ -1481,32 +1978,46 @@ việc D1 nhỏ, chưa được kích hoạt: MA thiết kế và review, IE tri
 <p>Hồ sơ ngắn gọn: cái gì, vì sao, phạm vi, phiên bản chính xác, bằng chứng, trạng thái. MA soạn và trích nguyên văn tin
 nhắn phê duyệt của bạn trong DEC; hồ sơ cho thấy ai đã nói gì, chứ không xác thực điều đó. Hồ sơ giữ ở đâu, Local hay
 Global, theo mục <i>Hồ sơ và phối hợp</i> ở trên.</p>
+</div></details>
 
 <h3 id="vi-p4f">MA, IE và SA phối hợp</h3>
-<div class="flow" role="img" aria-label="MA thiết kế và lập kế hoạch; Owner duyệt; IE kiểm tra và triển khai; MA review độc lập; với D2, D3 thì SA kiểm toán và Owner quyết định.">
-  <div class="box"><b>MA</b>Thiết kế, xếp loại, DEC, TASK</div>
-  <div class="arr" aria-hidden="true">→</div>
-  <div class="box"><b>Owner</b>Duyệt đúng cấp</div>
-  <div class="arr" aria-hidden="true">→</div>
-  <div class="box"><b>IE</b>Kiểm tra, triển khai, kiểm thử, ghi bằng chứng</div>
-  <div class="arr" aria-hidden="true">→</div>
-  <div class="box"><b>MA</b>Review độc lập</div>
-  <div class="arr" aria-hidden="true">→</div>
-  <div class="box"><b>SA · Owner</b>Kiểm toán và quyết định cho D2, D3</div>
-</div>
+<div class="flow roles" role="img" aria-label="MA thiết kế; Owner duyệt; IE triển khai; MA review; SA và Owner cho D2, D3.">
+<div class="box ma"><b>MA</b>Thiết kế, xếp loại, DEC, TASK</div><div class="arr" aria-hidden="true">→</div>
+<div class="box owner"><b>Owner</b>Duyệt đúng cấp</div><div class="arr" aria-hidden="true">→</div>
+<div class="box ie"><b>IE</b>Kiểm tra, triển khai, kiểm thử, ghi bằng chứng</div><div class="arr" aria-hidden="true">→</div>
+<div class="box ma"><b>MA</b>Review độc lập</div><div class="arr" aria-hidden="true">→</div>
+<div class="box sa"><b>SA · Owner</b>Kiểm toán và quyết định cho D2, D3</div></div>
+<div class="v cards c2">
+<div class="card top-sa"><b>Cần SA khi</b>D2 và D3 · ảnh hưởng module khác, output dùng chung, interface · bảo mật, production, toàn vẹn dữ liệu · khi bạn muốn phản biện độc lập</div>
+<div class="card top-ie"><b>MA + IE là đủ cho</b>D1 trong một module với tiêu chí rõ</div></div><details class="more"><summary>Đọc chi tiết</summary><div class="in">
 <ul>
 <li><b>MA giao cho IE.</b> Nhiệm vụ ghi quyết định đã duyệt, phiên IE được giao, workspace, file và hành động được phép, bị cấm, và tiêu chí nghiệm thu. Bạn mở một phiên IE và nói nhiệm vụ nào.</li>
 <li><b>IE.</b> Tự đọc nhiệm vụ và quyết định: trạng thái, phê duyệt, phiên bản, phạm vi, người được giao. Một quyết định Global không đọc được là UNKNOWN, và IE dừng. IE phản biện một kế hoạch sai bằng cách báo lại, không tự viết lại. IE làm trong worktree riêng khi được, kiểm thử cách ly trước, giữ bằng chứng trong <code>records/evidence/&lt;mã TASK&gt;/</code>, đặt trạng thái <code>review</code> hoặc <code>blocked</code>, và bàn giao trong nhiệm vụ. IE không sửa <code>catchup.md</code>.</li>
 <li><b>MA review.</b> Theo tiêu chí và bằng chứng, chạy lại kiểm tra khi cần, không chỉ dựa vào tóm tắt của IE. Kết quả: xong, trả về IE kèm phát hiện, hoặc chuyển cấp.</li>
 <li><b>Cần SA</b> cho D2 và D3; khi có tác động lên module khác, output dùng chung hay interface; khi liên quan bảo mật, production hay toàn vẹn dữ liệu; và khi bạn muốn một góc nhìn phản biện độc lập. <b>MA và IE là đủ</b> cho D1 trong một module với tiêu chí rõ ràng. SA kiểm toán và phản biện; không triển khai, không phê duyệt.</li>
 </ul>
-
+</div></details>
 <h3 id="vi-p4g">Nhiều phiên, nhiều máy</h3>
+<div class="v hosts">
+<div class="host pri"><b>🏛️ Máy AGE primary</b>
+<div class="box gl">🌐 Global Records · chỉ sửa ở đây</div>
+<div class="box">📁 Local Records + <code>catchup.md</code></div></div>
+<div class="bridge"><span class="big">👤</span>Owner<br>chuyển đề xuất liên module vào ⇠<br>đưa nội dung Global Record ra ⇢</div>
+<div><div class="host"><b>🖥️ Máy module</b><div class="box">📁 Local Records + <code>catchup.md</code></div></div>
+<div class="host" style="margin-top:8px"><b>🖥️ Máy module</b><div class="box">📁 Local Records + <code>catchup.md</code></div></div></div>
+</div><p class="cap">AGE không đồng bộ giữa các máy. Mỗi workspace có Local Records và <code>catchup.md</code> riêng.</p>
+<div class="v chips"><span class="chip">một phiên MA cập nhật <code>catchup.md</code></span>
+<span class="chip">IE: nhiệm vụ riêng, worktree riêng khi được</span>
+<span class="chip">kiểm Git và việc song song trước khi sửa</span>
+<span class="chip bad">không stage, reset, commit thay đổi của người khác</span>
+<span class="chip">SA: chỉ bằng chứng kiểm toán và rủi ro</span></div>
+<details class="more"><summary>Đọc chi tiết</summary><div class="in">
 <ul>
 <li><b>Cùng workspace.</b> Mỗi lúc chỉ một phiên MA cập nhật <code>catchup.md</code>. IE làm nhiệm vụ của mình, trong worktree hoặc nhánh riêng khi được. Mọi phiên kiểm tra Git và công việc đồng thời trước khi sửa, và không bao giờ stage, reset hay commit thay đổi không phải của mình. SA chỉ ghi bằng chứng kiểm toán và rủi ro.</li>
 <li><b>Khác máy.</b> Mỗi workspace có Local Records và <code>catchup.md</code> riêng. Global Records nằm trên máy AGE primary; AGE không đồng bộ giữa các máy. Một đề xuất liên module được soạn trong module; bạn chuyển nó tới phiên AGE trên máy AGE primary để ghi nhận; bạn đưa nội dung của nó cho các phiên ở máy khác khi cần.</li>
 <li><b>File nào cho việc gì.</b> <code>catchup.md</code>: trạng thái của một workspace, do MA của nó ghi. Local Records: quyết định, nhiệm vụ, rủi ro và bằng chứng của module. Global Records: quyết định toàn hệ thống và liên module, chỉ đọc khi ở ngoài máy AGE primary.</li>
 </ul>
+</div></details>
 
 <h3 id="vi-p4h">Khi có vấn đề</h3>
 <div class="tbl"><table>
@@ -1520,12 +2031,15 @@ Global, theo mục <i>Hồ sơ và phối hợp</i> ở trên.</p>
 </table></div>
 
 <h3 id="vi-p4i">Kết thúc công việc</h3>
+<div class="v steps"><div><b>Nói</b><span class="d">“Dừng ở đây. Bàn giao nhé.”</span></div><div><b>Bàn giao</b><span class="d">MA → <code>catchup.md</code> + hồ sơ · IE → nhiệm vụ · SA → bằng chứng kiểm toán</span></div><div><b>Kiểm</b><span class="d">đã xong · chưa xong · bước kế được phép</span></div><div><b>Đóng</b><span class="d">phiên sau bắt đầu từ <code>catchup.md</code>; sau role, “tiếp tục” là đủ</span></div></div>
+<details class="more"><summary>Đọc chi tiết</summary><div class="in">
 <ol>
 <li>Nói "Dừng ở đây. Bàn giao."</li>
 <li>MA cập nhật <code>catchup.md</code> (<code>## Now</code> và một dòng có ngày trong <code>## Log</code>) cùng hồ sơ; IE ghi bàn giao trong nhiệm vụ; SA trong bằng chứng kiểm toán.</li>
 <li>Kiểm tra câu trả lời có nói việc gì đã xong, việc gì chưa, và bước tiếp theo được phép.</li>
 <li>Đóng phiên. Phiên sau nhận <code>catchup.md</code> khi khởi động; sau tin nhắn role, chỉ cần nói "tiếp tục".</li>
 </ol>
+</div></details>
 
 <h3 id="vi-p4j">Ví dụ minh họa</h3>
 <details><summary>D1: sửa lỗi trong một module</summary><div class="in">
@@ -1560,8 +2074,20 @@ mới là code."</p>
 <h2 id="vi-p5"><span class="n">5</span>Hướng dẫn cài đặt và nghiệm thu</h2>
 <p>Phần này đủ để một người tự cài và nghiệm thu AGE. Lệnh và kết quả là của bộ cài thật; chữ trong
 <code>&lt;ngoặc nhọn&gt;</code> khác nhau tùy máy. Kết quả in ra là tiếng Anh, được giữ nguyên để bạn so khớp.</p>
+<div class="v steps g5">
+<div><b>Nhận</b> <span class="who owner">A</span><span class="d">zip + SHA-256 qua kênh riêng; đối chiếu</span></div>
+<div><b>Điều kiện cần</b> <span class="who owner">B</span><span class="d">Python 3.9+, công cụ, đúng máy và tài khoản</span></div>
+<div><b>Cài</b> <span class="who owner">C</span><span class="d">đóng Claude Code, chạy <code>Install_AGE</code> → <code>INSTALL OK</code></span></div>
+<div><b>Nghiệm thu</b> <span class="who owner">D</span><span class="d">role + check: 15 PASS, 0 FAIL; /compact và resume</span></div>
+<div><b>Ghi nhận</b> <span class="who owner">Owner</span><span class="d">Owner ghi nhận nghiệm thu; bắt đầu làm việc</span></div>
+</div>
 
 <h3 id="vi-p5a">A · Nhận bộ cài</h3>
+<div class="v pipe">
+<div class="st"><span class="ic">📥</span><b>Nhận</b>file zip, và SHA-256 qua một kênh riêng</div><div class="ar">→</div>
+<div class="st"><span class="ic">🔍</span><b>Đối chiếu</b>bằng nhau → tiếp; khác → dừng, xin lại</div><div class="ar">→</div>
+<div class="st"><span class="ic">📂</span><b>Giải nén</b><code>AGE_Install_Kit_v1.6/</code><br>không sửa gì bên trong</div>
+</div>
 <p>Bạn nhận một file, <code>AGE_Install_Kit_v1.6.zip</code>, và qua một kênh khác, giá trị SHA-256 (mã băm kiểm tra toàn vẹn)
 của nó từ người gửi. Kiểm tra file trước khi giải nén:</p>
 <pre><code># Windows (PowerShell)
@@ -1586,6 +2112,11 @@ sha256sum AGE_Install_Kit_v1.6.zip</code></pre>
 kết thúc bằng <code>OK</code>).</p>
 
 <h3 id="vi-p5b">B · Điều kiện cần</h3>
+<div class="v cards"><div class="card top-ok"><span class="ic">🐍</span><b>Python 3.9+</b><code>py -3 --version</code><br><code>python3 --version</code></div><div class="card top-ok"><span class="ic">🧰</span><b>Công cụ</b>Windows: Git for Windows (<code>bash.exe</code>, <code>timeout.exe</code>)<br>Linux: <code>timeout</code>, <code>sha256sum</code></div><div class="card top-ok"><span class="ic">👤</span><b>Tài khoản thường</b>Không cần quyền quản trị, sudo, mật khẩu, mạng, Redis, SSH hay repository Git.</div><div class="card top-ok"><span class="ic">🤖</span><b>Claude Code</b>Đã cài và được tài khoản này dùng.</div></div><div class="v pipe">
+<div class="st" style="background:var(--soft)"><span class="ic">💻</span><b>Máy của bạn</b>VS Code · <code>SSH: &lt;host&gt;</code></div><div class="ar">⇢</div>
+<div class="st"><span class="ic">🖥️</span><b>VM từ xa</b>Claude Code chạy ở đây → cài AGE ở đây, bằng user SSH</div>
+</div><p class="cap">Chưa chắc? Trong terminal của cửa sổ VS Code đó: <code>hostname</code> và <code>whoami</code>.</p>
+<details class="more"><summary>Đọc chi tiết</summary><div class="in">
 <div class="tbl"><table>
 <tr><th></th><th>Windows</th><th>Linux</th></tr>
 <tr><td>Python 3.9 trở lên</td><td><code>py -3 --version</code></td><td><code>python3 --version</code></td></tr>
@@ -1602,6 +2133,7 @@ kết thúc bằng <code>OK</code>).</p>
 <li><b>Để chắc chắn:</b> mở một terminal trong chính cửa sổ VS Code đó (terminal chạy cùng nơi với Claude Code) và gõ <code>hostname</code> và <code>whoami</code>. Cài AGE dưới user đó trên máy đó.</li>
 <li>Nhiều tài khoản cùng dùng Claude Code trên một máy? Cài một lần cho từng tài khoản.</li>
 </ul>
+</div></details>
 
 <h4>Máy production</h4>
 <ul>
@@ -1614,7 +2146,15 @@ kết thúc bằng <code>OK</code>).</p>
 <p>Trên Linux, <code>crontab -l | grep -i claude</code> không được in ra gì.</p>
 
 <h3 id="vi-p5c">C · Cài đặt</h3>
-<div class="tbl"><table>
+<div class="v"><div class="pipe">
+<div class="st"><span class="ic">✋</span><b>Đóng</b>mọi Claude Code của user này</div><div class="ar">→</div>
+<div class="st"><span class="ic">📂</span><b>Giải nén</b>file zip của kit</div><div class="ar">→</div>
+<div class="st"><span class="ic">▶️</span><b>Chạy</b><code>Install_AGE</code></div><div class="ar">→</div>
+<div class="st"><span class="ic">✅</span><b>Đọc dòng cuối</b><code>INSTALL OK</code> / <code>STOPPED:</code></div>
+</div>
+<p class="cap" style="margin:12px 0 4px">Bộ cài tự chạy các bước sau, dừng ở lỗi đầu tiên:</p>
+<div class="prog"><div><b>1</b>điều kiện cần</div><div><b>2</b>checksum gói</div><div><b>3</b>môi trường</div>
+<div><b>4</b>sao lưu cấu hình</div><div><b>5</b>diễn tập</div><div><b>6</b>cài + verify</div><div class="end"><b>✓</b>INSTALL OK</div></div></div><div class="tbl"><table>
 <tr><th>Bước</th><th>Windows</th><th>Linux</th></tr>
 <tr><td>1. Đóng Claude Code</td><td colspan="2">Đóng mọi panel và tab Claude trong VS Code và mọi <code>claude</code> trong terminal, của user này. Đơn giản nhất là đóng hẳn VS Code.</td></tr>
 <tr><td>2. Giải nén</td><td>Nhấp phải vào file zip → <i>Extract All</i>, vào thư mục bất kỳ.</td><td><code>unzip AGE_Install_Kit_v1.6.zip -d ~/Downloads</code><br>(nếu không có unzip: <code>python3 -m zipfile -e AGE_Install_Kit_v1.6.zip ~/Downloads</code>)</td></tr>
@@ -1623,6 +2163,7 @@ kết thúc bằng <code>OK</code>).</p>
 </table></div>
 
 <p>Bộ cài chạy sáu bước, dừng ở lỗi đầu tiên. Một lần chạy thành công trông như sau:</p>
+<details class="more"><summary>Toàn bộ output của một lần chạy thành công</summary><div class="in">
 <pre><code>AGE 1.6 install (403f1a5) for user &lt;user&gt; on &lt;host&gt;
 kit folder: &lt;kit folder&gt;
 records: &lt;home&gt;/sen05_age_audit/install_&lt;UTC time&gt;
@@ -1652,10 +2193,13 @@ Next:
      AGE acceptance: run `py -3 -I "&lt;kit folder&gt;/age_kit.py" check &lt;your session id from the role command&gt;` with the Bash tool and quote its whole output.
      (also saved in &lt;records&gt;/ACCEPTANCE_MESSAGE.txt)
   4. Work.</code></pre>
+</div></details>
+<details class="more"><summary>Đọc chi tiết</summary><div class="in">
 <p>Sáu bước lần lượt là: điều kiện cần; mã băm của gói; môi trường (không có Claude đang chạy, AGE chưa cài, cấu hình hợp
 lệ); sao lưu cấu hình; diễn tập cài–kiểm–gỡ trong một hồ sơ tạm; cài thật và kiểm chứng. Nếu user chưa có cấu hình Claude,
 bước 3 và 4 in <code>user settings absent</code> và <code>no user settings before the install (recorded)</code>. Trên Linux,
 lệnh nghiệm thu bắt đầu bằng <code>python3</code>.</p>
+</div></details>
 <p>Những gì được ghi: AGE trong <code>%LOCALAPPDATA%\sen05_age</code> (Windows) hoặc <code>~/.local/share/sen05_age</code>
 (Linux); các hook AGE trong <code>~/.claude/settings.json</code>; hồ sơ trong <code>~/sen05_age_audit/</code>. Cấu hình
 project, <code>CLAUDE.md</code>, memory, <code>catchup.md</code> và Local Records không bao giờ bị ghi.</p>
@@ -1679,7 +2223,20 @@ project, <code>CLAUDE.md</code>, memory, <code>catchup.md</code> và Local Recor
 ở thư mục hồ sơ.</p>
 
 <h3 id="vi-p5d">D · Nghiệm thu</h3>
-<p><b>INSTALL OK chỉ có nghĩa là file đã vào đúng chỗ.</b> Một máy được nghiệm thu khi một phiên Claude Code thật trên máy đó
+<div class="v"><div class="gates">
+<div><span class="n">1</span><b>INSTALL OK</b>file và hook đã có cho tài khoản này</div>
+<div><span class="n">2</span><b>Máy được nghiệm thu</b>một phiên thật đã qua kiểm tra; Owner đã ghi nhận</div>
+<div><span class="n">3</span><b>Role được xác nhận</b>phiên này được dùng công cụ với vai SA, MA hoặc IE</div>
+<div><span class="n">4</span><b>Được giao việc</b>trong thẩm quyền role; D2, D3 và production vẫn cần duyệt riêng</div>
+</div><p class="cap">Bước trước không bao hàm bước sau. Bắt đầu làm khi đủ cả bốn và không có gì cần thiết là UNKNOWN.</p></div>
+<div class="v steps g5">
+<div><b>Tải lại</b><span class="d"><code>Developer: Reload Window</code>, mở Claude Code</span></div>
+<div><b>Role</b><span class="d"><code>ROLE: MA</code> → <code>role MA confirmed</code></span></div>
+<div><b>Kiểm tra</b><span class="d">gửi tin nhắn nghiệm thu → <span class="chip ok">15 PASS</span> <span class="chip bad">0 FAIL</span></span></div>
+<div><b>Thủ công</b><span class="d"><code>/compact</code> + resume → cùng role, framework 1.6</span></div>
+<div><b>Ghi nhận</b><span class="d">Owner ghi nhận nghiệm thu</span></div>
+</div>
+<div class="v chips"><span class="chip ok">PASS · đạt yêu cầu</span><span class="chip info">INFO · số đo, không chấm</span><span class="chip bad">FAIL · bằng chứng cần phân tích, không phải phán quyết</span></div><p><b>INSTALL OK chỉ có nghĩa là file đã vào đúng chỗ.</b> Một máy được nghiệm thu khi một phiên Claude Code thật trên máy đó
 đã qua các kiểm tra dưới đây.</p>
 
 <h4>1 · Mở phiên và giao role</h4>
@@ -1694,6 +2251,7 @@ project, <code>CLAUDE.md</code>, memory, <code>catchup.md</code> và Local Recor
 (mã phiên) của nó. Bài kiểm tra mất một lúc: nó gồm các phép thử quá thời gian và một lệnh gọi Claude ngắn. Mỗi dòng là
 <span class="ok">PASS</span> (đạt), <span class="bad">FAIL</span> (không đạt) hoặc <span class="info">INFO</span> (số đo, không
 chấm điểm).</p>
+<details class="more"><summary>Mỗi dòng kiểm tra cho thấy gì</summary><div class="in">
 <div class="tbl"><table>
 <tr><th>Dòng</th><th>Cho thấy điều gì</th></tr>
 <tr><td><code>verify</code></td><td>Gói đã cài khớp với digest.</td></tr>
@@ -1707,6 +2265,7 @@ chấm điểm).</p>
 <tr><td><code>nested designation refused</code> / <code>nested session: tools denied</code></td><td>Một phiên Claude do phiên này khởi chạy (phiên lồng) không nhận được role và không dùng được công cụ.</td></tr>
 <tr><td><code>user settings outside AGE identical …</code></td><td>Không có gì ngoài AGE thay đổi kể từ lúc cài.</td></tr>
 </table></div>
+</div></details>
 <p>Kết quả kết thúc bằng:</p>
 <pre><code>ACCEPTANCE CHECKS: 15 PASS, 0 FAIL
 Report: &lt;home&gt;/sen05_age_audit/check_&lt;UTC time&gt;.txt
@@ -1750,6 +2309,7 @@ thường: đề xuất, phê duyệt, phát hành.</p>
 <li>Owner ghi nhận việc nghiệm thu.</li>
 </ul>
 
+<details class="more"><summary>Đọc chi tiết</summary><div class="in">
 <h4>7 · Khi nào AI được bắt đầu công việc được giao</h4>
 <p>Bốn điều kiện tách biệt; điều này không kéo theo điều kia:</p>
 <div class="tbl"><table>
@@ -1761,40 +2321,42 @@ thường: đề xuất, phê duyệt, phát hành.</p>
 </table></div>
 <p>AI chỉ bắt đầu công việc được giao khi đủ cả bốn điều kiện và không có gì mà nhiệm vụ phụ thuộc vào còn UNKNOWN trong
 REALITY hoặc <code>catchup.md</code>.</p>
-
+</div></details>
 <h3 id="vi-p5e">E · Dùng AI hỗ trợ</h3>
 <p>AI có thể giải thích, kiểm tra và chẩn đoán. Cần phân biệt hai loại: <b>AI bên ngoài AGE</b> (trợ lý chat, hoặc một phiên
 Claude Code trên máy hay tài khoản chưa cài AGE) và <b>phiên chịu AGE quản trị</b> (phiên Claude Code ở nơi đã cài AGE).
 Một số bước phải do Owner tự làm.</p>
+<div class="v cards c3"><div class="card top-owner"><span class="ic">👤</span><b>Owner tự làm</b><ul><li>duyệt triển khai (luôn với production)</li><li>đối chiếu SHA-256 của kit</li><li>đóng Claude Code; chạy cài và gỡ</li><li>gửi mọi tin nhắn <code>ROLE:</code></li><li>quyết định và ghi nhận nghiệm thu</li></ul></div><div class="card top-auto"><span class="ic">🌐</span><b>AI ngoài AGE</b><ul><li>giải thích các bước</li><li>kiểm tra chỉ đọc: điều kiện cần, SHA-256 của kit</li><li>giải thích output của bộ cài</li></ul></div><div class="card top-ma"><span class="ic">🛡️</span><b>Phiên đã có AGE</b><ul><li>trước khi có role: chỉ trò chuyện, mọi công cụ bị chặn</li><li>sau đó: chạy kiểm tra nghiệm thu, phân tích</li><li>soạn <code>catchup.md</code> để duyệt</li></ul></div></div><details class="more"><summary>Đọc chi tiết</summary><div class="in">
 <div class="tbl"><table>
 <tr><th>Owner tự làm</th><th>AI bên ngoài AGE được</th><th>Phiên chịu AGE quản trị được</th></tr>
 <tr><td>Phê duyệt việc triển khai (luôn luôn với máy production). So SHA-256 của bộ cài với giá trị nhận riêng. Đóng Claude Code rồi chạy bộ cài và bộ gỡ: bộ cài từ chối chạy khi có tiến trình Claude, nên một phiên AI không thể tự chạy nó trên chính máy của mình. Gửi mọi tin nhắn <code>ROLE:</code>. Quyết định nghiệm thu và ghi nhận.</td>
 <td>Giải thích các bước; chạy kiểm tra chỉ đọc cho điều kiện cần và SHA-256 của bộ cài; đọc hiểu kết quả của bộ cài.</td>
 <td><b>Trước khi role được xác nhận:</b> chỉ trao đổi và giải thích. Mọi công cụ đều bị từ chối, kể cả công cụ chỉ đọc; ngoại lệ duy nhất là lệnh xác nhận role. <b>Sau đó:</b> chạy bài kiểm tra nghiệm thu, so sánh và phân tích kết quả, soạn nháp <code>catchup.md</code> để duyệt.</td></tr>
 </table></div>
+</div></details>
 <p class="note warn">AI không bao giờ được tự duyệt triển khai production, tự giao hay đổi role, sửa hook hay cấu hình AGE,
 đặt <code>disableAllHooks</code>, hoặc tìm cách vòng qua một công cụ bị từ chối. Khi bị chặn, AI báo lại và chờ.</p>
 <p>Các câu lệnh mẫu để sao chép (thay phần trong ngoặc nhọn). Chúng viết bằng tiếng Anh để khớp với kết quả của bộ cài; gửi
 bằng tiếng Việt cũng được.</p>
 
-<p><b>Điều kiện cần</b> (AI bên ngoài AGE; chỉ đọc; đóng phiên Claude Code trước khi cài)</p>
-<div class="copy"><pre>Read-only check; change nothing and install nothing. Report: this machine's hostname, the current user, the OS, the Python version (Windows: py -3 --version; Linux: python3 --version), whether C:\Program Files\Git\bin\bash.exe and C:\Program Files\Git\usr\bin\timeout.exe exist (Windows) or whether timeout and sha256sum exist (Linux), and whether ~/.claude/settings.json exists and is valid JSON. Do not print any value from the settings file.</pre><button type="button">Copy</button></div>
-
-<p><b>Toàn vẹn bộ cài</b> (AI bên ngoài AGE, hoặc phiên chịu AGE quản trị sau khi role được xác nhận)</p>
-<div class="copy"><pre>Compute the SHA-256 of &lt;path&gt;/AGE_Install_Kit_v1.6.zip and compare it with &lt;value received from the sender&gt;. Answer MATCH or DIFFERENT and show both values. Change nothing.</pre><button type="button">Copy</button></div>
-
-<p><b>Bộ cài dừng</b> (AI nào cũng được; nó chỉ đọc nội dung bạn dán vào)</p>
-<div class="copy"><pre>Below is the full output of the AGE installer. Explain the STOPPED reason, whether AGE was changed, and the smallest fix. Do not run the installer and do not edit any settings yourself.
+<div class="pgrid"><div class="pcard"><div class="pt">Điều kiện cần<span> (AI bên ngoài AGE; chỉ đọc; đóng phiên Claude Code trước khi cài)</span></div><div class="copy"><pre>Read-only check; change nothing and install nothing. Report: this machine's hostname, the current user, the OS, the Python version (Windows: py -3 --version; Linux: python3 --version), whether C:\Program Files\Git\bin\bash.exe and C:\Program Files\Git\usr\bin\timeout.exe exist (Windows) or whether timeout and sha256sum exist (Linux), and whether ~/.claude/settings.json exists and is valid JSON. Do not print any value from the settings file.</pre><button type="button">Copy</button></div>
+</div><div class="pcard"><div class="pt">Toàn vẹn bộ cài<span> (AI bên ngoài AGE, hoặc phiên chịu AGE quản trị sau khi role được xác nhận)</span></div><div class="copy"><pre>Compute the SHA-256 of &lt;path&gt;/AGE_Install_Kit_v1.6.zip and compare it with &lt;value received from the sender&gt;. Answer MATCH or DIFFERENT and show both values. Change nothing.</pre><button type="button">Copy</button></div>
+</div><div class="pcard"><div class="pt">Bộ cài dừng<span> (AI nào cũng được; nó chỉ đọc nội dung bạn dán vào)</span></div><div class="copy"><pre>Below is the full output of the AGE installer. Explain the STOPPED reason, whether AGE was changed, and the smallest fix. Do not run the installer and do not edit any settings yourself.
 &lt;paste the output&gt;</pre><button type="button">Copy</button></div>
+</div><div class="pcard"><div class="pt">Nghiệm thu<span>: sau khi role được xác nhận, gửi nguyên văn tin nhắn trong <code>ACCEPTANCE_MESSAGE.txt</code>. Sau đó:</span></div><div class="copy"><pre>Compare the acceptance output above with the expected result: 15 PASS and 0 FAIL (14 PASS when the user-settings line is INFO). For every FAIL, give its detail and the possible causes (runtime, installer, environment, the check itself, or a real condition on this host), marking what is verified and what is inferred. Change nothing. Do not declare the host accepted; that is the Owner's decision.</pre><button type="button">Copy</button></div>
+</div><div class="pcard"><div class="pt">Tạo catchup.md<span> (phiên chịu AGE quản trị đã có role; chỉ khi chưa có file)</span></div><div class="copy"><pre>catchup.md is missing in this workspace. Draft one from facts you verify now: "## Now" with the labels Updated, Scope, Branch, State, Done, Approved, Pending, Next (at most 1,500 characters), then "## Log". Show me the draft. Write the file only after I agree, and never overwrite an existing file.</pre><button type="button">Copy</button></div>
+</div></div>
 
-<p><b>Nghiệm thu</b>: sau khi role được xác nhận, gửi nguyên văn tin nhắn trong <code>ACCEPTANCE_MESSAGE.txt</code>. Sau đó:</p>
-<div class="copy"><pre>Compare the acceptance output above with the expected result: 15 PASS and 0 FAIL (14 PASS when the user-settings line is INFO). For every FAIL, give its detail and the possible causes (runtime, installer, environment, the check itself, or a real condition on this host), marking what is verified and what is inferred. Change nothing. Do not declare the host accepted; that is the Owner's decision.</pre><button type="button">Copy</button></div>
-
-<p><b>Tạo catchup.md</b> (phiên chịu AGE quản trị đã có role; chỉ khi chưa có file)</p>
-<div class="copy"><pre>catchup.md is missing in this workspace. Draft one from facts you verify now: "## Now" with the labels Updated, Scope, Branch, State, Done, Approved, Pending, Next (at most 1,500 characters), then "## Log". Show me the draft. Write the file only after I agree, and never overwrite an existing file.</pre><button type="button">Copy</button></div>
 
 <!-- ============================== PHẦN 6 ============================== -->
 <h2 id="vi-p6"><span class="n">6</span>Vận hành và bảo trì</h2>
+<div class="v pipe">
+<div class="st"><span class="ic">📦</span><b>Cài</b>Phần 5, một lần mỗi tài khoản</div><div class="ar">→</div>
+<div class="st"><span class="ic">☀️</span><b>Hằng ngày</b>mở → ROLE → làm</div><div class="ar">→</div>
+<div class="st"><span class="ic">🩺</span><b>Kiểm tra sức khỏe</b><code>age.py verify</code> → OK</div><div class="ar">→</div>
+<div class="st"><span class="ic">⬆️</span><b>Cập nhật</b>gỡ → kit mới → nghiệm thu</div><div class="ar">→</div>
+<div class="st"><span class="ic">↩️</span><b>Gỡ</b><code>YES</code> → cấu hình được khôi phục</div>
+</div>
 
 <h3>Dùng hằng ngày</h3>
 <p>Mở Claude Code → gửi tin nhắn role → làm việc. Mỗi phiên mới cần tin nhắn role riêng; mỗi phiên một role. MA của module cập nhật
