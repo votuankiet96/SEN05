@@ -80,3 +80,15 @@ Kit 1.5 (32192689, ~/sen05_age_audit/v15/kit/) by Uninstall_AGE then Install_AGE
   594226c22331dabb6868a27291e1cf11cd8d18669fb1ed7c4fc476d12a3f5f97 (built twice: identical). Kit 8b57aec5 and
   white paper 9daca43d superseded, never approved (~/sen05_age_audit/v16/superseded_8b57aec5/). Tests in
   tests_2026-12-10.txt (R5). Waits for the Owner.
+- 2026-12-10: Owner keeps 1.6 ("Giữ 1.6 nhé"): the share mechanism stays removed, the Global/Local concept stays.
+  Owner on the white paper: "white paper lặp lại ý khá nhiều, tôi nghĩ nên viết một cách tường minh, logic, hệ
+  thống,... Nội dung và cách viết thì ok". White paper restructured so that each idea has one home: Part 3 gains Key
+  concepts (five things, roles, catchup.md, records with the hosts diagram), Three kinds of control (old layers and
+  enforced/expected table merged) and one Who does what (old Part 3 and Part 4 practical guide merged); Part 2 gains
+  Levels in practice; Part 4 merges compact/resume/new session into Sessions, puts the complete example under MA, IE
+  and SA and the worked examples under Authority; Part 7 known limitations keep the technical items only. Duplicated
+  passages removed; four cross-references updated. New white paper
+  43f858784ac078a17e494c300afcba682a2691ff5f405450cd1474e72b025c2e; new kit AGE_Install_Kit_v1.6.zip
+  9ec49b7f01c00baca514a90fea8271e19028ffbac44a81a4b43b38ab62aa78a6 (built twice: identical). Kit 594226c2 and
+  white paper d83aa821 superseded, never approved (~/sen05_age_audit/v16/superseded_594226c2/). Package, age_kit.py,
+  README and wrappers unchanged. Tests: tests_2026-12-10.txt (R6). Waits for the Owner.

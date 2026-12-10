@@ -5,17 +5,18 @@ dated line per event, pointing to DEC/TASK/commit. Authoritative detail lives in
 
 ## Now
 
-- Updated: 2026-12-10 by MA-AGE session edf57712 (white paper made visual on Owner request; kit rebuilt; waits for the Owner)
+- Updated: 2026-12-10 by MA-AGE session edf57712 (Owner keeps 1.6; white paper restructured, one home per idea; kit rebuilt; waits for the Owner)
 - Scope: local (OG8 / vm-og, workspace sen05_age, primary AGE repository); system-wide claims cite DEC/TASK/RISK
 - Branch: released @ b3de5eb (1.5); main has the 1.6 candidate 403f1a5; OG8 installed 1.5 / b3de5eb
-- State: 1.6 candidate in ~/sen05_age_audit/v16/candidate/ (kit 594226c2, white paper d83aa821, package 4f7897af); kit 8b57aec5 superseded; OG8, BO20 on 1.5
-- Done: OG8 and BO20 1.5 accepted; share removed; 1.6 built (identical twice), tests 63/63, kit 6/6; white paper visual revision
+- State: 1.6 candidate in ~/sen05_age_audit/v16/candidate/ (kit 9ec49b7f, white paper 43f85878, package 4f7897af); kits 8b57aec5, 594226c2 superseded; OG8, BO20 on 1.5
+- Done: OG8 and BO20 1.5 accepted; share removed; 1.6 built (identical twice), tests 63/63, kit 6/6; white paper visual and restructured
 - Approved: DEC-20261209-012 (1.5); share removal (Owner, 2026-12-10); DEC-20261210-001 (1.6) proposed, not approved
 - Pending: Owner approval of 1.6 digests; then OG8, BO20, DP6, OE10, og18 reinstall with kit 1.6; resume checks; BO20 drill; RISK-017; RISK-018
-- Do not: install 1.6 anywhere or move released before approval; use kit ac121296 or 8b57aec5; touch trading
-- Next: Owner reviews the white paper d83aa821 and the 1.6 digests (DEC-20261210-001)
+- Do not: install 1.6 anywhere or move released before approval; use kit ac121296, 8b57aec5 or 594226c2; touch trading
+- Next: Owner reviews the white paper 43f85878 and the 1.6 digests (DEC-20261210-001)
 
 ## Log
+- 2026-12-10 Owner keeps 1.6; white paper restructured (43f85878), kit 9ec49b7f; 594226c2 superseded; mistaken SA session 74a77566 (WE) changed nothing (DEC-20261210-001 Log)
 - 2026-12-10 white paper made visual (d83aa821), kit rebuilt 594226c2; 8b57aec5 superseded; waits for the Owner (DEC-20261210-001 Log)
 - 2026-12-10 1.6 candidate built (commit 403f1a5, kit 8b57aec5, white paper 9daca43d); waits for the Owner (DEC-20261210-001)
 - 2026-12-10 BO20 accepted: 15/0, credential removed, catchup labels fixed by MA-BO, /compact OK (DEC-20261209-012 Log)

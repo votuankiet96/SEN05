@@ -40,3 +40,15 @@ R5 white paper presentation revision (same day, Owner request; DEC-20261210-001 
    contents; age_kit.py 690a40da and wrappers unchanged. Extracted: sha256sum -c 8/8 OK.
    test_age_kit.py: 6/6 OK, real environment unchanged (24 fingerprints).
    Candidate folder ~/sen05_age_audit/v16/candidate/: sha256sum -c 2/2 OK.
+
+R6 white paper restructure (same day, Owner request; DEC-20261210-001 Log):
+   White paper 43f858784ac078a17e494c300afcba682a2691ff5f405450cd1474e72b025c2e replaces d83aa821; produced by script
+   from 9daca43d (stage 1 visuals, stage 2 reorder). Text fragments of 9daca43d not in the new page: only the
+   duplicated passages removed on purpose (old overview records paragraph and control layers, old Who does what and
+   practical guide tables, old compact table rows 1-2, old role-assignment paragraph, old several-hosts items 2-3,
+   three technical-limit items, the reader paragraph, the password phrase) and four updated cross-references.
+   HTML nesting 0 errors; table of contents links resolve in EN and VI, no duplicate ids; 32 copy boxes kept.
+   Rendered with headless Chrome at 1280 px (EN and VI); screenshots checked by MA.
+   Kit 9ec49b7f01c00baca514a90fea8271e19028ffbac44a81a4b43b38ab62aa78a6 (replaces 594226c2): built twice, identical;
+   only the white paper and SHA256SUMS differ; extracted sha256sum -c 8/8 OK. test_age_kit.py 6/6 OK, real
+   environment unchanged (24 fingerprints). Candidate folder sha256sum -c 2/2 OK.
