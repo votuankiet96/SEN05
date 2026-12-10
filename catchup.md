@@ -5,17 +5,18 @@ dated line per event, pointing to DEC/TASK/commit. Authoritative detail lives in
 
 ## Now
 
-- Updated: 2026-12-10 by MA-AGE session edf57712 (records share removed by Owner decision; BO20 re-check next)
+- Updated: 2026-12-10 by MA-AGE session edf57712 (BO20 accepted; DP6 next)
 - Scope: local (OG8 / vm-og, workspace sen05_age, primary AGE repository); system-wide claims cite DEC/TASK/RISK
 - Branch: released @ b3de5eb (framework 1.5); main ahead by records only; OG8 installed 1.5 / b3de5eb, verify OK
 - State: kit 32192689 + white paper 60fd8abc in v15/kit/; OG8 and BO20 on 1.5; records share removed, DEC-20261209-011 revoked (sessions run from DEV22 by SSH)
-- Done: OG8 15/0; share removed (ufw equal to baseline); BO20 INSTALL OK, 15/0
+- Done: OG8 15/0; share removed (ufw equal to baseline); BO20 accepted (15/0, cmdkey NONE, catchup OK, /compact OK)
 - Approved: DEC-20261209-012 (Gate 2, kit 32192689); deployment order OG8, BO20, DP6, OE10, og18; share removal (Owner, 2026-12-10)
-- Pending: BO20 cmdkey NONE + catchup labels + /compact; OG8 resume check; DP6, OE10, og18 (skip step 7/7); BO20 drill; RISK-017; RISK-018
+- Pending: resume checks OG8, BO20; DP6, OE10, og18 (skip step 7/7); BO20 drill; RISK-017; RISK-018
 - Do not: use kit ac121296; rebuild or change approved artifacts; develop features; restart a VM or touch trading
-- Next: confirm BO20, then guide the Owner through DP6
+- Next: guide the Owner through DP6, then OE10, og18
 
 ## Log
+- 2026-12-10 BO20 accepted: 15/0, credential removed, catchup labels fixed by MA-BO, /compact OK (DEC-20261209-012 Log)
 - 2026-12-10 Owner removed the records share (DEC-20261209-011 revoked); BO20 on 1.5, 15/0; remaining hosts skip Global Records (DEC-20261209-012 Log)
 - 2026-12-10 OG8 records share recovered and accepted: S1-S5, rehearse OK, check 15/0, ufw default deny + 4 AGE 445 rules, N1 OK (DEC-20261209-012 Log)
 - 2026-12-10 Owner approved kit 32192689 / white paper 60fd8abc; released to v15/kit/ (ac121296 to superseded/); OG8 share provenance verified read-only (DEC-20261209-012 Log)

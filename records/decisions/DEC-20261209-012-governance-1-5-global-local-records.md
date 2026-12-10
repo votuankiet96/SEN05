@@ -443,3 +443,7 @@ Once, on BO20 (research host, no production), a D1 documentation-only drill with
   is therefore INSTALL OK and ACCEPTANCE CHECKS 15 PASS, 0 FAIL; at step 7/7 the Owner answers anything but YES and
   GLOBAL RECORDS NOT VERIFIED is expected. O1-O4 dropped. The BO20 drill takes the Global decision from an Owner
   paste. OG8 after removal: check_20261210T034801Z 15 PASS, 0 FAIL.
+- 2026-12-10: BO20 accepted. Owner: `cmdkey /list:10.11.12.8` returns `* NONE *` (credential removed; closes the
+  pending note in DEC-20261209-011 Log). MA-BO rewrote ## Now of its catchup.md with the 8 plain labels; after
+  `/compact` it reports role MA, framework 1.5 (b3de5eb, release 92af147c), REALITY role MA, catchup read without
+  CATCHUP UNKNOWN. Resume checks on OG8 and BO20 pending. Next: DP6.
