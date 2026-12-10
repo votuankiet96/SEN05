@@ -3,7 +3,7 @@ id: DEC-20261210-001
 type: decision
 title: "Governance 1.6: remove the read-only records share from governance, runtime text, kit and white paper"
 class: D3
-status: proposed
+status: approved
 module: AGE
 proposer: {role: MA, instance: "MA-AGE (Opus 5.5) on OG8", session: edf57712-b43d-40df-b793-54ed069099cd, host: OG8}
 approver: {role: Owner, identity: "System Owner"}
@@ -95,3 +95,16 @@ Kit 1.5 (32192689, ~/sen05_age_audit/v15/kit/) by Uninstall_AGE then Install_AGE
 - 2026-12-10: Owner approved updating the public claude.ai page of the white paper ("Ok, đồng ý"); page
   https://claude.ai/artifact/4FCG7EYQCnAAFvM5uJkw6S now shows white paper 43f85878 plus one claude:search meta tag
   (page file 379e6a02efaea511b0ad4f1ad1446b3349a46cf11b2bac9d207b0beee3f1942b). The page is not an approval of 1.6.
+- 2026-12-10: APPROVED by the Owner: "Duyệt nhé", the answer to MA-AGE's question naming the exact digests: kit
+  AGE_Install_Kit_v1.6.zip 9ec49b7f01c00baca514a90fea8271e19028ffbac44a81a4b43b38ab62aa78a6, white paper
+  43f858784ac078a17e494c300afcba682a2691ff5f405450cd1474e72b025c2e, package sen05_age-1.6-403f1a5.zip
+  4f7897afe0b403e5e8f1445a2b485c29aee63376f530c96d49e8e7955f52f96a (manifest
+  bb5355d69b67e118b6f2bd0b9d9b8600c74c8a20fe2eb43937770207131fbfe5), source commit 403f1a5, for reinstalling OG8,
+  BO20, DP6, OE10 and og18 (attributed, not authenticated; RISK-011). Checked before release: candidate sha256sum -c
+  2/2; kit contents 8/8; the package inside the kit is 4f7897af with manifest bb5355d6; age_kit.py constants VERSION
+  1.6, ZIP_SHA, MANIFEST_SHA and COMMIT equal the approved values; the 19 package files other than MANIFEST.json equal
+  their sources at 403f1a5 through the age.py PACKAGE map. Released without rebuilding: the approved files moved
+  unchanged to ~/sen05_age_audit/v16/kit/ and extracted there (2/2 outside, 8/8 inside); candidate sums kept as
+  v16/SHA256SUMS.candidate. `released` fast-forwarded from b3de5eb to 403f1a5 (git fetch . 403f1a5:released, refuses a
+  non-fast-forward). Per host, after the Owner closes Claude Code: Uninstall_AGE, then Install_AGE of kit 1.6;
+  acceptance as above. OE10 and og18 under DEC-20261209-006 conditions. Next: OG8.
