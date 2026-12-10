@@ -3,6 +3,17 @@
 Governance text versions (`VERSION: version`) and repository formats (`VERSION: repo_schema`) are tracked
 separately. Entries describe what changed and who proposed it; they are not approvals.
 
+## 1.6 — candidate (DEC-20261210-001)
+
+Requested by the Owner after the records share was removed (DEC-20261209-011 revoked); text by MA-AGE (attributed,
+not authenticated). Levels 1 to 4 and TD are unchanged.
+
+- Governance (preamble, Level 5): the read-only records share is removed; sessions on other hosts receive a Global
+  Record as text from the Owner; Global and Local Records otherwise unchanged.
+- Role cards: IE 0.4 (a Global decision on another host is the text the Owner provides); governance_version 1.6.
+- Tool: one text line of the RETRIEVAL block in `tools/age.py`; no logic change.
+- Records: `records/README.md` follows Level 5.
+
 ## 1.5 — candidate (DEC-20261209-012, Gate 1; DEC-20261209-011)
 
 Plan by MA-AGE, approved by the Owner at Gate 1 (attributed, not authenticated). Levels 1 to 4 and TD are unchanged.

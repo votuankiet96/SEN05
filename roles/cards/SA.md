@@ -2,7 +2,7 @@
 role: SA
 name: Senior Auditor
 card_version: "0.4"
-governance_version: "1.5"
+governance_version: "1.6"
 default_model: opus
 scope: entire SEN05
 approves: []

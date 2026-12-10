@@ -542,7 +542,7 @@ def hook_part(n: int, data: dict) -> str:
                    ("deps", f"DEPENDENCIES of {module}: {dependencies(record) or 'none'} (their records: `{tool} get registry:modules`)", "")]
     guide = (f"RETRIEVAL (on demand; do not reload what is above):\n- `{tool} get registry:systems registry:modules registry:roles card:<ROLE>`\n"
              f"- technical direction: {posix(RELEASE)}/governance/levels/TD_technical_direction.md\n"
-             "- records: Global Records on the read-only share of OG8, Local Records in records/ beside catchup.md (Level 5)\n"
+             "- records: Global Records in records/ of the AGE repository on OG8 (other hosts: text from the Owner), Local Records in records/ beside catchup.md (Level 5)\n"
              "- A new installed release is announced by an \"AGE UPDATE\" message that includes the changed text.")
     if known:
         write_state(session_id, {**state, "session_id": session_id, "role": role, "source": data.get("source") or "prompt",

@@ -1,0 +1,66 @@
+---
+id: DEC-20261210-001
+type: decision
+title: "Governance 1.6: remove the read-only records share from governance, runtime text, kit and white paper"
+class: D3
+status: proposed
+module: AGE
+proposer: {role: MA, instance: "MA-AGE (Opus 5.5) on OG8", session: edf57712-b43d-40df-b793-54ed069099cd, host: OG8}
+approver: {role: Owner, identity: "System Owner"}
+provenance:
+  level: P1
+  evidence: >
+    Owner request to the MA-AGE session edf57712-b43d-40df-b793-54ed069099cd, 2026-12-10 (attributed, not
+    authenticated; RISK-011), after the share was removed (DEC-20261209-011 Log): "Ok, hiểu rồi. Vậy thôi, tôi quyết
+    định lại, bỏ phần global records đó, bạn hãy build bản package mới nhé, làm tới bước như cũ là được rồi". MA-AGE
+    stated its reading before building: remove the share mechanism only; keep the Global/Local record split; version
+    1.6; stop at a candidate with digests for the Owner's approval; nothing installed on any VM.
+subject_revision: {kind: git-commit, value: PENDING}
+scope: >
+  The text changes below to the preamble and Level 5, the IE card, records/README.md and one runtime text line;
+  the 1.6 package built from the candidate commit; a 1.6 Universal Installation Kit equal to kit 1.5 without the
+  Global Records step, its commands and the two Connect_Records wrappers; the white paper sections on the share.
+  Levels 1-4, TD, decision classes, registry, gate logic, hooks, install and uninstall logic, and every trading
+  process, service, configuration or connection are out of scope. Approval (a later Owner statement) binds the
+  candidate commit, the package and manifest SHA-256, the kit SHA-256 and the white paper SHA-256, before any VM is
+  updated.
+date_proposed: "2026-12-10"
+---
+
+## Context
+
+DEC-20261209-012 (governance 1.5) introduced Global Records read by other hosts through the read-only SMB3 share of
+DEC-20261209-011. On BO20 the share worked from the interactive logon, but the Claude session, which runs from DEV22
+by key-based SSH, could not use the stored credential (check_20261210T032700Z). The Owner runs every session that
+way, so no Windows session can use the share. The Owner removed it (DEC-20261209-011 revoked) and then asked for a
+package without it, so that governance, kit and white paper no longer describe a mechanism that does not exist.
+
+## Decision (proposed)
+
+1. **Governance 1.6** (source `SEN05_AGE_Governance_v1.6.md`, SHA-256 a05ec395…; Levels 1-4 and TD unchanged):
+   - Preamble: title v1.6, "Supersedes v1.5", revision scope names the removal of the share.
+   - Level 5: "Other hosts read them through the read-only share `\\10.11.12.8\sen05_records` (Linux:
+     `/mnt/sen05_records`)." becomes "Sessions on other hosts have no direct access to them; when their work depends
+     on one, the Owner provides its text." The sentence "Runtime, governance, role, gate, Local Records and
+     `catchup.md` never depend on the share." is removed; "If a Global Record cannot be read" becomes "cannot be
+     read or has not been provided"; "re-read it" becomes "read it again, or ask the Owner for its current text".
+   - Unchanged: the Global/Local split, where each is kept, IDs, UNKNOWN and pause of dependent work only.
+2. **Derived files:** IE card 0.4 (a Global decision on a host other than OG8 is the text the Owner provides);
+   governance_version 1.6 in the three cards; records/README.md; the RETRIEVAL line of tools/age.py (text only).
+3. **Kit 1.6:** kit 1.5 (age_kit.py 49d238b0) without the Global Records step 7, the commands `records`,
+   `records-disconnect`, `records-server-remove`, `records-rehearse`, the GLOBAL RECORDS line of `check`, and
+   Connect_Records.sh/.bat. Install, uninstall and check logic otherwise unchanged; the kit no longer uses sudo.
+4. **White paper:** the share parts removed; Global Records described as kept on OG8 and given by the Owner.
+
+## Acceptance (per host, after approval)
+
+`Uninstall_AGE`, then `Install_AGE` of kit 1.6: INSTALL OK (AGE local); in a Claude session `ACCEPTANCE CHECKS: 15
+PASS, 0 FAIL`; the session shows framework 1.6; catchup.md unchanged by the update.
+
+## Rollback
+
+Kit 1.5 (32192689, ~/sen05_age_audit/v15/kit/) by Uninstall_AGE then Install_AGE, skipping its step 7.
+
+## Log
+
+- 2026-12-10: proposed by MA-AGE on the Owner request quoted above.
