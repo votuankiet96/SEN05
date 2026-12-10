@@ -312,6 +312,11 @@ def install() -> None:
     out()
     out("== 7/7 Global Records")
     result = records_step(a)
+    r = run([*age_tool(base()), "verify"])                  # step 7 must not have changed the installed release
+    if r.returncode != 0:
+        out((r.stdout + r.stderr).strip())
+        out(result)
+        raise Stop("verify failed after the Global Records step", "installed")
     out()
     out(f"INSTALL OK (AGE local): AGE {VERSION} ({COMMIT[:7]})")
     out(result)
@@ -724,6 +729,12 @@ def sudo_write(path: str, text: str, append: bool = False) -> None:
 
 # ----- read-only test (C1-C6 of DEC-20261209-011) -----
 
+def root_exists(path: str) -> bool | None:
+    """Whether a root-only path exists: True, False, or None when it cannot be told (sudo or the check failed)."""
+    r = sudo("sh", "-c", 'if [ -e "$1" ]; then echo present; else echo absent; fi', "sh", path, check=False, quiet=True)
+    return {"present": True, "absent": False}.get(r.stdout.strip()) if r.returncode == 0 else None
+
+
 CHILD = r"""
 import hashlib, os, sys
 op, p, d = sys.argv[1], sys.argv[2], sys.argv[3]
@@ -768,6 +779,9 @@ def verify_readonly(root: str) -> tuple[bool, list[str]]:
     outcome, detail = child("read", p, d)
     ok &= outcome == "read" and detail == PROBE_SHA
     lines.append(f"C1 read: {detail if outcome == 'read' else 'failed: ' + detail}")
+    if not ok:                                  # not the approved probe: never try a change on an unknown folder
+        lines.append("C2-C6 not run: C1 did not read the approved probe")
+        return False, lines
     for code, op in (("C2", "modify"), ("C3", "rename"), ("C4", "delete"), ("C5", "create"), ("C6", "mkdir")):
         outcome, detail = child(op, p, d)
         ok &= outcome == "denied"
@@ -832,6 +846,10 @@ def linux_client(a: Path, rehearse: bool = False) -> tuple[bool, str]:
             return False, "connection not set up (not confirmed)"
         import getpass
         sudo_start()
+        existing = root_exists(cred)
+        if existing is not False:
+            return False, (f"{cred} {'already exists' if existing else 'could not be checked'}; left unchanged "
+                           "(records-disconnect removes the kit's own file)")
         if need_cifs:
             sudo("env", "DEBIAN_FRONTEND=noninteractive", "apt-get", "install", "-y", "cifs-utils")
         typed = getpass.getpass(f"Password of the records account {READ_USER} (not shown, not recorded): ")
@@ -854,7 +872,7 @@ def linux_client(a: Path, rehearse: bool = False) -> tuple[bool, str]:
     return ok, f"{mount}, automount {persist}; read-only test {'passed' if ok else 'failed'}"
 
 
-def linux_disconnect(a: Path, rehearse: bool = False) -> str:
+def linux_disconnect(a: Path, rehearse: bool = False) -> tuple[bool, str]:
     mount = LINUX_MOUNT + ("_rehearsal" if rehearse else "")
     cred = LINUX_CRED.replace(".cred", "_rehearsal.cred") if rehearse else LINUX_CRED
     line = fstab_client_line("127.0.0.1" if rehearse else SHARE_HOST, mount, cred)
@@ -863,32 +881,60 @@ def linux_disconnect(a: Path, rehearse: bool = False) -> str:
     out(f"to remove: the AGE entry for {mount} in /etc/fstab ({'present' if present else 'absent'}), {cred} if it "
         f"is for {READ_USER}, the mount point if empty. Other fstab lines and cifs-utils stay.")
     if not rehearse and not confirm("Remove the Global Records connection?"):
-        return "nothing removed (not confirmed)"
+        return False, "nothing removed (not confirmed)"
     sudo_start()
-    for unit in (unit_name(mount) + ".automount", unit_name(mount) + ".mount"):
-        sudo("systemctl", "stop", unit, check=False)
-    if present:
+    if present:                                  # units of a mount that is not the kit's own are never touched
+        for unit in (unit_name(mount) + ".automount", unit_name(mount) + ".mount"):
+            sudo("systemctl", "stop", unit, check=False)
         (a / "fstab.before-disconnect").write_text(fstab, encoding="utf-8")
         sudo_write(str(FSTAB), fstab.replace(line + "\n", "", 1))
         sudo("chmod", "644", str(FSTAB))
-    sudo("systemctl", "daemon-reload")
-    if sudo("grep", "-qx", f"username={READ_USER}", cred, check=False, quiet=True).returncode == 0:
+        sudo("systemctl", "daemon-reload")
+    def ours() -> bool:
+        return sudo("grep", "-qx", f"username={READ_USER}", cred, check=False, quiet=True).returncode == 0
+
+    if ours():
         sudo("rm", "-f", cred)
-    if os.path.isdir(mount) and not os.listdir(mount):
+    after = FSTAB.read_text(encoding="utf-8")
+    others = fstab_entries(after, mount)                       # entries for this path that are not the kit's own
+    if not others and os.path.isdir(mount) and not os.path.ismount(mount) and not os.listdir(mount):
         sudo("rmdir", mount, check=False)
-    return f"removed: AGE fstab entry ({'was present' if present else 'was absent'}), credentials file, mount point"
+    left = []
+    if line + "\n" in after:
+        left.append("the AGE fstab entry")
+    if present and os.path.ismount(mount):
+        left.append(f"a mount on {mount}")
+    exists = root_exists(cred)
+    if exists is None:
+        left.append(f"{cred} (state unknown)")
+    elif exists and ours():
+        left.append(f"the AGE credentials file {cred}")
+    if not others and os.path.isdir(mount) and not os.path.ismount(mount) and not os.listdir(mount):
+        left.append(f"the empty mount point {mount}")
+    kept = [f"{mount} entry that is not the kit's own"] if others else []
+    if left:
+        return False, "NOT fully removed; still present: " + ", ".join(left) + "".join(f"; kept: {k}" for k in kept)
+    return True, ("removed: the kit's Global Records connection (fstab entry " + ("removed" if present else "was absent")
+                  + ", credentials file, empty mount point)" + "".join(f"; kept: {k}" for k in kept))
 
 
 # ----- Windows client -----
 
-def cmdkey_users() -> list[str]:
+def cmdkey_users() -> list[str] | None:
+    """Users stored for the share host; None when cmdkey cannot tell (it failed, or an entry's user is unreadable)."""
     r = run(["cmdkey", f"/list:{SHARE_HOST}"])
-    return re.findall(r"(?mi)^\s*User:\s*(\S+)", r.stdout)
+    if r.returncode != 0:
+        return None
+    users = re.findall(r"(?mi)^\s*User:\s*(\S+)", r.stdout)
+    entries = re.findall(rf"(?i)target={re.escape(SHARE_HOST)}\b", r.stdout)
+    return users if len(users) == len(entries) else None
 
 
 def windows_client() -> tuple[bool, str]:
     root = f"\\\\{SHARE_HOST}\\{SHARE_NAME}"
     users = cmdkey_users()
+    if users is None:
+        return False, f"the stored credentials for {SHARE_HOST} could not be read; nothing changed"
     if users and READ_USER.lower() not in [u.lower() for u in users]:
         return False, f"a stored credential for {SHARE_HOST} belongs to {', '.join(users)}; left unchanged"
     if users:
@@ -909,14 +955,17 @@ def windows_client() -> tuple[bool, str]:
     return ok, f"{root}; read-only test {'passed' if ok else 'failed'}"
 
 
-def windows_disconnect() -> str:
+def windows_disconnect() -> tuple[bool, str]:
     users = cmdkey_users()
-    if READ_USER.lower() not in [u.lower() for u in users]:
-        return f"no stored credential for {SHARE_HOST} / {READ_USER}; nothing removed"
+    if users is None:
+        return False, f"the stored credentials for {SHARE_HOST} could not be read; nothing removed"
+    if [u.lower() for u in users] != [READ_USER.lower()]:
+        return True, f"no stored credential for {SHARE_HOST} that is only {READ_USER}; nothing removed"
     if not confirm(f"Remove the stored credential for {SHARE_HOST} / {READ_USER}?"):
-        return "nothing removed (not confirmed)"
+        return False, "nothing removed (not confirmed)"
     r = run(["cmdkey", f"/delete:{SHARE_HOST}"])
-    return f"cmdkey /delete:{SHARE_HOST}: exit {r.returncode}"
+    gone = cmdkey_users() == []
+    return gone, f"cmdkey /delete:{SHARE_HOST}: exit {r.returncode}; " + ("removed" if gone else "NOT removed")
 
 
 # ----- primary (OG8): the records share -----
@@ -944,15 +993,37 @@ def server_state() -> dict:
     return state
 
 
+SMB_PORTS = (137, 138, 139, 445)
+UFW_RULE = re.compile(r"^(?P<to>.+?)\s+(?P<action>ALLOW|LIMIT|DENY|REJECT)(?: (?P<dir>IN|OUT|FWD))?\s+(?P<frm>.+?)"
+                      r"(?:\s+#\s*(?P<comment>.*))?$")
+
+
+def smb_open_rules(status: str) -> list[tuple[str, str, str]]:
+    """(to, from, line) of every incoming ALLOW/LIMIT rule in `ufw status [verbose]` that reaches an SMB port: a rule
+    without a port (Anywhere, an address or an interface) reaches every port; a port list or range is expanded."""
+    found = []
+    for line in status.splitlines():
+        m = UFW_RULE.match(line.strip())
+        if not m or m["action"] not in ("ALLOW", "LIMIT") or m["dir"] not in (None, "IN"):
+            continue
+        to = m["to"].replace("(v6)", "").strip()
+        spec = next((t for t in to.split() if re.fullmatch(r"\d+(?:[:,]\d+)*(?:/\w+)?", t)), None)
+        reaches = spec is None
+        for part in (spec.split("/")[0].split(",") if spec else []):
+            low, _, high = part.partition(":")
+            reaches |= any(int(low) <= p <= int(high or low) for p in SMB_PORTS)
+        if reaches:
+            found.append((m["to"].strip(), m["frm"].strip(), line.strip()))
+    return found
+
+
 def ufw_problems(status: str) -> list[str]:
     problems = []
     if "Status: active" not in status:
         problems.append("ufw is not active")
     if not re.search(r"Default: (deny|reject) \(incoming\)", status):
         problems.append("incoming default is not deny/reject")
-    for line in status.splitlines():
-        if re.match(r"\s*(137|138|139|445\b|Samba\b)", line) and "AGE records" not in line:
-            problems.append(f"rule already present: {line.strip()}")
+    problems += [f"rule already reaches an SMB port: {line}" for _, _, line in smb_open_rules(status)]
     return problems
 
 
@@ -996,11 +1067,9 @@ def server_tests(a: Path) -> tuple[bool, list[str]]:
 
 
 def ufw_rules_ok() -> bool:
-    status = sudo("ufw", "status", quiet=True).stdout
-    for ip in client_ips():
-        if not re.search(rf"(?m)^445/tcp\s+ALLOW\s+{re.escape(ip)}\b", status):
-            return False
-    return not re.search(r"(?m)^(137|138|139)\b", status)
+    """N2: the rules that reach an SMB port are exactly 445/tcp from each client IP, nothing else."""
+    rules = smb_open_rules(sudo("ufw", "status", "verbose", quiet=True).stdout)
+    return sorted((to, frm) for to, frm, _ in rules) == sorted(("445/tcp", ip) for ip in client_ips())
 
 
 def primary(a: Path) -> tuple[bool, str]:
@@ -1075,10 +1144,14 @@ def server_remove() -> int:
     global LOG
     a = new_audit("records_server_remove")
     LOG = a / "records.log"
+    if not (base() / "current" / "age.py").is_file():
+        raise Stop("AGE is not installed; run records-server-remove while AGE is installed (before Uninstall_AGE)")
     kind, vm, why = detect()
     out(f"AGE records share removal on {socket.gethostname()}: {why}")
     if kind != "primary":
         raise Stop("this command runs only on the AGE primary host")
+    if server_state()["samba installed"] and not server_state()["smb.conf as approved"]:
+        raise Stop(f"{SMB_CONF_PATH} is not the AGE configuration; Samba is not the kit's own; nothing removed")
     out("Planned removal (root): ufw rules for 445 from the client IPs; smbd disabled; bind mount, its fstab line and "
         f"{SERVER_PATH}; Samba user and account {READ_USER}; nmbd unmasked; samba purged; smb.conf.dist restored. "
         "The repository and its records are not touched.")
@@ -1104,6 +1177,15 @@ def server_remove() -> int:
     sudo("env", "DEBIAN_FRONTEND=noninteractive", "apt-get", "purge", "-y", "samba", check=False)
     if Path(f"{SMB_CONF_PATH}.dist").is_file():
         sudo("mv", f"{SMB_CONF_PATH}.dist", str(SMB_CONF_PATH), check=False)
+    state = server_state()                              # success is judged from the end state, not from each command
+    left = [k for k in ("samba installed", "account age_ro", "fstab bind line", "bind mount read-only", "smbd active",
+                        "nmbd masked") if state[k]] + ([SERVER_PATH] if os.path.exists(SERVER_PATH) else [])
+    rules = sudo("ufw", "status", "verbose", check=False, quiet=True)
+    left += ["ufw rules (state unknown)"] if rules.returncode != 0 else \
+        [f"ufw rule: {line}" for _, _, line in smb_open_rules(rules.stdout) if "AGE records" in line]
+    if left:
+        out("RECORDS SHARE REMOVAL INCOMPLETE; still present: " + "; ".join(left) + ". AGE local is unchanged.")
+        return 1
     out("RECORDS SHARE REMOVED. AGE local is unchanged.")
     return 0
 
@@ -1179,8 +1261,9 @@ def disconnect_command() -> int:
     LOG = a / "records.log"
     if (base() / "install.json").is_file() and detect()[0] != "client":
         raise Stop("this host is the AGE primary; use records-server-remove")
-    out(windows_disconnect() if WINDOWS else linux_disconnect(a))
-    return 0
+    ok, text = windows_disconnect() if WINDOWS else linux_disconnect(a)
+    out(text)
+    return 0 if ok else 1
 
 
 def rehearse_command() -> int:
@@ -1194,11 +1277,12 @@ def rehearse_command() -> int:
     out("Rehearsal: the Linux client path against 127.0.0.1 on a separate mount point, then removed again.")
     ok, detail = linux_client(a, rehearse=True)
     out(f"client path: {'passed' if ok else 'failed'}: {detail}")
-    out(linux_disconnect(a, rehearse=True))
+    removed, text = linux_disconnect(a, rehearse=True)
+    out(text)
     restored = FSTAB.read_bytes() == before
     out(f"/etc/fstab restored byte for byte: {'yes' if restored else 'NO'}")
-    out(f"REHEARSAL {'OK' if ok and restored else 'FAILED'}")
-    return 0 if ok and restored else 1
+    out(f"REHEARSAL {'OK' if ok and removed and restored else 'FAILED'}")
+    return 0 if ok and removed and restored else 1
 
 
 RECORDS_COMMANDS = {"records": records_command, "records-disconnect": disconnect_command,

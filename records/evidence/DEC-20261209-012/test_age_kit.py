@@ -235,7 +235,7 @@ class TextTest(unittest.TestCase):
         self.assertTrue(KIT.ufw_problems(good + "445/tcp ALLOW Anywhere\n"))
         self.assertTrue(KIT.ufw_problems(good + "Samba ALLOW Anywhere\n"))
         self.assertTrue(KIT.ufw_problems(good + "139 ALLOW 10.0.0.1\n"))
-        self.assertEqual(KIT.ufw_problems(good + "445/tcp ALLOW 10.11.12.6 # AGE records\n"), [])
+        self.assertTrue(KIT.ufw_problems(good + "445/tcp ALLOW 10.11.12.6 # AGE records\n"))   # a leftover too
 
 
 class LinuxClientTest(Base):
@@ -252,7 +252,7 @@ class LinuxClientTest(Base):
         self.patch(mock.patch("getpass.getpass", lambda prompt="": self.TYPED))
 
     def test_new_connection_keeps_password_out_of_logs(self):
-        f = self.fake(answers=["YES"])
+        f = self.fake(answers=["YES"], outputs={"echo present": "absent\n"})   # no credentials file yet
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
             ok, detail = KIT.linux_client(self.tmp)
@@ -396,6 +396,8 @@ class InstallIntegrationTest(Base):
         home = Path.home()                                             # the isolated HOME of setUp
         self.patch("HERE", kit)
         self.patch("no_claude", lambda: None)
+        self.patch("server_state", lambda: dict.fromkeys(("samba installed", "smb.conf as approved", "account age_ro",
+                   "fstab bind line", "bind mount read-only", "smbd active", "nmbd masked"), False))   # a clean host
         self.patch(mock.patch("builtins.input", lambda prompt="": "no"))
         KIT.LOG = None
         for has_repo, expect in ((False, "is missing"), (True, "not set up (not confirmed)")):
@@ -414,6 +416,181 @@ class InstallIntegrationTest(Base):
                     KIT.uninstall()
             self.assertFalse((home / ".local" / "share" / "sen05_age" / "current").exists())
         self.assertFalse(os.path.exists(KIT.SERVER_PATH))              # the real host got no share
+
+
+UFW_HEAD = ("Status: active\nLogging: on (low)\nDefault: deny (incoming), allow (outgoing), disabled (routed)\n"
+            "New profiles: skip\n\nTo                         Action      From\n--                         ------      ----\n"
+            "22/tcp                     ALLOW IN    10.11.12.22\n")
+CLIENTS = ["10.11.12.6", "10.11.12.10", "10.11.12.18", "10.11.12.20"]
+AGE_RULES = "".join(f"445/tcp                    ALLOW IN    {ip:<26} # AGE records\n" for ip in CLIENTS)
+
+
+class Fixes20261210(Base):
+    """Regression tests for the findings of the independent review of kit ac121296 (DEC-20261209-012 Log, 2026-12-10).
+    Each one fails with age_kit.py 7d2d696f. File operations are real (temporary folders); root and Windows
+    commands are recorded, not run."""
+
+    def root(self, present=None, rc=0):
+        """Record root commands; root_exists answers `present` (True, False or None = cannot tell)."""
+        calls = []
+
+        def sudo(*args, check=True, quiet=False, stdin=None):
+            calls.append(" ".join(args))
+            out = {True: "present\n", False: "absent\n", None: ""}[present] if args[:1] == ("sh",) else ""
+            return subprocess.CompletedProcess(args, 1 if present is None and args[:1] == ("sh",) else rc, out, "")
+        self.patch("sudo", sudo)
+        self.patch("sudo_start", lambda: None)
+        self.patch("sudo_write", lambda path, text, append=False: calls.append(f"WRITE {path}"))
+        return calls
+
+    def test_f2_install_verifies_again_after_step_7(self):
+        if PKG_DIR is None or sys.platform == "win32":
+            self.skipTest("needs the package folder, Linux")
+        kit = self.tmp / "kit"
+        kit.mkdir()
+        for p in PKG_DIR.glob("sen05_age-1.5-*.zip"):
+            shutil.copy2(p, kit / p.name)
+        self.patch("HERE", kit)
+        self.patch("no_claude", lambda: None)
+
+        def step7(a):                                    # a step 7 that changes the installed release
+            (KIT.base() / "current" / "stray.txt").write_text("x", encoding="utf-8")
+            return "GLOBAL RECORDS: NOT VERIFIED: test"
+        self.patch("records_step", step7)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = KIT.main(["install"])
+        text = buf.getvalue()
+        self.assertEqual(rc, 1, text[-1500:])
+        self.assertIn("verify failed after the Global Records step", text)
+        self.assertEqual(text.count("INSTALL OK (AGE local)"), 1)       # only the line before step 7
+        with contextlib.redirect_stdout(io.StringIO()), mock.patch("builtins.input", lambda prompt="": "YES"):
+            KIT.uninstall()
+
+    def test_f3_firewall_rules_that_reach_smb(self):
+        for rule in ("Anywhere                   ALLOW IN    Anywhere",
+                     "400:500/tcp                ALLOW IN    Anywhere",
+                     "Anywhere on eth0           ALLOW IN    10.11.12.22",
+                     "130:140/udp                ALLOW IN    Anywhere",
+                     "80,445/tcp                 ALLOW IN    Anywhere",
+                     "445/tcp (v6)               ALLOW IN    Anywhere (v6)",
+                     "445/tcp                    LIMIT IN    Anywhere"):
+            self.assertTrue(KIT.ufw_problems(UFW_HEAD + rule + "\n"), rule)
+        for rule in ("80/tcp                     ALLOW IN    Anywhere",
+                     "Anywhere                   DENY IN     Anywhere",
+                     "445/tcp                    ALLOW OUT   Anywhere"):
+            self.assertEqual(KIT.ufw_problems(UFW_HEAD + rule + "\n"), [], rule)
+        self.patch("client_ips", lambda: CLIENTS)
+        for extra, ok in (("", True), ("445/tcp                    ALLOW IN    Anywhere\n", False),
+                          ("Anywhere                   ALLOW IN    10.11.12.99\n", False),
+                          ("139/tcp                    ALLOW IN    10.11.12.6\n", False)):
+            self.patch("sudo", lambda *a, extra=extra, **k: subprocess.CompletedProcess(a, 0, UFW_HEAD + AGE_RULES + extra, ""))
+            self.assertEqual(KIT.ufw_rules_ok(), ok, extra)
+        self.patch("sudo", lambda *a, **k: subprocess.CompletedProcess(a, 0, UFW_HEAD + AGE_RULES.split("\n", 1)[1], ""))
+        self.assertFalse(KIT.ufw_rules_ok())                                # one client rule missing
+
+    def test_f4_no_change_is_tried_when_c1_fails(self):
+        root = self.tmp / "folder"                        # writable, with a file that is not the approved probe
+        d = root.joinpath(*KIT.PROBE_DIR)
+        d.mkdir(parents=True)
+        (d / KIT.PROBE_FILE).write_text("not the probe\n", encoding="utf-8")
+        before = sorted(p.name for p in d.iterdir())
+        ok, lines = KIT.verify_readonly(str(root))
+        self.assertFalse(ok)
+        self.assertEqual(sorted(p.name for p in d.iterdir()), before)
+        self.assertEqual((d / KIT.PROBE_FILE).read_text(encoding="utf-8"), "not the probe\n")
+        self.assertIn("C2-C6 not run", lines[-1])
+        ok, lines = KIT.verify_readonly(str(self.tmp / "missing"))          # nothing to read: nothing is tried
+        self.assertFalse(ok)
+        self.assertFalse((self.tmp / "missing").exists())
+
+    def test_f5_disconnect_leaves_a_foreign_mount_alone(self):
+        fstab = self.tmp / "fstab"
+        mount = self.tmp / "mnt"
+        mount.mkdir()
+        foreign = f"//other/share {mount} cifs ro 0 0\n"
+        fstab.write_text(foreign, encoding="utf-8")
+        self.patch("FSTAB", fstab)
+        self.patch("LINUX_MOUNT", str(mount))
+        self.patch(mock.patch("builtins.input", lambda prompt="": "YES"))
+        calls = self.root(present=False)
+        with contextlib.redirect_stdout(io.StringIO()):
+            ok, text = KIT.linux_disconnect(self.tmp)
+        self.assertFalse([c for c in calls if c.startswith("systemctl")], calls)
+        self.assertEqual(fstab.read_text(encoding="utf-8"), foreign)
+        self.assertTrue(mount.is_dir())                                     # its mount point stays
+        self.assertIn("kept", text)
+
+    def test_f5_disconnect_reports_what_is_left(self):
+        fstab = self.tmp / "fstab"
+        self.patch("FSTAB", fstab)
+        self.patch("LINUX_MOUNT", str(self.tmp / "mnt"))
+        fstab.write_text("", encoding="utf-8")
+        self.patch(mock.patch("builtins.input", lambda prompt="": "YES"))
+        self.root(present=None)                                             # the credentials file cannot be checked
+        with contextlib.redirect_stdout(io.StringIO()):
+            ok, text = KIT.linux_disconnect(self.tmp)
+        self.assertFalse(ok, text)
+
+    def test_f5_server_remove_judges_the_end_state(self):
+        (KIT.base() / "current").mkdir(parents=True)
+        (KIT.base() / "current" / "age.py").write_text("", encoding="utf-8")
+        self.patch("detect", lambda: ("primary", "OG8", "test"))
+        self.patch("client_ips", lambda: CLIENTS)
+        self.patch("SERVER_PATH", str(self.tmp / "srv"))
+        self.patch("FSTAB", self.tmp / "fstab")
+        (self.tmp / "fstab").write_text("", encoding="utf-8")
+        state = dict.fromkeys(("samba installed", "smb.conf as approved", "account age_ro", "fstab bind line",
+                               "bind mount read-only", "smbd active", "nmbd masked"), True)
+        self.patch("server_state", lambda: state)
+        self.patch(mock.patch("builtins.input", lambda prompt="": "YES"))
+        self.root(rc=1)                                                     # every root command fails
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = KIT.server_remove()
+        self.assertEqual(rc, 1)
+        self.assertIn("INCOMPLETE", buf.getvalue())
+        self.assertNotIn("RECORDS SHARE REMOVED", buf.getvalue())
+        state["smb.conf as approved"] = False                               # Samba that is not the kit's own
+        calls = self.root()
+        with contextlib.redirect_stdout(io.StringIO()), self.assertRaises(KIT.Stop):
+            KIT.server_remove()
+        self.assertEqual(calls, [])
+
+    def test_f5_server_remove_needs_the_runtime(self):
+        with contextlib.redirect_stdout(io.StringIO()), self.assertRaises(KIT.Stop) as cm:
+            KIT.server_remove()
+        self.assertIn("before Uninstall_AGE", cm.exception.args[0])
+
+    def test_f6_linux_existing_credentials_file_is_kept(self):
+        fstab = self.tmp / "fstab"
+        fstab.write_text("", encoding="utf-8")
+        self.patch("FSTAB", fstab)
+        self.patch("LINUX_MOUNT", str(self.tmp / "mnt"))
+        self.patch(mock.patch("getpass.getpass", lambda prompt="": "pw"))
+        for present in (True, None):                    # exists, or cannot be checked: never written
+            self.fake(answers=["YES"], outputs={"dpkg-query": "install ok installed"})
+            calls = self.root(present=present)
+            with contextlib.redirect_stdout(io.StringIO()):
+                ok, detail = KIT.linux_client(self.tmp)
+            self.assertFalse(ok)
+            self.assertFalse([c for c in calls if c.startswith("WRITE")], calls)
+            self.assertIn("left unchanged", detail)
+            self.assertEqual(fstab.read_text(encoding="utf-8"), "")
+
+    def test_f6_windows_unreadable_credentials_are_not_absent(self):
+        for rc, listing in ((1, ""), (0, "Dich: Domain:target=10.11.12.8\nLoai: Domain Password\nNguoi dung: x\n")):
+            f = self.fake(answers=["YES"], rc={"cmdkey": rc}, outputs={"cmdkey": listing})
+            with contextlib.redirect_stdout(io.StringIO()):
+                ok, detail = KIT.windows_client()
+                dok, dtext = KIT.windows_disconnect()
+            self.assertFalse(ok)
+            self.assertFalse(dok)
+            self.assertFalse([c for c in f.calls if any(x.startswith(("/add", "/delete")) for x in c)], f.calls)
+        f = self.fake(answers=["no"], outputs={"cmdkey": "Currently stored credentials for 10.11.12.8:\n\n * NONE *\n"})
+        with contextlib.redirect_stdout(io.StringIO()):
+            ok, detail = KIT.windows_client()
+        self.assertIn("not confirmed", detail)                              # a readable "none" still asks first
 
 
 if __name__ == "__main__":

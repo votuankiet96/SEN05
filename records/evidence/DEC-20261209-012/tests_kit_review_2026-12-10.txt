@@ -1,0 +1,52 @@
+AGE 1.5 kit: fixes after the independent review of kit ac121296 and the Practical Usage Guide, OG8, 2026-12-10,
+MA-AGE session b5d0c2c2. Supersedes candidate 2525146c (tests_kit_fix_2026-12-10.txt; never approved).
+
+Final candidate (~/sen05_age_audit/v15/candidate/, SHA256SUMS beside it):
+  AGE_Install_Kit_v1.5.zip    32192689c4a8b74856c21bbe079906440ca155b1be38506ffb0481568ef4d2c2
+  age_kit.py                  49d238b091b08044965f1d2a52bee6f5bb4e283eb69df33b2e72444a24e51e77
+  SEN05_AGE_White_Paper.html  60fd8abcf3841e5964c12a32b6b9236a3ec47b705d98f191585896897470c37a
+  README.md                   3e7204165267f7b316a06edf98f2be2d751a961ff9a88a3654bc99e4f9ba00d2
+  package (unchanged)         c044edecde48a36ba1399558070b789545ad426145f50637da229ad3aed1cea3, manifest 92af147c…, b3de5eb
+
+Findings checked on the released helper 7d2d696f (real functions, temporary folders; root and Windows commands recorded):
+  1 bytecode            CONFIRMED (OG8 incident; test_bytecode_regression.py)
+  2 final verify        CONFIRMED (install prints INSTALL OK after step 7 without verify)
+  3 firewall            CONFIRMED: ufw_problems([] for "Anywhere ALLOW IN Anywhere" and "400:500/tcp ALLOW IN Anywhere");
+                        ufw_rules_ok True with an extra "445/tcp ALLOW Anywhere"
+  4 read-only probe     CONFIRMED: with a wrong probe in a writable folder C2 modify, C3 rename, C5 create, C6 mkdir all ran
+  5 removal             CONFIRMED: linux_disconnect stopped the units of a non-AGE fstab entry and reported "removed";
+                        server_remove returned 0 with every root command failing; detect() FileNotFoundError without runtime
+  6 credentials         CONFIRMED: Linux writes /root/.sen05_records.cred without an existence check; Windows treats a failed
+                        or non-English cmdkey listing as "no credential" (then /add)
+Runtime observation (gate does not re-check every installed file before each tool call): recorded as a limit in the
+white paper; runtime not changed.
+
+Fixes in age_kit.py (only the confirmed causes):
+  1 sys.dont_write_bytecode = True after the imports
+  2 install(): age.py verify again after step 7; Stop("verify failed after the Global Records step", "installed")
+  3 smb_open_rules(): every incoming ALLOW/LIMIT rule of `ufw status verbose` that reaches 137-139/445 (no port = all
+    ports; lists and ranges expanded); ufw_problems flags each; ufw_rules_ok requires exactly 445/tcp from each client IP
+  4 verify_readonly(): stops after C1 unless it read the approved probe; C2-C6 not run
+  5 linux_disconnect(): units stopped and fstab changed only for the kit's own line; empty mount point removed only when
+    no other entry uses it; result from the end state, returns (ok, text); windows_disconnect() likewise; callers return
+    1 on failure. server_remove(): needs the installed runtime (clear Stop: run before Uninstall_AGE); refuses Samba whose
+    smb.conf is not the approved one; success only if nothing of the share is left (state, path, AGE ufw rules)
+  6 root_exists(): present / absent / unknown; Linux never writes the credentials file unless it is absent;
+    cmdkey_users() returns None when cmdkey fails or an entry's user cannot be read; nothing stored or deleted then
+README: one sentence each for 2, 4 and 5. White paper: removal order (EN, VI) and the Practical Usage Guide
+(Part 4, ten subsections per language, TOC entries); validated: tags balanced, ids paired en/vi, no broken anchor,
+same block counts (10 h3, 11 prompts, 9 tables, 4 examples), no IP or host name in the new text.
+
+Tests on the final candidate:
+  T1 build: build_kit.py on the old helper reproduces ac121296 byte for byte; final kit built once.
+  T2 test_bytecode_regression.py: ac121296 FAIL (the OG8 error); 32192689 PASS; real environment unchanged.
+  T3 test_age_kit.py with the package folder: 35/35 OK on 49d238b0 (9 new tests in Fixes20261210; test_ufw_problems
+     tightened: a leftover AGE rule is now a pre-check problem; the install integration test uses a clean server
+     state so it no longer depends on OG8's real Samba). The same file on the old helper 7d2d696f: 6 FAIL, 4 ERROR,
+     each new test among them. Real environment unchanged in every run.
+  T4 against ac121296 entry by entry: same names, order, times and modes; changed: age_kit.py, the six wrappers
+     (HELPER_SHA line only), README.md, the white paper, SHA256SUMS; package byte-identical.
+  T5 extracted kit: sha256sum -c 10/10 OK; the Python part of the three .bat files compiles; Install_AGE.sh,
+     Connect_Records.sh, Uninstall_AGE.sh with an empty HOME pass the helper check and stop before any change.
+Not verified here (needs the approved deployment): real ufw, Samba, cifs and cmdkey paths; OG8 records-server-remove
+on the current partial state; Windows clients.

@@ -385,3 +385,10 @@ Once, on BO20 (research host, no production), a D1 documentation-only drill with
   smbd enabled but inactive, nothing on 139/445, no bind mount, no fstab line, ufw unchanged. The kit refuses a
   partial state, so the recovery is the approved `records-server-remove`, then `Connect_Records`, both with the fixed
   kit.
+- 2026-12-10: Owner directives "Independent Debug Review of AGE 1.5" (six findings of the External Advisor on kit
+  ac121296) and "Practical Guide to Using AGE" (usage guide in the white paper), one repackaging for both (attributed,
+  not authenticated). MA-AGE confirmed all six findings on the released helper and fixed only their causes; added the
+  usage guide to the white paper (Part 4, EN and VI) and the removal order (EN, VI, README). Package, MANIFEST,
+  b3de5eb, governance, runtime, registry and role cards unchanged. Candidate kit 32192689… (age_kit.py 49d238b0…,
+  white paper 60fd8abc…) replaces candidate 2525146c (never approved); evidence tests_kit_review_2026-12-10.txt. Waits
+  for the Owner's approval; ac121296 is not used on any other VM.

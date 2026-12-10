@@ -96,10 +96,11 @@ Step 7, **Global Records**, follows. It never undoes or blocks the local install
   `YES`. Then, through sudo, it installs cifs-utils if absent, writes a root-only credentials file with the password
   you type, creates the mount point and adds one automount line to `/etc/fstab`; a copy of fstab is kept in the
   records folder. A different entry on that path is left alone and reported.
-- Then a read-only test runs against a test file on the share: read it, then try to change, rename, delete, create
-  and make a folder, each limited to 30 s. All changes must be refused.
+- Then a read-only test runs against a test file on the share: read it; only if it is the approved test file, try
+  to change, rename, delete, create and make a folder, each limited to 30 s. All changes must be refused.
 
-The last lines are `INSTALL OK (AGE local)` and one of:
+Then `age.py verify` runs once more: if step 7 changed the installed release, the installer stops there instead
+of reporting `INSTALL OK`. The last lines are `INSTALL OK (AGE local)` and one of:
 - `GLOBAL RECORDS: VERIFIED read-only: …`;
 - `GLOBAL RECORDS: NOT VERIFIED: <reason>; AGE local works; run Connect_Records again later`.
 
@@ -195,7 +196,9 @@ Kept on purpose, so that a later version installs without typing passwords again
 cifs-utils, the audit folder, Local Records, `catchup.md` and every workspace. To remove them:
 - client: `python3 -I age_kit.py records-disconnect` (Windows: `py -3 -I age_kit.py records-disconnect`). It removes
   only the credential, or the fstab line, credentials file and empty mount point, that match what the kit writes.
-- primary host: `python3 -I age_kit.py records-server-remove`. It lists the removal first and needs `YES`.
+- primary host: `python3 -I age_kit.py records-server-remove`. It lists the removal first and needs `YES`. Run it
+  while AGE is installed, before `Uninstall_AGE`: it reads the host registry of the installed release. It reports
+  success only when nothing of the share is left.
 
 ## What the kit does not do
 
