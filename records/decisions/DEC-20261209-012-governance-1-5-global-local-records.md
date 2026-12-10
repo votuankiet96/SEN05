@@ -392,3 +392,30 @@ Once, on BO20 (research host, no production), a D1 documentation-only drill with
   b3de5eb, governance, runtime, registry and role cards unchanged. Candidate kit 32192689… (age_kit.py 49d238b0…,
   white paper 60fd8abc…) replaces candidate 2525146c (never approved); evidence tests_kit_review_2026-12-10.txt. Waits
   for the Owner's approval; ac121296 is not used on any other VM.
+- 2026-12-10: Owner approved the replacement kit (attributed, not authenticated; RISK-011) in MA-AGE session
+  edf57712 ("Owner Approval — AGE 1.5 Final Deployment"): "Owner phê duyệt artifact thay thế: Kit SHA-256:
+  32192689c4a8b74856c21bbe079906440ca155b1be38506ffb0481568ef4d2c2; White Paper SHA-256:
+  60fd8abcf3841e5964c12a32b6b9236a3ec47b705d98f191585896897470c37a. Cho phép bắt đầu triển khai trên OG8 theo DEC đã
+  duyệt." Conditions quoted in substance: before `records-server-remove`, verify read-only that the Samba, account,
+  mount and firewall items come from the earlier AGE install and remove nothing of unknown origin; then
+  `Connect_Records`, `records-rehearse` and acceptance; at OG8 acceptance verify directly that ufw is active, incoming
+  deny/drop and only the approved SMB scope is open (Advisor finding 1: `ufw_rules_ok` does not check the default
+  policy); removal touches only AGE items (finding 2); on BO20 read the real `cmdkey` output before adding a
+  credential and never overwrite an undetermined state (finding 3); no reinstall on OG8 if verify confirms core 1.5;
+  order after OG8: BO20, DP6, OE10, og18; no new development, features, governance or runtime change; fix a new
+  defect only if it blocks deployment or creates an unacceptable risk.
+  Release (VERIFIED, no rebuild): both full digests equal the approved values; candidate files moved unchanged to
+  ~/sen05_age_audit/v15/kit/ and extracted there (`sha256sum -c` 2/2 outside, 10/10 inside; white paper inside
+  byte-identical); kit ac121296 with its extracted folder moved to v15/superseded/ac121296/; candidate/ removed.
+  OG8 core: `age.py verify` OK, 1.5 / b3de5eb, manifest 92af147c, zip c044edec, no bytecode; no reinstall.
+  Provenance of the partial share state (read-only, VERIFIED by apt history, journal, dpkg and file times; all from
+  the kit ac121296 run of 00:20:41-00:21:07Z on pts/0): samba, samba-common and samba-common-bin installed 00:20:51
+  (the two last as automatic dependencies; libwbclient0 and libtalloc2 predate, with cifs-utils, 2026-06); group
+  sambashare GID 983 created by the samba package 00:20:45; smb.conf.dist (package default) and the approved smb.conf
+  (`server_state` equal) 00:21:04; nmbd disabled and masked 00:21:04-06; account and group age_ro UID 995 GID 974
+  00:21:06; smbpasswd 00:21:07 (failed). No fstab line, no /srv/sen05_age_records, no bind mount, smbd enabled
+  (package) but inactive, nothing on 137-139/445, no policy-rc.d. ufw: the kit ran only `ufw status verbose`;
+  /etc/ufw/user.rules last changed 2026-10-28 (before AGE), DEFAULT_INPUT_POLICY DROP; the rules themselves are
+  readable by root only and are read by the Owner before the removal (the old kit's ufw check was one of the six
+  defects, so its pass is not relied on). `apt-get -s purge samba` removes samba only. `records-server-remove` leaves
+  samba-common, samba-common-bin and group sambashare (outside its list; harmless; reused by the reinstall).

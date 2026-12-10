@@ -5,16 +5,18 @@ dated line per event, pointing to DEC/TASK/commit. Authoritative detail lives in
 
 ## Now
 
-- Updated: 2026-12-10 by MA-AGE session b5d0c2c2 (final kit 1.5 candidate 32192689 waits for the Owner)
+- Updated: 2026-12-10 by MA-AGE session edf57712 (kit 32192689 released; OG8 records share recovery next)
 - Scope: local (OG8 / vm-og, workspace sen05_age, primary AGE repository); system-wide claims cite DEC/TASK/RISK
 - Branch: released @ b3de5eb (framework 1.5); main ahead by records only; OG8 installed 1.5 / b3de5eb, verify OK
-- State: official kit ac121296 (v15/kit/) has six confirmed defects; candidate 32192689 + white paper 60fd8abc in v15/candidate/; kit 1.4 94a284cd in v14/kit/; OG8 records share partly configured (nothing listening, ufw unchanged)
-- Done: six review findings confirmed and fixed; usage guide in the white paper; tests_kit_review_2026-12-10.txt
-- Pending: Owner approval of 32192689 replacing ac121296; then OG8 records-server-remove, Connect_Records, records-rehearse, acceptance; then BO20, DP6, OE10, og18; O1-O4; BO20 drill; RISK-017; RISK-018
-- Do not: use kit ac121296 on any VM; rebuild or change approved artifacts; restart a VM or touch trading
-- Next: after approval, release 32192689 to v15/kit/ (ac121296 and the extracted folder to superseded/), guide OG8
+- State: official kit 32192689 + white paper 60fd8abc in v15/kit/; ac121296 in v15/superseded/; kit 1.4 94a284cd in v14/kit/; OG8 share partly configured by AGE (provenance verified, DEC-20261209-012 Log)
+- Done: Owner approval recorded; kit released unchanged; read-only provenance check of samba, age_ro, nmbd, smb.conf
+- Approved: DEC-20261209-011, DEC-20261209-012 (Gate 2 and kit 32192689, 2026-12-10); deployment order OG8, BO20, DP6, OE10, og18
+- Pending: Owner reads ufw as root; records-server-remove; Connect_Records; records-rehearse; OG8 acceptance (+ufw default policy); then BO20 (cmdkey read first), DP6, OE10, og18; O1-O4; BO20 drill; RISK-017; RISK-018
+- Do not: use kit ac121296; rebuild or change approved artifacts; develop features; restart a VM or touch trading
+- Next: guide the Owner through OG8 records recovery, then acceptance
 
 ## Log
+- 2026-12-10 Owner approved kit 32192689 / white paper 60fd8abc; released to v15/kit/ (ac121296 to superseded/); OG8 share provenance verified read-only (DEC-20261209-012 Log)
 - 2026-12-10 independent review: six kit defects confirmed and fixed; usage guide added; final candidate 32192689 (DEC-20261209-012 Log)
 - 2026-12-10 OG8 1.5 local installed; kit bytecode defect fixed (kit 2525146c, waits for the Owner); OG8 Global Records NOT VERIFIED (smbpasswd failed), recovery by records-server-remove (DEC-20261209-012 Log)
 - 2026-12-10 Gate 2 of DEC-20261209-012 approved by the Owner; kit ac121296 and white paper 60ddcf39 released unchanged to v15/kit/; released fast-forwarded to b3de5eb
