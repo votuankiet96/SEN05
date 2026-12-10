@@ -15,7 +15,7 @@ provenance:
     định lại, bỏ phần global records đó, bạn hãy build bản package mới nhé, làm tới bước như cũ là được rồi". MA-AGE
     stated its reading before building: remove the share mechanism only; keep the Global/Local record split; version
     1.6; stop at a candidate with digests for the Owner's approval; nothing installed on any VM.
-subject_revision: {kind: git-commit, value: PENDING}
+subject_revision: {kind: git-commit, value: 403f1a57940fa94c4743f89c46df3b0918acc10c}
 scope: >
   The text changes below to the preamble and Level 5, the IE card, records/README.md and one runtime text line;
   the 1.6 package built from the candidate commit; a 1.6 Universal Installation Kit equal to kit 1.5 without the
@@ -64,3 +64,10 @@ Kit 1.5 (32192689, ~/sen05_age_audit/v15/kit/) by Uninstall_AGE then Install_AGE
 ## Log
 
 - 2026-12-10: proposed by MA-AGE on the Owner request quoted above.
+- 2026-12-10: candidate built and tested (tests_2026-12-10.txt); waits for the Owner. Commit 403f1a5; package
+  sen05_age-1.6-403f1a5.zip 4f7897afe0b403e5e8f1445a2b485c29aee63376f530c96d49e8e7955f52f96a, manifest
+  bb5355d69b67e118b6f2bd0b9d9b8600c74c8a20fe2eb43937770207131fbfe5; kit AGE_Install_Kit_v1.6.zip
+  8b57aec5703ddf5a2572fab0549a2795ddd19c0be398be7b9865e6accfd7556d (age_kit.py 690a40da…); white paper
+  9daca43d68d465e3dac9ff455d173094b31c017ea53a2824cd95fbb65db28223; files in ~/sen05_age_audit/v16/candidate/.
+  `released` stays at b3de5eb until approval. Deployment after approval: OG8, BO20, DP6, OE10, og18 by Uninstall_AGE
+  then Install_AGE of kit 1.6 (OE10 and og18 under DEC-20261209-006 conditions; this decision is their per-host D3).

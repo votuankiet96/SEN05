@@ -1,0 +1,31 @@
+AGE 1.6 candidate (DEC-20261210-001), tests on OG8, 2026-12-10, MA-AGE session edf57712.
+Nothing was installed or configured on any VM. The real AGE 1.5 installation of administrator on OG8, its user
+settings and audit folder were fingerprinted before and after every run: unchanged.
+
+Governance: source SEN05_AGE_Governance_v1.6.md a05ec395656855c0174bda2d4eaa8cd9b33662e9523f62bd04c0d6cb8e25b6ae
+            (v1.5 + preamble and Level 5 changes; diff 16 lines; Levels 1-4 and TD byte-identical).
+Package:    sen05_age-1.6-403f1a5.zip  zip 4f7897afe0b403e5e8f1445a2b485c29aee63376f530c96d49e8e7955f52f96a
+            manifest bb5355d69b67e118b6f2bd0b9d9b8600c74c8a20fe2eb43937770207131fbfe5, source_commit 403f1a5
+            built twice from 403f1a5 (age.py build): identical bytes.
+Kit:        AGE_Install_Kit_v1.6.zip  8b57aec5703ddf5a2572fab0549a2795ddd19c0be398be7b9865e6accfd7556d
+            (build_kit.py; built twice: identical bytes); age_kit.py 690a40da81de453735476b5e83293c28325a1ad2486ffbd112a93199a50941f5
+            (kit 1.5 helper 49d238b0 minus the Global Records section, step 7, records commands and the GLOBAL RECORDS
+            check line; 1,336 -> 620 lines; no sudo).
+White paper: 9daca43d68d465e3dac9ff455d173094b31c017ea53a2824cd95fbb65db28223 (share parts removed, EN and VI; tag
+            balance and HTML nesting checked).
+Candidate files: ~/sen05_age_audit/v16/candidate/ (kit zip, white paper, SHA256SUMS; sha256sum -c 2/2 OK).
+
+R1 validator (tools/age_check.py): 0 failures (2,433 checks).
+R2 tools/test_age.py and tools/test_age_check.py: 63/63 OK (one expectation updated: 6 digests / 7 sources).
+   Part sizes (max over the cases of the tests): 8,739 / 8,590 / 7,124 / 9,471 characters; limit 9,500.
+R3 test_age_kit.py (this folder): 6/6 OK, real environment unchanged (24 fingerprints): no Global Records names in
+   the helper; usage lists install, uninstall, check only (records-* give exit 2); wrappers carry the helper
+   SHA-256 once, no step 7 text, .bat Python parts compile; README and white paper name no share, cmdkey, Samba,
+   b3de5eb or 1.5; kit constants equal the package (zip, manifest, commit, framework); install() into a temporary
+   HOME prints steps 1/6-6/6 and INSTALL OK once, asks nothing, installs framework 1.6, writes no bytecode, then
+   uninstall() restores the settings byte for byte.
+R4 kit zip extracted with an empty HOME: sha256sum -c SHA256SUMS 8/8 OK; Install_AGE.sh, Uninstall_AGE.sh and the
+   Python part of both .bat files pass the helper check and stop before any change (a Claude Code process runs).
+
+Not verified before approval (needs the approved deployment): age_kit.py check in a real 1.6 Claude session
+(the check logic is unchanged from 1.5 except the removed GLOBAL RECORDS line); Windows run of the .bat files.
