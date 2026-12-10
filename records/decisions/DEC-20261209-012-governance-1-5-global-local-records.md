@@ -419,3 +419,18 @@ Once, on BO20 (research host, no production), a D1 documentation-only drill with
   readable by root only and are read by the Owner before the removal (the old kit's ufw check was one of the six
   defects, so its pass is not relied on). `apt-get -s purge samba` removes samba only. `records-server-remove` leaves
   samba-common, samba-common-bin and group sambashare (outside its list; harmless; reused by the reinstall).
+- 2026-12-10: OG8 records share recovered and accepted (MA-AGE session edf57712; logs in ~/sen05_age_audit/).
+  ufw before removal (Owner, root, ufw_before_remove_20261210.txt 03:07:08Z): active, default deny incoming, no
+  445/137-139 rule. `records-server-remove` (records_server_remove_20261210T030806Z): the four ufw deletes were
+  no-ops ("non-existent rule"), smbpasswd entry absent, userdel age_ro, nmbd unmasked, only samba purged,
+  smb.conf.dist restored; "RECORDS SHARE REMOVED"; nothing outside the AGE items touched. `Connect_Records`
+  (records_20261210T030825Z): S1-S5 PASS, probe 6a6da6aa unchanged, then the four 445/tcp "AGE records" rules;
+  "GLOBAL RECORDS: VERIFIED read-only". `records-rehearse` (records_rehearse_20261210T030914Z): Linux client path
+  against 127.0.0.1 passed, removed, /etc/fstab restored byte for byte; "REHEARSAL OK". `age_kit.py check edf57712`
+  (check_20261210T031032Z.txt): 15 PASS, 0 FAIL, GLOBAL RECORDS VERIFIED. Advisor finding 1 (Owner, root,
+  ufw_after_connect_20261210.txt 03:11): active, default deny (incoming); the only difference from the baseline is
+  the four 445/tcp rules from 10.11.12.6, .10, .18, .20 (no v6 445 rule, nothing on 137-139); pre-existing rules
+  unchanged. Read-only: 445 listens on 10.11.12.8 and loopback only; smbd active, nmbd masked; bind mount ro; fstab
+  lines 15-17 (non-AGE) unchanged; `findmnt --verify` 0 errors; records/ clean. N1 from DEV22 (10.11.12.22):
+  `Test-NetConnection 10.11.12.8 -Port 445` TcpTestSucceeded False (ping True). Manual check after `/compact`:
+  role MA, framework 1.5 (verify OK, manifest 92af147c). Resume check pending. Next: BO20 (cmdkey read first).
