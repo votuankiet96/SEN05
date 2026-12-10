@@ -13,6 +13,7 @@ import pytest
 import redis
 from engine_support import (
     PREFIX,
+    FakeClock,
     FakeCore,
     RecordingRedis,
     bar_row,
@@ -23,14 +24,19 @@ from engine_support import (
 from de.src import data_engine, redis_connector
 from de.src.data_engine import (
     HEAD_WINDOW,
+    LIST_RETRY_DELAYS,
+    LIST_WAIT_LIMIT_SECONDS,
     CandleClose,
     DataEngine,
     Pair,
+    ScheduleReader,
+    closing_times,
     pair_list_key,
     parse_pair_key,
     read_candle_close,
     read_candles,
     read_module,
+    read_schedule,
 )
 from de.src.util import ModuleWriter, bias_rows, signal_rows
 
@@ -81,7 +87,7 @@ def test_read_candles_list_ngan_hon_thi_tra_it_nen_va_list_rong_thi_tra_bang_ron
     core, bars = _core_with(30)
     pd.testing.assert_frame_equal(_full(core), bars)
     empty = read_candles(core, symbol="XAUUSD", timeframe="M10", key_prefix=PREFIX, snapshot_bars=500)
-    assert empty.empty and list(empty.columns) == data_engine.OHLCV_COLUMNS
+    assert empty.empty and list(empty.columns) == data_engine.CANDLE_COLUMNS
 
 
 def test_read_candles_bo_nen_thieu_hash_va_canh_bao(caplog: pytest.LogCaptureFixture) -> None:
@@ -108,6 +114,49 @@ def test_read_candles_mot_moc_lpush_hai_lan_chi_giu_mot_dong(caplog: pytest.LogC
         frame = _full(core)
     pd.testing.assert_frame_equal(frame, make_bars(41))
     assert any(r.getMessage().startswith("event=candle_stamp_duplicate") for r in caplog.records)
+
+
+def _bars_with_close(n: int, hours: int = 1) -> pd.DataFrame:
+    bars = make_bars(n)
+    bars["closingtime"] = (bars["bartime"] + pd.Timedelta(hours=hours)).astype("datetime64[us]")
+    return bars
+
+
+def test_read_candles_doc_closingtime_cua_core_vao_cot_closingtime_thieu_hoac_sai_khuon_thi_la_nat() -> None:
+    core = FakeCore()
+    bars = _bars_with_close(30)
+    bars.loc[3, "closingtime"] = pd.NaT  # Core không ghi trường này trên nến đó (nến trước 26/11)
+    core.fill("US30", "H1", bars)
+    core.hashes[f"{FakeCore.list_key('US30', 'H1')}:{stamp_of(bars.loc[5, 'bartime'])}"]["closingtime"] = "không phải giờ"  # sai khuôn: không làm hỏng bảng, chỉ thành NaT
+    expected = bars.copy()
+    expected.loc[5, "closingtime"] = pd.NaT
+    frame = _full(core)
+    pd.testing.assert_frame_equal(frame, expected)
+    assert str(frame["closingtime"].dtype) == "datetime64[us]" and frame["closingtime"].isna().sum() == 2
+
+
+def test_snapshot_gia_tang_mang_closingtime_cua_nen_moi_giong_het_doc_day_du() -> None:
+    bars = _bars_with_close(60)
+    core = FakeCore()
+    core.fill("US30", "H1", bars.iloc[:40])
+    engine = _engine(core)
+    engine.snapshot(US30_H1)
+    for index in range(40, 44):
+        _push_next(core, bars, index)
+        incremental = engine.snapshot(US30_H1)
+        pd.testing.assert_frame_equal(incremental, _full(core))
+    assert incremental["closingtime"].iloc[-1] == bars["closingtime"].iloc[43]
+
+
+def test_closing_times_la_gio_core_ghi_khi_hop_le_con_lai_gio_mo_cong_do_dai_khung() -> None:
+    h2 = pd.Timedelta(hours=2)
+    opens = pd.to_datetime(["2026-12-04 17:00", "2026-12-04 19:00", "2026-12-04 21:00", "2026-12-04 23:00", "2026-12-05 01:00", "2026-12-05 03:00", "2026-12-05 05:00"])
+    cores = pd.to_datetime(["2026-12-04 19:00", None, "2026-12-04 22:00", "2026-12-04 23:00", "2026-12-05 04:00", "2026-12-05 03:00", "2026-12-05 05:30"])
+    frame = pd.DataFrame({"bartime": opens.astype("datetime64[us]"), "closingtime": cores.astype("datetime64[us]")})
+    expected = pd.to_datetime(["2026-12-04 19:00", "2026-12-04 21:00", "2026-12-04 22:00", "2026-12-05 01:00", "2026-12-05 03:00", "2026-12-05 05:00", "2026-12-05 05:30"])
+    # 0 đúng lưới; 1 Core không ghi; 2 nến cuối ngày bị cắt (21:00 đóng 22:00); 3 bằng giờ mở (không hợp lệ); 4 muộn hơn lưới (không hợp lệ); 5 bằng giờ mở (không hợp lệ); 6 cắt ngắn 30 phút
+    assert closing_times(frame, h2).tolist() == expected.tolist()
+    assert closing_times(frame[["bartime"]], h2).tolist() == (opens + h2).tolist()  # bảng không có cột closingtime: mọi nến đóng ở giờ mở cộng độ dài khung
 
 
 # =============================================================================
@@ -582,13 +631,13 @@ def test_read_candle_close_bo_mot_trung_va_khong_goi_gi_khi_khong_co_mot() -> No
     assert read_candle_close(core, symbol="US30", timeframe="M10", key_prefix=PREFIX, stamps=[]) == {} and core.calls == []
 
 
-def test_candle_close_cua_engine_doc_truc_tiep_khong_can_cap_da_dang_ky_va_khong_doi_bang_nen() -> None:
+def test_candle_close_cua_engine_doc_truc_tiep_khong_can_cap_da_dang_ky_va_chi_closingtime_vao_bang_nen() -> None:
     core, _ = _core_with(20)
     for stamp in core.lists[FakeCore.list_key("US30", "H1")]:
         core.hashes[f"{FakeCore.list_key('US30', 'H1')}:{stamp}"].update(closing="H1", closingtime=stamp)  # Core ghi thêm hai trường trên mỗi nến
     engine = _engine(core)
     frame = engine.snapshot(US30_H1)
-    assert list(frame.columns) == data_engine.OHLCV_COLUMNS  # hai trường mới KHÔNG vào bảng nến: runner và bộ đệm giữ nguyên cột
+    assert list(frame.columns) == data_engine.CANDLE_COLUMNS  # ``closingtime`` vào bảng nến (cột giờ đóng), ``closing`` thì không
     pd.testing.assert_frame_equal(frame, _full(core))
     _core_close(core, "2026-11-26 10:00:00", closing="M10,M30", closingtime="2026-11-26 10:10:00")
     other = engine.candle_close("US30", "M10", ["2026-11-26 10:00:00"])  # M10 không phải cặp engine này đăng ký: vẫn đọc được
@@ -599,3 +648,192 @@ def test_candle_close_chi_cho_engine_nen_khong_cho_engine_module() -> None:
     engine = DataEngine(host="127.0.0.1", port=6379, password="", db=0, key_prefix="L_MODSTR", snapshot_bars=10, pairs=[("US30", "H1", "MACROSS")], modules=True, client=RecordingRedis(), events_client=RecordingRedis())
     with pytest.raises(ValueError, match="candle_close reads candles"):
         engine.candle_close("US30", "H1", ["2026-11-26 10:00:00"])
+
+
+# =============================================================================
+# 8. Event tới TRƯỚC LIST (Core ghi HASH rồi mới LPUSH, qua replica): chờ có hạn rồi đọc lại, không bỏ qua im lặng.
+# =============================================================================
+
+
+def _clocked(core: FakeCore, clock: FakeClock) -> DataEngine:
+    engine = DataEngine(host="127.0.0.1", port=6379, password="", db=0, key_prefix=PREFIX, snapshot_bars=500, pairs=(("US30", "H1"),), client=core, events_client=core, clock=clock)
+    engine.subscribe()
+    return engine
+
+
+def _hash_first(core: FakeCore, bars: pd.DataFrame, index: int) -> str:
+    """Core vừa ghi HASH của nến ``index`` (chưa LPUSH) và Redis đã phát event hset; trả mốc của nến."""
+    stamp = stamp_of(bars.iloc[index]["bartime"])
+    _push_next(core, bars, index, with_list=False)
+    core.emit_hset("US30", "H1", stamp)
+    return stamp
+
+
+def _list_arrives(core: FakeCore, bars: pd.DataFrame, index: int) -> None:
+    _push_next(core, bars, index, with_hash=False)
+
+
+def test_event_toi_truoc_list_thi_cap_vao_so_cho_roi_doc_lai_thay_nen_va_ghi_khe_ho(caplog: pytest.LogCaptureFixture) -> None:
+    bars = make_bars(800)
+    core, clock = FakeCore(), FakeClock()
+    core.fill("US30", "H1", bars.head(700))
+    engine = _clocked(core, clock)
+    before = engine.snapshot(US30_H1)
+    assert engine.retry_in() is None and engine.due_pairs() == []  # chưa có gì để chờ
+    stamp = _hash_first(core, bars, 700)
+    assert engine.poll_events(0.0) == [US30_H1]
+    assert engine.snapshot(US30_H1) is before  # LIST chưa có mốc: vẫn là bảng cũ, nhưng cặp đã vào sổ chờ
+    assert engine.retry_in() == pytest.approx(LIST_RETRY_DELAYS[0])
+    assert engine.due_pairs() == []  # chưa tới giờ đọc lại
+    clock.now += LIST_RETRY_DELAYS[0] + 1e-6
+    assert engine.due_pairs() == [US30_H1]  # tới giờ: vòng lặp phải đọc lại đúng cặp này
+    assert engine.retry_in() == pytest.approx(LIST_RETRY_DELAYS[1], abs=1e-3)
+    _list_arrives(core, bars, 700)  # LPUSH tới trễ
+    with caplog.at_level(logging.INFO, logger="de.src.data_engine"):
+        frame = engine.snapshot(US30_H1)
+    pd.testing.assert_frame_equal(frame, _full(core))
+    messages = [r.getMessage() for r in caplog.records]
+    assert any(m.startswith(f"event=candle_list_lagged symbol=US30 timeframe=H1 bartime={stamp} waited_ms=") and m.endswith("retries=1") for m in messages)
+    assert engine.retry_in() is None and engine.due_pairs() == []  # xong thì sổ chờ sạch
+
+
+def test_event_va_list_toi_cung_luc_thi_khong_vao_so_cho_va_khong_ghi_log(caplog: pytest.LogCaptureFixture) -> None:
+    bars = make_bars(800)
+    core, clock = FakeCore(), FakeClock()
+    core.fill("US30", "H1", bars.head(700))
+    engine = _clocked(core, clock)
+    engine.snapshot(US30_H1)
+    _push_next(core, bars, 700)
+    core.emit_hset("US30", "H1", stamp_of(bars.iloc[700]["bartime"]))
+    engine.poll_events(0.0)
+    with caplog.at_level(logging.INFO, logger="de.src.data_engine"):
+        frame = engine.snapshot(US30_H1)
+    pd.testing.assert_frame_equal(frame, _full(core))
+    assert engine.retry_in() is None and engine.due_pairs() == [] and not caplog.records
+
+
+def test_nhip_doc_lai_gian_dan_roi_lap_lai_nhip_cuoi() -> None:
+    bars = make_bars(800)
+    core, clock = FakeCore(), FakeClock()
+    core.fill("US30", "H1", bars.head(700))
+    engine = _clocked(core, clock)
+    engine.snapshot(US30_H1)
+    _hash_first(core, bars, 700)
+    engine.poll_events(0.0)
+    engine.snapshot(US30_H1)
+    seen = []
+    for _ in range(len(LIST_RETRY_DELAYS) + 2):
+        seen.append(engine.retry_in())
+        clock.now += engine.retry_in() + 1e-6
+        assert engine.due_pairs() == [US30_H1]
+    assert seen == pytest.approx(list(LIST_RETRY_DELAYS) + [LIST_RETRY_DELAYS[-1]] * 2, abs=1e-3)
+
+
+def test_cho_qua_han_thi_canh_bao_va_bo_cap_khoi_so_cho_con_event_ke_tiep_van_xu_ly(caplog: pytest.LogCaptureFixture) -> None:
+    bars = make_bars(800)
+    core, clock = FakeCore(), FakeClock()
+    core.fill("US30", "H1", bars.head(700))
+    engine = _clocked(core, clock)
+    before = engine.snapshot(US30_H1)
+    stamp = _hash_first(core, bars, 700)
+    engine.poll_events(0.0)
+    engine.snapshot(US30_H1)
+    clock.now += LIST_WAIT_LIMIT_SECONDS
+    with caplog.at_level(logging.WARNING, logger="de.src.data_engine"):
+        assert engine.due_pairs() == []  # quá hạn: không hẹn đọc lại nữa
+    assert [r.getMessage() for r in caplog.records] == [
+        f"event=candle_not_in_list symbol=US30 timeframe=H1 bartime={stamp} waited_s={LIST_WAIT_LIMIT_SECONDS:.1f} retries=0 limit_s={int(LIST_WAIT_LIMIT_SECONDS)}"
+    ]
+    assert engine.retry_in() is None and engine.snapshot(US30_H1) is before  # bỏ hẳn, snapshot không dựng lại sổ chờ từ kỳ vọng cũ
+    assert engine.retry_in() is None
+    _list_arrives(core, bars, 700)  # sau đó nến 700 vẫn vào LIST, rồi nến 701 tới đủ như thường
+    _push_next(core, bars, 701)
+    core.emit_hset("US30", "H1", stamp_of(bars.iloc[701]["bartime"]))
+    assert engine.poll_events(0.0) == [US30_H1]
+    pd.testing.assert_frame_equal(engine.snapshot(US30_H1), _full(core))
+    assert engine.retry_in() is None
+
+
+def test_event_moi_hon_trong_luc_cho_giu_gio_lan_dau_thay_thieu(caplog: pytest.LogCaptureFixture) -> None:
+    bars = make_bars(800)
+    core, clock = FakeCore(), FakeClock()
+    core.fill("US30", "H1", bars.head(700))
+    engine = _clocked(core, clock)
+    engine.snapshot(US30_H1)
+    _hash_first(core, bars, 700)
+    engine.poll_events(0.0)
+    engine.snapshot(US30_H1)
+    clock.now += 2.0
+    last = _hash_first(core, bars, 701)  # nến kế cũng tới trước LIST
+    engine.poll_events(0.0)
+    engine.snapshot(US30_H1)
+    clock.now += 2.0
+    _list_arrives(core, bars, 700)
+    _list_arrives(core, bars, 701)
+    with caplog.at_level(logging.INFO, logger="de.src.data_engine"):
+        frame = engine.snapshot(US30_H1)
+    pd.testing.assert_frame_equal(frame, _full(core))
+    assert [r.getMessage() for r in caplog.records] == [f"event=candle_list_lagged symbol=US30 timeframe=H1 bartime={last} waited_ms=4000 retries=0"]  # đo từ lần đầu thấy thiếu, tới mốc mới nhất
+
+
+def test_event_ghi_bu_nen_cu_khong_tao_so_cho() -> None:
+    core, bars = _core_with(700)
+    clock = FakeClock()
+    engine = _clocked(core, clock)
+    engine.snapshot(US30_H1)
+    core.emit_hset("US30", "H1", stamp_of(bars.iloc[300]["bartime"]))  # ghi bù một nến cũ: bảng đã có nến mới hơn
+    engine.poll_events(0.0)
+    engine.snapshot(US30_H1)
+    assert engine.retry_in() is None and engine.due_pairs() == []
+
+
+def test_chua_co_nen_nao_trong_list_thi_event_van_vao_so_cho_roi_nhan_nen_khi_list_toi(caplog: pytest.LogCaptureFixture) -> None:
+    bars = make_bars(10)
+    core, clock = FakeCore(), FakeClock()
+    engine = _clocked(core, clock)
+    stamp = _hash_first(core, bars, 0)  # cặp mới tinh: HASH có, LIST còn rỗng
+    engine.poll_events(0.0)
+    assert engine.snapshot(US30_H1) is None
+    assert engine.retry_in() == pytest.approx(LIST_RETRY_DELAYS[0])
+    clock.now += LIST_RETRY_DELAYS[0] + 1e-6
+    assert engine.due_pairs() == [US30_H1]
+    _list_arrives(core, bars, 0)
+    with caplog.at_level(logging.INFO, logger="de.src.data_engine"):
+        frame = engine.snapshot(US30_H1)
+    assert len(frame) == 1 and stamp_of(frame["bartime"].iloc[0]) == stamp
+    assert any(r.getMessage().startswith("event=candle_list_lagged") for r in caplog.records) and engine.retry_in() is None
+
+
+def test_engine_ket_qua_module_khong_co_so_cho_list() -> None:
+    client, events = _Spy(), FakeCore()
+    _write_trend(client, _trend_table(8))
+    engine = _module_engine(client, events=events)
+    engine.subscribe()
+    engine.snapshot(BTC_TREND)
+    _emit(events, "L_MODULE_TREND_BTCUSD_H1:2099-01-01 00:00:00")  # mốc xa hơn mọi dòng: ModuleWriter ghi nguyên khối nên engine module không đối chiếu
+    engine.poll_events(0.0)
+    engine.snapshot(BTC_TREND)
+    assert engine.retry_in() is None and engine.due_pairs() == []
+
+
+# =============================================================================
+# 9. Lịch giao dịch do OE ghi.
+# =============================================================================
+
+
+def test_schedule_reader_doc_hash_cua_tung_symbol_va_chua_co_thi_rong() -> None:
+    client = RecordingRedis(emulate=True)
+    client.hashes["L_SCHEDULE_US30"] = {"MC1": "{a}", "MC2": "{b}"}
+    reader = ScheduleReader(host="127.0.0.1", port=6380, password="", db=3, key_prefix="L_SCHEDULE", client=client)
+    assert reader.read("us30") == {"MC1": "{a}", "MC2": "{b}"} == read_schedule(client, key_prefix="L_SCHEDULE", symbol="US30")
+    assert reader.read("HK50") == {}
+
+
+def test_schedule_reader_tu_noi_qua_redis_connector_dung_tham_so(monkeypatch: pytest.MonkeyPatch) -> None:
+    made: list[dict] = []
+    monkeypatch.setattr(redis_connector, "make_client", lambda **kwargs: made.append(kwargs) or RecordingRedis(emulate=True))
+    reader = ScheduleReader(host="h", port="6380", password="p", db="3", key_prefix="L_SCHEDULE", socket_timeout=2, connect_timeout=3, healthcheck_interval=4)
+    reader.ping()
+    reader.close()
+    assert made == [{"host": "h", "port": 6380, "password": "p", "db": 3, "socket_timeout": 2.0, "connect_timeout": 3.0, "healthcheck_interval": 4}]
+

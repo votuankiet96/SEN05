@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import copy
 import json
+from datetime import timedelta
 
 import pandas as pd
 import pytest
@@ -93,6 +94,14 @@ def test_dang_ky_them_yeu_to_break20_chi_bang_config() -> None:
         (("live", "log_level"), "live.log_level"),
         (("trends",), "trends"),
         (("strategies",), "strategies"),
+        (("trading_hours",), "trading_hours"),
+        (("trading_hours", "server"), "trading_hours.server"),
+        (("trading_hours", "db"), "trading_hours.db"),
+        (("trading_hours", "key_prefix"), "trading_hours.key_prefix"),
+        (("trading_hours", "open_margin_seconds"), "trading_hours.open_margin_seconds"),
+        (("trading_hours", "close_margin_seconds"), "trading_hours.close_margin_seconds"),
+        (("trading_hours", "max_age_seconds"), "trading_hours.max_age_seconds"),
+        (("trading_hours", "enforce"), "trading_hours.enforce"),
     ],
 )
 def test_thieu_khoa_nao_thi_keyerror_neu_dung_duong_dan(path: tuple[str, ...], missing: str) -> None:
@@ -155,7 +164,16 @@ def _edit(config: dict, path: tuple[str, ...], value: object) -> dict:
         (("redis", "output", "trend_prefix"), " ", "trend_prefix.*must be configured"),
         (("redis", "output", "trend_prefix"), "L_MODSTR", "must differ from each other"),
         (("redis", "output", "signal_prefix"), "L_MODTRE", "must differ from each other"),
+        (("redis", "output", "channel_prefix"), "L_DE", "must differ from each other"),  # kênh cũng đặt tên sổ ghi nhận (LIST + HASH), nên không được trùng tiền tố khoá nào
         (("redis", "output", "server"), "khong-co", "redis.output.server.*not declared"),
+        (("trading_hours", "server"), "khong-co", "trading_hours.server.*not declared"),
+        (("trading_hours", "db"), -1, "trading_hours.db.*integer >= 0"),
+        (("trading_hours", "key_prefix"), " ", "trading_hours.key_prefix.*must be configured"),
+        (("trading_hours", "open_margin_seconds"), -1, "open_margin_seconds.*integer >= 0"),
+        (("trading_hours", "close_margin_seconds"), 1.5, "close_margin_seconds.*integer >= 0"),
+        (("trading_hours", "max_age_seconds"), 0, "max_age_seconds.*integer >= 1"),
+        (("trading_hours", "enforce"), "yes", "enforce.*true or false"),
+        (("trading_hours",), "bat", "'trading_hours' must be a mapping"),
     ],
 )
 def test_config_sai_thi_tu_choi_voi_thong_bao_dung_cho(path: tuple[str, ...], value: object, message: str) -> None:
@@ -252,7 +270,7 @@ def test_bootstrap_thieu_khoa_hoac_server_la_thi_loi() -> None:
 
 def test_phan_nap_len_redis_khong_co_servers_va_store_nen_khong_co_mat_khau() -> None:
     shared = configuration.shared_config(_file_config())
-    assert "servers" not in shared["redis"] and "store" not in shared["redis"] and set(shared) == {"redis", "warmup", "trends", "strategies", "live"}
+    assert "servers" not in shared["redis"] and "store" not in shared["redis"] and set(shared) == {"redis", "warmup", "trends", "strategies", "live", "trading_hours"}
     text = json.dumps(shared)
     assert "mat-khau" not in text and "10.11.12.8" not in text  # địa chỉ và mật khẩu Redis chỉ ở file yaml
 
@@ -690,3 +708,13 @@ def test_trend_wait_seconds_go_sai_ten_o_profile_hoac_o_phan_chung_thi_bi_tu_cho
     config["strategies"]["ma_cross"]["trend_wait_second"] = 60
     with pytest.raises(ValueError, match=r"'strategies\.ma_cross' has unknown keys: trend_wait_second"):
         configuration.parse_plan(config, SERVERS)
+
+
+def test_trading_hours_dung_thi_thanh_nguon_lich_va_quy_chuan_cua_publisher() -> None:
+    result = configuration.parse_plan(shared_config(), SERVERS)
+    assert result.trading_hours.source == {"host": "127.0.0.1", "port": 6380, "password": "mat-khau-de", "db": 3, "key_prefix": "L_SCHEDULE"}
+    rule = result.trading_hours.rule
+    assert (rule.open_margin, rule.close_margin, rule.max_age, rule.enforce) == (timedelta(hours=1), timedelta(hours=1), timedelta(days=7), False)
+    job = configuration.build_decision_job(result, configuration._bootstrap({"redis": {"servers": SERVERS, "store": STORE}}))
+    assert job.hour_rule is rule and job.schedule_source["db"] == 3 and job.schedule_source["key_prefix"] == "L_SCHEDULE" and "socket_timeout" in job.schedule_source
+

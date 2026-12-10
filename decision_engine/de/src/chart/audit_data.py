@@ -2,14 +2,14 @@
 Dữ liệu cho trang Audit: đọc Redis (CHỈ lệnh đọc), dùng ``audit_rules`` để kiểm DE có chạy đúng cơ chế keyspace và luật epoch không, rồi dựng JSON cho ``audit_page.html``.
 
 Cho một khung nhìn (chiến lược hoặc chiến lược.profile) x symbol, ``build_audit`` trả:
-  * ``verdict``: năm ô A-E (keyspace, tính lại, quyết định, epoch, cửa sổ chờ), mỗi ô một trạng thái và một dòng chữ;
+  * ``verdict``: sáu ô A-F (keyspace, tính lại, quyết định, epoch, cửa sổ chờ, giờ giao dịch), mỗi ô một trạng thái và một dòng chữ;
   * ``exceptions``: chỉ các ca bất thường (và ghi bù, mức ``info``), mỗi ca một lý do;
   * ``signals``: mỗi tín hiệu cuối một thẻ (chip epoch từng yếu tố, kết quả cửa sổ chờ, dòng thời gian tính từ giờ đóng nến);
   * ``frames``: số liệu từng yếu tố trend và của chiến lược (số nến, thiếu, độ phản ứng, lệch khi tính lại);
   * ``details``: bảng tín hiệu thô và cuối (ngăn chi tiết).
 ``build_history`` trả độ trễ công bố của MỌI tín hiệu cuối còn lưu (cả hệ thống, tối đa 7 ngày) để vẽ biểu đồ "độ trễ theo thời gian".
 
-Nguồn dữ liệu (đều là lệnh ĐỌC): nến Core kể cả ``tmu`` và ``closing``; kết quả chiến lược/yếu tố và tín hiệu cuối của DE; hạn lưu còn lại (``PTTL``) của từng hàng để suy ra giờ DE ghi. Mọi phép tính nằm ở
+Nguồn dữ liệu (đều là lệnh ĐỌC): lịch giao dịch OE ghi (phép F); nến Core kể cả ``tmu`` và ``closing``; kết quả chiến lược/yếu tố và tín hiệu cuối của DE; hạn lưu còn lại (``PTTL``) của từng hàng để suy ra giờ DE ghi. Mọi phép tính nằm ở
 ``audit_rules.py`` (thuần) và các hàm engine có sẵn (``detect``, ``bias_*``, ``evaluate``): file này không tự quyết luật nào.
 
 Ghi bù: hàng DE ghi muộn hơn ``BACKFILL_SECONDS`` sau khi Core ghi nến là do DE restart hoặc profile mới thêm (runner ghi bù lịch sử); publisher không phát lại tín hiệu cũ, nên các nến đó chỉ được báo ``info`` và
@@ -22,8 +22,9 @@ giữ tham số nào (số giây chờ, khung, chu kỳ đều từ config đang
 from __future__ import annotations
 
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from typing import Any
 
 import pandas as pd
@@ -32,8 +33,24 @@ import redis
 from de.src import configuration
 from de.src.chart import audit_rules as rules
 from de.src.chart import chart_data
-from de.src.data_engine import STAMP_FORMAT, pair_list_key, read_candles, read_module
+from de.src.data_engine import (
+    STAMP_FORMAT,
+    closing_times,
+    pair_list_key,
+    read_candles,
+    read_module,
+    read_schedule,
+)
 from de.src.decision_engine import TrendRef
+from de.src.trading_hour import (
+    ALLOWED,
+    OUTSIDE,
+    UNKNOWN,
+    Calendars,
+    Rule,
+    Verdict,
+    read_calendars,
+)
 from de.src.util import module_token
 
 AUDIT_REFRESH_SECONDS = 30  # dấu vân tay đổi theo từng khoảng này, để trang tự tính lại cả khi Redis không đổi gì (runner chết cũng phải thấy)
@@ -66,6 +83,24 @@ def read_candle_meta(client: redis.Redis, *, key_prefix: str, symbol: str, frame
     return {stamp: (_tmu(values[0]), rules.closing_frames(values[1])) for stamp, values in zip(stamps, pipe.execute(), strict=True)}
 
 
+def utc_moment(value: float) -> datetime:
+    """Unix giây thành ``datetime`` UTC có múi giờ (khuôn trading_hour dùng)."""
+    return datetime.fromtimestamp(value, tz=timezone.utc)
+
+
+def entry_time(bar: str | pd.Timestamp, length: pd.Timedelta) -> datetime:
+    """Lúc vào lệnh sớm nhất của tín hiệu ở nến phát ``bar``: giờ ĐÓNG nến đó."""
+    return utc_moment(rules.epoch_seconds(pd.Timestamp(bar) + length))
+
+
+def symbol_calendars(ctx: chart_data.Context, symbol: str, now: float) -> Calendars:
+    """Lịch giao dịch OE ghi cho ``symbol``, chỉ các lịch dùng được lúc ``now`` (trading_hour.read_calendars). Chỉ đọc Redis."""
+    settings = ctx.plan.trading_hours
+    client = ctx.connect(settings.source, settings.source["db"])
+    records = read_schedule(client, key_prefix=settings.source["key_prefix"], symbol=symbol)
+    return read_calendars(records, now=utc_moment(now), max_age=settings.rule.max_age)
+
+
 def _result_totals(snapshot_bars: int, length: pd.Timedelta) -> tuple[float, float]:
     """Hạn lưu HASH kết quả module có thể có: hạn hiện tại, và hạn CŨ (không có 3 ngày cộng thêm) của các hàng ghi trước 2026-11-26 13:51 UTC mà chưa hết hạn."""
     current = configuration.result_retention_seconds(snapshot_bars, length)
@@ -89,12 +124,18 @@ def _stamp(value: Any) -> str:
     return pd.Timestamp(value).strftime(STAMP_FORMAT)
 
 
+def candle_closes(candles: pd.DataFrame, length: pd.Timedelta) -> pd.Series:
+    """Giờ đóng của từng nến Core theo đúng cái DE đã dùng (``audit_rules.as_run_closes``): giờ Core ghi trên nến (``data_engine.closing_times``) từ khi DE dùng giờ đó, trước đó là giờ mở cộng ``length``."""
+    return rules.as_run_closes(closing_times(candles, length), candles["bartime"] + length)
+
+
 @dataclass(frozen=True)
 class _Factor:
-    """Một yếu tố trend của profile: nến Core của khung nó, kết quả DE đã lưu và kết quả tính lại (None nếu chưa đủ nến)."""
+    """Một yếu tố trend của profile: nến Core của khung nó, giờ đóng của từng nến (giờ MỞ thành giờ ĐÓNG), kết quả DE đã lưu và kết quả tính lại (None nếu chưa đủ nến)."""
 
     ref: TrendRef
     candles: pd.DataFrame
+    closes: dict[pd.Timestamp, pd.Timestamp]
     results: pd.DataFrame
     replay: pd.DataFrame | None
 
@@ -104,11 +145,12 @@ def _read_factor(ctx: chart_data.Context, req: chart_data.ViewRequest, target: c
     factor = plan.trends[ref.name]
     candles = read_candles(target.candles, symbol=req.symbol, timeframe=ref.timeframe, key_prefix=target.source.key_prefix, snapshot_bars=chart_data.READ_BARS)
     results = read_module(target.output, symbol=req.symbol, timeframe=ref.timeframe, module=module_token(ref.name), key_prefix=plan.output["trend_prefix"], snapshot_bars=plan.snapshot_bars)
+    closes = candle_closes(candles, ref.length)
     replay = None
     if len(candles) > factor.warmup_bars:
         window = candles.tail(plan.snapshot_bars + factor.warmup_bars).reset_index(drop=True)  # cùng cỡ cửa sổ mà runner dùng
-        replay = rules.replay_bias(factor.function, factor.params, window, ref.length)
-    return _Factor(ref, candles, results, replay)
+        replay = rules.replay_bias(factor.function, factor.params, window, closes.tail(len(window)).reset_index(drop=True))
+    return _Factor(ref, candles, dict(zip(candles["bartime"], closes, strict=True)), results, replay)
 
 
 @dataclass(frozen=True)
@@ -143,6 +185,10 @@ CHECKS = {
     "E": (
         "Waits up to {wait:g} seconds before deciding",
         "After DE first sees a raw signal, it waits for the trend candles. It decides at once if every trend series already has the candle that closes at the same moment as the trigger candle (the epoch point). Otherwise it must wait the full {wait:g} seconds.",
+    ),
+    "F": (
+        "Signals respect the trading hours",
+        "A trade should not be opened just after the market opens or just before it closes. OE writes the calendar of each broker. If one broker says no, the answer is no.",
     ),
 }
 TIMES_NOTE = "How we know when DE saved something: Redis puts a countdown timer on every result when it is saved, so the time left tells us exactly when it was saved."
@@ -314,7 +360,7 @@ def _replay_check(
         ]
         if absent or extra:
             strategy, trigger, length = target.strategy, loaded.trigger, loaded.length
-            wide = _signal_set(rules.replay_raw(strategy.detect, strategy.params, trigger, length), run.start, run.last_bar)  # cả bảng nến: khác cửa sổ runner thì kết quả phụ thuộc cửa sổ (chiến lược có bộ nhớ)
+            wide = _signal_set(rules.replay_raw(strategy.detect, strategy.params, trigger, candle_closes(trigger, length)), run.start, run.last_bar)  # cả bảng nến: khác cửa sổ runner thì kết quả phụ thuộc cửa sổ (chiến lược có bộ nhớ)
             depends = wide != replayed
             status = rules.WARN if depends else rules.BAD
             text = (
@@ -346,6 +392,7 @@ def _replay_check(
 def _cards(run: _Run, finals: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     cards: list[dict[str, Any]] = []
     exceptions: list[dict[str, Any]] = []
+    closes_of = {factor.ref.name: factor.closes for factor in run.factors}
     for row in sorted(finals, key=lambda r: r["time"], reverse=True):
         ce = pd.Timestamp(row["bar"]) + run.length
         ce_unix = rules.epoch_seconds(ce)
@@ -354,13 +401,13 @@ def _cards(run: _Run, finals: list[dict[str, Any]]) -> tuple[list[dict[str, Any]
         used = rules.used_trend_bars(row["reason"])
         checks, arrivals = [], []
         for factor in run.factors:
-            reference = rules.trend_reference(list(factor.candles["bartime"]), factor.ref.length, ce)
+            reference = rules.trend_reference(factor.closes, ce)
             arrival = run.trend_arrival(factor, reference.epoch)
             checks.append(rules.epoch_factor(name=factor.ref.name, frame=factor.ref.timeframe, used=used.get(factor.ref.name), reference=reference, closing=trig_closing, arrival=arrival, decision=decision))
             if arrival is not None:
                 arrivals.append((f"{factor.ref.name}@{factor.ref.timeframe} epoch candle arrived (it closes at the same moment)", arrival - ce_unix, "arrive"))
         baseline = _baseline(run, row["bar"], row["origin"])
-        at_epoch = rules.decided_at_epoch(used, {factor.ref.name: factor.ref.length for factor in run.factors}, ce)   # luật B: mọi yếu tố đã có nến đóng đúng giờ thì DE quyết ngay
+        at_epoch = rules.decided_at_epoch(used, list(closes_of), lambda name, opened: closes_of[name].get(opened), ce)   # luật B: mọi yếu tố đã có nến đóng đúng giờ thì DE quyết ngay
         window = {**rules.window_check(decision, baseline, run.wait, at_epoch), "atEpoch": at_epoch}
         events = [("Core saved the trigger candle", None if trig_tmu is None else trig_tmu - ce_unix, "core"), *arrivals]
         raw_wrote = None if row["origin"] is None else run.written_raw.get(row["origin"])
@@ -429,10 +476,10 @@ def _wait_proof(cards: list[dict[str, Any]], wait: float) -> dict[str, Any]:
 
 
 def _decisions(
-    run: _Run, expected: dict[tuple[pd.Timestamp, str], pd.Series], cards: list[dict[str, Any]], finals: list[dict[str, Any]], replayable: bool
+    run: _Run, expected: dict[tuple[pd.Timestamp, str], pd.Series], cards: list[dict[str, Any]], finals: list[dict[str, Any]], replayable: bool, blocked: Callable[[pd.Timestamp], bool]
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     """Tín hiệu cuối mà luật engine cho ra từ nến Core (``expected``) so với tín hiệu cuối DE đã phát (``finals``/``cards``). Thiếu một tín hiệu: đang chờ cửa sổ thì chưa tính; nến trend ở điểm epoch về sau cửa sổ thì
-    GIẢI THÍCH ĐƯỢC (DE bỏ tín hiệu thô theo luật); kết quả thô của nến gốc được ghi bù hoặc không còn thì bỏ qua (publisher không phát lại tín hiệu cũ); còn lại là lỗi. Thừa một tín hiệu: nến trend về sau lúc
+    GIẢI THÍCH ĐƯỢC (DE bỏ tín hiệu thô theo luật); quy chuẩn giờ giao dịch đang bật và chặn nến đó (``blocked``) thì đúng thiết kế; kết quả thô của nến gốc được ghi bù hoặc không còn thì bỏ qua (publisher không phát lại tín hiệu cũ); còn lại là lỗi. Thừa một tín hiệu: nến trend về sau lúc
     DE quyết (DE dùng nến cũ) thì giải thích được; còn lại là lỗi."""
     exceptions: list[dict[str, Any]] = []
     actual = {(pd.Timestamp(row["bar"]), row["side"]): card for row, card in zip(sorted(finals, key=lambda r: r["time"], reverse=True), cards, strict=True)}
@@ -442,7 +489,7 @@ def _decisions(
     expected = {key: fire for key, fire in expected.items() if old_until is None or key[0] > old_until}
     actual = {key: card for key, card in actual.items() if old_until is None or key[0] > old_until}
     matched = len(set(actual) & set(expected))
-    explained = bad = pending = skipped = 0
+    explained = bad = pending = skipped = held = 0
     evidence: list[tuple[tuple[pd.Timestamp, str], str, str, str]] = [(key, "yes", "yes", "match") for key in set(actual) & set(expected)]
     for key in sorted(set(expected) - set(actual)):
         bar, side = key
@@ -453,6 +500,10 @@ def _decisions(
         if raw_wrote is None or (raw_tmu is not None and raw_wrote - raw_tmu > rules.BACKFILL_SECONDS):
             skipped += 1  # kết quả thô của nến gốc được ghi bù (restart, profile mới) hoặc không còn: DE không quyết nến này khi nó xảy ra
             evidence.append((key, "yes", "no", "skipped: the raw result was back-filled (restart or new profile)"))
+            continue
+        if blocked(bar):
+            held += 1
+            evidence.append((key, "yes", "no", "not published: outside the trading hours (by design)"))
             continue
         baseline = _baseline(run, _stamp(bar), origin_stamp)
         if baseline is None:
@@ -465,7 +516,7 @@ def _decisions(
         else:
             late = []
             for factor in run.factors:
-                reference = rules.trend_reference(list(factor.candles["bartime"]), factor.ref.length, bar + run.length)
+                reference = rules.trend_reference(factor.closes, bar + run.length)
                 arrival = run.trend_arrival(factor, reference.epoch)
                 if arrival is not None and arrival > baseline + run.wait:
                     late.append(f"the {factor.ref.name}@{factor.ref.timeframe} epoch candle {_hm(_stamp(reference.epoch))} reached DE {arrival - (baseline + run.wait):.2f} s after the wait ended")
@@ -491,7 +542,7 @@ def _decisions(
     if skipped:
         exceptions.append(_exception("C", rules.INFO, run.where, f"{skipped} expected signal(s) skipped: their raw result was back-filled (restart or new profile), so DE did not decide them live"))
     status = rules.NA if not replayable else rules.BAD if bad else rules.WARN if explained else rules.OK
-    text = f"{matched} signals match the rule. {explained} explained, {bad} wrong" + (f", {pending} still waiting" if pending else "") + (f", {skipped} skipped (back-filled results)" if skipped else "") if replayable else "Not enough candles to replay"
+    text = f"{matched} signals match the rule. {explained} explained, {bad} wrong" + (f", {pending} still waiting" if pending else "") + (f", {held} outside the trading hours" if held else "") + (f", {skipped} skipped (back-filled results)" if skipped else "") if replayable else "Not enough candles to replay"
     rows = [[f"{_hm(_stamp(bar))} {side}", expect, published, result] for (bar, side), expect, published, result in sorted(evidence, key=lambda item: item[0][0], reverse=True)[:EVIDENCE_ROWS]]
     steps = [
         "Replayed the raw signals and the trend results from the Core candles.",
@@ -499,6 +550,61 @@ def _decisions(
         "Listed the final signals the rule says should exist, and compared them with the ones DE published.",
     ]
     return _chip("C", status, text, _proof(steps, [_table("Examples: the latest signals", ["Final signal", "The rule says it should exist", "DE published it", "Result"], rows)])), exceptions
+
+
+# -- F. giờ giao dịch --------------------------------------------------------------------------------------------------------------------------
+
+
+_WINDOW_WORD = {ALLOWED: "inside", OUTSIDE: "OUTSIDE", UNKNOWN: "not judged"}
+
+
+def _trading_hours(run: _Run, symbol: str, finals: list[dict[str, Any]], verdicts: Mapping[str, Verdict], calendars: Calendars, rule: Rule) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """Mỗi tín hiệu cuối đã phát có vào lệnh trong giờ cho phép không, theo lịch OE đang ghi (``verdicts`` theo mốc nến phát). Quy chuẩn tắt: ngoài giờ chỉ là thông tin (sẽ bị chặn khi bật). Bật: tín hiệu ngoài giờ
+    mà vẫn được phát thì cần xem (phát trước khi bật, hoặc lịch đã đổi). Không có lịch dùng được thì không phán."""
+    rows = sorted(finals, key=lambda row: row["time"], reverse=True)
+    outside = [row for row in rows if verdicts[row["bar"]].state == OUTSIDE]
+    inside = sum(1 for row in rows if verdicts[row["bar"]].state == ALLOWED)
+    unknown = len(rows) - inside - len(outside)
+    level = rules.WARN if rule.enforce else rules.INFO
+    exceptions: list[dict[str, Any]] = []
+    if outside and rule.enforce:
+        exceptions += [
+            _exception("F", level, f"{run.where} · {_hm(row['bar'])} {row['side']}", "Published although the entry time is outside the trading hours. It was published before the rule was switched on, or the calendar changed.")
+            for row in outside[:LIST_MAX]
+        ]
+    elif outside:
+        listed = _listed([f"{_hm(row['bar'])} {row['side']}" for row in outside])
+        exceptions.append(_exception("F", level, run.where, f"{len(outside)} published signal(s) were outside the trading hours: {listed}. The rule is off, so they were only noted."))
+    if not rows:
+        status, text = rules.NA, "No final signal in this range"
+    elif not inside and not outside:
+        status, text = rules.NA, f"No usable calendar from OE for {symbol} yet, so nothing is judged"
+    else:
+        status = level if outside else rules.OK
+        text = f"{inside} of {inside + len(outside)} published signals were inside the trading hours"
+        if outside:
+            text += f". {len(outside)} outside" + (" although the rule is on" if rule.enforce else " (the rule is off: only noted)")
+        if unknown:
+            text += f". {unknown} not judged"
+    open_s, close_s = int(rule.open_margin.total_seconds()), int(rule.close_margin.total_seconds())
+    steps = [
+        "Read the calendars that OE wrote for this symbol, one for each cTrader account.",
+        "For each final signal, took the close of its trigger candle. That is the earliest moment OE can enter.",
+        f"Asked every calendar: is the market open from {open_s} s before that moment until {close_s} s after it? One account saying no is enough.",
+        f"Did not use calendars older than {int(rule.max_age.total_seconds() // 3600)} hours, or accounts where the symbol is switched off.",
+    ]
+    examples = [
+        [f"{_hm(row['bar'])} {row['side']}", entry_time(row["bar"], run.length).strftime("%m-%d %H:%M"), verdicts[row["bar"]].judged, _WINDOW_WORD[verdicts[row["bar"]].state], "; ".join(verdicts[row["bar"]].blocking) or "-"]
+        for row in rows[:EVIDENCE_ROWS]
+    ]
+    used = [[calendar.account, str(calendar.zone), len(calendar.schedule), len(calendar.holidays), calendar.updated_at.strftime("%m-%d %H:%M")] for calendar in calendars.usable]
+    skipped = [list(entry.split(":", 1)) for entry in calendars.ignored]
+    tables = [
+        _table("Examples: the latest signals", ["Final signal", "Entry (UTC)", "Accounts asked", "Result", "Blocked by"], examples),
+        _table("Calendars used", ["Account", "Time zone", "Open periods per week", "Holidays", "Updated (UTC)"], used),
+        _table("Calendars not used", ["Account", "Why"], skipped),
+    ]
+    return _chip("F", status, text, _proof(steps, tables, "The calendars are the ones OE holds now. A past signal is judged with today's calendar.")), exceptions
 
 
 def build_audit(ctx: chart_data.Context, req: chart_data.ViewRequest, token: str | None, *, clock: Clock = time.time) -> dict[str, Any]:
@@ -527,7 +633,8 @@ def build_audit(ctx: chart_data.Context, req: chart_data.ViewRequest, token: str
     # tính lại tín hiệu thô và tín hiệu cuối từ nến Core bằng chính hàm của engine
     raw_replay = None
     if len(trigger) > strategy.warmup_bars:
-        raw_replay = rules.replay_raw(strategy.detect, strategy.params, trigger.tail(plan.snapshot_bars + strategy.warmup_bars).reset_index(drop=True), length)
+        window = trigger.tail(plan.snapshot_bars + strategy.warmup_bars).reset_index(drop=True)
+        raw_replay = rules.replay_raw(strategy.detect, strategy.params, window, candle_closes(trigger, length).tail(len(window)).reset_index(drop=True))
     replays = {f.ref.name: f.replay for f in factors if f.replay is not None}
     replayable = raw_replay is not None and len(replays) == len(factors)
     expected: dict[tuple[pd.Timestamp, str], pd.Series] = {}
@@ -569,8 +676,12 @@ def build_audit(ctx: chart_data.Context, req: chart_data.ViewRequest, token: str
     exceptions += found
     cards, found = _cards(run, finals)
     exceptions += found
-    chip_c, found = _decisions(run, expected, cards, finals, replayable)
+    rule = plan.trading_hours.rule
+    calendars = symbol_calendars(ctx, req.symbol, run.now)
+    chip_c, found = _decisions(run, expected, cards, finals, replayable, lambda bar: rule.enforce and calendars.judge(entry_time(bar, length), rule).state == OUTSIDE)
     exceptions += found
+    verdicts = {row["bar"]: calendars.judge(entry_time(row["bar"], length), rule) for row in finals}
+    chip_f, found_f = _trading_hours(run, req.symbol, finals, verdicts, calendars, rule)
 
     wrong = sum(1 for card in cards for check in card["factors"] if check["status"] == rules.BAD)
     explained = sum(1 for card in cards for check in card["factors"] if check["status"] == rules.WARN)
@@ -591,10 +702,11 @@ def build_audit(ctx: chart_data.Context, req: chart_data.ViewRequest, token: str
     )
     chip_e = _chip("E", rules.worst(*(card["window"]["status"] for card in cards)), text_e, _wait_proof(cards, wait), wait)
     meta["counts"] = {"finals": len(finals), "expected": len(expected), "raw": len(raws)}
+    exceptions += found_f
     order = {rules.BAD: 0, rules.WARN: 1, rules.INFO: 2}
     exceptions.sort(key=lambda item: order.get(item["status"], 3))
     return {
-        "changed": True, "token": current, "meta": meta, "verdict": [chip_a, chip_b, chip_c, chip_d, chip_e], "exceptions": exceptions[:EXCEPTIONS_MAX], "signals": cards[:CARDS_MAX], "frames": frames,
+        "changed": True, "token": current, "meta": meta, "verdict": [chip_a, chip_b, chip_c, chip_d, chip_e, chip_f], "exceptions": exceptions[:EXCEPTIONS_MAX], "signals": cards[:CARDS_MAX], "frames": frames,
         "details": chart_data.table_rows(loaded),
     }
 
@@ -627,7 +739,7 @@ def build_history(ctx: chart_data.Context, *, clock: Clock = time.time) -> dict[
         if wrote is not None:
             opened = pd.Timestamp(stamp)
             lengths = {factor: configuration.timeframe_duration(frame) for factor, frame in profile.trends}
-            at_epoch = rules.decided_at_epoch(rules.used_trend_bars(comment or ""), lengths, opened + length)  # luật B: mọi yếu tố đã có nến đóng đúng giờ thì DE được quyết ngay
+            at_epoch = rules.decided_at_epoch(rules.used_trend_bars(comment or ""), lengths, lambda name, used, by_name=lengths: used + by_name[name], opened + length)  # luật B: mọi yếu tố đã có nến đóng đúng giờ thì DE được quyết ngay (giờ đóng theo lưới: không đọc nến Core cho từng tín hiệu)
             points.append({"t": rules.epoch_seconds(opened + length), "v": round(wrote - rules.epoch_seconds(opened + length), 3), "k": label, "w": float(profile.trend_wait_seconds), "e": at_epoch})
     points.sort(key=lambda point: point["t"])
     return {"points": points, "now": now, "ruleLiveSince": rules.epoch_seconds(rules.RULE_LIVE_SINCE)}

@@ -16,6 +16,8 @@ Mô tả:
          * runner, mỗi tên chiến lược hoặc yếu tố một tiến trình: nến của nguồn -> chạy hàm đã đăng ký (``detect`` của file chiến lược, hoặc hàm ``bias_<type>``) -> kết quả vào db0 (``process_module``);
          * publisher, MỘT tiến trình: kết quả chiến lược và các yếu tố ở db0 + nến khung trigger -> luật epoch, dời, hủy, hạn chờ nến trend (decision_engine.TrendWaits) -> tín hiệu cuối vào db0 và báo kênh (``process_decision``).
        Các tiến trình chỉ trao đổi qua Redis; chết hay restart tiến trình này không kéo theo tiến trình kia.
+    4. QUY CHUẨN GIỜ GIAO DỊCH (``trading_hours``, 2026-12-03): trước khi ghi một tín hiệu cuối, publisher hỏi lịch OE ghi cho symbol (trading_hour.py) và áp biên mở/đóng cửa (``HourGate``): ``enforce`` bật thì bỏ tín hiệu ngoài cửa
+       sổ, tắt thì chỉ ghi log. Không có lịch thì tín hiệu vẫn ra như thường.
 
 Không giữ logic tín hiệu hay quyết định nào: chỉ diễn giải config, nối các file lại với nhau và chạy vòng lặp.
 """
@@ -31,6 +33,7 @@ import re
 import time
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -39,7 +42,13 @@ import pandas as pd
 import redis
 import yaml
 
-from de.src.data_engine import STAMP_FORMAT, CandleClose, DataEngine, Pair
+from de.src.data_engine import (
+    STAMP_FORMAT,
+    CandleClose,
+    DataEngine,
+    Pair,
+    ScheduleReader,
+)
 from de.src.de_module import trend as trend_module
 from de.src.decision_engine import (
     MISMATCH,
@@ -62,13 +71,17 @@ from de.src.redis_connector import (
     read_config,
     write_config,
 )
+from de.src.trading_hour import OUTSIDE, Rule, read_calendars
+from de.src.trading_hour import UNKNOWN as HOURS_UNKNOWN
 from de.src.util import (
     ORDER_TYPES,
     ModuleWriter,
     SignalWriter,
+    as_utc,
     bias_rows,
     module_token,
     signal_rows,
+    signal_window,
 )
 
 LOGGER = logging.getLogger(__name__)
@@ -326,6 +339,34 @@ class Plan:
     strategies: dict[str, Strategy]
     trends: dict[str, TrendFactor]
     price_decimals: dict[str, int]
+    trading_hours: TradingHours
+
+
+@dataclass(frozen=True)
+class TradingHours:
+    """``trading_hours`` đã kiểm: ``source`` là nơi OE ghi lịch giao dịch (host, port, password, db, key_prefix) và ``rule`` là quy chuẩn áp (trading_hour.Rule)."""
+
+    source: dict[str, Any]
+    rule: Rule
+
+
+def _trading_hours(config: dict[str, Any], servers: dict[str, dict[str, Any]]) -> TradingHours:
+    """Đọc ``trading_hours`` (bắt buộc, đủ bảy khoá): ``server``, ``db``, ``key_prefix`` của nơi OE ghi lịch; ``open_margin_seconds``, ``close_margin_seconds`` (>= 0), ``max_age_seconds`` (>= 1) và ``enforce`` (true/false)."""
+    cfg = require(config, "trading_hours", "trading_hours")
+    if not isinstance(cfg, dict):
+        raise TypeError("de_config.yaml: 'trading_hours' must be a mapping")
+    for key in ("server", "db", "key_prefix", "open_margin_seconds", "close_margin_seconds", "max_age_seconds", "enforce"):
+        require(cfg, key, f"trading_hours.{key}")
+    prefix = str(cfg["key_prefix"]).strip()
+    if not prefix:
+        raise ValueError("de_config.yaml: 'trading_hours.key_prefix' must be configured")
+    if not isinstance(cfg["enforce"], bool):
+        raise TypeError("de_config.yaml: 'trading_hours.enforce' must be true or false")
+    rule = Rule(
+        open_margin=timedelta(seconds=_int(cfg, "open_margin_seconds", "trading_hours", 0)), close_margin=timedelta(seconds=_int(cfg, "close_margin_seconds", "trading_hours", 0)),
+        max_age=timedelta(seconds=_int(cfg, "max_age_seconds", "trading_hours", 1)), enforce=cfg["enforce"],
+    )
+    return TradingHours({**_endpoint(servers, cfg["server"], "trading_hours.server"), "db": _int(cfg, "db", "trading_hours", 0), "key_prefix": prefix}, rule)
 
 
 def _source(candles_cfg: dict[str, Any], servers: dict[str, dict[str, Any]]) -> Source:
@@ -339,16 +380,16 @@ def _source(candles_cfg: dict[str, Any], servers: dict[str, dict[str, Any]]) -> 
 
 
 def _output(redis_cfg: dict[str, Any], servers: dict[str, dict[str, Any]]) -> dict[str, Any]:
-    """Đọc ``redis.output``: Redis đầu ra của DE và MỘT db duy nhất cho mọi đầu ra (kết quả chiến lược ``strategy_prefix``, kết quả yếu tố trend ``trend_prefix``, tín hiệu cuối ``signal_prefix``, kênh ``channel_prefix``)."""
+    """Đọc ``redis.output``: Redis đầu ra của DE và MỘT db duy nhất cho mọi đầu ra (kết quả chiến lược ``strategy_prefix``, kết quả yếu tố trend ``trend_prefix``, tín hiệu cuối ``signal_prefix``, kênh và sổ ghi nhận mang tên kênh ``channel_prefix``)."""
     cfg = require(redis_cfg, "output", "redis.output")
     for key in ("server", "db", "strategy_prefix", "trend_prefix", "signal_prefix", "channel_prefix", "retention_seconds", "retention_max_entries"):
         require(cfg, key, f"redis.output.{key}")
     for key in ("strategy_prefix", "trend_prefix", "signal_prefix", "channel_prefix"):
         if not str(cfg[key]).strip():
             raise ValueError(f"de_config.yaml: 'redis.output.{key}' must be configured")
-    key_prefixes = [str(cfg[key]).strip() for key in ("strategy_prefix", "trend_prefix", "signal_prefix")]
+    key_prefixes = [str(cfg[key]).strip() for key in ("strategy_prefix", "trend_prefix", "signal_prefix", "channel_prefix")]
     if len(set(key_prefixes)) != len(key_prefixes):
-        raise ValueError("de_config.yaml: 'redis.output.strategy_prefix', 'trend_prefix' and 'signal_prefix' must differ from each other (they name different keys in the same db)")
+        raise ValueError("de_config.yaml: 'redis.output.strategy_prefix', 'trend_prefix', 'signal_prefix' and 'channel_prefix' must differ from each other (they name different keys in the same db)")
     retention = _int(cfg, "retention_seconds", "redis.output", 1)
     if retention > _MAX_SIGNAL_TTL_SECONDS:
         raise ValueError(f"redis.output.retention_seconds ({retention}) exceeds the 7-day maximum a signal may live ({_MAX_SIGNAL_TTL_SECONDS} seconds)")
@@ -662,6 +703,7 @@ def parse_plan(config: dict[str, Any], servers: dict[str, dict[str, Any]]) -> Pl
         strategies=strategies,
         trends=trends,
         price_decimals=_price_decimals(live, operating),
+        trading_hours=_trading_hours(config, servers),
     )
 
 
@@ -705,6 +747,8 @@ class DecisionJob:
     trend_pairs: tuple[Pair, ...]
     sink: dict[str, Any]
     store: dict[str, Any]
+    schedule_source: dict[str, Any]
+    hour_rule: Rule
 
 
 def result_retention_seconds(snapshot_bars: int, length: pd.Timedelta) -> int:
@@ -793,6 +837,8 @@ def build_decision_job(plan: Plan, local: dict[str, Any]) -> DecisionJob:
             "key_prefix": output["signal_prefix"], "price_decimals": plan.price_decimals, **plan.timeouts,
         },
         store=local["store"],
+        schedule_source={**plan.trading_hours.source, **plan.timeouts},
+        hour_rule=plan.trading_hours.rule,
     )
 
 
@@ -878,8 +924,71 @@ def _confirm_epoch(registration: Registration, claims: Sequence[Claim], candle_e
         )
 
 
+_HOUR_BOOK_LIMIT = 5000  # số phán quyết giờ giao dịch giữ trong bộ nhớ trước khi bỏ các phán quyết cũ hơn hai ngày
+
+
+def _utc_datetime(value: Any) -> datetime:
+    return datetime.fromtimestamp(as_utc(value).timestamp(), tz=timezone.utc)
+
+
+class HourGate:
+    """Cổng giờ giao dịch của publisher. Mỗi tín hiệu cuối còn hạn được phán MỘT lần theo lịch OE ghi (trading_hour.py), tại giờ ĐÓNG nến phát (lúc vào lệnh sớm nhất). ``rule.enforce`` bật: ngoài cửa sổ thì không ghi tín hiệu (bỏ hẳn,
+    không hoãn; tín hiệu thô và quyết định của engine không đổi), ``event=signal_blocked_trading_hour``; tắt: vẫn ghi, ``event=trading_hour_outside``. Không biết (chưa có lịch dùng được, hoặc đọc lỗi): ghi như thường và cảnh báo
+    ``event=trading_hour_unknown`` một lần mỗi symbol; khi symbol có lịch thì ghi ``event=trading_hour_calendar`` một lần. Sổ phán quyết chỉ ở bộ nhớ, sống qua lần nối lại Redis; ``reader`` là bộ đọc lịch của lần nối hiện tại."""
+
+    def __init__(self, rule: Rule) -> None:
+        self.rule = rule
+        self.reader: Any = None
+        self._verdicts: dict[tuple[str, str, str, pd.Timestamp], str] = {}
+        self._known: dict[str, bool] = {}  # symbol -> đã báo là có lịch (True) hay không biết (False)
+
+    def holds(self, registration: Registration, row: pd.Series, validity_seconds: int, now: pd.Timestamp) -> bool:
+        """True khi tín hiệu ở dòng ``row`` KHÔNG được ghi. Tín hiệu đã quá hạn thì không phán (SignalWriter xử lý như cũ)."""
+        opened = pd.Timestamp(row["bartime"])
+        entry, expires = signal_window(registration.trigger_length, opened, validity_seconds)
+        if as_utc(now) >= expires:
+            return False
+        key = (registration.strategy, registration.symbol, registration.trigger_tf, opened)
+        state = self._verdicts.get(key)
+        if state is None:
+            if len(self._verdicts) >= _HOUR_BOOK_LIMIT:
+                self._verdicts = {kept: value for kept, value in self._verdicts.items() if kept[3] >= opened - pd.Timedelta(days=2)}
+            state = self._verdicts[key] = self._judge(registration, opened, entry, now)
+        return self.rule.enforce and state == OUTSIDE
+
+    def _judge(self, registration: Registration, opened: pd.Timestamp, entry: pd.Timestamp, now: pd.Timestamp) -> str:
+        symbol = registration.symbol
+        try:
+            calendars = read_calendars(self.reader.read(symbol), now=_utc_datetime(now), max_age=self.rule.max_age)
+            verdict = calendars.judge(_utc_datetime(entry), self.rule)
+        except Exception as exc:  # noqa: BLE001 -- lịch không bao giờ được làm mất tín hiệu hay làm chết publisher
+            self._announce(symbol, False, f"read_failed:{type(exc).__name__}", ())
+            return HOURS_UNKNOWN
+        if verdict.state == HOURS_UNKNOWN:
+            self._announce(symbol, False, "no_usable_calendar" if verdict.ignored else "no_calendar", verdict.ignored)
+            return HOURS_UNKNOWN
+        self._announce(symbol, True, str(verdict.judged), verdict.ignored)
+        if verdict.state == OUTSIDE:
+            LOGGER.info(
+                "event=%s strategy=%s symbol=%s timeframe=%s bartime=%s entry=%s judged=%d blocking=%s",
+                "signal_blocked_trading_hour" if self.rule.enforce else "trading_hour_outside", registration.strategy, symbol, registration.trigger_tf, opened.strftime(STAMP_FORMAT),
+                _utc_datetime(entry).strftime(STAMP_FORMAT), verdict.judged, ";".join(verdict.blocking).replace(" ", "_"),
+            )
+        return verdict.state
+
+    def _announce(self, symbol: str, known: bool, detail: str, ignored: tuple[str, ...]) -> None:
+        if self._known.get(symbol) == known:
+            return
+        self._known[symbol] = known
+        skipped = ";".join(ignored).replace(" ", "_") or "-"
+        if known:
+            LOGGER.info("event=trading_hour_calendar symbol=%s accounts=%s ignored=%s enforce=%s", symbol, detail, skipped, self.rule.enforce)
+        else:
+            LOGGER.warning("event=trading_hour_unknown symbol=%s reason=%s ignored=%s enforce=%s", symbol, detail, skipped, self.rule.enforce)
+
+
 def process_decision(
-    job: DecisionJob, strategy_engine: Any, trend_engine: Any, candle_engine: Any, writer: Any, registration: Registration, now: pd.Timestamp, waits: TrendWaits
+    job: DecisionJob, strategy_engine: Any, trend_engine: Any, candle_engine: Any, writer: Any, registration: Registration, now: pd.Timestamp, waits: TrendWaits, *, hours: HourGate | None = None
 ) -> int:
     """Một ô quyết định cần đánh giá lại (kết quả chiến lược, một yếu tố trend hoặc nến khung trigger của nó vừa đổi): đọc kết quả chiến lược, nến khung trigger và kết quả của từng yếu tố tham chiếu, để
     decision_engine.TrendWaits.decide ra các tín hiệu cuối đang đến lúc phát, rồi ghi từng tín hiệu (``now`` chỉ để kiểm hạn hiệu lực; ``waits`` là sổ cửa sổ chờ của tiến trình publisher, có đồng hồ thật riêng). Mỗi tín hiệu
@@ -910,6 +1019,8 @@ def process_decision(
         )
     published = 0
     for row in decision.fires:
+        if hours is not None and hours.holds(registration, row, profile.validity_seconds, now):
+            continue
         outcome = writer.publish(
             strategy=registration.strategy, timeframe=registration.trigger_tf, symbol=registration.symbol, row=row,
             length=registration.trigger_length, validity_seconds=profile.validity_seconds, order_type=profile.order_type, now=now,
@@ -956,11 +1067,13 @@ def _run_loop(
     clock: Callable[[], float] = time.monotonic,
     should_stop: Callable[[], bool] = lambda: False,
     due: Callable[[], Iterable[Any]] | None = None,
+    wake: Callable[[], float | None] | None = None,
 ) -> None:
     """Vòng lặp sự kiện chung của mọi loại tiến trình. Sự kiện keyspace chỉ đánh dấu việc "bẩn"; vòng lặp lấy từng việc bẩn và chạy ``step`` trên dữ liệu mới nhất, nên nhiều sự kiện của cùng một việc
     (đợt ghi bù) gộp thành một lần xử lý. Giữa hai việc luôn hút tiếp event đang chờ. Lúc khởi động quét toàn bộ việc MỘT lần (``process_on_startup``) để bù những gì đã tới lúc tiến trình tắt; không có nhịp
-    quét định kỳ. ``route`` đổi cặp của sự kiện thành CÁC khoá việc. ``changed`` báo config trên Redis có phiên bản mới: vòng lặp raise ``_Reload``. ``due`` (tuỳ chọn, chỉ publisher dùng) trả các khoá việc vừa tới hạn
-    chờ (``TrendWaits.due_cells``): chúng bị đánh dấu "bẩn" như có sự kiện, vì không có sự kiện nào đánh thức việc đúng lúc hết cửa sổ chờ. Chạy mãi; test dừng bằng ``should_stop``."""
+    quét định kỳ. ``route`` đổi cặp của sự kiện thành CÁC khoá việc. ``changed`` báo config trên Redis có phiên bản mới: vòng lặp raise ``_Reload``. ``due`` (tuỳ chọn) trả các khoá việc vừa tới hạn
+    chờ (publisher: ``TrendWaits.due_cells``) hoặc cặp nến cần đọc lại vì event tới trước LIST của Core (``DataEngine.due_pairs``, cả runner lẫn publisher): chúng bị đánh dấu "bẩn" như có sự kiện, vì không có sự kiện nào đánh thức việc đúng lúc đó.
+    ``wake`` (tuỳ chọn) trả số giây tới lần đọc lại gần nhất, hoặc None nếu không có việc nào đang hẹn: khi không còn việc bẩn, vòng lặp chỉ chờ tối đa chừng đó thay vì trọn ``wait_seconds``. Chạy mãi; test dừng bằng ``should_stop``."""
     dirty: dict[Any, None] = {}
     pending: set[Any] = set()
     started = clock()
@@ -974,6 +1087,10 @@ def _run_loop(
         if changed():
             raise _Reload
         timeout = 0.0 if dirty else wait_seconds
+        if wake is not None and not dirty:
+            soon = wake()
+            if soon is not None:
+                timeout = min(timeout, soon)
         for engine in engines:
             for pair in engine.poll_events(timeout / len(engines)):
                 for key in route(pair):
@@ -1010,6 +1127,7 @@ def run_module_lane(
     _run_loop(
         engines=[engine], keys=keys, route=lambda pair: (pair,), step=lambda pair: _guarded(lambda: process_module(job, engine, writer, pair), pair),
         changed=lambda: bool(watcher.poll(0.0)), process_on_startup=job.process_on_startup, wait_seconds=_IDLE_WAIT_SECONDS, clock=clock, should_stop=should_stop,
+        due=engine.due_pairs, wake=engine.retry_in,  # cặp nến mà event tới trước LIST của Core: đọc lại đúng lúc, không đợi nến kế
     )
 
 
@@ -1022,24 +1140,26 @@ def run_decision_lane(
     watcher: Any,
     *,
     waits: TrendWaits,
+    hours: HourGate | None = None,
     now: Callable[[], pd.Timestamp] = lambda: pd.Timestamp.now(tz="UTC"),
     clock: Callable[[], float] = time.monotonic,
     should_stop: Callable[[], bool] = lambda: False,
 ) -> None:
     """Vòng lặp sự kiện của một tiến trình publisher (xem ``_run_loop``): mỗi ô bẩn chạy ``process_decision``; sự kiện của kết quả chiến lược, của một yếu tố trend hoặc của nến khung trigger đều đánh dấu ô đó.
-    ``waits`` là sổ cửa sổ chờ nến trend của tiến trình (do người gọi giữ để sống qua lần nối lại Redis); ô nào vừa hết cửa sổ chờ (``waits.due_cells``) được đánh giá lại dù không có sự kiện."""
+    ``waits`` là sổ cửa sổ chờ nến trend của tiến trình (do người gọi giữ để sống qua lần nối lại Redis); ô nào vừa hết cửa sổ chờ (``waits.due_cells``) được đánh giá lại dù không có sự kiện; ô có nến khung trigger đang chờ LIST của Core bắt kịp event (``candle_engine.due_pairs``) cũng vậy."""
     cells = {(registration.strategy, registration.symbol, registration.trigger_tf): registration for registration in job.registrations}
     _run_loop(
         engines=[strategy_engine, trend_engine, candle_engine],
         keys=job.registrations,
         route=lambda pair: job.routes.get(pair, ()),
-        step=lambda registration: _guarded(lambda: process_decision(job, strategy_engine, trend_engine, candle_engine, writer, registration, now(), waits), registration),
+        step=lambda registration: _guarded(lambda: process_decision(job, strategy_engine, trend_engine, candle_engine, writer, registration, now(), waits, hours=hours), registration),
         changed=lambda: bool(watcher.poll(0.0)),
         process_on_startup=job.process_on_startup,
         wait_seconds=_DECISION_WAIT_SECONDS,
         clock=clock,
         should_stop=should_stop,
-        due=lambda: [cells[cell] for cell in waits.due_cells() if cell in cells],
+        due=lambda: [cells[cell] for cell in waits.due_cells() if cell in cells] + [key for pair in candle_engine.due_pairs() for key in job.routes.get(pair, ())],
+        wake=candle_engine.retry_in,
     )
 
 
@@ -1063,26 +1183,29 @@ def _run_module_forever(job: ModuleJob) -> None:
 def _run_decision_forever(job: DecisionJob) -> None:
     """Như ``_run_module_forever`` cho publisher: nối nến của nguồn, kết quả chiến lược, kết quả các yếu tố trend (hai bộ đọc, hai tiền tố) và đầu ra ở db0 của DE, nghe các cặp của mọi ô, chạy vòng lặp mãi mãi.
     Redis đầu ra phải bật lớp 'K' + 'h' của notify-keyspace-events (thiếu thì ``check_keyspace_flags`` báo RuntimeError rõ ràng ngay lúc khởi động). Sổ cửa sổ chờ nến trend ``waits`` được tạo MỘT lần ở đây (đồng hồ thật ``time.monotonic``) nên sống qua các lần
-    nối lại Redis (mất khi tiến trình khởi động lại hoặc nạp lại config)."""
+    nối lại Redis (mất khi tiến trình khởi động lại hoặc nạp lại config). Cổng giờ giao dịch ``hours`` cũng được tạo một lần; mỗi lần nối nó nhận bộ đọc lịch mới."""
     waits = TrendWaits(time.monotonic)
+    hours = HourGate(job.hour_rule)
 
     def connect(register_part: Callable[[Any], Any]) -> tuple[Any, Any, Any, Any, Any]:
         candle_engine = register_part(DataEngine(**job.candle_source, pairs=job.candle_pairs))
         strategy_engine = register_part(DataEngine(**job.strategy_source, pairs=job.strategy_pairs))
         trend_engine = register_part(DataEngine(**job.trend_source, pairs=job.trend_pairs))
         writer = register_part(SignalWriter(**job.sink))
+        hours.reader = register_part(ScheduleReader(**job.schedule_source))
         candle_engine.ping()
         strategy_engine.ping()
         trend_engine.ping()
         writer.ping()
-        LOGGER.info("event=redis_connected candle_db=%s output_db=%s", job.candle_source["db"], job.sink["db"])
+        hours.reader.ping()
+        LOGGER.info("event=redis_connected candle_db=%s output_db=%s schedule_db=%s", job.candle_source["db"], job.sink["db"], job.schedule_source["db"])
         candle_flags, output_flags = candle_engine.check_keyspace_flags(), strategy_engine.check_keyspace_flags()
         trend_engine.check_keyspace_flags()
         subscribed = candle_engine.subscribe() + strategy_engine.subscribe() + trend_engine.subscribe()
         LOGGER.info("event=subscribed candle_flags=%s output_flags=%s patterns=%d registrations=%d", candle_flags, output_flags, subscribed, len(job.registrations))
         return strategy_engine, trend_engine, candle_engine, writer, _watcher_parts(job.store, register_part)
 
-    keep_connected(connect, lambda parts: run_decision_lane(job, *parts, waits=waits), retry_delay_seconds=job.reconnect_delay_seconds)
+    keep_connected(connect, lambda parts: run_decision_lane(job, *parts, waits=waits, hours=hours), retry_delay_seconds=job.reconnect_delay_seconds)
 
 
 # -- lối vào của main.py --------------------------------------------------------------------------------------------------------------------------------

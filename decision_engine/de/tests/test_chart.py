@@ -164,7 +164,7 @@ class Scenario:
         self.fire = decided.fires[0]
         self.final_at = self.fire["bartime"]
         put_rows(self.output, "L_DE_MACROSS_US30_M10", [(stamp_of(self.final_at), self.final_fields(self.fire))])
-        stores = {("127.0.0.1", 6379, 0): self.candles, ("127.0.0.1", 6380, 0): self.output}
+        stores = {("127.0.0.1", 6379, 0): self.candles, ("127.0.0.1", 6380, 0): self.output, ("127.0.0.1", 6380, 3): FakeStore()}   # db3: lịch giao dịch do OE ghi (kịch bản này chưa có)
         self.context = chart_data.Context(7, plan(), lambda endpoint, db: stores[(endpoint["host"], int(endpoint["port"]), db)])
 
     @staticmethod
@@ -470,7 +470,7 @@ def test_the_chart_and_the_audit_are_two_pages_that_link_to_each_other(scenario:
     assert b'id="nav-chart"' in audit.data and b"/api/audit" in audit.data and b"/api/audit/history" in audit.data and b"/api/view" not in audit.data and b"LightweightCharts" not in audit.data
     assert client.get("/signals").status_code == 404 and client.get("/api/signals?strategy=ma_cross&symbol=US30").status_code == 404   # trang bảng cũ đã bị Audit thay
     data = client.get("/api/audit?strategy=ma_cross&symbol=US30").get_json()
-    assert data["changed"] is True and [c["key"] for c in data["verdict"]] == list("ABCDE") and "panes" not in data
+    assert data["changed"] is True and [c["key"] for c in data["verdict"]] == list("ABCDEF") and "panes" not in data
     bad = client.get("/api/audit?strategy=nope&symbol=US30")
     assert bad.status_code == 400 and "strategy 'nope' is not one of" in bad.get_json()["error"]
     history = client.get("/api/audit/history").get_json()
@@ -526,7 +526,7 @@ REDIS_WRITE_OR_LISTEN_NAMES = {
     "set", "setex", "hset", "hmset", "hdel", "rpush", "lpush", "ltrim", "lset", "lrem", "incr", "expire", "expireat", "delete", "unlink", "eval", "evalsha", "publish", "xadd",
     "flushdb", "flushall", "config_set", "psubscribe", "subscribe", "pubsub", "get_message",
 }  # fmt: skip  (không có "rename": chart_data gọi ``DataFrame.rename`` của pandas để đổi tên cột, trùng tên lệnh RENAME của Redis)
-ALLOWED_ENGINE_IMPORTS = {"de.src.chart", "de.src.configuration", "de.src.data_engine", "de.src.decision_engine", "de.src.indicator", "de.src.redis_connector", "de.src.util"}
+ALLOWED_ENGINE_IMPORTS = {"de.src.chart", "de.src.configuration", "de.src.data_engine", "de.src.decision_engine", "de.src.indicator", "de.src.redis_connector", "de.src.trading_hour", "de.src.util"}
 
 
 @pytest.mark.parametrize("name", ["chart_data", "chart_server", "audit_data", "audit_rules"])

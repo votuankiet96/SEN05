@@ -26,3 +26,7 @@ sl_config.yaml
 /de/logs/
 /des/logs/
 /strategy_lab/logs/
+
+# Local-only (not part of the DE baseline)
+/graphify-out/
+/catchup.md

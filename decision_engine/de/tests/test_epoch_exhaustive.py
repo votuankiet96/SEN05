@@ -41,8 +41,11 @@ def at(minutes: int) -> pd.Timestamp:
     return ORIGIN + minutes * MINUTE
 
 
-def _closes(minutes: list[int]) -> pd.DataFrame:
-    return pd.DataFrame({"close_time": pd.Series([at(m) for m in minutes], dtype="datetime64[us]")})
+def _closes(minutes: list[int], length: int) -> pd.DataFrame:
+    """Nến trend đầy đủ (không bị cắt): đóng lúc ``m`` thì mở ``length`` phút trước."""
+    return pd.DataFrame(
+        {"bartime": pd.Series([at(m - length) for m in minutes], dtype="datetime64[us]"), "close_time": pd.Series([at(m) for m in minutes], dtype="datetime64[us]")}
+    )
 
 
 # =============================================================================
@@ -67,7 +70,7 @@ def test_reference_state_va_merge_dung_voi_moi_tap_nen_trend_da_ve_moi_do_dai_kh
     for length in (2, 3):
         for ce in range(1, 9):
             for number, combo in enumerate(subsets):
-                reference = _closes(list(combo))
+                reference = _closes(list(combo), length)
                 state = reference_state(reference, at(ce), length * MINUTE)
                 assert state == model_state({close: 1 for close in combo}, ce, length), (length, ce, combo)
                 seen[state] += 1
@@ -78,6 +81,51 @@ def test_reference_state_va_merge_dung_voi_moi_tap_nen_trend_da_ve_moi_do_dai_kh
                 expected = max((close for close in combo if close <= ce), default=None)
                 assert (pd.isna(chosen) and expected is None) or chosen == at(expected), (length, ce, combo)  # nến gần nhất không muộn hơn Ce; không bao giờ nhìn nến đóng sau Ce
     assert all(count > 100 for count in seen.values())  # miền không rỗng: đủ ca của cả ba trạng thái
+
+
+def model_state_with_cuts(arrived: list[tuple[int, int]], ce: int, length: int) -> str:
+    """Như ``model_state`` nhưng nến trend có thể BỊ CẮT: ``arrived`` là (giờ mở, giờ đóng THẬT) với giờ đóng thật <= giờ mở + length. PRESENT khi có nến đóng THẬT đúng ce; DUE/NONE tính theo LƯỚI (giờ mở + length)."""
+    if not arrived:
+        return DUE
+    if any(close == ce for _, close in arrived):
+        return PRESENT
+    newest = max(opened for opened, _ in arrived) + length
+    return DUE if newest < ce and ce - newest == length else NONE
+
+
+def test_reference_state_va_merge_voi_nen_trend_bi_cat_ngan_dung_gio_dong_that_cho_nen_dang_dung_va_luoi_cho_den_han() -> None:
+    """Mọi tập nến trend (tới 3 nến, mở ở 0..5, mỗi nến có thể bị cắt ngắn tới 1 phút): trạng thái đúng mô hình; nến được chọn là nến có giờ đóng THẬT gần nhất không muộn hơn Ce, kèm giờ MỞ thật của nó."""
+    seen = {PRESENT: 0, DUE: 0, NONE: 0}
+    cut = number = 0
+    for length in (2, 3):
+        for combo_opens in [c for size in range(4) for c in itertools.combinations(range(6), size)]:
+            for closes in itertools.product(*[range(o + 1, o + length + 1) for o in combo_opens]):
+                if len(set(closes)) != len(closes):
+                    continue  # hai nến cùng giờ đóng thật: không có nến "đóng gần nhất" duy nhất (Core không ghi vậy)
+                pairs = list(zip(combo_opens, closes, strict=True))
+                number += 1
+                cut += sum(1 for opened, close in pairs if close < opened + length)
+                reference = pd.DataFrame(
+                    {
+                        "bartime": pd.Series([at(o) for o, _ in pairs], dtype="datetime64[us]"), "close_time": pd.Series([at(c) for _, c in pairs], dtype="datetime64[us]"),
+                        "value": 1.0,
+                    }
+                )
+                for ce in range(1, 10):
+                    state = reference_state(reference, at(ce), length * MINUTE)
+                    assert state == model_state_with_cuts(pairs, ce, length), (length, ce, pairs)
+                    seen[state] += 1
+                    if number % 4:
+                        continue  # ghép nến kiểm trên một phần tư số tập (chậm hơn nhiều so với hỏi trạng thái)
+                    entry = pd.DataFrame({"bartime": pd.Series([at(ce - 1)], dtype="datetime64[us]"), "close_time": pd.Series([at(ce)], dtype="datetime64[us]")})
+                    merged = merge_closed_reference(entry, reference, ["value"], ref_close_name="used", ref_open_name="used_open")
+                    candidates = [(close, opened) for opened, close in pairs if close <= ce]
+                    if candidates:
+                        close, opened = max(candidates)
+                        assert merged["used"].iloc[0] == at(close) and merged["used_open"].iloc[0] == at(opened), (length, ce, pairs)
+                    else:
+                        assert pd.isna(merged["used"].iloc[0]) and pd.isna(merged["used_open"].iloc[0]), (length, ce, pairs)
+    assert all(count > 100 for count in seen.values()) and cut > 1000  # đủ ca của cả ba trạng thái và đủ nến bị cắt
 
 
 # =============================================================================

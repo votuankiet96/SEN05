@@ -203,6 +203,59 @@ def write_list_hash(
     return bool(int(client.eval(*_eval_args(list_key, stamp, fields, retention_seconds, max_entries, channel, message))))
 
 
+# Như _WRITE_LIST_HASH_SCRIPT nhưng ghi thêm MỘT SỔ GHI NHẬN cùng lúc, và luôn có kênh. KEYS[1]=hash tín hiệu KEYS[2]=list tín hiệu KEYS[3]=hash sổ KEYS[4]=list sổ;
+# ARGV[1]=mốc ARGV[2]=retention_seconds ARGV[3]=max_entries ARGV[4]=kênh ARGV[5]=message ARGV[6]=số phần tử ARGV của field tín hiệu (2 x số field)
+# ARGV[7..]=field1 value1 ... của tín hiệu rồi (hết phần đó) field1 value1 ... của sổ. Tín hiệu và sổ dùng chung hạn lưu và số mốc tối đa.
+# Chưa có HASH tín hiệu thì trong MỘT vòng gọi nguyên tử: ghi tín hiệu, ghi sổ (mỗi mốc đúng một lần: HASH sổ đã có thì không thêm mốc vào LIST sổ lần nữa), rồi PUBLISH. Nên sổ có dòng
+# của một mốc khi và chỉ khi tín hiệu của mốc đó được ghi từ lúc có sổ; không bao giờ lệch nhau. Tín hiệu đã có HASH thì không làm gì (kể cả sổ), như script không sổ.
+_WRITE_LIST_HASH_RECORD_SCRIPT = """
+local function push(hash_key, list_key, first, last)
+  redis.call('HSET', hash_key, unpack(ARGV, first, last))
+  redis.call('EXPIRE', hash_key, ARGV[2])
+  redis.call('RPUSH', list_key, ARGV[1])
+  local excess = redis.call('LLEN', list_key) - tonumber(ARGV[3])
+  while excess > 0 do
+    local oldest = redis.call('LPOP', list_key)
+    redis.call('DEL', list_key .. ':' .. oldest)
+    excess = excess - 1
+  end
+end
+if redis.call('EXISTS', KEYS[1]) == 1 then
+  return 0
+end
+local signal_last = 6 + tonumber(ARGV[6])
+push(KEYS[1], KEYS[2], 7, signal_last)
+if redis.call('EXISTS', KEYS[3]) == 0 then
+  push(KEYS[3], KEYS[4], signal_last + 1, #ARGV)
+end
+redis.call('PUBLISH', ARGV[4], ARGV[5])
+return 1
+"""
+
+
+def write_list_hash_with_record(
+    client: redis.Redis,
+    *,
+    list_key: str,
+    stamp: str,
+    fields: dict[str, str],
+    record_list_key: str,
+    record_fields: dict[str, str],
+    retention_seconds: int,
+    max_entries: int,
+    channel: str,
+    message: str,
+) -> bool:
+    """Ghi MỘT mốc theo List–Hash (như ``write_list_hash``) VÀ một dòng sổ ghi nhận cùng mốc (HASH ``{record_list_key}:{stamp}``, mốc nối cuối LIST ``record_list_key``), rồi PUBLISH ``message`` lên ``channel``, tất cả nguyên tử
+    và đúng một lần. Mốc đã có sẵn thì không làm gì. Trả về True chỉ khi nó thật sự ghi."""
+    signal_args = [item for pair in fields.items() for item in pair]
+    record_args = [item for pair in record_fields.items() for item in pair]
+    return bool(int(client.eval(
+        _WRITE_LIST_HASH_RECORD_SCRIPT, 4, f"{list_key}:{stamp}", list_key, f"{record_list_key}:{stamp}", record_list_key,
+        stamp, str(int(retention_seconds)), str(int(max_entries)), channel, message, str(len(signal_args)), *signal_args, *record_args,
+    )))
+
+
 def hash_exists(client: redis.Redis, key: str) -> bool:
     """HASH ``key`` có tồn tại không (một mốc List–Hash đã ghi chưa). Chỉ đọc, không ghi gì."""
     return bool(client.exists(key))

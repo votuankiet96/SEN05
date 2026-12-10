@@ -192,6 +192,51 @@ def test_write_list_hash_khong_kenh_thi_kenh_rong() -> None:
     assert call["channel"] == "" and call["message"] == ""
 
 
+class _RawEval:
+    """Chỉ nhận EVAL và giữ nguyên số khoá và đối số gửi lên Redis (RecordingRedis đã chuẩn hoá khuôn của script có sổ nên không dùng được để kiểm đúng thứ tự đối số)."""
+
+    def __init__(self, result: int = 1) -> None:
+        self.result = result
+        self.sent: list[tuple] = []
+
+    def eval(self, script: str, numkeys: int, *args: object) -> int:
+        self.sent.append((script, numkeys, args))
+        return self.result
+
+
+RECORD_KWARGS = {
+    "list_key": "L_DE_MACROSS_US30_H1", "stamp": "2026-11-03 04:00:00", "fields": {"a": "1", "b": "hai"}, "record_list_key": "L_CHANNEL_MACROSS_US30_H1",
+    "record_fields": {"tradeSide": "1"}, "retention_seconds": 604800, "max_entries": 500, "channel": "L_CHANNEL_MACROSS_US30_H1", "message": "2026-11-03 04:00:00",
+}
+
+
+def test_write_list_hash_with_record_gui_bon_khoa_va_doi_so_dung_thu_tu() -> None:
+    client = _RawEval()
+    assert redis_connector.write_list_hash_with_record(client, **RECORD_KWARGS) is True
+    script, numkeys, args = client.sent[0]
+    assert script is redis_connector._WRITE_LIST_HASH_RECORD_SCRIPT and numkeys == 4
+    assert args == (
+        "L_DE_MACROSS_US30_H1:2026-11-03 04:00:00", "L_DE_MACROSS_US30_H1", "L_CHANNEL_MACROSS_US30_H1:2026-11-03 04:00:00", "L_CHANNEL_MACROSS_US30_H1",  # KEYS: hash và list tín hiệu, hash và list sổ
+        "2026-11-03 04:00:00", "604800", "500", "L_CHANNEL_MACROSS_US30_H1", "2026-11-03 04:00:00",  # ARGV[1..5]: mốc, hạn lưu, số mốc tối đa, kênh, message
+        "4", "a", "1", "b", "hai",  # ARGV[6]: số phần tử của field tín hiệu (2 x 2), rồi field tín hiệu
+        "tradeSide", "1",  # cuối cùng field của sổ
+    )
+
+
+def test_write_list_hash_with_record_tra_ve_dung_ket_qua_cua_redis() -> None:
+    assert redis_connector.write_list_hash_with_record(_RawEval(0), **RECORD_KWARGS) is False  # tín hiệu đã có sẵn: Redis báo 0
+
+
+def test_script_ghi_kem_so_chi_ghi_so_khi_chua_co_va_publish_sau_khi_ghi_ca_hai() -> None:
+    script = redis_connector._WRITE_LIST_HASH_RECORD_SCRIPT
+    exists_signal, push_signal = script.index("EXISTS', KEYS[1]"), script.index("push(KEYS[1]")
+    exists_record, push_record, publish = script.index("EXISTS', KEYS[3]"), script.index("push(KEYS[3]"), script.index("PUBLISH")
+    assert exists_signal < push_signal < exists_record < push_record < publish  # tín hiệu đã có thì dừng trước khi ghi gì; sổ chỉ ghi khi chưa có; PUBLISH sau cả hai lần ghi
+    assert "return 0" in script and "== 0 then" in script[exists_record - 40 : exists_record + 60]  # HASH sổ đã có thì không thêm mốc vào LIST sổ lần nữa
+    push_body = script[: script.index("end\nif redis.call('EXISTS', KEYS[1])")]
+    assert push_body.index("HSET") < push_body.index("EXPIRE") < push_body.index("RPUSH") < push_body.index("LPOP") < push_body.index("DEL")  # cùng luật hạn lưu và cắt mốc cũ như script không sổ
+
+
 def test_script_ghi_chi_publish_khi_co_kenh_va_bo_qua_khi_hash_da_co() -> None:
     script = redis_connector._WRITE_LIST_HASH_SCRIPT
     assert script.index("EXISTS") < script.index("HSET") < script.index("EXPIRE") < script.index("RPUSH") < script.index("LPOP") < script.index("DEL") < script.index("PUBLISH")

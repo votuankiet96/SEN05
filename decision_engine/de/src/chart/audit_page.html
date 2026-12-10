@@ -38,10 +38,6 @@
   #history { display: block; }
   .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 11px; color: var(--muted); margin: 4px 0 8px; }
   .legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; }
-  .ex { display: grid; grid-template-columns: 52px 22px minmax(180px, 320px) 1fr; gap: 8px; align-items: baseline; padding: 5px 0; border-bottom: 1px solid var(--line); font-size: 12px; }
-  .ex .where { color: #cbd5e1; overflow-wrap: anywhere; }
-  .ex .text { color: var(--muted); overflow-wrap: anywhere; }
-  .empty { font-size: 13px; color: var(--ok); padding: 4px 0 10px; }
   .card { background: #111c33; border: 1px solid #334155; border-left: 5px solid var(--na); border-radius: 6px; margin-bottom: 8px; padding: 8px 10px; }
   .card.ok { border-left-color: var(--ok); } .card.info { border-left-color: var(--info); } .card.warn { border-left-color: var(--warn); } .card.bad { border-left-color: var(--bad); }
   .card-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 13px; }
@@ -119,12 +115,6 @@
 </section>
 
 <section>
-  <h2>Things to look at</h2>
-  <p class="why">Only what needs a look, each with the reason. <b>FAIL</b> = DE did something it should not. <b>CHECK</b> = allowed, but good to know (for example a trend candle came late, so DE used the older one). <b>NOTE</b> = only information, not a problem (for example back-filled results saved after a restart).</p>
-  <div id="exceptions"></div>
-</section>
-
-<section>
   <h2>Final signals DE published</h2>
   <p class="why">One card per final signal. The small labels say which trend candle each trend series used (the epoch rule) and how long DE waited. Open a card to see what happened, second by second, after the trigger candle closed.</p>
   <div id="cards"></div>
@@ -148,7 +138,7 @@
   const el = {
     strategy: $("strategy"), symbol: $("symbol"), bars: $("bars"), auto: $("auto"), refresh: $("refresh"), dot: $("live-dot"), navChart: $("nav-chart"),
     config: $("config"), pair: $("pair"), range: $("range"), updated: $("updated"), error: $("error"), warnings: $("warnings"),
-    verdict: $("verdict"), proofs: $("proofs"), exceptions: $("exceptions"), cards: $("cards"), history: $("history"), historyNote: $("history-note"),
+    verdict: $("verdict"), proofs: $("proofs"), cards: $("cards"), history: $("history"), historyNote: $("history-note"),
     frames: document.querySelector("#frames tbody"), raw: document.querySelector("#raw tbody"), rawBox: $("raw-box"),
   };
   const initialQuery = Object.fromEntries(new URLSearchParams(window.location.search));
@@ -312,16 +302,6 @@
     } catch (err) { /* lần sau thử lại */ }
   }
 
-  // ------------------------------------------------------------- ngoại lệ
-  function renderExceptions(list) {
-    if (!list.length) { el.exceptions.replaceChildren(make("div", "empty", "Nothing to look at in this range.")); return; }
-    el.exceptions.replaceChildren(...list.map((e) => {
-      const row = make("div", "ex");
-      row.append(badge(e.status), make("b", "", e.check), make("span", "where", e.where), make("span", "text", e.text));
-      return row;
-    }));
-  }
-
   // ------------------------------------------------------------------ thẻ
   function factorPill(f) {
     let text;
@@ -416,7 +396,7 @@
   }
   function clearView() {
     view = null; token = null; viewKey = "";
-    [el.verdict, el.proofs, el.exceptions, el.cards, el.frames, el.raw].forEach((node) => node.replaceChildren());
+    [el.verdict, el.proofs, el.cards, el.frames, el.raw].forEach((node) => node.replaceChildren());
     el.pair.textContent = ""; el.range.textContent = ""; el.warnings.textContent = "";
   }
   async function ensureCatalog(version) {
@@ -446,7 +426,7 @@
       if (await ensureCatalog(payload.meta.configVersion)) { reload(); return; }
       if (payload.changed === false) return;
       view = payload; viewKey = key; token = payload.token;
-      renderMeta(payload.meta); renderVerdict(payload.verdict); renderExceptions(payload.exceptions); renderCards(payload.signals); renderFrames(payload.frames);
+      renderMeta(payload.meta); renderVerdict(payload.verdict); renderCards(payload.signals); renderFrames(payload.frames);
       if (el.rawBox.open) renderRaw();
       el.warnings.textContent = payload.meta.warnings.join(" · ");
     } catch (err) {

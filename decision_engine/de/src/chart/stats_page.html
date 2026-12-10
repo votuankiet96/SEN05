@@ -121,6 +121,13 @@
 </section>
 
 <section>
+  <h2>Trading hours</h2>
+  <p class="why">A trade should not be opened just after the market opens or just before it closes. OE writes the calendar of each cTrader account. If one account says no, the answer is no. Each published signal is judged at the close of its trigger candle, with the calendar OE holds now.</p>
+  <div class="kv" id="hours-note"></div>
+  <div class="scroll"><table class="grid" id="hours"><thead><tr><th>Symbol</th><th class="num">Calendars used</th><th class="num">Calendars not used</th><th class="num">Published inside the hours</th><th class="num">Published outside</th><th class="num">Not judged</th></tr></thead><tbody></tbody></table></div>
+</section>
+
+<section>
   <h2>Things to look at</h2>
   <p class="why">Only what needs a look. <b>FAIL</b> = something that should not happen, for example a published signal with no OE order. <b>CHECK</b> = allowed, but good to know. <b>NOTE</b> = information only. Under each line, "Why" says what we looked at and why it got that level.</p>
   <div id="attention"></div>
@@ -135,11 +142,12 @@
     <label>Result <select id="f-result"></select></label>
     <label>Epoch <select id="f-epoch"></select></label>
     <label>OE <select id="f-oe"></select></label>
+    <label>Trading hours <select id="f-window"></select></label>
     <button id="f-clear">Clear filters</button>
     <span id="f-count"></span>
   </div>
   <div id="detail-box"><table class="detail" id="detail"><thead><tr>
-    <th>Raw candle</th><th>Side</th><th>Strategy</th><th>Symbol</th><th>Result</th><th>Published candle</th><th>DE saved</th><th>Epoch</th><th>Trend series at an epoch point</th>
+    <th>Raw candle</th><th>Side</th><th>Strategy</th><th>Symbol</th><th>Result</th><th>Published candle</th><th>DE saved</th><th>Trading hours</th><th>Epoch</th><th>Trend series at an epoch point</th>
     <th>OE</th><th>First order</th><th class="num">First (s)</th><th class="num">Slowest (s)</th><th class="num">Accounts</th><th>Order legs</th>
   </tr></thead><tbody></tbody></table></div>
 </section>
@@ -159,6 +167,7 @@
       <li>A raw signal that was not published is run through the decision rule again, with every trend candle present, to find out why. Maybe the trend disagreed. Maybe an opposite raw signal cancelled it. Maybe a trend candle at an epoch point never came, or came too late.</li>
       <li>For each published signal we look at the candle where it was published. A trend series is at an epoch point when Core's candle list has a candle that closes at that same moment.</li>
       <li>For each published signal we read the OE ledger of every account. We compare the time of the first and the slowest order with the moment DE saved the signal. Redis tells us that moment, because it keeps a countdown on every saved signal.</li>
+      <li>For each published signal we ask every calendar OE wrote for the symbol whether the market is open around the entry time. A signal with no order is called market closed when every calendar says closed at that moment.</li>
       <li>A strategy that has no order at all in the ledger is called not followed. OE does not seem to listen to its channel, so these signals are not counted as missed.</li>
       <li>A signal with no order is called skipped when OE already had an open position in the same direction on that channel, at every account that trades it. That is OE's own rule, so it is not counted as missed either.</li>
       <li>The table at the bottom lists the same signals one by one. Its numbers add up to the numbers above.</li>
@@ -173,7 +182,7 @@
   const el = { refresh: $("refresh"), state: $("state"), config: $("config"), window: $("window"), updated: $("updated"), error: $("error"), notes: $("notes"), funnel: $("funnel"),
     reasons: document.querySelector("#reasons tbody"), epoch: document.querySelector("#epoch tbody"), epochNote: $("epoch-note"), oe: document.querySelector("#oe tbody"),
     oeDelay: document.querySelector("#oe-delay tbody"), oeNote: $("oe-note"), cross: $("cross"), attention: $("attention"), profiles: $("profiles"), symbols: $("symbols"),
-    detail: document.querySelector("#detail tbody"), fView: $("f-view"), fSymbol: $("f-symbol"), fResult: $("f-result"), fOe: $("f-oe"), fEpoch: $("f-epoch"), fClear: $("f-clear"), fCount: $("f-count") };
+    detail: document.querySelector("#detail tbody"), fView: $("f-view"), fSymbol: $("f-symbol"), fResult: $("f-result"), fOe: $("f-oe"), fWindow: $("f-window"), hours: document.querySelector("#hours tbody"), hoursNote: $("hours-note"), fEpoch: $("f-epoch"), fClear: $("f-clear"), fCount: $("f-count") };
   let tableData = null;
   const LABEL = { bad: "FAIL", warn: "CHECK", info: "NOTE" };
   let requestId = 0;
@@ -232,7 +241,7 @@
   function renderFunnel(d) {
     const t = d.total, oe = t.oe;
     const atEpoch = t.epoch.all + t.epoch.some;
-    const followed = t.published - oe.notFollowed - oe.waiting - oe.held;
+    const followed = t.published - oe.notFollowed - oe.waiting - oe.held - oe.closed;
     const notFollowed = d.oe.notFollowed.length ? " Not followed by OE: " + num(oe.notFollowed) + " (" + d.oe.notFollowed.join(", ") + ")." : "";
     el.funnel.replaceChildren(
       tile("Step 1", "step1", "Raw signals", num(t.raw), "100%", "Strategy signals before the trend filter."),
@@ -292,6 +301,19 @@
     });
   }
 
+  function renderHours(d) {
+    const h = d.hours;
+    const hoursOf = (seconds) => (seconds / 3600).toFixed(seconds % 3600 ? 2 : 0) + " h";
+    el.hoursNote.replaceChildren(
+      make("div", "", "Rule: from " + hoursOf(h.openMarginSeconds) + " after the open until " + hoursOf(h.closeMarginSeconds) + " before the close. " + (h.enforce ? "The rule is ON: signals outside the hours are not published." : "The rule is OFF: signals outside the hours are still published and only noted.")),
+      make("div", "", h.inside + h.outside > 0 ? num(h.inside) + " published signal(s) inside the hours, " + num(h.outside) + " outside, " + num(h.unknown) + " not judged." : "No usable calendar from OE yet, so nothing is judged."),
+    );
+    el.hours.replaceChildren();
+    h.symbols.forEach((item) => {
+      row(el.hours, [[item.symbol, "what"], [num(item.accounts), "num"], [num(item.ignored), "num"], [num(item.inside), "num"], [num(item.outside), "num"], [num(item.unknown), "num"]], item.accounts === 0 ? "zero" : "");
+    });
+  }
+
   function renderGroup(table, items, firstColumn) {
     const head = table.querySelector("thead"), body = table.querySelector("tbody");
     head.replaceChildren(); body.replaceChildren();
@@ -322,7 +344,8 @@
 
   const EPOCH_WORD = { all: "every series", some: "some series", none: "none", unknown: "not known" };
   function stamp(text) { return text ? text.slice(5) : "-"; }
-  function oeClass(state) { return state === "onTime" ? "oe-good" : state === "held" ? "oe-held" : ["missing", "expired", "early"].includes(state) ? "oe-bad" : state === "late" ? "oe-warn" : ""; }
+  const WINDOW_WORD = { allowed: "inside", outside: "OUTSIDE", unknown: "not judged" };
+  function oeClass(state) { return state === "onTime" ? "oe-good" : state === "held" || state === "closed" ? "oe-held" : ["missing", "expired", "early"].includes(state) ? "oe-bad" : state === "late" ? "oe-warn" : ""; }
   function fillSelect(select, label, values) {
     select.replaceChildren(...[["", label]].concat(values).map(([value, text]) => { const option = make("option", "", text); option.value = value; return option; }));
   }
@@ -332,7 +355,8 @@
     const results = [...new Set(d.rows.map((r) => r.result))].map((v) => [v, d.resultTitles[v] || v]);
     const states = [...new Set(d.rows.filter((r) => r.oe).map((r) => r.oe))].map((v) => [v, d.oeText[v] ? d.oeText[v].title : v]);
     const epochs = [["any", "At an epoch point"], ["all", "Every series"], ["some", "Some series"], ["none", "Not at an epoch point"], ["unknown", "Not known"]];
-    [[el.fView, "All strategies", views], [el.fSymbol, "All symbols", symbols], [el.fResult, "All results", results], [el.fEpoch, "All candles", epochs], [el.fOe, "All OE results", states]].forEach(([select, label, values]) => {
+    const windows = [["allowed", "Inside the hours"], ["outside", "Outside the hours"], ["unknown", "Not judged"]];
+    [[el.fView, "All strategies", views], [el.fSymbol, "All symbols", symbols], [el.fResult, "All results", results], [el.fEpoch, "All candles", epochs], [el.fOe, "All OE results", states], [el.fWindow, "All times", windows]].forEach(([select, label, values]) => {
       const keep = select.value;
       fillSelect(select, label, values);
       if (values.some(([v]) => v === keep)) select.value = keep;
@@ -341,10 +365,10 @@
   function renderTable() {
     const d = tableData;
     if (!d) return;
-    const view = el.fView.value, symbol = el.fSymbol.value, result = el.fResult.value, oe = el.fOe.value, epoch = el.fEpoch.value;
+    const view = el.fView.value, symbol = el.fSymbol.value, result = el.fResult.value, oe = el.fOe.value, epoch = el.fEpoch.value, hours = el.fWindow.value;
     const bucketOf = (r) => r.epoch || r.rawEpoch;   // nến phát nếu đã phát, ngược lại nến thô
     const atEpoch = (bucket) => bucket === "all" || bucket === "some";
-    const rows = d.rows.filter((r) => (!view || r.view === view) && (!symbol || r.symbol === symbol) && (!result || r.result === result) && (!oe || r.oe === oe)
+    const rows = d.rows.filter((r) => (!view || r.view === view) && (!symbol || r.symbol === symbol) && (!result || r.result === result) && (!oe || r.oe === oe) && (!hours || r.window === hours)
       && (!epoch || (epoch === "any" ? atEpoch(bucketOf(r)) : bucketOf(r) === epoch)));
     el.detail.replaceChildren(...rows.map((r) => {
       const bucket = bucketOf(r), series = r.epoch ? r.series : r.rawSeries;
@@ -356,6 +380,7 @@
       add(d.resultTitles[r.result] || r.result);
       add(r.finalBar ? stamp(r.finalBar) + (r.shift ? " (+" + r.shift + ")" : "") : "-", atEpoch(r.epoch) ? "at-epoch" : "").title = (r.finalBar || "") + (atEpoch(r.epoch) ? " (at an epoch point)" : "");
       add(stamp(r.savedAt)).title = r.savedAt || "";
+      add(r.window ? WINDOW_WORD[r.window] : "-", r.window === "outside" ? "oe-warn" : "").title = r.windowWhy || "";
       add(bucket ? EPOCH_WORD[bucket] + (r.epoch ? "" : " (raw candle)") : "-");
       add(series.length ? series.map((s) => s.name + (s.atEpoch ? " yes" : " no")).join(" · ") : "-");
       add(r.oe ? d.oeText[r.oe].title : "-", oeClass(r.oe));
@@ -367,12 +392,12 @@
     }));
     el.fCount.textContent = "Showing " + num(rows.length) + " of " + num(d.rows.length) + " signals" + (d.rowCount > d.rows.length ? " (the newest " + num(d.rows.length) + " of " + num(d.rowCount) + ")" : "");
   }
-  [el.fView, el.fSymbol, el.fResult, el.fOe, el.fEpoch].forEach((select) => select.addEventListener("change", renderTable));
-  el.fClear.addEventListener("click", () => { [el.fView, el.fSymbol, el.fResult, el.fOe, el.fEpoch].forEach((select) => { select.value = ""; }); renderTable(); });
+  [el.fView, el.fSymbol, el.fResult, el.fOe, el.fEpoch, el.fWindow].forEach((select) => select.addEventListener("change", renderTable));
+  el.fClear.addEventListener("click", () => { [el.fView, el.fSymbol, el.fResult, el.fOe, el.fEpoch, el.fWindow].forEach((select) => { select.value = ""; }); renderTable(); });
 
   function render(d) {
     tableData = d; setupFilters(d); renderTable();
-    renderHeader(d); renderFunnel(d); renderReasons(d); renderEpoch(d); renderOe(d); renderAttention(d);
+    renderHeader(d); renderFunnel(d); renderReasons(d); renderEpoch(d); renderOe(d); renderHours(d); renderAttention(d);
     renderGroup(el.profiles, d.profiles, "Strategy profile");
     renderGroup(el.symbols, d.symbols, "Symbol");
   }

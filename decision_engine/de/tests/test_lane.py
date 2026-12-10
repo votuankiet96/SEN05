@@ -5,6 +5,7 @@ Redis giả: RecordingRedis (đầu ra db0), FakeSnapshots (engine giả trả b
 
 from __future__ import annotations
 
+import json
 import logging
 import time
 
@@ -13,7 +14,9 @@ import pandas as pd
 import pytest
 import redis
 from engine_support import (
+    PREFIX,
     FakeClock,
+    FakeCore,
     FakeSnapshots,
     LoopEngine,
     RecordingRedis,
@@ -29,7 +32,7 @@ from engine_support import (
 from test_signal_publisher import _candles, _signals, _trend
 
 from de.src import configuration, main
-from de.src.data_engine import CandleClose, Pair
+from de.src.data_engine import CandleClose, DataEngine, Pair
 from de.src.de_module import combo_strategy
 from de.src.de_module import trend as trend_module
 from de.src.decision_engine import TrendWaits
@@ -409,6 +412,73 @@ def test_vong_lap_danh_dau_viec_tai_han_tu_ham_due_du_khong_co_su_kien_nao() -> 
     assert done == ["B"] and len(calls) == 2  # không có sự kiện nào mà B vẫn được xử lý; hỏi ``due`` mỗi vòng
 
 
+def test_vong_lap_chi_cho_toi_gio_hen_khi_co_cap_dang_hen_va_khong_hen_thi_cho_tron_wait_seconds() -> None:
+    clock = FakeClock()
+    engine = LoopEngine(clock, ["A"])
+    _loop([engine], ["A"], lambda key: 1, clock=clock, wait_seconds=1.0, wake=lambda: 0.05, should_stop=lambda: engine.polls >= 3)
+    assert clock.now == pytest.approx(1000.0 + 3 * 0.05)  # có cặp đang hẹn đọc lại: thức đúng lúc, không chờ cả giây
+    clock2 = FakeClock()
+    idle = LoopEngine(clock2, ["A"])
+    _loop([idle], ["A"], lambda key: 1, clock=clock2, wait_seconds=1.0, wake=lambda: None, should_stop=lambda: idle.polls >= 3)
+    assert clock2.now == 1000.0 + 3 * 1.0  # không cặp nào hẹn: chờ đủ wait_seconds như cũ
+    clock3 = FakeClock()
+    late = LoopEngine(clock3, ["A"])
+    _loop([late], ["A"], lambda key: 1, clock=clock3, wait_seconds=0.02, wake=lambda: 0.5, should_stop=lambda: late.polls >= 2)
+    assert clock3.now == pytest.approx(1000.0 + 2 * 0.02)  # giờ hẹn xa hơn wait_seconds: wait_seconds vẫn là trần
+
+
+def test_runner_doc_lai_cap_nen_khi_event_toi_truoc_list_cua_core_khong_doi_nen_ke_tiep(caplog: pytest.LogCaptureFixture) -> None:
+    """Tái hiện đúng sự cố 30/11-01/12: Core ghi HASH (event hset) rồi LPUSH tới trễ 0,3 giây. Trước đây runner đọc hụt rồi chờ nến kế (10 phút); nay phải thấy nến trong chưa tới một giây, không cần event thứ hai."""
+    bars = make_bars(800)
+    core, clock = FakeCore(), FakeClock()
+    core.fill("US30", "H1", bars.head(700))
+    pair, state = Pair("US30", "H1"), {"push_at": None, "pushed": False, "steps": 0}
+    newest = stamp_of(bars.iloc[700]["bartime"])
+
+    class _ClockedEngine(DataEngine):
+        def poll_events(self, timeout: float) -> list:
+            clock.now += timeout  # vòng lặp chờ bao lâu thì đồng hồ giả tiến bấy lâu
+            if state["push_at"] is not None and not state["pushed"] and clock.now >= state["push_at"]:
+                core.push("US30", "H1", newest, {}, with_hash=False)  # LPUSH tới trễ
+                state["pushed"] = True
+            return super().poll_events(timeout)
+
+    engine = _ClockedEngine(host="127.0.0.1", port=6379, password="", db=0, key_prefix=PREFIX, snapshot_bars=500, pairs=[("US30", "H1")], client=core, events_client=core, clock=clock)
+    engine.subscribe()
+    engine.snapshot(pair)
+    core.push("US30", "H1", newest, {key: str(value) for key, value in bars.iloc[700][["open", "high", "low", "close"]].items()}, with_list=False)  # Core mới ghi HASH
+    core.emit_hset("US30", "H1", newest)
+    seen: list[str] = []
+
+    def step(key: Pair) -> int:
+        state["steps"] += 1
+        seen.append(engine.snapshot(key)["bartime"].iloc[-1].strftime("%Y-%m-%d %H:%M:%S"))
+        if state["push_at"] is None:
+            state["push_at"] = clock.now + 0.3  # lần đọc đầu hụt: LIST sẽ có nến sau 0,3 giây
+        return 1
+
+    with caplog.at_level(logging.INFO, logger="de.src.data_engine"):
+        _loop([engine], [pair], step, clock=clock, wait_seconds=1.0, due=engine.due_pairs, wake=engine.retry_in, should_stop=lambda: seen[-1:] == [newest] or state["steps"] > 200)
+    assert seen[-1] == newest and seen[0] != newest  # đọc đầu hụt, rồi thấy nến
+    assert clock.now - 1001.0 < 1.0  # trong chưa tới một giây kể từ lần đọc hụt đầu (event bị nhận lúc 1001,0)
+    assert engine.retry_in() is None and engine.due_pairs() == []
+    assert any(r.getMessage().startswith(f"event=candle_list_lagged symbol=US30 timeframe=H1 bartime={newest}") for r in caplog.records)
+
+
+def test_run_module_lane_doc_lai_cap_nen_ma_engine_bao_den_gio_du_khong_co_su_kien(monkeypatch: pytest.MonkeyPatch) -> None:
+    job = _module_job_two_frames(on_startup=False)
+    seen: list[Pair] = []
+    monkeypatch.setattr(configuration, "process_module", lambda job, engine, writer, pair: seen.append(pair) or 1)
+    clock = FakeClock()
+    engine = LoopEngine(clock, job.pairs)
+    engine.due_batches = [[], [Pair("US30", "M30")]]
+    engine.retry = 0.05
+    with pytest.raises(configuration._Reload):
+        configuration.run_module_lane(job, engine, object(), _Watcher([], [], [], [{"type": "pmessage"}]), clock=clock)
+    assert seen == [Pair("US30", "M30")]  # không có event nào mà cặp vẫn được xử lý lại
+    assert clock.now == pytest.approx(1000.0 + 3 * 0.05)  # và vòng lặp thức theo ``retry_in``, không chờ 1 giây mỗi vòng
+
+
 def test_nhieu_engine_chia_deu_thoi_gian_cho_va_cac_su_kien_deu_duoc_dinh_tuyen() -> None:
     clock = FakeClock()
     first, second, done = LoopEngine(clock, ["A"]), LoopEngine(clock, ["B"]), []
@@ -494,7 +564,7 @@ def configuration_servers() -> dict:
 def test_run_decision_lane_quet_khoi_dong_theo_thu_tu_dang_ky(monkeypatch: pytest.MonkeyPatch) -> None:
     job = configuration.build_decision_job(plan(), local_config())
     seen: list[str] = []
-    monkeypatch.setattr(configuration, "process_decision", lambda job, strategies, trends, candles, writer, registration, now, waits: seen.append(registration.symbol) or 1)
+    monkeypatch.setattr(configuration, "process_decision", lambda job, strategies, trends, candles, writer, registration, now, waits, hours: seen.append(registration.symbol) or 1)
     clock = FakeClock()
     with pytest.raises(configuration._Reload):
         configuration.run_decision_lane(
@@ -509,7 +579,7 @@ def test_run_decision_lane_ba_loai_su_kien_deu_danh_dau_o_quyet_dinh_cua_symbol_
     config["redis"]["candles"]["process_on_startup"] = False
     job = configuration.build_decision_job(configuration.parse_plan(config, configuration_servers()), local_config())
     seen: list[str] = []
-    monkeypatch.setattr(configuration, "process_decision", lambda job, strategies, trends, candles, writer, registration, now, waits: seen.append(registration.symbol) or 1)
+    monkeypatch.setattr(configuration, "process_decision", lambda job, strategies, trends, candles, writer, registration, now, waits, hours: seen.append(registration.symbol) or 1)
     clock = FakeClock()
     strategies, trends, candles = LoopEngine(clock, job.strategy_pairs), LoopEngine(clock, job.trend_pairs), LoopEngine(clock, job.candle_pairs)
     trends.batches = [[Pair("BTCUSD", "M30", "SMA20")]]  # nến của một yếu tố trend của BTCUSD về
@@ -520,12 +590,28 @@ def test_run_decision_lane_ba_loai_su_kien_deu_danh_dau_o_quyet_dinh_cua_symbol_
     assert seen == ["BTCUSD", "US30", "BTCUSD"]
 
 
+def test_run_decision_lane_danh_gia_lai_o_co_nen_khung_trigger_dang_cho_list_cua_core(monkeypatch: pytest.MonkeyPatch) -> None:
+    config = shared_config()
+    config["redis"]["candles"]["process_on_startup"] = False
+    job = configuration.build_decision_job(configuration.parse_plan(config, configuration_servers()), local_config())
+    seen: list[str] = []
+    monkeypatch.setattr(configuration, "process_decision", lambda job, strategies, trends, candles, writer, registration, now, waits, hours: seen.append(registration.symbol) or 1)
+    clock = FakeClock()
+    strategies, trends, candles = LoopEngine(clock, job.strategy_pairs), LoopEngine(clock, job.trend_pairs), LoopEngine(clock, job.candle_pairs)
+    candles.due_batches = [[], [Pair("BTCUSD", "M10")]]  # engine nến báo cặp BTCUSD M10 tới giờ đọc lại, không có event nào
+    candles.retry = 0.05
+    with pytest.raises(configuration._Reload):
+        configuration.run_decision_lane(job, strategies, trends, candles, object(), _Watcher(*([[]] * 4), [{"type": "pmessage"}]), waits=TrendWaits(FakeClock()), now=lambda: NOW, clock=clock)
+    assert seen == ["BTCUSD"]  # ô của BTCUSD được đánh giá lại đúng một lần, qua cùng bảng route với event thường
+    assert clock.now == pytest.approx(1000.0 + 4 * 0.05)  # 4 vòng, mỗi vòng thức theo ``retry_in`` (0,05 giây) thay vì chờ đủ _DECISION_WAIT_SECONDS (0,1 giây)
+
+
 def test_run_decision_lane_danh_gia_lai_o_vua_het_cua_so_cho_du_khong_co_su_kien(monkeypatch: pytest.MonkeyPatch) -> None:
     config = shared_config()
     config["redis"]["candles"]["process_on_startup"] = False
     job = configuration.build_decision_job(configuration.parse_plan(config, configuration_servers()), local_config())
     seen: list[str] = []
-    monkeypatch.setattr(configuration, "process_decision", lambda job, strategies, trends, candles, writer, registration, now, waits: seen.append(registration.symbol) or 1)
+    monkeypatch.setattr(configuration, "process_decision", lambda job, strategies, trends, candles, writer, registration, now, waits, hours: seen.append(registration.symbol) or 1)
     clock = FakeClock()
     waits = TrendWaits(clock)
     cell = next((r.strategy, r.symbol, r.trigger_tf) for r in job.registrations if r.symbol == "BTCUSD")
@@ -534,6 +620,151 @@ def test_run_decision_lane_danh_gia_lai_o_vua_het_cua_so_cho_du_khong_co_su_kien
     with pytest.raises(configuration._Reload):
         configuration.run_decision_lane(job, strategies, trends, candles, object(), _Watcher(*([[]] * 6), [{"type": "pmessage"}]), waits=waits, now=lambda: NOW, clock=clock)
     assert seen == ["BTCUSD"] and waits.due_cells() == []  # ô tới hạn được đánh giá lại đúng một lần, không có sự kiện nào đánh thức
+
+
+def test_run_decision_forever_giu_mot_cong_gio_giao_dich_va_gan_bo_doc_lich_moi_cho_moi_lan_noi(monkeypatch: pytest.MonkeyPatch) -> None:
+    job = configuration.build_decision_job(plan(), local_config())
+    made: list = []
+    seen: list = []
+
+    class _Part:
+        def __init__(self, **kwargs: object) -> None:
+            self.kwargs = kwargs
+            made.append(self)
+
+        def ping(self) -> None: ...
+
+        def check_keyspace_flags(self) -> str:
+            return "hK"
+
+        def subscribe(self) -> int:
+            return 1
+
+    class _Reader(_Part): ...
+
+    for name in ("DataEngine", "SignalWriter"):
+        monkeypatch.setattr(configuration, name, _Part)
+    monkeypatch.setattr(configuration, "ScheduleReader", _Reader)
+    monkeypatch.setattr(configuration, "_watcher_parts", lambda store, register_part: "watcher")
+    monkeypatch.setattr(configuration, "keep_connected", lambda connect, run, retry_delay_seconds: (run(connect(lambda part: part)), run(connect(lambda part: part))))
+    monkeypatch.setattr(configuration, "run_decision_lane", lambda job, *_given, hours, **_rest: seen.append((hours, hours.reader)))
+    configuration._run_decision_forever(job)
+    (first, first_reader), (second, second_reader) = seen
+    assert first is second and first.rule is job.hour_rule and first_reader is not second_reader and isinstance(first_reader, _Reader)
+    assert first_reader.kwargs["db"] == 3 and first_reader.kwargs["key_prefix"] == "L_SCHEDULE"
+
+
+# =============================================================================
+# 3b. Cổng giờ giao dịch trước khi ghi tín hiệu cuối (configuration.HourGate).
+# =============================================================================
+
+
+class _Schedules:
+    """Bộ đọc lịch giả: ``records`` theo symbol; ``error`` khác None thì raise."""
+
+    def __init__(self, records: dict | None = None, error: Exception | None = None) -> None:
+        self.records = {} if records is None else records
+        self.error = error
+        self.asked: list[str] = []
+
+    def read(self, symbol: str) -> dict:
+        self.asked.append(symbol)
+        if self.error is not None:
+            raise self.error
+        return self.records.get(symbol, {})
+
+
+def _calendar_until(closes_second: int) -> dict:
+    """Lịch GIẢ của một tài khoản: mở từ Chủ nhật 00:00 UTC tới ``closes_second`` giây (2026-11-16 là thứ Hai, ngày số 1)."""
+    record = {"schema": 1, "broker_symbol": "BTCUSD", "trading_mode": "ENABLED", "time_zone": "UTC", "schedule": [[0, closes_second]], "holidays": [], "updated_at": "2026-11-16 09:00:00"}
+    return {"BTCUSD": {"MC1": json.dumps(record)}}
+
+
+CLOSES_SOON = _calendar_until(86400 + 11 * 3600)  # đóng 11:00 thứ Hai: nến phát đóng 10:30 chỉ còn nửa giờ
+OPEN_LONG = _calendar_until(86400 + 20 * 3600)  # đóng 20:00 thứ Hai: còn thừa thời gian
+
+
+def _gate(*, enforce: bool, reader: _Schedules) -> configuration.HourGate:
+    config = shared_config()
+    config["trading_hours"]["enforce"] = enforce
+    gate = configuration.HourGate(configuration.parse_plan(config, configuration_servers()).trading_hours.rule)
+    gate.reader = reader
+    return gate
+
+
+def _gated(gate: configuration.HourGate, times: int = 3, now: pd.Timestamp = NOW):
+    """Chạy ``process_decision`` ``times`` lần trên kịch bản ``_decision`` (mọi yếu tố PRESENT: quyết ngay); trả (tổng tín hiệu ghi mới, client db0)."""
+    job, registration, strategies, trends, candles, writer, client = _decision()
+    waits = TrendWaits(FakeClock())
+    return sum(configuration.process_decision(job, strategies, trends, candles, writer, registration, now, waits, hours=gate) for _ in range(times)), client
+
+
+def _messages(caplog: pytest.LogCaptureFixture, event: str) -> list[str]:
+    return [record.getMessage() for record in caplog.records if f"event={event} " in record.getMessage()]
+
+
+def test_gio_giao_dich_chi_ghi_log_thi_tin_hieu_ngoai_cua_so_van_phat_va_log_dung_mot_lan(caplog: pytest.LogCaptureFixture) -> None:
+    reader = _Schedules(CLOSES_SOON)
+    with caplog.at_level(logging.INFO):
+        published, client = _gated(_gate(enforce=False, reader=reader))
+    assert published == 1 and client.lists["L_DE_MACROSS_BTCUSD_M10"] == ["2026-11-16 10:20:00"]
+    assert _messages(caplog, "trading_hour_outside") == [
+        "event=trading_hour_outside strategy=ma_cross symbol=BTCUSD timeframe=M10 bartime=2026-11-16 10:20:00 entry=2026-11-16 10:30:00 judged=1 blocking=MC1:closes_in_1800s(outside_hours)"
+    ]
+    assert _messages(caplog, "trading_hour_calendar") == ["event=trading_hour_calendar symbol=BTCUSD accounts=1 ignored=- enforce=False"]
+    assert reader.asked == ["BTCUSD"] and not _messages(caplog, "signal_blocked_trading_hour")  # mỗi tín hiệu phán một lần
+
+
+def test_gio_giao_dich_bat_chan_thi_tin_hieu_ngoai_cua_so_bi_bo_han_khong_ghi_gi(caplog: pytest.LogCaptureFixture) -> None:
+    reader = _Schedules(CLOSES_SOON)
+    gate = _gate(enforce=True, reader=reader)
+    with caplog.at_level(logging.INFO):
+        published, client = _gated(gate)
+        reader.records = OPEN_LONG  # lịch đổi sau đó: tín hiệu đã bỏ không được phát lại
+        again, other = _gated(gate)
+    assert (published, again) == (0, 0) and client.calls == [] and other.calls == [] and reader.asked == ["BTCUSD"]
+    assert len(_messages(caplog, "signal_blocked_trading_hour")) == 1 and not _messages(caplog, "trading_hour_outside") and not _messages(caplog, "signal_published")
+
+
+def test_gio_giao_dich_trong_cua_so_thi_phat_nhu_thuong(caplog: pytest.LogCaptureFixture) -> None:
+    with caplog.at_level(logging.INFO):
+        published, client = _gated(_gate(enforce=True, reader=_Schedules(OPEN_LONG)))
+    assert published == 1 and client.lists["L_DE_MACROSS_BTCUSD_M10"] == ["2026-11-16 10:20:00"]
+    assert not _messages(caplog, "signal_blocked_trading_hour") and not _messages(caplog, "trading_hour_unknown")
+
+
+@pytest.mark.parametrize(
+    ("reader", "reason"),
+    [(_Schedules(), "no_calendar"), (_Schedules({"BTCUSD": {"MC1": "hong"}}), "no_usable_calendar"), (_Schedules(error=redis.exceptions.ResponseError("WRONGTYPE")), "read_failed:ResponseError")],
+)
+def test_gio_giao_dich_khong_biet_thi_van_phat_va_canh_bao_mot_lan(reader: _Schedules, reason: str, caplog: pytest.LogCaptureFixture) -> None:
+    gate = _gate(enforce=True, reader=reader)
+    with caplog.at_level(logging.INFO):
+        published, client = _gated(gate)
+        _gated(gate)
+    assert published == 1 and client.lists["L_DE_MACROSS_BTCUSD_M10"] == ["2026-11-16 10:20:00"]
+    warnings = [record for record in caplog.records if "event=trading_hour_unknown " in record.getMessage()]
+    assert len(warnings) == 1 and warnings[0].levelno == logging.WARNING and f"symbol=BTCUSD reason={reason} " in warnings[0].getMessage()
+
+
+def test_gio_giao_dich_khong_phan_tin_hieu_da_qua_han() -> None:
+    reader = _Schedules(CLOSES_SOON)
+    published, client = _gated(_gate(enforce=True, reader=reader), now=T("2026-11-16 10:40:00", tz="UTC"))
+    assert published == 0 and client.calls == [] and reader.asked == []  # SignalWriter bỏ như cũ (signal_expired)
+
+
+def test_cong_gio_giao_dich_bao_lai_khi_symbol_co_lich_va_bo_phan_quyet_cu_khi_so_day(monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture) -> None:
+    monkeypatch.setattr(configuration, "_HOUR_BOOK_LIMIT", 2)
+    reader = _Schedules()
+    gate = _gate(enforce=True, reader=reader)
+    _, registration, *_ = _decision()
+    with caplog.at_level(logging.INFO):
+        for index, opened in enumerate(("2026-11-10 10:20", "2026-11-16 10:00", "2026-11-16 10:10", "2026-11-16 10:20")):
+            if index == 1:
+                reader.records = OPEN_LONG
+            assert gate.holds(registration, pd.Series({"bartime": T(opened)}), 600, T(opened, tz="UTC") + pd.Timedelta(minutes=11)) is False
+    assert len(_messages(caplog, "trading_hour_unknown")) == 1 and len(_messages(caplog, "trading_hour_calendar")) == 1
+    assert [key[3] for key in gate._verdicts] == [T("2026-11-16 10:00"), T("2026-11-16 10:10"), T("2026-11-16 10:20")]  # phán quyết cũ hơn hai ngày bị bỏ khi sổ đầy
 
 
 def test_run_decision_forever_tao_so_han_cho_mot_lan_va_dung_lai_sau_moi_lan_noi_lai_redis(monkeypatch: pytest.MonkeyPatch) -> None:

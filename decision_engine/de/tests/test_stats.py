@@ -11,10 +11,12 @@ from __future__ import annotations
 
 import ast
 import fnmatch
+import json
 import re
 import time
 from collections import Counter
 from collections.abc import Iterator
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -79,11 +81,11 @@ class StatsScenario:
                 tmu = (bar + length + pd.Timedelta(seconds=delay)).strftime("%Y-%m-%d %H:%M:%S.%f")[:-3]
                 self.candles.hashes[f"L_CANDLE_US30_{frame}:{stamp_of(bar)}"]["tmu"] = tmu
 
-        self.raw = rules.replay_raw(strategy.detect, strategy.params, self.trigger, TEN)
+        self.raw = rules.replay_raw(strategy.detect, strategy.params, self.trigger, self.trigger["bartime"] + TEN)
         self.trends = {}
         for name in ("macd", "sma20"):
             factor = self.plan.trends[name]
-            self.trends[name] = rules.replay_bias(factor.function, factor.params, self.trend, THIRTY).iloc[factor.warmup_bars :].reset_index(drop=True)
+            self.trends[name] = rules.replay_bias(factor.function, factor.params, self.trend, self.trend["bartime"] + THIRTY).iloc[factor.warmup_bars :].reset_index(drop=True)
         trend_from = max(frame["close_time"].iloc[0] for frame in self.trends.values())
         self.coverage = max(self.trigger["bartime"].iloc[strategy.warmup_bars], trend_from - TEN)
         self.window_raw = self.raw.loc[self.raw["bartime"] >= self.coverage].reset_index(drop=True)
@@ -143,6 +145,17 @@ class StatsScenario:
         stamp = stamp_of(fire["bartime"])
         self.output.lists[FINAL_KEY].remove(stamp)
         del self.output.hashes[f"{FINAL_KEY}:{stamp}"]
+
+    def set_calendar(self, schedule: list, account: str = "ACC1") -> None:
+        """Lịch giao dịch GIẢ mà OE ghi cho US30 (cùng db3 với sổ lệnh)."""
+        updated = pd.Timestamp(self.now - 60, unit="s", tz="UTC").strftime("%Y-%m-%d %H:%M:%S")
+        record = {"schema": 1, "broker_symbol": "US30", "trading_mode": "ENABLED", "time_zone": "UTC", "schedule": schedule, "holidays": [], "updated_at": updated}
+        self.ledger.hashes.setdefault("L_SCHEDULE_US30", {})[account] = json.dumps(record)
+
+    def enforce(self) -> None:
+        settings = self.plan.trading_hours
+        plan_on = replace(self.plan, trading_hours=replace(settings, rule=replace(settings.rule, enforce=True)))
+        self.context = chart_data.Context(7, plan_on, self.context.connect)
 
     def stats(self, now: float | None = None) -> dict:
         return stats_data.build_stats(self.context, clock=lambda: self.now if now is None else now, log_dir=self.log_dir)
@@ -312,7 +325,10 @@ def test_epoch_points_are_counted_from_core_candle_lists(scn: StatsScenario) -> 
 
 def test_a_signal_is_at_some_epoch_points_when_only_one_of_its_trend_series_closes_then() -> None:
     refs = [TrendRef("macd", "M30", THIRTY), TrendRef("sma20", "H1", pd.Timedelta(hours=1))]
-    bars = {"M30": [T("2026-01-01 00:00") + THIRTY * n for n in range(20)], "H1": [T("2026-01-01 00:00") + pd.Timedelta(hours=n) for n in range(10)]}
+    bars = {
+        "M30": {T("2026-01-01 00:00") + THIRTY * n: T("2026-01-01 00:00") + THIRTY * (n + 1) for n in range(20)},
+        "H1": {T("2026-01-01 00:00") + pd.Timedelta(hours=n): T("2026-01-01 00:00") + pd.Timedelta(hours=n + 1) for n in range(10)},
+    }
     both = stats_data.epoch_summary(T("2026-01-01 06:00"), refs, bars, {})
     one = stats_data.epoch_summary(T("2026-01-01 06:30"), refs, bars, {})
     neither = stats_data.epoch_summary(T("2026-01-01 06:10"), refs, bars, {})
@@ -322,13 +338,13 @@ def test_a_signal_is_at_some_epoch_points_when_only_one_of_its_trend_series_clos
 
 def test_epoch_is_not_known_when_the_candle_list_does_not_reach_back_far_enough() -> None:
     refs = [TrendRef("macd", "M30", THIRTY)]
-    assert stats_data.epoch_summary(T("2025-12-31 00:00"), refs, {"M30": [T("2026-01-01 00:00")]}, {}) == {"bucket": "unknown", "missed": [], "series": []}
+    assert stats_data.epoch_summary(T("2025-12-31 00:00"), refs, {"M30": {T("2026-01-01 00:00"): T("2026-01-01 00:30")}}, {}) == {"bucket": "unknown", "missed": [], "series": []}
     assert stats_data.epoch_summary(T("2026-01-01 06:00"), refs, {}, {}) == {"bucket": "unknown", "missed": [], "series": []}
 
 
 def test_an_epoch_candle_that_de_did_not_use_is_reported_as_missed() -> None:
     refs = [TrendRef("macd", "M30", THIRTY)]
-    bars = {"M30": [T("2026-01-01 00:00") + THIRTY * n for n in range(20)]}
+    bars = {"M30": {T("2026-01-01 00:00") + THIRTY * n: T("2026-01-01 00:00") + THIRTY * (n + 1) for n in range(20)}}
     used_epoch = {"macd": ("M30", T("2026-01-01 05:30"))}   # nến mở 05:30 đóng 06:00 = đúng giờ đóng nến trigger
     used_older = {"macd": ("M30", T("2026-01-01 05:00"))}
     assert stats_data.epoch_summary(T("2026-01-01 06:00"), refs, bars, used_epoch)["missed"] == []
@@ -394,7 +410,7 @@ def test_an_order_row_reads_the_earliest_leg_time_and_every_status() -> None:
 def test_each_published_signal_is_looked_up_in_the_oe_ledger(scn: StatsScenario) -> None:
     out = scn.stats()
     n = len(scn.fires)
-    assert out["total"]["oe"] == {"onTime": n - 2, "late": 1, "expired": 0, "early": 0, "missing": 1, "held": 0, "waiting": 0, "notFollowed": 0}
+    assert out["total"]["oe"] == {"onTime": n - 2, "late": 1, "expired": 0, "early": 0, "missing": 1, "closed": 0, "held": 0, "waiting": 0, "notFollowed": 0}
     assert out["oe"]["accounts"] == 2 and out["oe"]["ledgerAccounts"] == 2 and out["oe"]["notFollowed"] == []
     assert out["oe"]["firstDelay"]["n"] == n - 1 and out["oe"]["slowestDelay"]["max"] == pytest.approx(25.0, abs=0.05)
     assert out["oe"]["statuses"] == {"CLOSED": 2 * n}   # n dòng lệnh (hai ở fires[0], một ở mỗi tín hiệu còn lại trừ fires[2]), mỗi dòng hai chân đã đóng
@@ -747,3 +763,76 @@ def test_a_missing_order_names_the_accounts_that_could_skip_and_the_ones_that_sh
     scn.set_order(scn.fires[1], "ACC2", 25.0)   # ACC2 cũng đặt ở tín hiệu đó nhưng đã đóng
     (item,) = attention(scn.stats(), "bad")
     assert "1 of 2 account(s) still held a SELL position, so they could skip." in item["why"] and "1 of 2 account(s) held no position, so OE should have opened one." in item["why"]
+
+
+# -- giờ giao dịch (lịch OE ghi) ------------------------------------------------------------------------------------------------------------------
+
+CLOSED_ALL_WEEK, OPEN_ALL_WEEK = [[0, 1]], [[0, 7 * 86400]]
+
+
+def test_without_a_calendar_nothing_is_judged(scn: StatsScenario) -> None:
+    out = scn.stats()
+    hours = out["hours"]
+    assert (hours["enforce"], hours["openMarginSeconds"], hours["closeMarginSeconds"]) == (False, 3600, 3600)
+    assert hours["unknown"] == out["total"]["published"] and hours["inside"] == hours["outside"] == 0
+    assert [(row["symbol"], row["accounts"]) for row in hours["symbols"]] == [("BTCUSD", 0), ("US30", 0)]
+    assert {row["window"] for row in out["rows"] if row["finalBar"]} == {"unknown"} and out["total"]["oe"]["closed"] == 0 and out["total"]["oe"]["missing"] == 1
+
+
+def test_a_signal_without_order_while_every_calendar_says_closed_is_not_a_failure(scn: StatsScenario) -> None:
+    scn.set_calendar(CLOSED_ALL_WEEK)
+    out = scn.stats()
+    assert out["total"]["oe"]["closed"] == 1 and out["total"]["oe"]["missing"] == 0 and not [item for item in out["attention"] if item["level"] == "bad"]
+    assert out["oeText"]["closed"]["title"] == "Market closed at the broker"
+    row = next(row for row in out["rows"] if row["oe"] == "closed")
+    assert row["finalBar"] == stamp_of(scn.fires[2]["bartime"]) and row["window"] == "outside" and row["windowWhy"].startswith("ACC1:closed(")
+    us30 = next(item for item in out["hours"]["symbols"] if item["symbol"] == "US30")
+    assert (us30["accounts"], us30["outside"], us30["inside"]) == (1, out["total"]["published"], 0)
+
+
+def test_a_missing_order_stays_a_failure_when_only_some_calendars_say_closed(scn: StatsScenario) -> None:
+    scn.set_calendar(CLOSED_ALL_WEEK, "ACC1")
+    scn.set_calendar(OPEN_ALL_WEEK, "ACC2")
+    out = scn.stats()
+    assert out["total"]["oe"]["missing"] == 1 and out["total"]["oe"]["closed"] == 0
+    assert "The calendar of 1 of 2 account(s) says the market was closed then." in missing_item(out)["why"]
+
+
+def test_signals_inside_the_hours_are_counted_as_inside(scn: StatsScenario) -> None:
+    scn.set_calendar(OPEN_ALL_WEEK)
+    out = scn.stats()
+    assert out["hours"]["inside"] == out["total"]["published"] and out["hours"]["outside"] == 0 and out["total"]["oe"]["missing"] == 1
+
+
+def test_a_raw_signal_blocked_by_the_rule_is_named_so_only_while_the_rule_is_on(scn: StatsScenario) -> None:
+    fire = scn.fires[0]
+    scn.remove_final(fire)
+    for account in scn.accounts:
+        scn.remove_order(fire, account)
+    scn.set_calendar(CLOSED_ALL_WEEK)
+    off = scn.stats()["total"]["reasons"]
+    assert off["unexplained"] == 1 and off["tradingHour"] == 0
+    scn.enforce()
+    out = scn.stats()
+    assert out["total"]["reasons"]["tradingHour"] == 1 and out["total"]["reasons"]["unexplained"] == 0 and out["hours"]["enforce"] is True
+    assert out["reasonText"]["tradingHour"]["title"] == "Outside the trading hours" and not [item for item in out["attention"] if "no late trend candle explains it" in item["text"]]
+
+
+
+def test_a_candle_cut_short_at_the_session_break_is_the_epoch_candle_of_a_trigger_closing_at_the_cut() -> None:
+    two = pd.Timedelta(hours=2)
+    refs = [TrendRef("macd", "H2", two)]
+    bars = {"H2": {T("2026-01-01 17:00"): T("2026-01-01 19:00"), T("2026-01-01 19:00"): T("2026-01-01 21:00"), T("2026-01-01 21:00"): T("2026-01-01 22:00")}}   # nến cuối ngày mở 21:00, đóng 22:00
+    at_cut = stats_data.epoch_summary(T("2026-01-01 22:00"), refs, bars, {"macd": ("H2", T("2026-01-01 21:00"))})
+    assert at_cut["bucket"] == "all" and at_cut["missed"] == []   # nến đóng đúng 22:00 và DE đã dùng nó
+    assert stats_data.epoch_summary(T("2026-01-01 22:00"), refs, bars, {"macd": ("H2", T("2026-01-01 19:00"))})["missed"] == ["macd@H2"]   # dùng nến cũ hơn là bỏ lỡ nến epoch
+    assert stats_data.epoch_summary(T("2026-01-01 23:00"), refs, bars, {})["bucket"] == "none"   # không nến nào đóng 23:00
+
+
+def test_the_loader_gives_the_close_time_core_wrote_on_a_candle_cut_short(scn: StatsScenario, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(rules, "CLOSE_TIME_LIVE_SINCE", T("2000-01-01 00:00"))
+    victim = scn.trend["bartime"].iloc[-3]
+    scn.candles.hashes[f"L_CANDLE_US30_M30:{stamp_of(victim)}"]["closingtime"] = stamp_of(victim + TEN)   # cắt ngắn: đóng 10 phút sau khi mở
+    closes = stats_data._Loader(scn.context).closes("US30", "M30")
+    assert closes.iloc[-3] == victim + TEN and closes.iloc[-2] == scn.trend["bartime"].iloc[-2] + THIRTY   # nến bị cắt đóng theo Core, nến khác theo lưới
+    assert stats_data._Loader(scn.context).bars("US30", "M30")[victim] == victim + TEN

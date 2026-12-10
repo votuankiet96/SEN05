@@ -10,7 +10,7 @@ Năm phép kiểm (mỗi cái trả ``ok`` / ``warn`` / ``bad`` / ``na``):
   A. KEYSPACE: mọi nến Core đều có kết quả yếu tố trend (``coverage_missing``) và runner ghi trong ``REACTION_LIMIT_SECONDS`` sau khi Core ghi nến (``reaction_stats``);
   B. TÍNH LẠI: tính lại từ nến Core bằng chính hàm của engine (``replay_bias``, ``replay_raw``) rồi so với kết quả đã lưu;
   C. QUYẾT ĐỊNH: chạy lại ``decision_engine.evaluate`` trên dữ liệu đã tính lại (``replay_decisions``) rồi so với tín hiệu cuối DE đã phát;
-  D. EPOCH: nến trend DE đã dùng (đọc từ comment, ``used_trend_bars``) so với nến đáng lẽ dùng (tính từ danh sách nến trend của Core, ``trend_reference``), đối chiếu độc lập thứ hai bằng ``closing`` của Core, và nến trend
+  D. EPOCH: nến trend DE đã dùng (đọc từ comment, ``used_trend_bars``) so với nến đáng lẽ dùng (tính từ danh sách nến trend của Core và giờ đóng thật của chúng, ``trend_reference``), đối chiếu độc lập thứ hai bằng ``closing`` của Core, và nến trend
      ở điểm epoch về lúc nào so với lúc DE quyết (``epoch_factor``);
   E. CỬA SỔ CHỜ: từ lúc DE bắt đầu chờ tới lúc DE ghi tín hiệu cuối không sớm hơn ``trend_wait_seconds`` của profile, TRỪ khi mọi yếu tố trend đều đã có nến đóng đúng giờ đóng nến trigger (luật B, từ 2026-11-29: khi đó
      DE quyết ngay, ``decided_at_epoch``, ``window_check``).
@@ -21,7 +21,7 @@ File này KHÔNG làm các việc sau: không đọc hay ghi Redis, không giữ
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -49,6 +49,11 @@ BACKFILL_SECONDS = 60.0  # hàng được ghi muộn hơn mức này sau khi Cor
 # CŨ, sau mốc mang hạn MỚI: chỉ nhờ đó mới biết hạn nào áp cho một hàng đã quá 3 ngày tuổi (``written_at_any``).
 RESULT_TTL_CHANGED_AT = pd.Timestamp("2026-11-26 13:51:00")
 RESULT_TTL_SLACK_SECONDS = 600.0  # dung sai quanh mốc đổi hạn (giờ triển khai thật không chính xác tới giây)
+
+# Giờ đóng nến trend (``close_time``) lấy từ giờ Core ghi trên nến (``data_engine.closing_times``) thay cho giờ mở cộng độ dài khung, chạy thật từ lần restart runner lúc 2026-12-05 18:01:12 UTC (nến cuối ngày bị cắt
+# lúc nghỉ phiên, vd H2 mở 21:00 đóng 22:00). Kết quả module ghi TRƯỚC mốc này vẫn mang giờ đóng theo lưới (HASH chỉ ghi một lần, không sửa lại), nên nến trend đóng trước mốc được chấm theo giờ đóng đó (``as_run_closes``):
+# đúng với cái DE đã dùng lúc nến về. Mốc này tự hết tác dụng khi các kết quả cũ hết hạn.
+CLOSE_TIME_LIVE_SINCE = pd.Timestamp("2026-12-05 18:01:12")
 
 _TREND_USED = re.compile(r"(\w+)@(\w+) bar (\d{4}-\d{2}-\d{2} \d{2}:\d{2}) (?:UP|DOWN)")
 
@@ -95,6 +100,11 @@ def written_at_any(now: float, totals: Sequence[float], pttl_ms: int | None, cha
     return max(candidates, default=None)
 
 
+def as_run_closes(actual: pd.Series, nominal: pd.Series) -> pd.Series:
+    """Giờ đóng của từng nến trend mà DE đã dùng lúc nến đó về: giờ đóng THẬT ``actual`` (``data_engine.closing_times``) từ ``CLOSE_TIME_LIVE_SINCE``, còn nến đóng trước mốc thì giờ THEO LƯỚI ``nominal`` (giờ mở cộng độ dài khung)."""
+    return nominal.where(actual < CLOSE_TIME_LIVE_SINCE, actual)
+
+
 def closing_frames(closing: str | None) -> set[str] | None:
     """Các khung đóng đúng lúc một nến Core đóng (trường ``closing``, ví dụ ``M5,M10,M20``); thiếu hoặc rỗng thì None (không biết)."""
     if not closing:
@@ -116,14 +126,14 @@ class Reference:
     epoch: pd.Timestamp | None
 
 
-def trend_reference(bars: Sequence[pd.Timestamp], length: pd.Timedelta, ce: pd.Timestamp) -> Reference:
-    """``Reference`` của nến trigger đóng lúc ``ce`` từ giờ mở các nến trend ``bars`` (độ dài khung ``length``). Giờ đóng của nến là giờ mở cộng ``length``, đúng cách DE ghi ``close_time``."""
+def trend_reference(closes: Mapping[pd.Timestamp, pd.Timestamp], ce: pd.Timestamp) -> Reference:
+    """``Reference`` của nến trigger đóng lúc ``ce`` từ các nến trend ``closes`` (giờ MỞ thành giờ ĐÓNG, đúng giờ DE dùng để ghép: ``as_run_closes``). ``expected`` là nến có giờ đóng gần nhất không muộn hơn ``ce``."""
     expected: pd.Timestamp | None = None
     epoch: pd.Timestamp | None = None
-    for bar in bars:
-        close = bar + length
-        if close <= ce and (expected is None or bar > expected):
-            expected = bar
+    newest: pd.Timestamp | None = None
+    for bar, close in closes.items():
+        if close <= ce and (newest is None or close > newest):
+            expected, newest = bar, close
         if close == ce:
             epoch = bar
     return Reference(expected, epoch)
@@ -177,10 +187,11 @@ def epoch_factor(
     }
 
 
-def decided_at_epoch(used: Mapping[str, tuple[str, pd.Timestamp]], lengths: Mapping[str, pd.Timedelta], close: pd.Timestamp) -> bool:
-    """DE đã dùng, cho MỌI yếu tố trend, nến trend đóng ĐÚNG giờ đóng nến trigger ``close`` (nến đó ở trạng thái PRESENT lúc quyết)? ``used`` là nến DE ghi ở comment (``used_trend_bars``), ``lengths`` là độ dài khung của từng
-    yếu tố của profile. Luật B (CLAUDE.md mục 4.3 luật 5): khi đúng như vậy thì mọi nến epoch đã về nên DE quyết NGAY, không chờ hết cửa sổ. Không có yếu tố nào, hoặc comment thiếu một yếu tố (kiểu cũ), thì không."""
-    return bool(lengths) and all(name in used and used[name][1] + length == close for name, length in lengths.items())
+def decided_at_epoch(used: Mapping[str, tuple[str, pd.Timestamp]], factors: Collection[str], closed_at: Callable[[str, pd.Timestamp], pd.Timestamp | None], close: pd.Timestamp) -> bool:
+    """DE đã dùng, cho MỌI yếu tố trend, nến trend đóng ĐÚNG giờ đóng nến trigger ``close`` (nến đó ở trạng thái PRESENT lúc quyết)? ``used`` là nến DE ghi ở comment (``used_trend_bars``), ``factors`` là tên các yếu tố
+    của profile, ``closed_at(yếu tố, giờ mở)`` là giờ đóng của nến đó (None nếu không biết). Luật B (CLAUDE.md mục 4.3 luật 5): khi đúng như vậy thì mọi nến epoch đã về nên DE quyết NGAY, không chờ hết cửa sổ. Không có yếu tố
+    nào, hoặc comment thiếu một yếu tố (kiểu cũ), thì không."""
+    return bool(factors) and all(name in used and closed_at(name, used[name][1]) == close for name in factors)
 
 
 def window_check(decision: float | None, baseline: float | None, wait: float, early_allowed: bool = False) -> dict[str, Any]:
@@ -217,20 +228,20 @@ def coverage_missing(candle_tmu: Mapping[str, float | None], stored: set[str], n
 # -- tính lại từ nến Core bằng chính hàm của engine ----------------------------------------------------------------------------------------------
 
 
-def replay_bias(function: Callable[..., Any], params: Mapping[str, Any], candles: pd.DataFrame, length: pd.Timedelta) -> pd.DataFrame:
-    """Tính lại hướng của một yếu tố trend (``bias_<loại>`` của engine) trên nến Core: bảng (bartime, close_time, trend_bias) đúng hình dạng kết quả DE lưu ở ``L_MODTRE_*``."""
+def replay_bias(function: Callable[..., Any], params: Mapping[str, Any], candles: pd.DataFrame, closes: pd.Series) -> pd.DataFrame:
+    """Tính lại hướng của một yếu tố trend (``bias_<loại>`` của engine) trên nến Core: bảng (bartime, close_time, trend_bias) đúng hình dạng kết quả DE lưu ở ``L_MODTRE_*``. ``closes`` là giờ đóng của từng nến của ``candles`` (cùng chỉ số)."""
     bias = np.asarray(function(candles, **params), dtype=float)
-    return pd.DataFrame({"bartime": candles["bartime"].astype("datetime64[us]"), "close_time": (candles["bartime"] + length).astype("datetime64[us]"), "trend_bias": bias})
+    return pd.DataFrame({"bartime": candles["bartime"].astype("datetime64[us]"), "close_time": closes.astype("datetime64[us]"), "trend_bias": bias})
 
 
-def replay_raw(detect: Callable[..., pd.DataFrame], params: Mapping[str, Any], candles: pd.DataFrame, length: pd.Timedelta) -> pd.DataFrame:
-    """Tính lại tín hiệu thô của chiến lược (``detect`` của engine) trên nến Core: chỉ các nến có tín hiệu, đúng hình dạng kết quả DE lưu ở ``L_MODSTR_*`` (bartime, close_time, signal, reason)."""
+def replay_raw(detect: Callable[..., pd.DataFrame], params: Mapping[str, Any], candles: pd.DataFrame, closes: pd.Series) -> pd.DataFrame:
+    """Tính lại tín hiệu thô của chiến lược (``detect`` của engine) trên nến Core: chỉ các nến có tín hiệu, đúng hình dạng kết quả DE lưu ở ``L_MODSTR_*`` (bartime, close_time, signal, reason). ``closes`` là giờ đóng của từng nến của ``candles``."""
     computed = detect(candles, **params)
     rows = computed.loc[computed["signal"] != 0]
     return pd.DataFrame(
         {
             "bartime": rows["bartime"].astype("datetime64[us]"),
-            "close_time": (rows["bartime"] + length).astype("datetime64[us]"),
+            "close_time": closes.loc[rows.index].astype("datetime64[us]"),
             "signal": rows["signal"].astype(float),
             "reason": rows["signal_reason"].astype(str),
         }

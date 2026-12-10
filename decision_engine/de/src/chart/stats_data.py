@@ -42,6 +42,14 @@ from de.src.chart import audit_data, chart_data
 from de.src.chart import audit_rules as rules
 from de.src.data_engine import STAMP_FORMAT, pair_list_key, read_candles, read_module
 from de.src.decision_engine import Registration, TrendRef, evaluate, register
+from de.src.trading_hour import (
+    ALLOWED,
+    OUTSIDE,
+    UNKNOWN,
+    Calendars,
+    Verdict,
+    closed_reason,
+)
 from de.src.util import module_token
 
 OE_LEDGER_DB = 3
@@ -62,10 +70,10 @@ _LEG_STATUS = re.compile(r"^L(\d+)_status$")
 Clock = Callable[[], float]
 
 # Số phận của một tín hiệu thô không được phát (khoá của ``reasons``).
-PUBLISHED, PENDING, CANCELLED, DISAGREED, EPOCH_MISSING, LATE_EPOCH, UNEXPLAINED, TOO_OLD = (
-    "published", "pending", "cancelled", "disagreed", "epochMissing", "lateEpoch", "unexplained", "tooOld",
+PUBLISHED, PENDING, CANCELLED, DISAGREED, EPOCH_MISSING, LATE_EPOCH, TRADING_HOUR, UNEXPLAINED, TOO_OLD = (
+    "published", "pending", "cancelled", "disagreed", "epochMissing", "lateEpoch", "tradingHour", "unexplained", "tooOld",
 )  # fmt: skip
-REASON_ORDER = (PUBLISHED, PENDING, DISAGREED, CANCELLED, EPOCH_MISSING, LATE_EPOCH, UNEXPLAINED, TOO_OLD)
+REASON_ORDER = (PUBLISHED, PENDING, DISAGREED, CANCELLED, EPOCH_MISSING, LATE_EPOCH, TRADING_HOUR, UNEXPLAINED, TOO_OLD)
 # Tên và một câu giải thích của từng số phận (hiển thị trên trang: tiếng Anh đơn giản, câu ngắn).
 REASON_TEXT = {
     PUBLISHED: ("Published", "DE saved a final signal for it."),
@@ -74,6 +82,7 @@ REASON_TEXT = {
     CANCELLED: ("Cancelled by an opposite signal", "A raw signal in the other direction came first, so the waiting one was cancelled."),
     EPOCH_MISSING: ("Epoch candle never came", "A trend candle that closes at the same moment as the trigger candle never reached DE, so DE dropped the signal."),
     LATE_EPOCH: ("Epoch candle came too late", "The trend candle that closes at the same moment came after the wait window. DE does not guess, so it dropped the signal. This is by design."),
+    TRADING_HOUR: ("Outside the trading hours", "The trading hour rule is on and the entry time was too close to the open or the close of a broker, or inside a closed time, so DE did not publish it."),
     UNEXPLAINED: ("Needs a look", "The decision rule would publish it, but DE did not, and a late trend candle does not explain it. Look at it on the Audit page."),
     TOO_OLD: ("Too old to check", "The candle is no longer in Core's candle list, so the reason cannot be worked out. It is counted as not published."),
 }
@@ -85,13 +94,14 @@ EPOCH_TEXT = {
     "none": ("No trend series", "No trend candle closes at the same moment, so DE used the latest closed candle of each series."),
     "unknown": ("Not known", "Core's candle list does not reach back far enough to tell."),
 }
-OE_STATES = ("onTime", "late", "expired", "early", "missing", "held", "waiting", "notFollowed")
+OE_STATES = ("onTime", "late", "expired", "early", "missing", "closed", "held", "waiting", "notFollowed")
 OE_TEXT = {
     "onTime": ("On time", "Every order was created within {seconds:g} seconds of DE publishing the signal, and before it expired."),
     "late": ("Late", "An order was created, but more than {seconds:g} seconds after DE published the signal."),
     "expired": ("After expiry", "An order was created after the signal's valid-until time."),
     "early": ("Before the signal", "An order is dated before DE published the signal. The clocks of the two machines may differ."),
     "missing": ("No order", "The OE ledger has no order for this signal, although OE places orders for this strategy, and no open position explains it."),
+    "closed": ("Market closed at the broker", "No order, and the calendar of every account says the market was closed at that moment, so OE skipped it. This is expected."),
     "held": ("Skipped by OE", "OE already had an open position in the same direction on this channel, so it placed no new order. This is OE's own rule."),
     "waiting": ("Too recent", "Published a moment ago. OE may still be placing the order."),
     "notFollowed": ("Not followed by OE", "OE has no order for any signal of this strategy, so it does not seem to listen to its channel. These are not counted as missed."),
@@ -189,19 +199,19 @@ def classify_unpublished(
 
 
 def epoch_summary(
-    close: pd.Timestamp, refs: Sequence[TrendRef], stamps: Mapping[str, Sequence[pd.Timestamp]], used: Mapping[str, tuple[str, pd.Timestamp]]
+    close: pd.Timestamp, refs: Sequence[TrendRef], stamps: Mapping[str, Mapping[pd.Timestamp, pd.Timestamp]], used: Mapping[str, tuple[str, pd.Timestamp]]
 ) -> dict[str, Any]:
-    """Nến trigger đóng lúc ``close`` có ở điểm epoch không, theo danh sách nến trend của Core (``stamps``: khung thành giờ MỞ các nến, tăng dần). Mỗi yếu tố: có nến đóng đúng ``close`` thì là điểm epoch của nó
+    """Nến trigger đóng lúc ``close`` có ở điểm epoch không, theo danh sách nến trend của Core (``stamps``: khung thành {giờ MỞ: giờ ĐÓNG đúng cái DE đã dùng} của các nến, tăng dần). Mỗi yếu tố: có nến đóng đúng ``close`` thì là điểm epoch của nó
     (``audit_rules.trend_reference``); danh sách không phủ tới đó thì không biết. ``bucket``: ``all`` (mọi yếu tố ở điểm epoch), ``some``, ``none`` hoặc ``unknown`` (có yếu tố không biết). ``missed``: các yếu tố ở điểm
     epoch mà DE (``used``, đọc từ comment) lại dùng nến khác nến epoch (nến epoch về trễ hơn cửa sổ chờ: theo thiết kế). ``series``: từng yếu tố (``tên@khung``) có ở điểm epoch không (để hiện ở bảng chi tiết)."""
     points: list[bool] = []
     missed: list[str] = []
     series: list[dict[str, Any]] = []
     for ref in refs:
-        bars = stamps.get(ref.timeframe, ())
-        if not bars or close - ref.length < bars[0]:
+        closes = stamps.get(ref.timeframe, {})
+        if not closes or close - ref.length < min(closes):
             return {"bucket": "unknown", "missed": [], "series": []}
-        reference = rules.trend_reference(bars, ref.length, close)
+        reference = rules.trend_reference(closes, close)
         points.append(reference.epoch is not None)
         series.append({"name": f"{ref.name}@{ref.timeframe}", "atEpoch": reference.epoch is not None})
         if reference.epoch is not None and ref.name in used and used[ref.name][1] != reference.epoch:
@@ -269,9 +279,9 @@ def holds_same_direction(side: str, at: float, earlier: Sequence[tuple[str, Mapp
 
 
 def oe_verdict(
-    published_at: float | None, valid_from: float, expires: float | None, orders: Sequence[OrderRow], *, now: float, follows: bool, client_order_id: str, held: bool = False
+    published_at: float | None, valid_from: float, expires: float | None, orders: Sequence[OrderRow], *, now: float, follows: bool, client_order_id: str, held: bool = False, closed: bool = False
 ) -> dict[str, Any]:  # fmt: skip
-    """Phán quyết cho MỘT tín hiệu cuối: ``notFollowed`` (OE không có lệnh nào cho chiến lược này: không nghe kênh của nó), ``held`` (không có lệnh vì OE đã có vị thế mở cùng chiều ở kênh: luật của OE, ``holds_same_direction``),
+    """Phán quyết cho MỘT tín hiệu cuối: ``notFollowed`` (OE không có lệnh nào cho chiến lược này: không nghe kênh của nó), ``closed`` (không có lệnh và lịch của MỌI tài khoản đều nói thị trường đang đóng lúc đó: OE kiểm giờ trước tiên), ``held`` (không có lệnh vì OE đã có vị thế mở cùng chiều ở kênh: luật của OE, ``holds_same_direction``),
     ``waiting`` (chưa có lệnh nhưng còn mới), ``missing`` (không có dòng nào ở sổ lệnh),
     ``early`` (lệnh tạo trước lúc tín hiệu có, quá mức lệch đồng hồ cho phép), ``expired`` (lệnh tạo sau hạn hiệu lực), ``late`` (chậm hơn ``OE_ON_TIME_SECONDS`` sau lúc DE ghi) hoặc ``onTime``.
     Với nhiều tài khoản, xét tài khoản đặt CHẬM nhất (mọi lệnh đã đặt đều phải đúng lúc). ``base`` là lúc DE ghi tín hiệu (không biết thì lấy giờ đóng nến). ``idMismatch``: dòng OE ghi ``group_id`` khác ``clientOrderId``."""
@@ -281,6 +291,8 @@ def oe_verdict(
     common = {"accounts": len(orders), "idMismatch": mismatch, "first": None, "last": None, "firstDelay": None, "lastDelay": None, "statuses": [status for row in orders for status in row.statuses]}
     if not orders and not follows:
         return {**common, "state": "notFollowed"}
+    if not placed and closed:
+        return {**common, "state": "closed"}
     if not placed and held:
         return {**common, "state": "held"}
     if not placed:
@@ -344,6 +356,13 @@ class _Loader:
         self.client = ctx.connect(ctx.plan.source.endpoint, ctx.plan.source.db)
         self._candles: dict[tuple[str, str], pd.DataFrame] = {}
         self._bias: dict[tuple[str, str, str], pd.DataFrame | None] = {}
+        self._calendars: dict[str, Calendars] = {}
+
+    def calendars(self, symbol: str, now: float) -> Calendars:
+        """Lịch giao dịch OE ghi cho ``symbol`` (đọc một lần trong một lần dựng trang)."""
+        if symbol not in self._calendars:
+            self._calendars[symbol] = audit_data.symbol_calendars(self.ctx, symbol, now)
+        return self._calendars[symbol]
 
     def candles(self, symbol: str, frame: str) -> pd.DataFrame:
         if (symbol, frame) not in self._candles:
@@ -351,16 +370,20 @@ class _Loader:
             self._candles[(symbol, frame)] = read_candles(self.client, symbol=symbol, timeframe=frame, key_prefix=source.key_prefix, snapshot_bars=chart_data.READ_BARS)
         return self._candles[(symbol, frame)]
 
-    def bars(self, symbol: str, frame: str) -> list[pd.Timestamp]:
-        """Giờ MỞ của mọi nến Core ở một cặp, tăng dần."""
-        return [pd.Timestamp(stamp) for stamp in self.candles(symbol, frame)["bartime"]]
+    def closes(self, symbol: str, frame: str) -> pd.Series:
+        """Giờ đóng của từng nến Core ở một cặp, đúng cái DE đã dùng (``audit_data.candle_closes``); cùng chỉ số với ``candles``."""
+        return audit_data.candle_closes(self.candles(symbol, frame), configuration.timeframe_duration(frame))
+
+    def bars(self, symbol: str, frame: str) -> dict[pd.Timestamp, pd.Timestamp]:
+        """Giờ MỞ thành giờ ĐÓNG của mọi nến Core ở một cặp, tăng dần."""
+        return dict(zip(self.candles(symbol, frame)["bartime"], self.closes(symbol, frame), strict=True))
 
     def bias(self, symbol: str, ref: TrendRef) -> pd.DataFrame | None:
         """Hướng của yếu tố trend tính lại từ nến Core bằng ``bias_*`` của engine (``audit_rules.replay_bias``), chỉ các dòng đã ấm (sau số nến warm-up của yếu tố); None nếu chưa đủ nến."""
         cache_key = (symbol, ref.name, ref.timeframe)
         if cache_key not in self._bias:
             candles, factor = self.candles(symbol, ref.timeframe), self.ctx.plan.trends[ref.name]
-            self._bias[cache_key] = rules.replay_bias(factor.function, factor.params, candles, ref.length).iloc[factor.warmup_bars :].reset_index(drop=True) if len(candles) > factor.warmup_bars else None
+            self._bias[cache_key] = rules.replay_bias(factor.function, factor.params, candles, self.closes(symbol, ref.timeframe)).iloc[factor.warmup_bars :].reset_index(drop=True) if len(candles) > factor.warmup_bars else None
         return self._bias[cache_key]
 
 
@@ -384,9 +407,9 @@ def _replay(ctx: chart_data.Context, loader: _Loader, strategy: configuration.St
         trend_candles, factor = loader.candles(symbol, ref.timeframe), ctx.plan.trends[ref.name]
         if len(trend_candles) <= factor.warmup_bars:
             return None
-        trend_from = max(trend_from, pd.Timestamp(trend_candles["bartime"].iloc[factor.warmup_bars]) + ref.length)
+        trend_from = max(trend_from, pd.Timestamp(loader.closes(symbol, ref.timeframe).iloc[factor.warmup_bars]))
     coverage = max(pd.Timestamp(candles["bartime"].iloc[strategy.warmup_bars]), trend_from - length)
-    raw = rules.replay_raw(strategy.detect, strategy.params, candles, length)
+    raw = rules.replay_raw(strategy.detect, strategy.params, candles, loader.closes(symbol, profile.trigger))
     return _Replay(candles, raw.loc[raw["bartime"] >= coverage].reset_index(drop=True), coverage)
 
 
@@ -416,6 +439,7 @@ class _Final:
     counted: bool = True  # False: tín hiệu cuối cũ hơn cửa sổ đếm, chỉ để biết vị thế OE đang mở lúc đó
     epoch: dict[str, Any] | None = None
     oe: dict[str, Any] | None = None
+    window: Verdict | None = None  # quy chuẩn giờ giao dịch áp vào lúc vào lệnh của tín hiệu này
     context: dict[str, Any] | None = None  # chỉ với tín hiệu không lệnh: tín hiệu gần nhất của kênh có lệnh, và số tài khoản đang giữ vị thế cùng chiều / ngược chiều (để giải thích vì sao FAIL)
 
 
@@ -495,7 +519,7 @@ def _late_epoch(loader: _Loader, symbol: str, trigger: str, fire: pd.Timestamp, 
     if trigger_tmu is None:
         return False
     for ref in refs:
-        epoch = rules.trend_reference(loader.bars(symbol, ref.timeframe), ref.length, close).epoch
+        epoch = rules.trend_reference(loader.bars(symbol, ref.timeframe), close).epoch
         if epoch is None:
             continue
         epoch_stamp = epoch.strftime(STAMP_FORMAT)
@@ -533,9 +557,12 @@ def _fates(
         stop_entry=profile.order_type == "STOP",
     )
     where = f"{chart_data.view_label(name, strategy, profile)} {symbol}"
+    rule = loader.ctx.plan.trading_hours.rule
     for bar, (code, fire) in found.items():
         if code == UNEXPLAINED and fire is not None:
-            if _late_epoch(loader, symbol, profile.trigger, fire, refs, wait):
+            if rule.enforce and loader.calendars(symbol, now).judge(audit_data.entry_time(fire, length), rule).state == OUTSIDE:
+                code = TRADING_HOUR
+            elif _late_epoch(loader, symbol, profile.trigger, fire, refs, wait):
                 code = LATE_EPOCH
             else:
                 items.append(
@@ -629,6 +656,8 @@ def _why_missing(final: _Final) -> str:
             parts.append(f"{active - same - opposite} of {active} account(s) held no position, so OE should have opened one.")
     else:
         parts.append("No position was open on this channel, so OE should have opened one.")
+    if context.get("calendars"):
+        parts.append(f"The calendar of {context.get('shut', 0)} of {context['calendars']} account(s) says the market was closed then.")
     return " ".join(["Why FAIL:", opener, *parts, "The ledger has no order for this signal at any account."])
 
 
@@ -687,7 +716,7 @@ def _row(record: _Record) -> dict[str, Any]:
     final = record.final
     row: dict[str, Any] = {
         "view": record.view, "symbol": record.symbol, "frame": record.frame, "side": record.side, "rawBar": None if record.raw_bar is None else record.raw_bar.strftime(STAMP_FORMAT), "result": record.fate,
-        "rawEpoch": None if record.epoch is None else record.epoch["bucket"], "rawSeries": [] if record.epoch is None else record.epoch["series"], "finalBar": None, "shift": None, "savedAt": None, "epoch": None, "series": [], "oe": None, "oeFirst": None, "oeFirstDelay": None, "oeLastDelay": None, "accounts": 0, "statuses": "",
+        "rawEpoch": None if record.epoch is None else record.epoch["bucket"], "rawSeries": [] if record.epoch is None else record.epoch["series"], "finalBar": None, "shift": None, "savedAt": None, "window": None, "windowWhy": "", "epoch": None, "series": [], "oe": None, "oeFirst": None, "oeFirstDelay": None, "oeLastDelay": None, "accounts": 0, "statuses": "",
     }  # fmt: skip
     if final is not None and final.epoch is not None and final.oe is not None:
         legs = Counter(final.oe["statuses"])
@@ -696,9 +725,29 @@ def _row(record: _Record) -> dict[str, Any]:
                 "finalBar": final.stamp, "shift": final.shift, "savedAt": _moment(final.published_at), "epoch": final.epoch["bucket"], "series": final.epoch["series"], "oe": final.oe["state"],
                 "oeFirst": _moment(final.oe["first"]), "oeFirstDelay": final.oe["firstDelay"], "oeLastDelay": final.oe["lastDelay"], "accounts": final.oe["accounts"],
                 "statuses": " · ".join(f"{status} {count}" for status, count in sorted(legs.items())),
+                "window": None if final.window is None else final.window.state, "windowWhy": "" if final.window is None else "; ".join(final.window.blocking),
             }
         )
     return row
+
+
+def _hours(loader: _Loader, plan: configuration.Plan, finals: Sequence[_Final], symbols: Sequence[str], now: float) -> dict[str, Any]:
+    """Quy chuẩn giờ giao dịch áp vào các tín hiệu cuối đã đếm, theo symbol: số lịch OE đang ghi (dùng được và bị bỏ qua) và số tín hiệu trong giờ, ngoài giờ, không biết."""
+    rule = plan.trading_hours.rule
+    counts: dict[str, Counter[str]] = {symbol: Counter() for symbol in symbols}
+    for final in finals:
+        assert final.window is not None
+        counts[final.symbol][final.window.state] += 1
+    rows = []
+    for symbol in symbols:
+        calendars = loader.calendars(symbol, now)
+        rows.append(
+            {"symbol": symbol, "accounts": len(calendars.usable), "ignored": len(calendars.ignored), "inside": counts[symbol][ALLOWED], "outside": counts[symbol][OUTSIDE], "unknown": counts[symbol][UNKNOWN]}
+        )  # fmt: skip
+    return {
+        "enforce": rule.enforce, "openMarginSeconds": int(rule.open_margin.total_seconds()), "closeMarginSeconds": int(rule.close_margin.total_seconds()), "symbols": rows,
+        **{key: sum(row[key] for row in rows) for key in ("inside", "outside", "unknown")},
+    }  # fmt: skip
 
 
 def build_stats(ctx: chart_data.Context, *, clock: Clock | None = None, log_dir: Path | None = None) -> dict[str, Any]:
@@ -750,11 +799,19 @@ def build_stats(ctx: chart_data.Context, *, clock: Clock | None = None, log_dir:
         earlier = [(past.side, {row.account: row for row in orders[ids[past]]}) for past in channels[(final.name, final.symbol, final.frame)] if past.stamp < final.stamp]
         at = final.valid_from if final.published_at is None else final.published_at
         held = not found and holds_same_direction(final.side, at, earlier)
-        final.oe = oe_verdict(final.published_at, final.valid_from, final.expires, found, now=now, follows=final.name in follows, client_order_id=final.client_id, held=held)
+        calendars = loader.calendars(final.symbol, now)
+        final.window = calendars.judge(audit_data.utc_moment(final.valid_from), plan.trading_hours.rule)
+        moment = audit_data.utc_moment(at)
+        final.oe = oe_verdict(
+            final.published_at, final.valid_from, final.expires, found, now=now, follows=final.name in follows, client_order_id=final.client_id, held=held, closed=not found and calendars.all_closed(moment)
+        )  # fmt: skip
         if final.oe["state"] == "missing":
             last = next((past for past in reversed(channels[(final.name, final.symbol, final.frame)]) if past.stamp < final.stamp and orders[ids[past]]), None)
             active, same, opposite = positions_at(final.side, at, earlier)
-            final.context = {"last": None if last is None else {"stamp": last.stamp, "side": last.side, "accounts": len(orders[ids[last]])}, "active": active, "same": same, "opposite": opposite}
+            final.context = {
+                "last": None if last is None else {"stamp": last.stamp, "side": last.side, "accounts": len(orders[ids[last]])}, "active": active, "same": same, "opposite": opposite,
+                "calendars": len(calendars.usable), "shut": sum(1 for calendar in calendars.usable if closed_reason(calendar, moment) is not None),
+            }  # fmt: skip
         placed_accounts |= {row.account for row in found}
         statuses.update(final.oe["statuses"])
         if final.oe["firstDelay"] is not None:
@@ -772,6 +829,7 @@ def build_stats(ctx: chart_data.Context, *, clock: Clock | None = None, log_dir:
         attention += _final_items(final)
     attention.sort(key=lambda item: item["time"], reverse=True)
     attention.sort(key=lambda item: {"bad": 0, "warn": 1, "info": 2}[item["level"]])
+    hours = _hours(loader, plan, finals, sorted(by_symbol), now)
     later = [(key, symbol, cell.start) for key, symbol, cell in cells if cell.start > start]
     rows = sorted((_row(record) for _, _, cell in cells for record in cell.records), key=lambda row: row["rawBar"] or row["finalBar"], reverse=True)
     return {
@@ -793,6 +851,7 @@ def build_stats(ctx: chart_data.Context, *, clock: Clock | None = None, log_dir:
             "accounts": len(placed_accounts), "ledgerAccounts": len(accounts), "ignoredAccounts": ignored, "firstDelay": rules.reaction_stats(delays), "slowestDelay": rules.reaction_stats(slowest),
             "statuses": dict(statuses), "notFollowed": sorted({final.name for final in finals} - follows), "onTimeSeconds": OE_ON_TIME_SECONDS,
         },
+        "hours": hours,
         "orphans": sum(cell.orphans for _, _, cell in cells),
         "attention": attention[:ATTENTION_MAX],
         "attentionCount": len(attention),

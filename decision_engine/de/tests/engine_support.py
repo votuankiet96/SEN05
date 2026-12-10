@@ -80,11 +80,14 @@ class FakeCore:
     def list_key(symbol: str, timeframe: str) -> str:
         return f"{PREFIX}_{symbol}_{timeframe}"
 
-    def push(self, symbol: str, timeframe: str, stamp: str, row: dict[str, str], *, with_hash: bool = True, duplicate: bool = False) -> None:
-        """Core ghi một nến: HMSET HASH rồi LPUSH mốc lên đầu LIST (``duplicate`` = LPUSH mốc hai lần liền; ``with_hash=False`` = LIST đi trước HASH)."""
+    def push(self, symbol: str, timeframe: str, stamp: str, row: dict[str, str], *, with_hash: bool = True, duplicate: bool = False, with_list: bool = True) -> None:
+        """Core ghi một nến: HMSET HASH rồi LPUSH mốc lên đầu LIST (``duplicate`` = LPUSH mốc hai lần liền; ``with_hash=False`` = LIST đi trước HASH; ``with_list=False`` = mới có HASH, LPUSH chưa tới:
+        gọi lại với ``with_hash=False`` để LPUSH sau)."""
         key = self.list_key(symbol, timeframe)
         if with_hash:
             self.hashes[f"{key}:{stamp}"] = dict(row)
+        if not with_list:
+            return
         self.lists.setdefault(key, []).insert(0, stamp)
         if duplicate:
             self.lists[key].insert(0, stamp)
@@ -127,12 +130,15 @@ class FakeCore:
 
 
 def bar_row(bar: pd.Series) -> dict[str, str]:
-    """Một nến dạng HASH của Core: giá là chuỗi thập phân thuần, KHÔNG có trường volume (Core không ghi volume)."""
-    return {field: repr(float(bar[field])) for field in ("open", "high", "low", "close")}
+    """Một nến dạng HASH của Core: giá là chuỗi thập phân thuần, KHÔNG có trường volume (Core không ghi volume). ``closingtime`` (giờ đóng Core ghi, từ 26/11) chỉ có khi nến có giá trị đó (không phải NaT)."""
+    row = {field: repr(float(bar[field])) for field in ("open", "high", "low", "close")}
+    if "closingtime" in bar.index and pd.notna(bar["closingtime"]):
+        row["closingtime"] = stamp_of(bar["closingtime"])
+    return row
 
 
 def make_bars(n: int = 600, freq: str = "h") -> pd.DataFrame:
-    """Bộ nến tất định (dao động quanh một mức, không trend), đúng hình dạng bảng mà data_engine trả về: bartime datetime64[us] cộng 5 cột float64, volume NaN."""
+    """Bộ nến tất định (dao động quanh một mức, không trend), đúng hình dạng bảng mà data_engine trả về: bartime datetime64[us] cộng 5 cột float64 (volume NaN), rồi ``closingtime`` NaT (Core chưa ghi giờ đóng)."""
     i = np.arange(n, dtype=float)
     base = 1000.0 + 30.0 * np.sin(i / 9.0) + 50.0 * np.sin(i / 29.0) + 40.0 * np.sin(i / 71.0 + 1.0) + 6.0 * np.sin(i / 3.1)
     op = base + 0.8 * np.sin(i / 3.3)
@@ -142,7 +148,7 @@ def make_bars(n: int = 600, freq: str = "h") -> pd.DataFrame:
     return pd.DataFrame(
         {
             "bartime": pd.date_range("2026-01-01", periods=n, freq=freq).astype("datetime64[us]"),
-            "open": op, "high": hi, "low": lo, "close": cl, "volume": np.nan,
+            "open": op, "high": hi, "low": lo, "close": cl, "volume": np.nan, "closingtime": pd.Series(pd.NaT, index=range(n), dtype="datetime64[us]"),
         }
     )
 
@@ -167,7 +173,7 @@ WARMUP: dict = {
 
 def shared_config(**changes: object) -> dict:
     """Phần config được nạp lên Redis (mọi thứ trừ ``redis.servers`` và ``redis.store``): giá trị khớp config mẫu nhưng ít symbol. Đè từng khối cấp một bằng ``changes``
-    (``redis``, ``warmup``, ``trends``, ``strategies``, ``live``). Trả về dict MỚI mỗi lần gọi nên test sửa tự do."""
+    (``redis``, ``warmup``, ``trends``, ``strategies``, ``live``, ``trading_hours``). Trả về dict MỚI mỗi lần gọi nên test sửa tự do."""
     import copy
 
     config = {
@@ -192,6 +198,7 @@ def shared_config(**changes: object) -> dict:
             },
         },
         "live": {"log_level": "INFO", "price_decimals": {}},
+        "trading_hours": {"server": "de", "db": 3, "key_prefix": "L_SCHEDULE", "open_margin_seconds": 3600, "close_margin_seconds": 3600, "max_age_seconds": 604800, "enforce": False},
     }
     config.update(copy.deepcopy(changes))
     return config
@@ -273,11 +280,21 @@ class LoopEngine:
         self.pairs = tuple(pairs)
         self.batches: list[list] = []
         self.polls = 0
+        self.due_batches: list[list] = []  # các cặp cần đọc lại (``due_pairs``), mỗi lần hỏi một lượt
+        self.retry: float | None = None  # ``retry_in``: số giây tới lần đọc lại gần nhất, None = không có cặp nào đang hẹn
+        self.due_asked = 0
 
     def poll_events(self, wait: float) -> list:
         self.polls += 1
         self.clock.now += wait
         return self.batches.pop(0) if self.batches else []
+
+    def due_pairs(self) -> list:
+        self.due_asked += 1
+        return self.due_batches.pop(0) if self.due_batches else []
+
+    def retry_in(self) -> float | None:
+        return self.retry
 
 
 class _EvalPipe:
@@ -322,6 +339,7 @@ class RecordingRedis:
         self.created = created
         self.emulate = emulate
         self.calls: list[tuple] = []
+        self.ledger_calls: list[dict] = []  # phần SỔ GHI NHẬN của mỗi lần ghi tín hiệu (script 4 khoá): key HASH, key LIST, mốc, hạn lưu, số mốc tối đa, field
         self.seen: set[str] = set()
         self.lists: dict[str, list[str]] = {}
         self.hashes: dict[str, dict[str, str]] = {}
@@ -361,7 +379,31 @@ class RecordingRedis:
             self.seen.discard(f"{values[1]}:{gone}")
         return 1
 
+    def record_with_ledger(self, args: tuple) -> int:
+        """Giả lập script ghi tín hiệu kèm sổ ghi nhận (4 khoá). Phần TÍN HIỆU vào ``calls`` đúng khuôn của script 2 khoá (nên ``decode_eval`` đọc được như cũ); sổ ghi nhận vào ``ledger_calls`` và, khi ``emulate``,
+        được lưu thật ở ``lists`` / ``hashes`` (mỗi mốc đúng một lần, cắt theo số mốc tối đa như tín hiệu)."""
+        values = [str(item) for item in args]
+        signal_hash, signal_list, ledger_hash, ledger_list, stamp, ttl, max_entries, channel, message, count = values[:10]
+        signal_fields, ledger_fields = values[10 : 10 + int(count)], values[10 + int(count) :]
+        created = self.record((signal_hash, signal_list, stamp, ttl, max_entries, channel, message, *signal_fields))
+        if created:
+            self.ledger_calls.append({
+                "hash_key": ledger_hash, "list_key": ledger_list, "stamp": stamp, "ttl": ttl, "max": max_entries, "fields": dict(zip(ledger_fields[::2], ledger_fields[1::2], strict=True)),
+            })
+            if self.emulate and ledger_hash not in self.seen:
+                self.seen.add(ledger_hash)
+                self.hashes[ledger_hash] = dict(zip(ledger_fields[::2], ledger_fields[1::2], strict=True))
+                stamps = self.lists.setdefault(ledger_list, [])
+                stamps.append(stamp)
+                while len(stamps) > int(max_entries):
+                    gone = stamps.pop(0)
+                    self.hashes.pop(f"{ledger_list}:{gone}", None)
+                    self.seen.discard(f"{ledger_list}:{gone}")
+        return created
+
     def eval(self, script: str, numkeys: int, *args: object) -> int:
+        if numkeys == 4:
+            return self.record_with_ledger(args)
         return self.trim(args) if numkeys == 1 else self.record(args)
 
     def exists(self, key: str) -> int:

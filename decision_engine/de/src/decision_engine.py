@@ -8,7 +8,9 @@ file này thuần pandas.
                     ``merge_closed_reference`` CHỌN và GHÉP nến theo luật đó cho TỪNG yếu tố. ``reference_state`` nói nến trend của một yếu tố lúc Ce đang ở đâu: PRESENT (đã có nến đóng đúng Ce: dùng nó),
                     DUE (chưa có nến đóng đúng Ce nhưng nến trend mới nhất đã về cách Ce ĐÚNG MỘT độ dài khung, tức nến kế tiếp đáng lẽ vừa đóng: đây là ĐIỂM EPOCH của yếu tố đó, phải có nến) hoặc NONE (không phải
                     điểm epoch, kể cả sang tuần mới hay nghỉ giữa phiên: dùng nến đã đóng gần nhất). DE không có lịch giờ đóng/mở cửa và không nhờ Core: điểm epoch suy từ chính các nến trend đã về (cách xa hơn một độ dài
-                    khung thì không suy, chỉ quan sát trong cửa sổ chờ). Nến trend có thể về trước, cùng lúc hay sau nến trigger; luật không phụ thuộc thứ tự về;
+                    khung thì không suy, chỉ quan sát trong cửa sổ chờ). Nến trend có thể về trước, cùng lúc hay sau nến trigger; luật không phụ thuộc thứ tự về. HAI loại giờ đóng (2026-12-05): giờ đóng THẬT của nến trend
+                    (``close_time`` của kết quả module: giờ Core ghi trên nến, ngắn hơn một độ dài khung với nến cuối ngày bị cắt lúc nghỉ phiên) quyết định nến nào đã đóng (chọn nến, PRESENT); giờ đóng THEO LƯỚI (giờ mở cộng độ dài
+                    khung) chỉ dùng để suy DUE/NONE, vì sau nến bị cắt lưới vẫn đi tiếp từ giờ đóng danh định;
   3. QUYẾT ĐỊNH:   ``evaluate`` (``decide`` là vỏ bọc chỉ trả tín hiệu cuối): tín hiệu của chiến lược chỉ phát ở nến mà MỌI yếu tố trend tham chiếu (theo epoch) cùng chiều. Có yếu tố ngược chiều thì tín hiệu được DỜI sang nến kế tiếp,
                     tối đa ``max_shift_bars`` nến kể từ nến có tín hiệu; nến đầu tiên mọi yếu tố cùng chiều thì phát, hết số nến dời mà vẫn lệch thì bỏ. Có tín hiệu NGƯỢC chiều xuất hiện giữa chừng thì tín hiệu đang chờ bị hủy
                     (tín hiệu ngược là tín hiệu mới, tự chạy theo cùng quy tắc). Một nến chỉ được quyết khi đã HẾT CỬA SỔ CHỜ hoặc khi MỌI yếu tố của nó đã PRESENT (mục 4); lúc quyết, yếu tố nào ở trạng thái DUE mà nến đóng đúng Ce chưa về thì tín hiệu thô đó bị BỎ
@@ -86,16 +88,17 @@ def register(strategy: str, symbols: Sequence[str], trigger_tf: str, trigger_len
 
 
 def merge_closed_reference(
-    entry_df: pd.DataFrame, ref_df: pd.DataFrame, columns: Sequence[str], *, ref_close_name: str
+    entry_df: pd.DataFrame, ref_df: pd.DataFrame, columns: Sequence[str], *, ref_close_name: str, ref_open_name: str | None = None
 ) -> pd.DataFrame:
     """
     Gắn vào từng nến trigger các cột ``columns`` của nến THAM CHIẾU (nến trend) ĐÃ ĐÓNG gần nhất, không nhìn trước.
 
     Luật "reality epoch": nến tham chiếu được dùng khi giờ đóng của nó KHÔNG MUỘN HƠN giờ đóng của nến trigger (``close_time`` của hai bảng); bằng nhau vẫn tính, vì lúc nến
     trigger đóng thì nến tham chiếu đóng cùng lúc đã biết kết quả. Điều kiện merge thực tế: ``ref.close_time <= entry.close_time``. Nến trigger chưa có nến tham chiếu nào
-    thì các cột mang sang là NaN. Cột giờ đóng của nến tham chiếu được mang sang với tên ``ref_close_name`` (để kiểm và chẩn đoán).
+    thì các cột mang sang là NaN. Cột giờ đóng của nến tham chiếu được mang sang với tên ``ref_close_name`` (để kiểm và chẩn đoán); ``ref_open_name`` (không bắt buộc) là tên cột mang sang giờ MỞ (``bartime``)
+    của nến tham chiếu đó: giờ mở không suy được từ giờ đóng trừ độ dài khung vì nến cuối ngày bị cắt ngắn.
 
-    ``entry_df`` và ``ref_df`` đều phải có ``close_time`` (cùng kiểu datetime) và ``entry_df`` phải có ``bartime``; kết quả sắp theo ``bartime`` tăng dần.
+    ``entry_df`` và ``ref_df`` đều phải có ``close_time`` (cùng kiểu datetime) và ``entry_df`` phải có ``bartime``; ``ref_df`` phải có ``bartime`` khi có ``ref_open_name``; kết quả sắp theo ``bartime`` tăng dần.
     """
     if entry_df.empty:
         return entry_df.copy()
@@ -103,10 +106,14 @@ def merge_closed_reference(
     if ref_df.empty:
         merged = entry.copy()
         merged[ref_close_name] = pd.NaT
+        if ref_open_name is not None:
+            merged[ref_open_name] = pd.NaT
         for column in columns:
             merged[column] = np.nan
     else:
         ref = ref_df[["close_time", *columns]].sort_values("close_time").rename(columns={"close_time": ref_close_name})
+        if ref_open_name is not None:
+            ref[ref_open_name] = ref_df["bartime"].reindex(ref.index)
         merged = pd.merge_asof(entry, ref, left_on="close_time", right_on=ref_close_name, direction="backward")
     return merged.sort_values("bartime").reset_index(drop=True)
 
@@ -119,15 +126,15 @@ NONE = "none"  # không phải điểm epoch: dùng nến trend đã đóng gầ
 def reference_state(reference: pd.DataFrame, entry_close: pd.Timestamp, reference_length: pd.Timedelta) -> str:
     """Nến trend của một yếu tố lúc nến trigger đóng ``entry_close`` đang ở trạng thái nào (``PRESENT``, ``DUE`` hoặc ``NONE``).
 
-    PRESENT: có nến trend đóng ĐÚNG ``entry_close``. DUE: chưa có, và nến trend mới nhất đã về đóng TRƯỚC ``entry_close`` đúng MỘT ``reference_length`` (nến kế tiếp của khung đáng lẽ vừa đóng); bảng trend rỗng
+    PRESENT: có nến trend đóng ĐÚNG ``entry_close`` (giờ đóng thật, ``close_time``). DUE: chưa có, và nến trend mới nhất đã về đóng TRƯỚC ``entry_close`` đúng MỘT ``reference_length`` (nến kế tiếp của khung đáng lẽ vừa đóng); bảng trend rỗng
     cũng là DUE (chưa có nến trend nào để dùng). NONE: mọi trường hợp khác, kể cả khi nến trend mới nhất cách xa hơn một độ dài khung (sang tuần mới, nghỉ giữa phiên, nhịp nến đổi): không phỏng đoán, dùng nến đã
-    đóng gần nhất (``merge_closed_reference``). Không giả định giờ neo nào của khung: chỉ nhìn các nến trend đã về."""
+    đóng gần nhất (``merge_closed_reference``). Không giả định giờ neo nào của khung: chỉ nhìn các nến trend đã về. Với DUE/NONE, giờ đóng của nến mới nhất tính THEO LƯỚI (giờ mở cộng ``reference_length``), không theo giờ đóng thật:
+    nến cuối ngày bị cắt ngắn đóng sớm hơn lưới, nhưng nến kế tiếp của khung vẫn mở theo lưới sau giờ nghỉ, nên dùng giờ đóng thật ở đây sẽ coi nhầm một nến đang đến là điểm epoch."""
     if reference.empty:
         return DUE
-    closes = reference["close_time"]
-    if (closes == entry_close).any():
+    if (reference["close_time"] == entry_close).any():
         return PRESENT
-    latest = closes.max()
+    latest = reference["bartime"].max() + reference_length
     return DUE if latest < entry_close and entry_close - latest == reference_length else NONE
 
 
@@ -137,12 +144,12 @@ def reference_state(reference: pd.DataFrame, entry_close: pd.Timestamp, referenc
 def _reference_comment(reason: object, registration: Registration, table: pd.DataFrame, start: int, index: int, direction: int) -> str:
     """Nội dung ``signal_reason`` của một tín hiệu cuối, cho người đọc: lý do của chiến lược; nếu tín hiệu bị dời thì nến tín hiệu thô và số nến dời; rồi từng yếu tố trend đã dùng
     (tên@khung, giờ MỞ nến trend theo luật epoch, chiều). Mọi yếu tố đều cùng chiều tín hiệu mới được phát nên chiều của chúng là UP (BUY) hoặc DOWN (SELL). ``table`` là bảng nến đã ghép nến trend
-    (cột ``close_time_<yếu tố>`` là giờ ĐÓNG nến trend đã dùng), ``start`` là vị trí nến tín hiệu thô, ``index`` là vị trí nến phát."""
+    (cột ``open_time_<yếu tố>`` là giờ MỞ nến trend đã dùng), ``start`` là vị trí nến tín hiệu thô, ``index`` là vị trí nến phát."""
     parts = [] if pd.isna(reason) or not str(reason) else [str(reason)]
     if index != start:
         parts.append(f"signal bar {table.at[start, 'bartime']:%Y-%m-%d %H:%M}, fired +{index - start} bar(s)")
     side = "UP" if direction > 0 else "DOWN"
-    used = ", ".join(f"{ref.name}@{ref.timeframe} bar {table.at[index, f'close_time_{ref.name}'] - ref.length:%Y-%m-%d %H:%M} {side}" for ref in registration.refs)
+    used = ", ".join(f"{ref.name}@{ref.timeframe} bar {table.at[index, f'open_time_{ref.name}']:%Y-%m-%d %H:%M} {side}" for ref in registration.refs)
     parts.append(f"trend: {used}")
     return "; ".join(parts)
 
@@ -226,7 +233,9 @@ def evaluate(
     table = bars.assign(close_time=bars["bartime"] + registration.trigger_length)
     for ref in registration.refs:
         column = f"bias_{ref.name}"
-        table = merge_closed_reference(table, references[ref.name].rename(columns={"trend_bias": column}), [column], ref_close_name=f"close_time_{ref.name}")
+        table = merge_closed_reference(
+            table, references[ref.name].rename(columns={"trend_bias": column}), [column], ref_close_name=f"close_time_{ref.name}", ref_open_name=f"open_time_{ref.name}"
+        )
     atr_values = atr(bars, atr_period)
     ordered = signals.sort_values("bartime").reset_index(drop=True)
 

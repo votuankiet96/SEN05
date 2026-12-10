@@ -14,11 +14,15 @@ from de.src.decision_engine import (
     DUE,
     NONE,
     PRESENT,
+    TrendRef,
+    evaluate,
     merge_closed_reference,
     reference_state,
+    register,
 )
 
 M10, M30 = pd.Timedelta(minutes=10), pd.Timedelta(minutes=30)
+H1, H2 = pd.Timedelta(hours=1), pd.Timedelta(hours=2)
 
 
 def merge_trend_reference(frame: pd.DataFrame, trend: pd.DataFrame) -> pd.DataFrame:
@@ -107,3 +111,80 @@ def test_bang_trend_rong_thi_moi_cot_mang_sang_la_nan_va_bang_trigger_rong_thi_t
 def test_ket_qua_sap_theo_bartime_tang_dan_du_dau_vao_xao_tron() -> None:
     merged = merge_trend_reference(_entries("10:30", "10:00", "10:20"), _trend("09:30", "10:00"))
     assert merged["bartime"].tolist() == _times("10:00", "10:20", "10:30").tolist()
+
+
+# =============================================================================
+# 3. Nến cuối ngày bị CẮT ngắn lúc nghỉ phiên (2026-12-05): giờ đóng THẬT quyết định nến nào đã đóng, lưới (giờ mở + độ dài khung) chỉ dùng để suy DUE/NONE.
+# =============================================================================
+
+DAY = "2026-12-04"
+
+
+def _h2(opens_closes: list[tuple[str, str]], bias: tuple[float, ...]) -> pd.DataFrame:
+    """Kết quả của yếu tố khung H2: (giờ mở, giờ đóng THẬT) của từng nến; nến mở 21:00 đóng 22:00 là nến cuối ngày bị cắt ngắn."""
+    opens = pd.Series(pd.to_datetime([f"{DAY} {o}" if o >= "12:00" else f"2026-12-05 {o}" for o, _ in opens_closes]).astype("datetime64[us]"))
+    closes = pd.Series(pd.to_datetime([f"{DAY} {c}" if c >= "12:00" else f"2026-12-05 {c}" for _, c in opens_closes]).astype("datetime64[us]"))
+    return pd.DataFrame({"bartime": opens, "close_time": closes, "trend_bias": list(bias)})
+
+
+TRUNCATED = [("17:00", "19:00"), ("19:00", "21:00"), ("21:00", "22:00")]
+
+
+def test_nen_cuoi_ngay_bi_cat_dong_dung_gio_dong_nen_trigger_thi_la_present_du_som_hon_luoi() -> None:
+    reference = _h2(TRUNCATED, (-1.0, -1.0, 1.0))
+    assert reference_state(reference, pd.Timestamp(f"{DAY} 22:00"), H2) == PRESENT  # nến H2 mở 21:00 đóng thật 22:00: trùng giờ đóng nến H1 mở 21:00
+
+
+def test_nen_trigger_dong_dung_gio_luoi_cua_nen_bi_cat_thi_la_none_va_van_dung_nen_bi_cat() -> None:
+    """Nến H1 mở 22:00 đóng 23:00 trùng giờ đóng THEO LƯỚI của nến H2 bị cắt (21:00 + 2 giờ) nhưng không có nến nào đóng lúc 23:00: NONE, dùng nến đã đóng gần nhất, chính nến bị cắt (đóng 22:00)."""
+    reference = _h2(TRUNCATED, (-1.0, -1.0, 1.0))
+    assert reference_state(reference, pd.Timestamp(f"{DAY} 23:00"), H2) == NONE
+    entry = pd.DataFrame({"bartime": [pd.Timestamp(f"{DAY} 22:00")], "close_time": [pd.Timestamp(f"{DAY} 23:00")]}).astype("datetime64[us]")
+    merged = merge_closed_reference(entry, reference, ["trend_bias"], ref_close_name="used_close", ref_open_name="used_open")
+    assert merged["trend_bias"].tolist() == [1.0] and merged["used_close"].tolist() == [pd.Timestamp(f"{DAY} 22:00")] and merged["used_open"].tolist() == [pd.Timestamp(f"{DAY} 21:00")]
+
+
+def test_sau_nen_bi_cat_nen_trigger_dung_gio_dong_cua_nen_ke_tiep_cua_luoi_moi_den_han_khong_phai_luc_cach_mot_khung_tu_gio_dong_that() -> None:
+    """Sau nghỉ phiên khung H2 mở nến mới theo lưới (23:00, đóng 01:00). Nến H1 đóng 00:00 cách giờ đóng THẬT của nến bị cắt (22:00) đúng 2 giờ nhưng KHÔNG có nến H2 nào đóng lúc 00:00: NONE, không được coi nhầm là DUE
+    (sẽ bỏ oan tín hiệu). Nến H1 đóng 01:00 mới là điểm epoch thật: DUE."""
+    reference = _h2(TRUNCATED, (-1.0, -1.0, 1.0))
+    assert reference_state(reference, pd.Timestamp("2026-12-05 00:00"), H2) == NONE
+    assert reference_state(reference, pd.Timestamp("2026-12-05 01:00"), H2) == DUE
+
+
+def test_ghep_mang_sang_gio_mo_that_cua_nen_trend_da_dung_ke_ca_khi_gio_dong_tru_do_dai_khung_la_gio_sai() -> None:
+    reference = _h2(TRUNCATED, (-1.0, -1.0, 1.0))
+    entry = pd.DataFrame({"bartime": pd.Series(pd.to_datetime([f"{DAY} 20:00", f"{DAY} 21:00"]).astype("datetime64[us]"))})
+    entry["close_time"] = entry["bartime"] + H1
+    merged = merge_closed_reference(entry, reference, ["trend_bias"], ref_close_name="used_close", ref_open_name="used_open")
+    assert merged["used_open"].tolist() == [pd.Timestamp(f"{DAY} 19:00"), pd.Timestamp(f"{DAY} 21:00")]  # 21:00 (đóng 22:00) trừ 2 giờ sẽ ra 20:00: giờ mở không suy được từ giờ đóng
+    empty = merge_closed_reference(entry, _h2([], ()), ["trend_bias"], ref_close_name="used_close", ref_open_name="used_open")
+    assert empty["used_open"].isna().all()
+
+
+def _scenario(entry_open: str, *, settled: bool) -> tuple[list[pd.Series], list[pd.Timestamp], list]:
+    """Tín hiệu thô BUY ở nến H1 mở ``entry_open``; nến H2 cuối ngày bị cắt (mở 21:00 đóng 22:00) là nến duy nhất ủng hộ BUY, nến H2 trước đó ủng hộ SELL."""
+    day = pd.Timestamp(f"{DAY} 00:00")
+    opens = [day + pd.Timedelta(hours=h) for h in (19, 20, 21, 22)]
+    bars = pd.DataFrame({"bartime": pd.Series(opens, dtype="datetime64[us]"), "open": 100.0, "high": 102.0, "low": 99.0, "close": 101.0, "volume": 1.0})
+    stamp = pd.Timestamp(f"{DAY} {entry_open}")
+    signals = pd.DataFrame({"bartime": pd.Series([stamp], dtype="datetime64[us]"), "close_time": pd.Series([stamp + H1], dtype="datetime64[us]"), "signal": [1.0], "reason": "r"})
+    registration = register("S", ["SYM"], "H1", H1, [TrendRef("f", "H2", H2)])[0]
+    result = evaluate(
+        signals, bars, {"f": _h2(TRUNCATED, (-1.0, -1.0, 1.0))}, registration, max_shift_bars=0, lookback_bars=5, atr_period=1, stop_entry=False,
+        skipped=frozenset(), settled=frozenset(bars["bartime"]) if settled else frozenset(),
+    )
+    return result.fires, result.waiting, result.dropped
+
+
+def test_evaluate_nen_trigger_dong_luc_nghi_phien_dung_nen_trend_cuoi_ngay_ngay_va_ghi_gio_mo_that() -> None:
+    fires, waiting, dropped = _scenario("21:00", settled=False)  # nến H1 mở 21:00 đóng 22:00: nến H2 cuối ngày đóng cùng lúc (PRESENT), quyết ngay, không chờ
+    assert [row["bartime"] for row in fires] == [pd.Timestamp(f"{DAY} 21:00")] and waiting == [] and dropped == []
+    assert fires[0]["signal_reason"] == f"r; trend: f@H2 bar {DAY} 21:00 UP"  # giờ MỞ thật của nến đã dùng, không phải 20:00 (giờ đóng 22:00 trừ 2 giờ)
+
+
+def test_evaluate_nen_trigger_sau_nghi_phien_cho_het_cua_so_roi_dung_nen_cuoi_ngay_khong_bi_bo_oan() -> None:
+    fires, waiting, dropped = _scenario("22:00", settled=False)  # nến H1 mở 22:00 đóng 23:00: NONE, chưa hết cửa sổ thì chờ
+    assert fires == [] and waiting == [pd.Timestamp(f"{DAY} 22:00")] and dropped == []
+    fires, waiting, dropped = _scenario("22:00", settled=True)  # hết cửa sổ: dùng nến đã đóng gần nhất (nến H2 bị cắt, đóng 22:00), không bỏ tín hiệu
+    assert [row["bartime"] for row in fires] == [pd.Timestamp(f"{DAY} 22:00")] and waiting == [] and dropped == []

@@ -1,8 +1,9 @@
-"""Phần XUẤT BẢN của DE (bộ phận phục vụ các module và decision_engine): dựng tên kênh, nội dung và hạn hiệu lực rồi ghi ra db0 của Redis đầu ra. Mọi đầu ra của DE nằm ở MỘT db (db0), ba loại key:
+"""Phần XUẤT BẢN của DE (bộ phận phục vụ các module và decision_engine): dựng tên kênh, nội dung và hạn hiệu lực rồi ghi ra db0 của Redis đầu ra. Mọi đầu ra của DE nằm ở MỘT db (db0), bốn loại key:
 
   1. KẾT QUẢ MODULE: LIST ``L_MODSTR_{CHIẾN LƯỢC}_{SYMBOL}_{KHUNG}`` (kết quả chiến lược) hoặc ``L_MODTRE_{YẾU TỐ}_{SYMBOL}_{KHUNG}`` (kết quả yếu tố trend) + HASH ``<LIST>:{mốc}`` (``ModuleWriter``; nội dung ``signal_rows`` / ``bias_rows``). MODULE là tên chiến lược (chỉ có dòng ở nến ỨNG VIÊN có tín hiệu) hoặc tên yếu tố trend (có dòng ở mọi nến của khung của nó);
   2. TÍN HIỆU CUỐI: LIST ``L_DE_{CHIẾN LƯỢC}_{SYMBOL}_{KHUNG}`` + HASH ``<LIST>:{mốc}`` theo hợp đồng OE (``SignalWriter``; ``build_signal`` rồi ``to_hash_fields``). Key có tên chiến lược (viết hoa, bỏ gạch dưới, như kênh) nên nhiều chiến lược chạy được cùng một (symbol, khung trigger); mỗi (chiến lược, symbol, khung trigger) chỉ có một profile (config kiểm);
-  3. KÊNH: ``L_CHANNEL_{MODULE}_{SYMBOL}_{KHUNG}`` (``channel_name``), message chỉ là MỐC của tín hiệu vừa ghi; bên nhận tự đọc HASH ``L_DE_{CHIẾN LƯỢC}_{SYMBOL}_{KHUNG}:{mốc}`` (cùng CHIẾN LƯỢC, SYMBOL, KHUNG với tên kênh). Kênh chỉ là đường truyền, không lưu key.
+  3. KÊNH: ``L_CHANNEL_{MODULE}_{SYMBOL}_{KHUNG}`` (``channel_name``), message chỉ là MỐC của tín hiệu vừa ghi; bên nhận tự đọc HASH ``L_DE_{CHIẾN LƯỢC}_{SYMBOL}_{KHUNG}:{mốc}`` (cùng CHIẾN LƯỢC, SYMBOL, KHUNG với tên kênh). Kênh chỉ là đường truyền, không lưu gì;
+  4. SỔ GHI NHẬN (từ 2026-12-06): LIST và HASH mang ĐÚNG TÊN KÊNH, ``L_CHANNEL_{CHIẾN LƯỢC}_{SYMBOL}_{KHUNG}`` + HASH ``<LIST>:{mốc}`` (``SignalWriter``; nội dung ``to_record_fields``): tín hiệu nào đã được publish, chiều lệnh theo số (BUY 1, SELL 2). Kênh Pub/Sub không lưu gì nên đây là dấu vết duy nhất của một lần publish. Ghi cùng lệnh nguyên tử với tín hiệu (``redis_connector.write_list_hash_with_record``), cùng hạn lưu và số mốc tối đa với tín hiệu.
 Tên LIST dùng chung với bên đọc (``data_engine.pair_list_key``), HASH của một mốc do ``redis_connector.write_list_hash`` đặt tên (``{LIST}:{mốc}``). Mốc luôn là giờ MỞ nến, ``YYYY-MM-DD HH:MM:SS`` (UTC).
 
 Hạn hiệu lực: tín hiệu chỉ được phát trong cửa sổ [giờ nến đóng, hạn chót) (``signal_window``); quá hạn thì ``SignalWriter.publish`` bỏ.
@@ -21,13 +22,13 @@ from typing import Any, NamedTuple
 import pandas as pd
 import redis
 
-from de.src.data_engine import STAMP_FORMAT, candle_key, pair_list_key
+from de.src.data_engine import STAMP_FORMAT, candle_key, closing_times, pair_list_key
 from de.src.redis_connector import (
     Link,
     hash_exists,
     trim_lists_before,
-    write_list_hash,
     write_list_hash_many,
+    write_list_hash_with_record,
 )
 
 LOGGER = logging.getLogger(__name__)
@@ -36,6 +37,8 @@ LOGGER = logging.getLogger(__name__)
 ORDER_TYPES = ("MARKET", "STOP")
 # Số lẻ làm tròn entry/atr của symbol không khai riêng ở live.price_decimals (chỉ số, vàng, BTC); forex (EURUSD 5, USDJPY 3...) phải khai riêng.
 DEFAULT_PRICE_DECIMALS = 2
+# Chiều lệnh ghi ở sổ ghi nhận theo số của ``ProtoOATradeSide`` (cTrader): BUY là 1, SELL là 2. HASH tín hiệu cho OE vẫn ghi chữ BUY / SELL.
+TRADE_SIDE_CODES = {"BUY": "1", "SELL": "2"}
 
 
 def as_utc(value: Any) -> pd.Timestamp:
@@ -75,7 +78,7 @@ def module_token(name: str) -> str:
 
 
 def channel_name(channel_prefix: str, strategy: str, symbol: str, timeframe: str) -> str:
-    """Kênh Pub/Sub của một (strategy, symbol, timeframe), vd ``L_CHANNEL_MACROSS_BTCUSD_M10``. Kênh chỉ là đường truyền, không lưu gì."""
+    """Kênh Pub/Sub của một (strategy, symbol, timeframe), vd ``L_CHANNEL_MACROSS_BTCUSD_M10``. Kênh chỉ là đường truyền, không lưu gì; LIST của sổ ghi nhận (``to_record_fields``) mang đúng tên này."""
     return f"{channel_prefix}_{module_token(strategy)}_{symbol.upper()}_{timeframe.upper()}"
 
 
@@ -84,16 +87,20 @@ def _stamp(value: Any) -> str:
 
 
 def signal_rows(frame: pd.DataFrame, length: pd.Timedelta) -> list[tuple[str, dict[str, str]]]:
-    """Các nến CÓ tín hiệu của bảng đã qua hàm ``detect`` của một file chiến lược thành dòng ghi ``(mốc, field)``: ``close_time`` (giờ đóng nến), ``signal`` (1 hoặc -1) và ``reason``. Nến không có tín hiệu thì không có dòng."""
+    """Các nến CÓ tín hiệu của bảng đã qua hàm ``detect`` của một file chiến lược thành dòng ghi ``(mốc, field)``: ``close_time`` (giờ đóng thật của nến, ``data_engine.closing_times``), ``signal`` (1 hoặc -1) và ``reason``. Nến không có tín hiệu thì không có dòng."""
+    marked = frame["signal"] != 0
     return [
-        (_stamp(row.bartime), {"close_time": _stamp(row.bartime + length), "signal": str(int(row.signal)), "reason": str(row.signal_reason)})
-        for row in frame.loc[frame["signal"] != 0].itertuples()
+        (_stamp(row.bartime), {"close_time": _stamp(close), "signal": str(int(row.signal)), "reason": str(row.signal_reason)})
+        for row, close in zip(frame.loc[marked].itertuples(), closing_times(frame, length).loc[marked], strict=True)
     ]
 
 
 def bias_rows(frame: pd.DataFrame, length: pd.Timedelta) -> list[tuple[str, dict[str, str]]]:
-    """MỌI nến của bảng đã qua một hàm ``bias_<tên>`` của de_module.trend (cột ``trend_bias``) thành dòng ghi ``(mốc, field)``: ``close_time`` (giờ đóng nến) và ``trend_bias`` (1, -1 hoặc 0)."""
-    return [(_stamp(row.bartime), {"close_time": _stamp(row.bartime + length), "trend_bias": str(int(row.trend_bias))}) for row in frame.itertuples()]
+    """MỌI nến của bảng đã qua một hàm ``bias_<tên>`` của de_module.trend (cột ``trend_bias``) thành dòng ghi ``(mốc, field)``: ``close_time`` (giờ đóng thật của nến, ``data_engine.closing_times``) và ``trend_bias`` (1, -1 hoặc 0)."""
+    return [
+        (_stamp(row.bartime), {"close_time": _stamp(close), "trend_bias": str(int(row.trend_bias))})
+        for row, close in zip(frame.itertuples(), closing_times(frame, length), strict=True)
+    ]
 
 
 def build_signal(
@@ -165,6 +172,18 @@ def to_hash_fields(payload: dict[str, Any]) -> dict[str, str]:
     return fields
 
 
+def to_record_fields(payload: dict[str, Any]) -> dict[str, str]:
+    """Dòng sổ ghi nhận của một tín hiệu đã publish: ``symbol``, ``timeframe``, ``strategy`` (tên thật, chữ thường), ``bartime`` (ISO, giờ MỞ nến phát), ``tradeSide`` (BUY 1, SELL 2: ``TRADE_SIDE_CODES``) và ``clientOrderId`` để nối với HASH ``L_DE_*`` của tín hiệu."""
+    return {
+        "symbol": str(payload["symbol"]),
+        "timeframe": str(payload["timeframe"]),
+        "strategy": str(payload["strategy"]).lower(),
+        "bartime": str(payload["bartime"]),
+        "tradeSide": TRADE_SIDE_CODES[str(payload["side"])],
+        "clientOrderId": str(payload["signal_id"]),
+    }
+
+
 # -- ghi -----------------------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -227,7 +246,7 @@ class ModuleWriter:
 
 
 class SignalWriter:
-    """Đầu ra của decision_engine: nhận dòng tín hiệu cuối, kiểm hạn hiệu lực rồi ghi tín hiệu theo List–Hash vào db0 và báo kênh Pub/Sub.
+    """Đầu ra của decision_engine: nhận dòng tín hiệu cuối, kiểm hạn hiệu lực rồi ghi tín hiệu theo List–Hash vào db0, ghi sổ ghi nhận cùng tên kênh (cùng lệnh nguyên tử) và báo kênh Pub/Sub.
 
     ``price_decimals`` (live.price_decimals) là số lẻ làm tròn entry/atr của từng symbol (forex cần 5 hoặc 3, symbol không khai dùng 2). Việc nối Redis và ghi nguyên tử do redis_connector làm.
     ``client`` cho test thay bằng bản giả; không truyền thì redis_connector tự nối.
@@ -286,14 +305,17 @@ class SignalWriter:
             strategy=strategy, timeframe=timeframe, symbol=symbol, row=row, valid_from=valid_from, valid_until=valid_until, order_type=order_type,
             decimals=self._price_decimals.get(symbol.upper(), DEFAULT_PRICE_DECIMALS),
         )
-        created = write_list_hash(
+        channel = channel_name(self._channel_prefix, strategy, symbol, timeframe)
+        created = write_list_hash_with_record(
             self._client,
             list_key=list_key,
             stamp=stamp,
             fields=to_hash_fields(payload),
+            record_list_key=channel,
+            record_fields=to_record_fields(payload),
             retention_seconds=self._retention_seconds,
             max_entries=self._retention_max_entries,
-            channel=channel_name(self._channel_prefix, strategy, symbol, timeframe),
+            channel=channel,
             message=stamp,
         )
         if not created:

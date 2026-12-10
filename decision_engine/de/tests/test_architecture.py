@@ -27,20 +27,21 @@ ALLOWED_IMPORTS = {
     "indicator": set(),
     "log": set(),
     "redis_connector": set(),
+    "trading_hour": set(),
     "data_engine": {"redis_connector"},
     "util": {"data_engine", "redis_connector"},
     "decision_engine": {"indicator"},
     "de_module/combo_strategy": {"indicator"},
     "de_module/mac_strategy": {"indicator"},
     "de_module/trend": {"indicator"},
-    "configuration": {"data_engine", "de_module", "decision_engine", "indicator", "redis_connector", "util", "log"},
+    "configuration": {"data_engine", "de_module", "decision_engine", "indicator", "redis_connector", "trading_hour", "util", "log"},
     "main": {"configuration"},
     # Chart HIỂN THỊ của DE (chỉ xem, chạy khi người dùng mở, không phải tiến trình của DE): đọc Redis bằng lệnh đọc trên kết nối do chart_server mở qua make_client, không tự nối, không ghi, không nghe;
     # chỉ gọi hàm đọc/tính có sẵn của engine. Khoá chi tiết (lệnh Redis cấm, import cho phép) nằm ở test_chart.py.
     "chart/chart_data": {"configuration", "data_engine", "decision_engine", "indicator", "util"},
     "chart/audit_rules": {"decision_engine"},
-    "chart/audit_data": {"chart", "configuration", "data_engine", "decision_engine", "util"},
-    "chart/stats_data": {"chart", "configuration", "data_engine", "decision_engine", "util"},
+    "chart/audit_data": {"chart", "configuration", "data_engine", "decision_engine", "trading_hour", "util"},
+    "chart/stats_data": {"chart", "configuration", "data_engine", "decision_engine", "trading_hour", "util"},
     "chart/chart_server": {"chart", "configuration", "redis_connector"},
 }
 
@@ -90,7 +91,7 @@ def test_data_engine_chi_doc_du_lieu_vao() -> None:
     assert not called & (CONNECTION_COMMANDS | CONFIG_COMMANDS | OUTPUT_COMMANDS | STATE_COMMANDS | CHECK_COMMANDS)  # không tự nối/nghe/kiểm cờ, không ghi gì ra Redis
 
 
-@pytest.mark.parametrize("name", ["indicator", "util", "decision_engine", "de_module/combo_strategy", "de_module/mac_strategy", "de_module/trend", "configuration", "main", "log"])
+@pytest.mark.parametrize("name", ["indicator", "util", "decision_engine", "trading_hour", "de_module/combo_strategy", "de_module/mac_strategy", "de_module/trend", "configuration", "main", "log"])
 def test_cac_file_con_lai_khong_dung_redis(name: str) -> None:
     creates, called = _redis_usage(name)
     assert not creates and not called

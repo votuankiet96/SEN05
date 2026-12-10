@@ -38,6 +38,7 @@ from de.src.decision_engine import (
 )
 from de.src.util import (
     DEFAULT_PRICE_DECIMALS,
+    TRADE_SIDE_CODES,
     ModuleWriter,
     SignalWriter,
     as_utc,
@@ -48,6 +49,7 @@ from de.src.util import (
     signal_rows,
     signal_window,
     to_hash_fields,
+    to_record_fields,
 )
 
 M10, M30 = pd.Timedelta(minutes=10), pd.Timedelta(minutes=30)
@@ -335,6 +337,21 @@ def test_to_hash_fields_lenh_market_khong_co_stop_price_con_lenh_stop_co_stop_pr
     }
 
 
+def test_signal_rows_va_bias_rows_ghi_gio_dong_that_cua_nen_bi_cat_ngan_neu_core_ghi_closingtime_hop_le() -> None:
+    """Nến cuối ngày bị cắt (mở 10:00 đóng 10:20 dù khung 30 phút): ``close_time`` là giờ Core ghi. Giờ Core không ghi, bằng giờ mở, hoặc muộn hơn lưới thì rơi về giờ mở cộng độ dài khung."""
+    frame = pd.DataFrame(
+        {
+            "bartime": pd.to_datetime(["2026-11-16 10:00", "2026-11-16 10:30", "2026-11-16 11:00", "2026-11-16 11:30"]).astype("datetime64[us]"),
+            "closingtime": pd.to_datetime(["2026-11-16 10:20", None, "2026-11-16 11:00", "2026-11-16 12:30"]).astype("datetime64[us]"),
+            "signal": [1, 1, -1, -1], "signal_reason": ["a", "b", "c", "d"], "trend_bias": [1, 1, -1, -1],
+        }
+    )
+    closes = ["2026-11-16 10:20:00", "2026-11-16 11:00:00", "2026-11-16 11:30:00", "2026-11-16 12:00:00"]
+    assert [row[1]["close_time"] for row in signal_rows(frame, M30)] == closes
+    assert [row[1]["close_time"] for row in bias_rows(frame, M30)] == closes
+    assert [row[1]["close_time"] for row in bias_rows(frame.drop(columns="closingtime"), M30)] == ["2026-11-16 10:30:00", *closes[1:2], "2026-11-16 11:30:00", "2026-11-16 12:00:00"]  # bảng không có cột: mọi nến theo lưới
+
+
 def test_signal_rows_chi_co_dong_o_nen_co_tin_hieu_va_bias_rows_co_dong_o_moi_nen() -> None:
     frame = pd.DataFrame(
         {
@@ -446,6 +463,65 @@ def test_signal_writer_chua_phat_ma_het_han_thi_van_la_het_han_va_chi_hoi_redis_
         )
     assert outcome == ("expired", 0) and client.calls == [] and client.checks == ["L_DE_MACROSS_BTCUSD_M10:2026-11-16 10:20:00"]
     assert "event=signal_expired" in caplog.text and "event=signal_already_published" not in caplog.text
+
+
+SELL_ROW = pd.Series({**ROW.to_dict(), "signal": -1, "signal_reason": "fast SMA crossed below slow SMA"})
+PUBLISH_KWARGS = {"strategy": "ma_cross", "timeframe": "M10", "symbol": "BTCUSD", "row": ROW, "length": M10, "validity_seconds": 600, "order_type": "MARKET", "now": NOW}
+
+
+def test_to_record_fields_chieu_lenh_la_so_cua_ctrader_va_nhan_dien_du_de_noi_voi_tin_hieu() -> None:
+    assert TRADE_SIDE_CODES == {"BUY": "1", "SELL": "2"}
+    _, _, buy = build_signal(strategy="ma_cross", timeframe="m10", symbol="btcusd", row=ROW, valid_from=T("2026-11-16 10:30", tz="UTC"), valid_until=T("2026-11-16 10:40", tz="UTC"), order_type="MARKET")
+    assert to_record_fields(buy) == {
+        "symbol": "BTCUSD", "timeframe": "M10", "strategy": "ma_cross", "bartime": "2026-11-16T10:20:00Z", "tradeSide": "1", "clientOrderId": "ma_cross:M10:BTCUSD:20261116T102000Z",
+    }
+    _, _, sell = build_signal(strategy="ma_cross", timeframe="m10", symbol="btcusd", row=SELL_ROW, valid_from=T("2026-11-16 10:30", tz="UTC"), valid_until=T("2026-11-16 10:40", tz="UTC"), order_type="MARKET")
+    assert to_record_fields(sell)["tradeSide"] == "2" and to_hash_fields(sell)["tradeSide"] == "SELL"  # sổ ghi số, HASH cho OE vẫn ghi chữ
+
+
+def test_signal_writer_ghi_so_ghi_nhan_mang_dung_ten_kenh_cung_mot_lenh_voi_tin_hieu() -> None:
+    client = RecordingRedis(emulate=True)
+    assert _signal_writer(client).publish(**PUBLISH_KWARGS) == ("published", 1)
+    assert client.lists["L_CHANNEL_MACROSS_BTCUSD_M10"] == ["2026-11-16 10:20:00"]  # LIST sổ mang đúng tên kênh
+    assert client.hashes["L_CHANNEL_MACROSS_BTCUSD_M10:2026-11-16 10:20:00"] == {
+        "symbol": "BTCUSD", "timeframe": "M10", "strategy": "ma_cross", "bartime": "2026-11-16T10:20:00Z", "tradeSide": "1", "clientOrderId": "ma_cross:M10:BTCUSD:20261116T102000Z",
+    }
+    assert len(client.calls) == 1 and len(client.ledger_calls) == 1  # MỘT lệnh EVAL duy nhất cho cả tín hiệu và sổ
+    record = client.ledger_calls[0]
+    assert record["hash_key"] == "L_CHANNEL_MACROSS_BTCUSD_M10:2026-11-16 10:20:00" and record["list_key"] == "L_CHANNEL_MACROSS_BTCUSD_M10" and record["stamp"] == "2026-11-16 10:20:00"
+    assert (record["ttl"], record["max"]) == (decode_eval(client.calls[0])["ttl"], decode_eval(client.calls[0])["max"]) == ("604800", "500")  # cùng hạn lưu và số mốc tối đa với tín hiệu
+
+
+def test_signal_writer_so_ghi_nhan_ghi_sell_la_2() -> None:
+    client = RecordingRedis(emulate=True)
+    _signal_writer(client).publish(**{**PUBLISH_KWARGS, "row": SELL_ROW})
+    assert client.hashes["L_CHANNEL_MACROSS_BTCUSD_M10:2026-11-16 10:20:00"]["tradeSide"] == "2"
+    assert client.hashes["L_DE_MACROSS_BTCUSD_M10:2026-11-16 10:20:00"]["tradeSide"] == "SELL"
+
+
+def test_signal_writer_phat_lai_cung_mot_moc_khong_ghi_them_dong_so() -> None:
+    client = RecordingRedis(emulate=True)
+    writer = _signal_writer(client)
+    writer.publish(**PUBLISH_KWARGS)
+    assert writer.publish(**PUBLISH_KWARGS) == ("already_published", 0)
+    assert writer.publish(**{**PUBLISH_KWARGS, "now": T("2026-11-16 10:50:00", tz="UTC")}) == ("already_published", 0)  # cả khi đã quá hạn
+    assert client.lists["L_CHANNEL_MACROSS_BTCUSD_M10"] == ["2026-11-16 10:20:00"] and len(client.ledger_calls) == 1
+
+
+def test_signal_writer_tin_hieu_het_han_khong_co_dong_so() -> None:
+    client = RecordingRedis(emulate=True)
+    assert _signal_writer(client).publish(**{**PUBLISH_KWARGS, "now": T("2026-11-16 10:50:00", tz="UTC")}) == ("expired", 0)
+    assert client.ledger_calls == [] and "L_CHANNEL_MACROSS_BTCUSD_M10" not in client.lists
+
+
+def test_signal_writer_hai_chien_luoc_cung_symbol_va_khung_co_hai_so_rieng() -> None:
+    client = RecordingRedis(emulate=True)
+    writer = _signal_writer(client)
+    assert writer.publish(**PUBLISH_KWARGS) == ("published", 1)
+    assert writer.publish(**{**PUBLISH_KWARGS, "strategy": "combo", "order_type": "STOP", "row": SELL_ROW}) == ("published", 1)  # cùng nến, cùng symbol và khung: không đè nhau
+    assert client.lists["L_CHANNEL_MACROSS_BTCUSD_M10"] == client.lists["L_CHANNEL_COMBO_BTCUSD_M10"] == ["2026-11-16 10:20:00"]
+    assert client.hashes["L_CHANNEL_MACROSS_BTCUSD_M10:2026-11-16 10:20:00"]["tradeSide"] == "1" and client.hashes["L_CHANNEL_COMBO_BTCUSD_M10:2026-11-16 10:20:00"]["tradeSide"] == "2"
+    assert client.hashes["L_CHANNEL_COMBO_BTCUSD_M10:2026-11-16 10:20:00"]["strategy"] == "combo"
 
 
 # =============================================================================

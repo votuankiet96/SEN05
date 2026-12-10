@@ -10,7 +10,9 @@ nến trend sau 7 s; runner ghi kết quả 0,05 s sau Core; DE ghi tín hiệu 
 
 from __future__ import annotations
 
+import json
 import re
+from dataclasses import replace
 
 import pandas as pd
 import pytest
@@ -86,8 +88,19 @@ class AuditScenario:
         put_rows(self.output, FINAL_KEY, rows)
         self.delayed = next(stamp_of(f["bartime"]) for f in self.fires if "fired +" in f["signal_reason"])
         self.same_bar = next(stamp_of(f["bartime"]) for f in self.fires if "fired +" not in f["signal_reason"])
-        stores = {("127.0.0.1", 6379, 0): self.candles, ("127.0.0.1", 6380, 0): self.output}
-        self.context = chart_data.Context(7, self.plan, lambda endpoint, db: stores[(endpoint["host"], int(endpoint["port"]), db)])
+        self.schedules = FakeStore()
+        self.set_calendar([[0, 7 * 86400]])   # lịch GIẢ mở cả tuần: mọi tín hiệu trong giờ
+        self.stores = {("127.0.0.1", 6379, 0): self.candles, ("127.0.0.1", 6380, 0): self.output, ("127.0.0.1", 6380, 3): self.schedules}
+        self.context = chart_data.Context(7, self.plan, lambda endpoint, db: self.stores[(endpoint["host"], int(endpoint["port"]), db)])
+
+    def set_calendar(self, schedule: list, account: str = "MC1", updated: str = "2026-01-02 09:00:00") -> None:
+        record = {"schema": 1, "broker_symbol": "US30", "trading_mode": "ENABLED", "time_zone": "UTC", "schedule": schedule, "holidays": [], "updated_at": updated}
+        self.schedules.hashes.setdefault("L_SCHEDULE_US30", {})[account] = json.dumps(record)
+
+    def enforce(self) -> None:
+        settings = self.plan.trading_hours
+        plan_on = replace(self.plan, trading_hours=replace(settings, rule=replace(settings.rule, enforce=True)))
+        self.context = chart_data.Context(7, plan_on, self.context.connect)
 
     def set_written(self, key: str, stamp: str, total_seconds: float, written: float) -> None:
         """Dựng hạn lưu còn lại để bộ kiểm suy ra đúng giờ ghi ``written`` (Unix giây) lúc ``NOW``."""
@@ -157,12 +170,33 @@ def test_closing_and_comment_parsing() -> None:
 
 
 def test_the_reference_bar_is_the_latest_closed_one_and_the_epoch_bar_is_the_one_closing_exactly_then() -> None:
-    bars = [T("2026-01-01 12:00"), T("2026-01-01 12:30"), T("2026-01-01 13:00")]
-    on_point = rules.trend_reference(bars, THIRTY, T("2026-01-01 13:00"))
+    closes = {bar: bar + THIRTY for bar in (T("2026-01-01 12:00"), T("2026-01-01 12:30"), T("2026-01-01 13:00"))}
+    on_point = rules.trend_reference(closes, T("2026-01-01 13:00"))
     assert (on_point.expected, on_point.epoch) == (T("2026-01-01 12:30"), T("2026-01-01 12:30"))
-    between = rules.trend_reference(bars, THIRTY, T("2026-01-01 12:50"))
+    between = rules.trend_reference(closes, T("2026-01-01 12:50"))
     assert (between.expected, between.epoch) == (T("2026-01-01 12:00"), None)
-    assert rules.trend_reference(bars, THIRTY, T("2026-01-01 11:00")) == rules.Reference(None, None)
+    assert rules.trend_reference(closes, T("2026-01-01 11:00")) == rules.Reference(None, None)
+
+
+def test_a_candle_cut_short_at_the_session_break_closes_when_core_says_so_not_one_frame_after_it_opens() -> None:
+    """H2 candle opened 21:00 and cut at 22:00: for a trigger closing 22:00 it is the epoch candle and the expected one; the grid close (23:00) would have wrongly given the older candle."""
+    closes = {T("2026-01-01 19:00"): T("2026-01-01 21:00"), T("2026-01-01 21:00"): T("2026-01-01 22:00")}
+    at_break = rules.trend_reference(closes, T("2026-01-01 22:00"))
+    assert (at_break.expected, at_break.epoch) == (T("2026-01-01 21:00"), T("2026-01-01 21:00"))
+    after = rules.trend_reference(closes, T("2026-01-01 23:00"))
+    assert (after.expected, after.epoch) == (T("2026-01-01 21:00"), None)
+    grid = {T("2026-01-01 19:00"): T("2026-01-01 21:00"), T("2026-01-01 21:00"): T("2026-01-01 23:00")}
+    assert rules.trend_reference(grid, T("2026-01-01 22:00")).expected == T("2026-01-01 19:00")  # luật cũ: nến cuối ngày chưa "đóng" lúc 22:00
+
+
+def test_candle_closes_follow_the_close_time_core_wrote_only_for_candles_closing_since_the_new_rule_ran(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(rules, "CLOSE_TIME_LIVE_SINCE", T("2026-01-05 00:00"))
+    two = pd.Timedelta(hours=2)
+    frame = pd.DataFrame({"bartime": pd.to_datetime(["2026-01-02 21:00", "2026-01-05 21:00", "2026-01-06 21:00"]).astype("datetime64[us]")})
+    frame["closingtime"] = pd.to_datetime(["2026-01-02 22:00", "2026-01-05 22:00", None]).astype("datetime64[us]")
+    got = audit_data.candle_closes(frame, two)
+    # nến đóng trước mốc: giờ theo lưới dù Core ghi 22:00 (kết quả DE lúc đó mang giờ lưới); sau mốc: giờ Core ghi; Core không ghi: giờ theo lưới
+    assert got.tolist() == [T("2026-01-02 23:00"), T("2026-01-05 22:00"), T("2026-01-06 23:00")]
 
 
 def epoch_case(*, used, expected, epoch_bar, closing=None, arrival=None, decision=None, frame="M30", used_frame=None) -> dict:
@@ -219,10 +253,15 @@ def test_de_may_decide_at_once_only_when_every_trend_series_used_the_candle_clos
     close = T("2026-01-01 10:00")
     lengths = {"macd": THIRTY, "sma20": pd.Timedelta(hours=1)}
     both = {"macd": ("M30", T("2026-01-01 09:30")), "sma20": ("H1", T("2026-01-01 09:00"))}   # cả hai đóng lúc 10:00
-    assert rules.decided_at_epoch(both, lengths, close) is True
-    assert rules.decided_at_epoch({**both, "sma20": ("H1", T("2026-01-01 08:00"))}, lengths, close) is False   # một yếu tố dùng nến cũ hơn
-    assert rules.decided_at_epoch({"macd": both["macd"]}, lengths, close) is False   # comment thiếu một yếu tố
-    assert rules.decided_at_epoch({}, {}, close) is False
+    names, closed_at = list(lengths), lambda name, opened: opened + lengths[name]
+    assert rules.decided_at_epoch(both, names, closed_at, close) is True
+    assert rules.decided_at_epoch({**both, "sma20": ("H1", T("2026-01-01 08:00"))}, names, closed_at, close) is False   # một yếu tố dùng nến cũ hơn
+    assert rules.decided_at_epoch({"macd": both["macd"]}, names, closed_at, close) is False   # comment thiếu một yếu tố
+    assert rules.decided_at_epoch({}, [], closed_at, close) is False
+    cut = {"macd": ("M30", T("2026-01-01 09:30")), "sma20": ("H1", T("2026-01-01 09:00"))}
+    assert rules.decided_at_epoch(cut, names, lambda name, opened: opened + (THIRTY if name == "macd" else pd.Timedelta(minutes=60)), close) is True
+    assert rules.decided_at_epoch({"macd": ("H2", T("2026-01-01 21:00"))}, ["macd"], lambda _name, _opened: T("2026-01-01 22:00"), T("2026-01-01 22:00")) is True   # nến cuối ngày bị cắt: giờ đóng thật, không phải giờ mở + 2 giờ
+    assert rules.decided_at_epoch({"macd": ("H2", T("2026-01-01 21:00"))}, ["macd"], lambda _name, _opened: None, T("2026-01-01 22:00")) is False   # không biết giờ đóng thì không coi là đúng giờ
 
 
 def test_window_check_lets_de_decide_at_once_but_not_before_it_saw_the_raw_signal() -> None:
@@ -260,12 +299,12 @@ def test_replaying_uses_the_engine_functions_and_returns_the_shape_de_stores() -
     pl = plan()
     trend = make_bars(66, "30min")
     factor = pl.trends["macd"]
-    replay = rules.replay_bias(factor.function, factor.params, trend, THIRTY)
+    replay = rules.replay_bias(factor.function, factor.params, trend, trend["bartime"] + THIRTY)
     assert list(replay.columns) == ["bartime", "close_time", "trend_bias"] and (replay["close_time"] - replay["bartime"] == THIRTY).all()
     assert replay["trend_bias"].tolist() == list(factor.function(trend, **factor.params).astype(float))
     strategy = pl.strategies["ma_cross"]
     trigger = make_bars(200, "10min")
-    raw = rules.replay_raw(strategy.detect, strategy.params, trigger, TEN)
+    raw = rules.replay_raw(strategy.detect, strategy.params, trigger, trigger["bartime"] + TEN)
     computed = strategy.detect(trigger, **strategy.params)
     assert raw["bartime"].tolist() == computed.loc[computed["signal"] != 0, "bartime"].tolist() and set(raw["signal"]) <= {1.0, -1.0} and len(raw) == 6
 
@@ -275,7 +314,7 @@ def test_replaying_uses_the_engine_functions_and_returns_the_shape_de_stores() -
 
 def test_a_correct_de_passes_every_check(scn: AuditScenario) -> None:
     out = scn.audit()
-    assert status(out) == dict.fromkeys("ABCDE", rules.OK), out["verdict"]
+    assert status(out) == dict.fromkeys("ABCDEF", rules.OK), out["verdict"]
     assert not [e for e in out["exceptions"] if e["status"] in (rules.WARN, rules.BAD)], out["exceptions"]
     assert [c["bar"] for c in out["signals"]] == sorted((stamp_of(f["bartime"]) for f in scn.fires), reverse=True) and all(c["status"] == rules.OK for c in out["signals"])
     stats = {f["label"]: f for f in out["frames"]}
@@ -500,7 +539,7 @@ def test_E_a_decision_long_after_the_window_is_a_look(scn: AuditScenario) -> Non
 
 def test_every_check_shows_the_steps_and_the_evidence_behind_its_result(scn: AuditScenario) -> None:
     chips = {chip["key"]: chip for chip in scn.audit()["verdict"]}
-    assert [chips[k]["title"] for k in "ABCDE"] == ["Keyspace events are picked up", "Replay gives the same results", "The right signals are published", "The right trend candle is used (epoch rule)", "Waits up to 30 seconds before deciding"]
+    assert [chips[k]["title"] for k in "ABCDEF"] == ["Keyspace events are picked up", "Replay gives the same results", "The right signals are published", "The right trend candle is used (epoch rule)", "Waits up to 30 seconds before deciding", "Signals respect the trading hours"]
     for chip in chips.values():
         proof = chip["proof"]
         assert chip["why"] and len(proof["steps"]) >= 3 and proof["tables"], chip["key"]
@@ -575,7 +614,7 @@ def test_signals_before_the_rule_went_live_are_not_judged(scn: AuditScenario, mo
     monkeypatch.setattr(rules, "RULE_LIVE_SINCE", pd.Timestamp("2026-01-01 22:00:00"))
     out = scn.audit()
     assert out["meta"]["compareFrom"] == "2026-01-01 21:50:00" and out["meta"]["ruleLiveSince"] == "2026-01-01 22:00:00"
-    assert [c["bar"] for c in out["signals"]] == [scn.same_bar] and status(out) == dict.fromkeys("ABCDE", rules.OK)   # tín hiệu bị dời (09:50) nằm trước mốc
+    assert [c["bar"] for c in out["signals"]] == [scn.same_bar] and status(out) == dict.fromkeys("ABCDEF", rules.OK)   # tín hiệu bị dời (09:50) nằm trước mốc
     assert {r["bar"] for r in out["details"] if r["kind"] == "final"} == {scn.delayed, scn.same_bar}   # bảng chi tiết vẫn có đủ
 
 
@@ -604,7 +643,7 @@ def test_the_token_changes_with_the_data_and_with_the_clock(scn: AuditScenario) 
 def test_the_audit_only_reads_redis(scn: AuditScenario) -> None:
     scn.audit()
     audit_data.build_history(scn.context, clock=lambda: NOW)
-    assert set(scn.candles.commands + scn.output.commands) <= READ_COMMANDS and "pttl" in scn.output.commands and "hmget" in scn.candles.commands
+    assert set(scn.candles.commands + scn.output.commands + scn.schedules.commands) <= READ_COMMANDS and "hgetall" in scn.schedules.commands and "pttl" in scn.output.commands and "hmget" in scn.candles.commands
 
 
 def test_the_history_gives_every_published_signal_and_the_seconds_after_the_bar_closed(scn: AuditScenario) -> None:
@@ -626,3 +665,54 @@ def test_the_history_tells_which_signals_were_allowed_to_be_decided_at_once(scn:
     use_the_older_trend_candle(scn, scn.same_bar)
     points = {p["t"]: p["e"] for p in audit_data.build_history(scn.context, clock=lambda: NOW)["points"]}
     assert points[epoch(T(scn.same_bar) + TEN)] is False and points[epoch(T(scn.delayed) + TEN)] is True
+
+
+# -- F. giờ giao dịch -----------------------------------------------------------------------------------------------------------------------------
+
+
+def test_F_signals_outside_the_trading_hours_are_only_noted_while_the_rule_is_off(scn: AuditScenario) -> None:
+    scn.set_calendar([[0, 1]])   # lịch GIẢ coi như đóng cả tuần
+    out = scn.audit()
+    assert status(out)["F"] == rules.INFO and status(out)["C"] == rules.OK
+    chip = {c["key"]: c for c in out["verdict"]}["F"]
+    assert chip["text"] == "0 of 2 published signals were inside the trading hours. 2 outside (the rule is off: only noted)"
+    noted = found(out, "F", rules.INFO)
+    assert len(noted) == 1 and noted[0]["text"].startswith("2 published signal(s) were outside the trading hours: ")
+    rows = chip["proof"]["tables"][0]["rows"]
+    assert len(rows) == 2 and all(row[2:4] == ["1", "OUTSIDE"] and row[4].startswith("MC1:closed(") for row in rows)
+
+
+def test_F_with_the_rule_on_a_published_signal_outside_the_hours_is_a_look(scn: AuditScenario) -> None:
+    scn.set_calendar([[0, 1]])
+    scn.enforce()
+    out = scn.audit()
+    assert status(out)["F"] == rules.WARN and len(found(out, "F", rules.WARN)) == 2
+    assert {c["key"]: c for c in out["verdict"]}["F"]["text"].endswith("2 outside although the rule is on")
+
+
+def test_F_with_the_rule_on_a_blocked_signal_that_was_not_published_is_not_a_failure(scn: AuditScenario) -> None:
+    scn.remove(FINAL_KEY, scn.same_bar)
+    scn.set_calendar([[0, 1]])
+    assert status(scn.audit())["C"] == rules.BAD   # quy chuẩn tắt: thiếu tín hiệu là lỗi, dù lịch nói đang đóng
+    scn.enforce()
+    out = scn.audit()
+    assert status(out)["C"] == rules.OK and "1 outside the trading hours" in {c["key"]: c for c in out["verdict"]}["C"]["text"] and not found(out, "C", rules.BAD)
+
+
+def test_F_without_a_usable_calendar_judges_nothing(scn: AuditScenario) -> None:
+    scn.schedules.hashes.clear()
+    out = scn.audit()
+    chip = {c["key"]: c for c in out["verdict"]}["F"]
+    assert chip["status"] == rules.NA and chip["text"] == "No usable calendar from OE for US30 yet, so nothing is judged" and not [e for e in out["exceptions"] if e["check"] == "F"]
+    scn.set_calendar([[0, 7 * 86400]], updated="2025-12-01 00:00:00")
+    stale = {c["key"]: c for c in scn.audit()["verdict"]}["F"]
+    assert stale["status"] == rules.NA and [row[1] for table in stale["proof"]["tables"] if table["title"] == "Calendars not used" for row in table["rows"]] == ["stale"]
+
+
+def test_F_one_account_that_says_no_is_enough(scn: AuditScenario) -> None:
+    scn.set_calendar([[0, 1]], account="MC2")
+    out = scn.audit()
+    assert status(out)["F"] == rules.INFO
+    rows = {c["key"]: c for c in out["verdict"]}["F"]["proof"]["tables"][0]["rows"]
+    assert all(row[2] == "2" and row[4].startswith("MC2:") for row in rows)
+
