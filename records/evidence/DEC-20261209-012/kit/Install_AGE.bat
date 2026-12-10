@@ -15,7 +15,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-HELPER_SHA = "7d2d696f3203dc4c7c9fc3cd87a3b276377e59577dcca1e4e60036a60bc92640"
+HELPER_SHA = "214b9b6631c5aedc34f9c7663c72035ded12144b64eedfc59cbda26149a13cde"
 
 
 def main(argv):

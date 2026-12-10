@@ -5,17 +5,17 @@ dated line per event, pointing to DEC/TASK/commit. Authoritative detail lives in
 
 ## Now
 
-- Updated: 2026-12-10 by MA-AGE session b5d0c2c2 (Gate 2 approved; AGE 1.5 released; OG8 install next)
+- Updated: 2026-12-10 by MA-AGE session b5d0c2c2 (OG8 on 1.5 local; kit fix 2525146c waits for the Owner)
 - Scope: local (OG8 / vm-og, workspace sen05_age, primary AGE repository); system-wide claims cite DEC/TASK/RISK
-- Branch: released @ b3de5eb (framework 1.5, fast-forward); main ahead by records only; installed on OG8 still 1.4 (69618a9)
-- State: official kit 1.5 ac121296 and white paper 60ddcf39 in ~/sen05_age_audit/v15/kit/; kit 1.4 94a284cd stays in v14/kit/ for rollback; evidence ~/sen05_age_audit (only copy, RISK-017)
-- Done: Gate 2 recorded (DEC-20261209-012 Log, DEC-20261209-011 Log); OG8 read-only pre-check clean
-- Approved: DEC-20261209-012 Gate 2, -011 deployment; earlier DECs as recorded
-- Pending: Owner installs 1.5 on OG8 (Uninstall_AGE, Install_AGE, ROLE: MA, acceptance); records-rehearse; then BO20, DP6, OE10, og18; O1-O4; BO20 drill; og18 trading-impact sentence; RISK-017; RISK-018
-- Do not: run age.py rollback on OG8 before the 1.5 install (previous = candidate); rebuild or change approved artifacts; restart a VM or touch trading
-- Next: MA-AGE grades OG8 acceptance (15 PASS and GLOBAL RECORDS: VERIFIED, framework 1.5), then guides BO20
+- Branch: released @ b3de5eb (framework 1.5); main ahead by records only; OG8 installed 1.5 / b3de5eb, verify OK
+- State: official kit ac121296 in ~/sen05_age_audit/v15/kit/ has the bytecode defect; fixed kit 2525146c in v15/candidate/; kit 1.4 94a284cd in v14/kit/; OG8 records share partly configured (nothing listening, ufw unchanged)
+- Done: Gate 2 recorded; OG8 AGE local installed; bytecode removed by the Owner; kit fix built and tested (tests_kit_fix_2026-12-10.txt)
+- Pending: Owner approval of kit 2525146c replacing ac121296; then on OG8 records-server-remove, Connect_Records, records-rehearse, acceptance; then BO20, DP6, OE10, og18; O1-O4; BO20 drill; RISK-017; RISK-018
+- Do not: use kit ac121296 on any VM; rebuild or change approved artifacts; restart a VM or touch trading
+- Next: after approval, release 2525146c to v15/kit/ (ac121296 to superseded/) and guide the OG8 Global Records recovery
 
 ## Log
+- 2026-12-10 OG8 1.5 local installed; kit bytecode defect fixed (kit 2525146c, waits for the Owner); OG8 Global Records NOT VERIFIED (smbpasswd failed), recovery by records-server-remove (DEC-20261209-012 Log)
 - 2026-12-10 Gate 2 of DEC-20261209-012 approved by the Owner; kit ac121296 and white paper 60ddcf39 released unchanged to v15/kit/; released fast-forwarded to b3de5eb
 - 2026-12-09 AGE 1.5 release candidate ready for Gate 2: kit ac121296, package c044edec (b3de5eb), white paper 60ddcf39 (DEC-20261209-012 Log)
 - 2026-12-09 incident: a kit test installed the 1.5 candidate on OG8 (16:40Z); rolled back to 1.4 and verified; test isolation fixed (DEC-20261209-012 Log)

@@ -366,3 +366,22 @@ Once, on BO20 (research host, no production), a D1 documentation-only drill with
   residual goes; then Install_AGE). Read-only pre-check of OG8 the same day: hostname vm-og maps to OG8 (primary);
   samba not installed, smbd and nmbd inactive, no age_ro, no /srv/sen05_age_records, no fstab line, no
   policy-rc.d, nothing on 139/445; share_probe.txt 6a6da6aa… intact.
+- 2026-12-10: OG8 install with kit ac121296 (Owner, install_20261210T002028Z after uninstall_20261210T001814Z):
+  INSTALL OK (AGE local), 1.5 / b3de5eb, verify OK. Two defects:
+  (1) Kit defect: runtime() imported the installed age.py and Python wrote current/__pycache__/age.cpython-314.pyc;
+  the runtime release check refused it and the gate denied every tool on OG8 (fail-safe, as designed). MA-AGE's own
+  read-only pre-check of the same day had imported previous/age.py the same way (removed by the uninstall). The Owner
+  deleted only the bytecode (`find … -path '*/__pycache__/*.pyc' -delete`, empty __pycache__ removed); verify OK
+  and released equal to the installed release, checked by MA-AGE. Owner chose a kit fix for all five VMs
+  (option B; attributed, not authenticated): "Owner chọn phương án B ngay cho toàn bộ năm VM." Fix: one line
+  `sys.dont_write_bytecode = True` in age_kit.py; wrappers' HELPER_SHA and SHA256SUMS follow; kit 2525146c…
+  (age_kit.py 214b9b66…) in ~/sen05_age_audit/v15/candidate/, built by build_kit.py; package, white paper, README,
+  governance, runtime, registry and role cards unchanged. Tests: tests_kit_fix_2026-12-10.txt (regression with a real
+  import fails on ac121296, passes on 2525146c). Waits for the Owner's approval to replace ac121296; no other VM
+  with ac121296.
+  (2) Global Records on OG8 NOT VERIFIED: `sudo smbpasswd -a age_ro` ran (journal 00:21:07Z) and failed at 00:25:54Z;
+  its message went to the terminal only, cause UNKNOWN (two different passwords typed is the likely one). Left
+  partly configured (VERIFIED): samba installed, approved smb.conf, smb.conf.dist kept, nmbd masked, account age_ro;
+  smbd enabled but inactive, nothing on 139/445, no bind mount, no fstab line, ufw unchanged. The kit refuses a
+  partial state, so the recovery is the approved `records-server-remove`, then `Connect_Records`, both with the fixed
+  kit.

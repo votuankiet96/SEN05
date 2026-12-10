@@ -49,6 +49,8 @@ import time
 import zipfile
 from pathlib import Path
 
+sys.dont_write_bytecode = True      # runtime() imports the installed age.py: no __pycache__ in the manifest-checked release
+
 VERSION = "1.5"
 ZIP_NAME = "sen05_age-1.5-b3de5eb.zip"
 ZIP_SHA = "c044edecde48a36ba1399558070b789545ad426145f50637da229ad3aed1cea3"
