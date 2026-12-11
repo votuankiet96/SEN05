@@ -3,7 +3,7 @@ id: RISK-019
 type: risk
 title: "WE reads the DF SQL Server with the `sa` login (sysadmin)"
 category: security
-status: open
+status: closed
 severity: high
 evidence: {status: VERIFIED, observed: "2026-12-11", method: "SA session 74a77566, 2026-12-11T07:22:21Z, read-only pyodbc connection (readonly=True) with the WE configuration, credentials read inside the script and never printed: SUSER_SNAME() = sa; IS_SRVROLEMEMBER('sysadmin') = 1; IS_ROLEMEMBER('db_owner') = 1; HAS_PERMS_BY_NAME('DWH.Fact_OHLCV','OBJECT','INSERT') = 1 and 'DELETE' = 1; DB_NAME() = SEN05_AutoTrading. First observed by MA-WE (docs/audit/2026-12-11_we_system_map.md section 8, WE commit a057dea)"}
 affects: [DP6, DF, WE]
@@ -43,3 +43,6 @@ authorize changing any live system. Remediation is a separate decision.
 
 - 2026-12-11: recorded by SA (session 74a77566) on the Owner's decision; evidence re-measured by SA, adds `sysadmin` and DELETE to the
   MA-WE observation.
+- 2026-12-11: closed HERE ONLY, not resolved: moved by SA to the WE Local Record RISK-WE-001
+  (`~/Desktop/wisdom_engine/records/risks/RISK-WE-001-we-reads-df-sql-as-sa.md`) on the Owner's decision ("1 nhé"; the Owner does not use
+  Global Records). The risk stays open there. This file is kept because records are never deleted.
