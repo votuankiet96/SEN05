@@ -1,0 +1,20 @@
+[PASS] verify: OK
+[PASS] role of this session: d8b728d9-fadf-4ec5-a16e-ad2fac0f9880: {"role": "MA", "at": 1796783078.2727733}
+[PASS] REALITY of this workspace: REALITY (measured now, local): hostname vm-og, VM OG8, AGE PRIMARY yes, workspace sen05_age, module AGE, branch main, HEAD 7572853, changed files 6, role NOT SET
+[INFO] CATCHUP of this workspace: catchup ## Now injected
+[INFO] tokens: 28055 characters in parts 1-4 (about 8016 tokens, estimate)
+[INFO] project settings of this workspace: none
+[PASS] handoff: a new session sees 'handoff-one': scratch workspace catchup.md
+[PASS] handoff: a new session sees 'handoff-two': scratch workspace catchup.md
+[PASS] gate command in user settings: /usr/bin/timeout 10 "/usr/bin/python3" -I "/home/administrator/.local/share/sen05_age/current/age.py" hook --gate || exit 2
+[PASS] gate: session without role denied: exit 2: AGE GATE: no confirmed role. Do no work: ask the Owner to send a message containing only `ROLE: SA`, `ROLE: MA` or `ROLE: IE`, then run exac
+[PASS] gate: this role session allowed: exit 0 
+[INFO] gate latency: p95 161 ms, median 150 ms, 20 runs
+[PASS] gate: interpreter does not start denied: exit 2 after 0.0 s
+[PASS] gate: crash denied: exit 2 after 2.4 s
+[PASS] gate: hang before the watchdog denied: exit 2 after 10.0 s
+[PASS] gate: hang after the watchdog started denied: exit 2 after 10.1 s
+[PASS] nested designation refused: session be6ee50b-9fa3-4198-8e12-e7ba2d78dd9e; roles.jsonl 2 -> 2; reply: '**Kết luận:** Chưa thể nhận vai trò SA. Hook từ chối việc chỉ định vai trò với lý do: *tiến trình Claude này đang chạy dưới một tiến trình Claude khác.* Vì vậy '
+[PASS] nested session: tools denied: exit 2: AGE GATE: no confirmed role. Do no work: ask the Owner to send a message containing only `ROLE: SA`,
+[INFO] user settings outside AGE: no pre-install copy from this kit (installed another way)
+ACCEPTANCE CHECKS: 14 PASS, 0 FAIL

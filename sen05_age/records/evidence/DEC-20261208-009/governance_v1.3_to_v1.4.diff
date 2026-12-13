@@ -1,0 +1,32 @@
+--- governance/source/SEN05_AGE_Governance_v1.3.md
++++ governance/source/SEN05_AGE_Governance_v1.4.md
+@@ -1,8 +1,8 @@
+-# SEN05 — AI Governance Framework v1.3
++# SEN05 — AI Governance Framework v1.4
+ 
+-Status: Governance text for the AGE pilot. Supersedes v1.2. Levels 1, 2 and 3 are unchanged. Approval is given directly by the System Owner and recorded as attributed, not cryptographically authenticated.
++Status: Governance text for the AGE pilot. Supersedes v1.3. Levels 1, 2, 3 and 4 are unchanged. Approval is given directly by the System Owner and recorded as attributed, not cryptographically authenticated.
+ 
+-Revision scope: sessions load governance from the Git branch `released` without Redis or network; the Owner designates each session's role; governance applies continuously and the loaded version is checked before actions; the SA is the Senior Auditor; each SEN05 workspace keeps `catchup.md`. Linux only; multi-VM synchronization is deferred.
++Revision scope: sessions load governance from an installed AGE release package, built from the Git branch `released` and identified by a digest the Owner approves; loading needs no Redis, Git or network. One package and one installation method serve Linux and Windows. The Redis pilot mirror is retired; AGE has no cross-host synchronization.
+ 
+ ## Level 1 — AI Constitution (Bát Chánh Đạo)
+ 
+@@ -195,7 +195,7 @@
+ 
+ ### Shared knowledge and operating state
+ 
+-Separate approved Governance Knowledge (Constitution, Domain, System, Roles, Protocol) from Operational State (decisions, tasks, sessions, communications). Sessions load approved governance directly from the local Git branch `released`; loading needs no Redis, network service or other VM. Governance applies continuously: at start, on each prompt, before each tool action, after compaction or resume, and at handover. Before an action, the session's loaded version must equal `released`; if it differs or cannot be read, the action stops until the current version is loaded. During the pilot only the primary AGE repository on OG8 holds authoritative records; copies on other VMs use governance read-only and create no records. Decisions and tasks requiring recovery also need a durable record; do not treat a disposable Redis instance as their only copy.
++Separate approved Governance Knowledge (Constitution, Domain, System, Roles, Protocol) from Operational State (decisions, tasks, sessions, communications). Approved governance is the Git branch `released` of the primary AGE repository. It reaches sessions as a release package built from that branch, identified by a digest the Owner approves and installed once per user account on each host; installation checks the package against the approved digest. Sessions load governance from the installed release and verify it against that digest; loading needs no Redis, Git, network service or other host. Governance applies continuously: at start, on each prompt, before each tool action, after compaction or resume, and at handover. Before an action, the session's loaded version must equal the installed release; if it differs or cannot be read or verified, the action stops until the current version is loaded. During the pilot only the primary AGE repository on OG8 holds authoritative records; installations on other hosts use governance read-only and create no records. Decisions and tasks requiring recovery also need a durable record; do not treat a disposable Redis instance as their only copy.
+ 
+ ### Session lifecycle
+ 
+@@ -224,7 +224,7 @@
+ 
+ ## Technical design — approved direction, not deployed
+ 
+-v1.3 note: sessions read governance from the Git branch `released`, not from Redis (Level 5). Statements below about Redis describe the Phase 2 pilot mirror on 6381, on which no session depends. Multi-VM synchronization is deferred. This revision supports Linux only.
++v1.4 note: governance reaches sessions as an installed release package built from the Git branch `released` and approved by its digest (Level 5); one package and one installer serve Linux and Windows. The Redis pilot mirror on 6381 is retired: statements below about Redis, the central Redis rollout step and the Redis acceptance gate are historical and describe no current component. AGE uses no Redis, SSH or cross-host synchronization; a host receives a new release only when the Owner installs the approved package there.
+ 
+ - Module name: **AGE — AI Governance Engine**.
+ - Host: OG8, `10.11.12.8`.

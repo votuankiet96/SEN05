@@ -1,0 +1,41 @@
+AGE 1.5 part layout check (DEC-20261209-012 option A), 2026-12-09T16:33Z, clean clone of 402410e, python Python 3.14.4
+Command: python3 -I verify_parts.py <clone>/tools  (script: verify_parts.py in this folder)
+Columns: role, workspace, catchup ## Now size, real stdout size of parts 1-4 (with head line and block headers), Windows estimate (paths replaced by Windows-length paths), load complete, each of L1-L5 exactly once, part-4 mandatory_full (conventions + card in full), card present, catchup replaced by pointer, UNRELEASED note, module record
+Ran 1 test in 38.030s
+
+OK
+
+role ws now | part sizes (Linux real) | Windows est. | complete once mandatory_full card | catchup-pointer unreleased module
+- sen05_age 1500 [8756, 8590, 7124, 5918] [8756, 8590, 7124, 6047] None True True True False True True
+- sen05_age 1600 [8756, 8590, 7124, 4456] [8756, 8590, 7124, 4585] None True True True True True True
+- wisdom_engine 1500 [8756, 8590, 7124, 6702] [8756, 8590, 7124, 6831] None True True True False False True
+- wisdom_engine 1600 [8756, 8590, 7124, 5240] [8756, 8590, 7124, 5369] None True True True True False True
+- Robots 1500 [8756, 8590, 7124, 4804] [8756, 8590, 7124, 4933] None True True True False False True
+- Robots 1600 [8756, 8590, 7124, 3342] [8756, 8590, 7124, 3471] None True True True True False True
+- order_engine 1500 [8756, 8590, 7124, 3690] [8756, 8590, 7124, 3760] None True True True False False False
+- order_engine 1600 [8756, 8590, 7124, 2228] [8756, 8590, 7124, 2298] None True True True True False False
+SA sen05_age 1500 [8756, 8590, 7124, 8457] [8756, 8590, 7124, 8586] True True True True False True True
+SA sen05_age 1600 [8756, 8590, 7124, 6995] [8756, 8590, 7124, 7124] True True True True True True True
+SA wisdom_engine 1500 [8756, 8590, 7124, 9242] [8756, 8590, 7124, 9370] True True True True False False True
+SA wisdom_engine 1600 [8756, 8590, 7124, 7780] [8756, 8590, 7124, 7908] True True True True True False True
+SA Robots 1500 [8756, 8590, 7124, 7344] [8756, 8590, 7124, 7472] True True True True False False True
+SA Robots 1600 [8756, 8590, 7124, 5882] [8756, 8590, 7124, 6010] True True True True True False True
+SA order_engine 1500 [8756, 8590, 7124, 6230] [8756, 8590, 7124, 6299] True True True True False False False
+SA order_engine 1600 [8756, 8590, 7124, 4768] [8756, 8590, 7124, 4837] True True True True True False False
+MA sen05_age 1500 [8756, 8590, 7124, 8558] [8756, 8590, 7124, 8686] True True True True False True True
+MA sen05_age 1600 [8756, 8590, 7124, 7096] [8756, 8590, 7124, 7224] True True True True True True True
+MA wisdom_engine 1500 [8756, 8590, 7124, 9342] [8756, 8590, 7124, 9470] True True True True False False True
+MA wisdom_engine 1600 [8756, 8590, 7124, 7880] [8756, 8590, 7124, 8008] True True True True True False True
+MA Robots 1500 [8756, 8590, 7124, 7444] [8756, 8590, 7124, 7572] True True True True False False True
+MA Robots 1600 [8756, 8590, 7124, 5982] [8756, 8590, 7124, 6110] True True True True True False True
+MA order_engine 1500 [8756, 8590, 7124, 6330] [8756, 8590, 7124, 6399] True True True True False False False
+MA order_engine 1600 [8756, 8590, 7124, 4868] [8756, 8590, 7124, 4937] True True True True True False False
+IE sen05_age 1500 [8756, 8590, 7124, 8529] [8756, 8590, 7124, 8657] True True True True False True True
+IE sen05_age 1600 [8756, 8590, 7124, 7067] [8756, 8590, 7124, 7195] True True True True True True True
+IE wisdom_engine 1500 [8756, 8590, 7124, 9313] [8756, 8590, 7124, 9441] True True True True False False True
+IE wisdom_engine 1600 [8756, 8590, 7124, 7851] [8756, 8590, 7124, 7979] True True True True True False True
+IE Robots 1500 [8756, 8590, 7124, 7415] [8756, 8590, 7124, 7543] True True True True False False True
+IE Robots 1600 [8756, 8590, 7124, 5953] [8756, 8590, 7124, 6081] True True True True True False True
+IE order_engine 1500 [8756, 8590, 7124, 6301] [8756, 8590, 7124, 6370] True True True True False False False
+IE order_engine 1600 [8756, 8590, 7124, 4839] [8756, 8590, 7124, 4908] True True True True True False False
+max part sizes Linux: [8756, 8590, 7124, 9342]; Windows estimate: [8756, 8590, 7124, 9470]; limit 9500

@@ -1,0 +1,182 @@
+# Evidence for DEC-20261208-010: WE migration for AGE v1.4 (TASK-20261208-004 section 9), executed 2026-12-08
+# Collected read-only by MA-WE session 621b7073-4639-43ff-916c-2d5288b44d43 on OG8 (vm-og), 2026-12-08T16:57:56Z.
+# Commands are shown before their output. No secret values: the deleted settings file held only hook commands.
+
+== git -C wisdom_engine log -3 --format='%H %an %aI %s'
+06f78d20624ae344ee826bb68ffa209ca14daec5 MA-WE (Opus 5.5) 2026-12-08T16:41:54Z catchup.md: ## Now after AGE v1.4 WE items (TASK-20261208-004 section 9, item 3); Log entry 2026-12-08
+4d710bdc8db8601ca5c98095e52a955063dea5e8 MA-WE (Opus 5.5) 2026-12-08T16:41:34Z WE for AGE v1.4 (TASK-20261208-004 section 9, items 1-2): remove project AGE hooks; CLAUDE.md points to RETRIEVAL
+069fed06f0d48208bc2e13f19de6bef943edf02f MA-WE (Opus 5.5) 2026-12-08T12:01:17Z catchup.md: add ## Now (8 labels) and put dated entries under ## Log; history bytes unchanged
+
+== git -C wisdom_engine show --stat --format='%H' 4d710bd 06f78d2
+4d710bdc8db8601ca5c98095e52a955063dea5e8
+
+ .claude/settings.json | 62 ---------------------------------------------------
+ CLAUDE.md             |  4 ++--
+ 2 files changed, 2 insertions(+), 64 deletions(-)
+06f78d20624ae344ee826bb68ffa209ca14daec5
+
+ catchup.md | 19 +++++++++++++------
+ 1 file changed, 13 insertions(+), 6 deletions(-)
+
+== git -C wisdom_engine diff 069fed0 06f78d2 (full)
+diff --git a/.claude/settings.json b/.claude/settings.json
+deleted file mode 100644
+index 7a1ec15..0000000
+--- a/.claude/settings.json
++++ /dev/null
+@@ -1,62 +0,0 @@
+-{
+-  "hooks": {
+-    "SessionStart": [
+-      {
+-        "matcher": "startup|clear|compact",
+-        "hooks": [
+-          {
+-            "type": "command",
+-            "command": "python3 -I \"/home/administrator/Desktop/sen05_age/tools/age_redis.py\" hook --part 1",
+-            "timeout": 20
+-          },
+-          {
+-            "type": "command",
+-            "command": "python3 -I \"/home/administrator/Desktop/sen05_age/tools/age_redis.py\" hook --part 2",
+-            "timeout": 20
+-          },
+-          {
+-            "type": "command",
+-            "command": "python3 -I \"/home/administrator/Desktop/sen05_age/tools/age_redis.py\" hook --part 3",
+-            "timeout": 20
+-          },
+-          {
+-            "type": "command",
+-            "command": "python3 -I \"/home/administrator/Desktop/sen05_age/tools/age_redis.py\" hook --part 4 --module WE",
+-            "timeout": 20
+-          }
+-        ]
+-      }
+-    ],
+-    "UserPromptSubmit": [
+-      {
+-        "hooks": [
+-          {
+-            "type": "command",
+-            "command": "python3 -I \"/home/administrator/Desktop/sen05_age/tools/age_redis.py\" hook --part 1 --fallback",
+-            "timeout": 20
+-          },
+-          {
+-            "type": "command",
+-            "command": "python3 -I \"/home/administrator/Desktop/sen05_age/tools/age_redis.py\" hook --part 2 --fallback",
+-            "timeout": 20
+-          },
+-          {
+-            "type": "command",
+-            "command": "python3 -I \"/home/administrator/Desktop/sen05_age/tools/age_redis.py\" hook --part 3 --fallback",
+-            "timeout": 20
+-          },
+-          {
+-            "type": "command",
+-            "command": "python3 -I \"/home/administrator/Desktop/sen05_age/tools/age_redis.py\" hook --part 4 --module WE --fallback",
+-            "timeout": 20
+-          },
+-          {
+-            "type": "command",
+-            "command": "python3 -I \"/home/administrator/Desktop/sen05_age/tools/age_redis.py\" hook --update",
+-            "timeout": 5
+-          }
+-        ]
+-      }
+-    ]
+-  }
+-}
+diff --git a/CLAUDE.md b/CLAUDE.md
+index ad178f1..582f9fb 100644
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -8,7 +8,7 @@ thời KHÔNG ghi ở đây (xem "Bản đồ tri thức"). Bằng chứng file:
+ WE là phòng nghiên cứu chiến lược của SEN05 trên OG8: tính past signal từ lịch sử SQL, điều phối backtest với BO20, phát lại thị trường
+ qua DFS + DES, và audit hành vi live ở chế độ chỉ đọc; WE không phát tín hiệu live và không đặt lệnh. Mục đích, trách nhiệm, đầu vào,
+ đầu ra và ranh giới chính thức của WE (và của DES) nằm ở bản ghi `WE`/`DES` trong `registry/modules.yaml` của AGE — đọc bằng
+-`python3 -I ~/Desktop/sen05_age/tools/age_redis.py get registry:modules`; file này không lặp lại nội dung đó.
++lệnh `get registry:modules` ở dòng RETRIEVAL mà AGE context in ra lúc khởi động session; file này không lặp lại nội dung đó.
+ 
+ ## 2. Layout và trách nhiệm
+ 
+@@ -148,7 +148,7 @@ Mọi lệnh chạy từ gốc repo `~/Desktop/wisdom_engine`.
+ | Danh sách memory cũ (mã băm) | `docs/history/memory_manifest_2026-12-07.txt` |
+ | Nghiên cứu | `research_notes/INDEX.md` |
+ | Điều hướng code | `graphify query "<câu hỏi>"`, `graphify explain "<tên>"` (đồ thị ở `graphify-out/`, có thể chậm hơn code) |
+-| Module, host, luồng dữ liệu liên module | `python3 -I ~/Desktop/sen05_age/tools/age_redis.py get registry:modules registry:systems` |
++| Module, host, luồng dữ liệu liên module | registry AGE: lệnh `get registry:modules registry:systems` ở dòng RETRIEVAL của AGE context (in lúc khởi động session) |
+ 
+ ## 8. Quy tắc duy trì file này
+ 
+diff --git a/catchup.md b/catchup.md
+index 00913f3..91322ec 100644
+--- a/catchup.md
++++ b/catchup.md
+@@ -3,13 +3,13 @@
+ Brief handoff log for decisions, work completed, results, and follow-up. Add a dated entry when a meaningful decision is made or a work item reaches a result.
+ 
+ ## Now
+-- Updated: 2026-12-08 by MA-WE (session 02e937ed, also MA-AGE, by Owner assignment)
++- Updated: 2026-12-08 by MA-WE (session 621b7073)
+ - Scope: local, OG8 (vm-og), workspace wisdom_engine; cross-module facts cite AGE records (sen05_age/records)
+-- Branch: og_program @ 0e41094; 56 status lines (3 M, 21 ??, 32 AD we_core/ staged since baseline: commit with --only); worktrees p5/TASK-20261208-001 (a4d0883), p5/TASK-20261208-002 (0e41094), both tasks done
+-- State: no WE task in progress; we-worker active PID 1106196 (unit disabled at boot); dashboard 8517 PID 1172749, /health ok; redis-server PID 1282212, redis6380 PID 1282169 (restarted 2026-12-08, RISK-006)
+-- Done: Phase 4 (knowledge reorganized, AGE hooks b1c6f3c); Phase 5 baseline 444897a/abf111a; M14 a4d0883, M15 0e41094 (TASK-20261208-001/002 done)
+-- Approved: DEC-20261208-005 (M14/M15), DEC-20261208-006 (Phase 5 accepted), DEC-20261208-007 (AGE v1.3 candidate; changes no WE file)
+-- Pending: RISK-006 prevention (D3, Owner); RISK-007 mitigating; at AGE v1.3 stage D, WE sessions need the Owner's `ROLE:` message and .claude/settings.json stays as a silent fallback
++- Branch: og_program @ 4d710bd (+ the catchup.md commit after it); 56 status lines (3 M, 21 ??, 32 AD we_core/ staged since baseline: commit with --only); no worktrees (001/002 removed 2026-12-08, branches p5/* kept)
++- State: no WE task in progress; we-worker active PID 1106196 (unit disabled at boot); dashboard 8517 PID 1172749, /health ok; redis-server PID 1282212, redis6380 PID 1282169 (restarted 2026-12-08, RISK-006). AGE v1.3 in force (released 4ee58af) via user-level --global hooks in ~/.claude/settings.json; WE has no project-level AGE hooks since 4d710bd
++- Done: Phase 4 (knowledge reorganized); Phase 5 baseline 444897a/abf111a; M14 a4d0883, M15 0e41094 (TASK-20261208-001/002 done); TASK-20261208-004 section 9 items 1-3 for WE (4d710bd + this catchup commit)
++- Approved: DEC-20261208-005 (M14/M15), DEC-20261208-006 (Phase 5 accepted), DEC-20261208-007/008 (AGE v1.3 deployed and accepted)
++- Pending: AGE v1.4 proposed (DEC-20261208-009 / TASK-20261208-004, awaiting SA review, not approved); WE `deployment` text (item 4) sent to the Owner for MA-AGE; RISK-006 prevention (D3, Owner); RISK-007 mitigating
+ - Next: no WE code work authorized; new WE work needs an Owner request and an MA-WE plan (D1) or the higher approval
+ 
+ ## Log
+@@ -32,6 +32,13 @@ Brief handoff log for decisions, work completed, results, and follow-up. Add a d
+ 
+ ### 2026-12-08
+ 
++- **AGE v1.4, phần WE (TASK-20261208-004 mục 9; D1 MA-WE, theo yêu cầu Owner; DEC-20261208-009 còn chờ SA):**
++  - `4d710bd`: xoá `.claude/settings.json` (9 hook AGE gọi `tools/age_redis.py`, `--module WE`; đang im lặng nhờ hook `--global`
++    v1.3, sẽ thoát mã 2 và chặn prompt khi file bị xoá); CLAUDE.md dòng 11 và 151 trỏ tới dòng RETRIEVAL của AGE context.
++  - Gỡ worktree TASK-20261208-001/-002 (sạch, commit đã có trong `og_program`) bằng `git worktree remove`, không `--force`;
++    giữ nhánh `p5/*`. Thư mục `wisdom_engine_worktrees/` rỗng đã xoá.
++  - Kiểm: không còn `age_redis` trong file settings nào của WE; index vẫn 56 dòng (3 M, 21 ??, 32 AD); không đổi code, Redis, service.
++  - Câu `deployment` mới cho registry WE đã gửi Owner để chuyển MA-AGE (IE-AGE đưa vào v1.4).
+ - **Phase 4 phần C (nghiệm thu, Owner + SA):**
+   - `b1c6f3c` thêm `.claude/settings.json` (hook AGE, `--module WE`), giống mẫu trong `sen05_age/design/session_integration.md`.
+   - Owner kiểm thử trong VS Code với session MA-WE mới `a4415442`, AGE released `2ceadf3`. Cả 5 test đạt: nhận biết hệ thống; governance và tri thức module; nhận mã mới khi CLAUDE.md đổi giữa phiên; nhận biết dòng bị xoá; truy xuất lịch sử 15/11 (worklog dòng 840–845).
+
+== git -C wisdom_engine status --short | wc -l ; by code
+56
+     21 ??
+     32 AD
+      3 M
+
+== git -C wisdom_engine worktree list
+/home/administrator/Desktop/wisdom_engine 06f78d2 [og_program]
+
+== git -C wisdom_engine branch --list 'p5/*' -v
+  p5/TASK-20261208-001-m14 a4d0883 WE M14: correct config-store docstring of we_module/redis_connector.py (WE and DES use separate stores)
+  p5/TASK-20261208-002-m15 0e41094 TASK-20261208-002 (M15): correct the CLI help of wes_module/main.py
+
+== AGE settings references left in WE settings files (find .claude/settings*.json | grep -l age_redis)
+(none listed above = none found)
+
+== MEMORY.md (outside Git) sha256 and stat
+af47297097568481b6dd5a09a9b8d202d6875fe5cf4a9a5298035b04adcc4eab
+2026-12-08 16:41:58.287749323 +0000 4772 bytes
+== MEMORY.md line 36 now
+- Registry AGE: lệnh `get registry:modules registry:systems` ở dòng RETRIEVAL của AGE context (in lúc khởi động session)
+== MEMORY.md line 36 before (as replaced by MA-WE, from the sed command in session 621b7073)
+- Registry AGE: `python3 -I ~/Desktop/sen05_age/tools/age_redis.py get registry:modules registry:systems`
+== MEMORY.md line 22 now (not changed by MA-WE session 621b7073; source UNKNOWN)
+- [Redis OG8 mất dữ liệu khi bị restart bởi unattended-upgrade](reference_redis-restart-needrestart.md) — 4 lần, lần cuối 08/12 (chưa khôi phục, Owner giữ); worker phải nạp lại
+
+== runtime (read-only)
+ActiveState=active
+MainPID=1106196
+LISTEN 0 128 127.0.0.1:8517 0.0.0.0:* users:(("python",pid=1172749,fd=5)) 
+MainPID=1282212
+MainPID=1282169

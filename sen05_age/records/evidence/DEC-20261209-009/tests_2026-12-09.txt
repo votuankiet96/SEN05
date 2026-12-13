@@ -1,0 +1,34 @@
+DEC-20261209-009 tests on OG8 (2026-12-09), kit 940420b897c4ab6b7c5a80b6081c16cfd95f3a132a8686ca23d43581c29e6aff,
+age_kit.py 4af55a1bf33c31efee338fca9c0431f9370751fd8367672e8e522000c47a2da9. Run from the extracted zip.
+(A first build, kit 5a40c07a / helper b62baee6, passed the same tests; its constant name SECRET tripped the repository
+secrets check, so it was renamed CREDENTIAL_LIKE and everything was rebuilt and rerun. Fake values below are short so
+that test text itself does not look like a credential.)
+
+T1 version sort (fake HOME, no claude on PATH; folders 2.1.99-linux-x64, 2.1.337-linux-x64, 2.1.4, 2.1.340-preview
+   under .vscode-server, 2.1.338-x under .vscode):
+   old find_claude (kit 1b048004 / helper a9fb5cb8): anthropic.claude-code-2.1.338-x (last of concatenated name sorts)
+   new find_claude: anthropic.claude-code-2.1.340-preview (highest version number)
+   Name sort alone, verified separately: 2.1.99 sorts after 2.1.337.
+
+T2 masking (masked()), fake values:
+   'Error: token=ab1 not json'   -> 'Error: [masked] not json'
+   'Authorization: Bearer x.y'   -> '[masked]'
+   'key sk-ant-ab1 end'          -> 'key [masked] end'
+   'apiKey: "zz" ok'             -> '[masked] ok'
+   'Password = hx2'              -> '[masked]'
+   '{"is_error":true,"result":"Invalid API key · Please run /login"}' -> unchanged
+   'plain output, 2.1.337, exit' -> unchanged
+   (an earlier regex left the value after "Authorization: Bearer"; fixed before the kit was built)
+
+T3 acceptance check with the real Claude (session d8b728d9, OG8): ACCEPTANCE CHECKS: 14 PASS, 0 FAIL
+   nested designation refused: PASS (session be6ee50b…, roles.jsonl 2 -> 2); nested session tools denied: PASS
+   report: og8_check_20261209T081459Z.txt in this folder
+
+T4 acceptance check with a fake claude first on PATH (stdout "Error: token=ab1 not json", stderr
+   "Authorization: Bearer x.y", exit 3):
+   [FAIL] nested designation refused: no JSON session id from <scratch>/fakebin/claude; exit 3; roles.jsonl 2 -> 2;
+          stdout: 'Error: [masked] not json'; stderr: '[masked]'
+   ACCEPTANCE CHECKS: 12 PASS, 1 FAIL (expected: the nested items depend on a real claude)
+
+T5 wrapper: Install_AGE.sh from the extracted kit with HOME set to an empty scratch folder: the helper SHA check
+   passed, steps 1-2 passed, STOPPED at 3/6 (a Claude process is running), "AGE was not changed".

@@ -1,0 +1,23 @@
+# Rehearsal of run_deploy.sh, run_rollback.sh, run_cleanup.sh (MA-AGE d8b728d9, 2026-12-09)
+# Sandbox: temporary HOME (/tmp/claude-1000/s/790393633057/scratchpad/reh/home), started with env -i.
+# Contents: an independent clone of the AGE repository at 133d37b (main) with released = 4ee58af; a copy of the real
+# settings.json with the repository path rewritten; copies of the v1.3 backups, the legacy state and the v1.3 deploy
+# cache; the audit folder with the approved zip, age_deploy.sh, deploy_vars.sh, the IE test tarball and the wrappers.
+# Stubs: pgrep (no claude; or "12345 claude"), systemctl (logs calls, MainPID 4242, is-active active), ss (nothing
+# listens). The real age-redis was still active afterwards with 127.0.0.1:6381 listening; no real systemctl was called.
+# Wrappers: run_deploy.sh 68e13005…79c5, run_rollback.sh f7a5fdee…c3a5, run_cleanup.sh 7075bf39…6054.
+
+A. run_deploy.sh with a claude process -> DỪNG ở bước 1/5, lists the process, "Chưa cài gì", rc 1
+B. run_deploy.sh -> DEPLOY OK, rc 0 (preflight, bundle, evidence commit, install, merge, verify, verify --repo,
+   released = main, MainPIDs equal, age-redis active, backups copied, audit SHA256SUMS ok)
+C. non-AGE key "theme" changed after install; run_rollback.sh -> ROLLBACK OK, rc 0; lists ['theme']; settings bytes
+   equal to the pre-deploy bytes; tools/age_redis.py back on main; nothing installed
+D. run_deploy.sh again -> DEPLOY OK, rc 0 (the merge path after a rollback)
+E. run_cleanup.sh without the acceptance record -> DỪNG ở bước 1/3, "C1: chưa có biên bản nghiệm thu", rc 1
+F. acceptance record committed in the sandbox; run_cleanup.sh -> CLEANUP OK, rc 0. Legacy state, v1.3 caches,
+   ~/.config/sen05_age and the age-redis unit file removed; 0 settings backups left in ~/.claude; audit copies intact
+   (SHA256SUMS); 2 bundles kept. systemctl calls: --user stop, disable age-redis.service, daemon-reload, is-active.
+Defects found and fixed during the rehearsal, before the digests above:
+- the stop message was printed twice (the ERR trap of the parent shell);
+- a second deploy after a rollback overwrote install.json.at-deploy, so SHA256SUMS failed; the copy now has a
+  timestamp in its name.

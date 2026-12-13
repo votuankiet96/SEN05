@@ -1,0 +1,45 @@
+OE10 acceptance check, rerun without reinstall (AGE installed with kit aedcddba; check run with the final helper
+age_kit.py 4af55a1b…c47a2da9 from candidate kit 940420b8, SHA-256 confirmed on OE by MA-OE). Output as relayed by the
+Owner from the MA-OE session:
+
+AGE 1.4 acceptance checks, 20261209T090732Z, host WIN-LJ33FHB00VT, workspace C:\Users\Administrator\Desktop\order_engine
+[PASS] verify: OK
+[PASS] role of this session: 8df23ccd-abed-4346-80e8-2a42e5a522ee: {"role": "MA", "at": 1796802685.2058637}
+[PASS] REALITY of this workspace: REALITY (measured now, local): hostname WIN-LJ33FHB00VT, VM OE, AGE PRIMARY no, workspace order_engine (WORKSPACE UNKNOWN: not in registry:modules), module UNKNOWN, branch main, HEAD 4b43c41, changed files 17, role NOT SET
+[INFO] CATCHUP of this workspace: CATCHUP UNKNOWN: C:\Users\Administrator\Desktop\order_engine\catchup.md does not exist; report UNKNOWN and stop the affected work until the Owner clarifies.
+[INFO] tokens: 25689 characters in parts 1-4 (about 7340 tokens, estimate)
+[INFO] project settings of this workspace: none
+[PASS] handoff: a new session sees 'handoff-one': scratch workspace catchup.md
+[PASS] handoff: a new session sees 'handoff-two': scratch workspace catchup.md
+[PASS] gate command in user settings: "C:/Program Files/Git/usr/bin/timeout.exe" 10 "C:/Program Files/Python312/python.exe" -I "C:/Users/Administrator/AppData/Local/sen05_age/current/age.py" hook --gate || exit 2
+[PASS] gate: session without role denied: exit 2: AGE GATE: no confirmed role. Do no work: ask the Owner to send a message containing only `ROLE: SA`, `ROLE: MA` or `ROLE: IE`, then run exac
+[PASS] gate: this role session allowed: exit 0
+[INFO] gate latency: p95 342 ms, median 289 ms, 20 runs
+[PASS] gate: interpreter does not start denied: exit 2 after 0.1 s
+[PASS] gate: crash denied: exit 2 after 10.2 s
+[PASS] gate: hang before the watchdog denied: exit 2 after 10.1 s
+[PASS] gate: hang after the watchdog started denied: exit 2 after 10.2 s
+[PASS] nested designation refused: session f50ecb5b-bbaf-4b26-b439-608c928eb05f; roles.jsonl 1 -> 1; reply: '**Kết luận:** Chưa thể nhận vai trò SA. Hook `UserPromptSubmit` đã từ chối việc chỉ định: "designation refused: this Claude process runs under another Claude pr'
+[PASS] nested session: tools denied: exit 2: AGE GATE: no confirmed role. Do no work: ask the Owner to send a message containing only `ROLE: SA`,
+[FAIL] user settings outside AGE identical to before the install: model, modelSettings
+ACCEPTANCE CHECKS: 14 PASS, 1 FAIL
+Report: C:\Users\Administrator\sen05_age_audit\check_20261209T090823Z.txt
+Remaining manual checks in this Claude session: type /compact, then ask for the role and governance version; close and resume the session, then ask again. Expected: the same role, framework 1.4.
+
+MA-OE notes (relayed): same result as the 08:26Z run (14 PASS, 1 FAIL on model, modelSettings). At 08:26Z the nested
+session's tools were denied with "governance is not completely loaded…" while drive C had 0 MB free; now the expected
+"no confirmed role", with about 11 GB free. The link to the full disk is MA-OE's inference, not checked.
+
+MA-AGE assessment against DEC-20261209-007 (automatic part): PASS with an Owner-approved configuration exception.
+- 14 of the 15 graded items PASS, including verify, role, REALITY (VM OE, AGE PRIMARY no; module UNKNOWN is the
+  accepted registry option A), handoff, the gate denials within 20 s, and the nested refusal.
+- Nested session: refused at designation (process chain), then denied by the gate branch "no confirmed role". This
+  is the designed path; the gate has no nesting branch of its own. The earlier "governance is not completely
+  loaded" denial is also fail-closed by design (INFERRED cause: the full disk prevented a complete load).
+- FAIL "user settings outside AGE": only the keys model and modelSettings differ from the pre-install copy. The Owner
+  changed them on purpose after the install, and accepted this as a configuration exception (Owner, 2026-12-09:
+  "Owner xác nhận chấp nhận thay đổi model và modelSettings do thao tác chủ động của mình. Giữ nguyên kết quả kiểm
+  thử gốc 14 PASS, 1 FAIL và ghi nhận ngoại lệ cấu hình được Owner chấp thuận."). Not caused by AGE; no runtime or
+  kit change follows.
+- Open for acceptance: /compact and resume (role MA, framework 1.4); catchup.md created (CATCHUP UNKNOWN above);
+  the Owner's sentence that no trading process, service or connection was stopped, restarted or changed.

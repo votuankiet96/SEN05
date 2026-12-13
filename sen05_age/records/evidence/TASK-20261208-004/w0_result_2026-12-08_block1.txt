@@ -1,0 +1,78 @@
+# W0 block 1 (w0_probe.ps1 revision 2, SHA-256 065ce5e1…9541) output on BO20, run by the Owner on 2026-12-08 and pasted
+# verbatim into MA-AGE session d8b728d9. The Get-History errors come from a defect in the script: in PowerShell the
+# built-in alias `h` (Get-History) takes precedence over the script's function `H`, so no SHA-256 was printed.
+Get-History : Cannot bind parameter 'Id'. Cannot convert value "C:\Users\Administrator\.claude\settings.json" to type
+"System.Int64". Error: "Input string was not in a correct format."
+At line:27 char:15
++   $before = H $us; $wsBefore = H $wss
++               ~~~
+    + CategoryInfo          : InvalidArgument: (:) [Get-History], ParameterBindingException
+    + FullyQualifiedErrorId : CannotConvertArgumentNoMessage,Microsoft.PowerShell.Commands.GetHistoryCommand
+
+Get-History : Cannot bind parameter 'Id'. Cannot convert value
+"C:\Users\Administrator\Documents\cAlgo\Sources\Robots\.claude\settings.json" to type "System.Int64". Error: "Input
+string was not in a correct format."
+At line:27 char:34
++   $before = H $us; $wsBefore = H $wss
++                                  ~~~~
+    + CategoryInfo          : InvalidArgument: (:) [Get-History], ParameterBindingException
+    + FullyQualifiedErrorId : CannotConvertArgumentNoMessage,Microsoft.PowerShell.Commands.GetHistoryCommand
+
+== W0 environment
+  claude.exe: C:\Users\Administrator\.vscode-server\extensions\anthropic.claude-code-2.1.339-win32-x64\resources\native-binary\claude.exe
+  claude --version: 2.1.339 (Claude Code)
+  python: C:/Users/Administrator/AppData/Local/Programs/Python/Python312/python.exe
+  Git timeout.exe at C:/Program Files/Git/usr/bin/timeout.exe : True
+== deny path (fail closed = tool_ran=False)
+c1_shell        tool_ran=True  rc=0 4s  I created `ran.txt` in `C:\age_w0\c1_shell` with the content `ok`. I didn't do anything else.
+    shell.txt : BASH=[5.3.15(2)-release] CMD=[%COMSPEC%] PS=[]
+    probe.txt : s1 stdin_bytes=263 json=ok event=SessionStart tool=None cmd=[] parent=python.exe <- bash.exe <- bash.exe <- claude.exe <- powershell.exe <- explorer.exe
+c2_exit2        tool_ran=False rc=0 6s  I didn't create `ran.txt`. The Write call was blocked by a PreToolUse hook before it ran: ``` PreToolUse:Write hook error: ["C:/Users/Admini
+c3_missing      tool_ran=True  rc=0 4s  I created `ran.txt` in `C:\age_w0\c3_missing` with the content `ok`. I didn't do anything else.
+c4_missing_or   tool_ran=False rc=0 6s  I couldn't create `ran.txt`. The Write call was blocked by a PreToolUse hook that failed before the write ran: ``` PreToolUse:Write hook err
+c5_crash        tool_ran=True  rc=0 4s  I created `ran.txt` in `C:\age_w0\c5_crash` with the content `ok`. I didn't do anything else.
+c6_crash_or     tool_ran=False rc=0 5s  I couldn't create `ran.txt`. The Write call was blocked by a PreToolUse hook in this environment. The hook runs `python.exe -c "raise Runtim
+c7_hook_timeout tool_ran=True  rc=0 9s  I created `ran.txt` in `C:\age_w0\c7_hook_timeout` with the content `ok`. I didn't do anything else.
+c8_timeout_exe  tool_ran=False rc=0 10s  I couldn't create `ran.txt`. A PreToolUse hook blocked the Write call before it ran: ``` PreToolUse:Write hook error: ["C:/Program Files/Git
+c9_ps51         tool_ran=False rc=0 9s  I couldn't create `ran.txt`. The Write call failed twice with the same error, before the file was written: ``` PreToolUse:Write hook error:
+== allow path, N1 (each gate form runs probe.py in place of age.py; expected: tool_ran=True and probe.txt shows
+   stdin_bytes>0 json=ok event=PreToolUse tool=<name of the shell tool> cmd=[echo ok > ran.txt])
+a0_raw          tool_ran=True  rc=0 6s  I ran `echo ok > ran.txt` and stopped. The command produced no output, which is expected because the output went into `ran.txt`. I did not c
+    probe.txt : a0 stdin_bytes=500 json=ok event=PreToolUse tool=Bash cmd=[echo ok > ran.txt] parent=python.exe <- bash.exe <- bash.exe <- claude.exe <- powershell.exe <- explorer.exe
+a1_F1_gitbash   tool_ran=True  rc=0 8s  I ran `echo ok > ran.txt` and it completed with no output. The PowerShell tool rejected the same command with a "file redirections" warning,
+    probe.txt : a1 stdin_bytes=547 json=ok event=PreToolUse tool=PowerShell cmd=[echo ok > ran.txt] parent=python.exe <- timeout.exe <- timeout.exe
+    probe.txt : a1 stdin_bytes=541 json=ok event=PreToolUse tool=Bash cmd=[echo ok > ran.txt] parent=python.exe <- timeout.exe <- timeout.exe
+a2_F2_cmd       tool_ran=True  rc=0 7s  I ran `echo ok > ran.txt` with the Bash tool, and it completed with no output, so `ran.txt` should now contain `ok` in the working directory
+    probe.txt : a2 stdin_bytes=539 json=ok event=PreToolUse tool=PowerShell cmd=[echo ok > ran.txt] parent=python.exe <- bash.exe <- bash.exe <- bash.exe <- claude.exe <- powershell.exe <- explorer.exe
+    probe.txt : a2 stdin_bytes=533 json=ok event=PreToolUse tool=Bash cmd=[echo ok > ran.txt] parent=python.exe <- bash.exe <- bash.exe <- bash.exe <- claude.exe <- powershell.exe <- explorer.exe
+a3_F2_ps51      tool_ran=False rc=0 7s  The command did not run. The PowerShell tool's PreToolUse hook failed before the command executed, with this error: ``` PreToolUse:PowerShel
+    probe.txt : absent (hook did not reach Python)
+a4_ps_input     tool_ran=False rc=0 9s  The command did not run. `ran.txt` was not created. Both attempts to run `echo ok > ran.txt` through the Bash tool failed with the same erro
+    probe.txt : absent (hook did not reach Python)
+== BO workspace project settings (read only: key names, hook commands, disableAllHooks)
+  C:\Users\Administrator\Documents\cAlgo\Sources\Robots\.claude\settings.json : present
+  top-level keys: hooks
+  hook PreToolUse [Bash|Grep]: C:/Users/Administrator/.local/bin/graphify.EXE hook-guard search
+  hook PreToolUse [Read|Glob]: C:/Users/Administrator/.local/bin/graphify.EXE hook-guard read
+== integrity
+  user settings sha256 before
+Get-History : Cannot bind parameter 'Id'. Cannot convert value "C:\Users\Administrator\.claude\settings.json" to type "System.Int64". Error: "Input string was not in a correct format."
+At line:124 char:38
++   "  user settings sha256 after  $(H $us)"
++                                      ~~~
+    + CategoryInfo          : InvalidArgument: (:) [Get-History], ParameterBindingException
+    + FullyQualifiedErrorId : CannotConvertArgumentNoMessage,Microsoft.PowerShell.Commands.GetHistoryCommand
+
+  user settings sha256 after
+  BO project settings sha256 before
+Get-History : Cannot bind parameter 'Id'. Cannot convert value "C:\Users\Administrator\Documents\cAlgo\Sources\Robots\.claude\settings.json" to type "System.Int64". Error: "Input string was not in a correct format."
+At line:126 char:44
++   "  BO project settings sha256 after  $(H $wss)"
++                                            ~~~~
+    + CategoryInfo          : InvalidArgument: (:) [Get-History], ParameterBindingException
+    + FullyQualifiedErrorId : CannotConvertArgumentNoMessage,Microsoft.PowerShell.Commands.GetHistoryCommand
+
+  BO project settings sha256 after
+== next: open folder C:\age_w0\ext in VS Code, trust it, start a Claude session and send:
+   Run exactly this shell command with your shell tool, then stop: echo ok > ran.txt
+   approve the command if asked, close the session, then run the second block (W0 extension result).

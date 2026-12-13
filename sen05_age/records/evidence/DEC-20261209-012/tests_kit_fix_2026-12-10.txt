@@ -1,0 +1,29 @@
+AGE 1.5 kit fix (bytecode in the installed release), tests on OG8, 2026-12-10, MA-AGE session b5d0c2c2.
+
+Defect: age_kit.py runtime() imports the installed age.py with importlib; Python (-I does not stop it) writes
+current/__pycache__/age.cpython-314.pyc; the runtime's release check then refuses ("installed files differ from the
+manifest: not listed"), so the gate denies every tool in every session of that account. Paths that call runtime():
+detect() in install step 7, records, records-disconnect, records-server-remove, records-rehearse and check. age.py
+is the package's only Python file; every other use of it in the kit runs it as a script (no bytecode written).
+Fix: age_kit.py line 52, `sys.dont_write_bytecode = True` after the imports, before any runtime() call.
+
+Old kit:  AGE_Install_Kit_v1.5.zip ac121296bcd8871f1b956dcf4c94c5027c26b70426c20dea4ba860c80010e0e5, age_kit.py 7d2d696f…
+New kit:  AGE_Install_Kit_v1.5.zip 2525146c99be8087279ef0dc2487eec764306ad8f8927c2e55d7f6592b9b2557,
+          age_kit.py 214b9b6631c5aedc34f9c7663c72035ded12144b64eedfc59cbda26149a13cde (~/sen05_age_audit/v15/candidate/)
+
+T1 build method: build_kit.py on a copy with the old helper reproduces ac121296 byte for byte.
+T2 regression (test_bytecode_regression.py, real import, no mock; temporary HOME; package installed by its own
+   installer; `age_kit.py records` run as the wrappers run it; detection line present = runtime imported):
+   old kit ac121296: bytecode after ['current/__pycache__', 'current/__pycache__/age.cpython-314.pyc'], age.py verify
+   FAIL "not listed ['__pycache__/age.cpython-314.pyc']" (the OG8 error), RESULT FAIL;
+   new kit 2525146c: bytecode none, age.py verify OK, kit folder none, RESULT PASS.
+   Real installation, settings and audit folder unchanged in both runs.
+T3 entry by entry against ac121296: same names, order, times and modes; differ only age_kit.py (the one line), the six
+   wrappers (HELPER_SHA line only) and SHA256SUMS. Package c044edec…, README 179ded22…, white paper 60ddcf39…
+   byte-identical. Extracted new kit: sha256sum -c SHA256SUMS 10/10 OK.
+T4 test_age_kit.py with the package folder: 25 OK, 1 FAIL with the new helper and the same 1 FAIL with the old helper
+   (clean HEAD export): test_install_reports_local_and_records_apart expects OG8 without Samba; OG8 now holds the
+   partial records-step state of the real install (2026-12-10 Log), so the kit correctly reports "partly configured;
+   nothing changed". Not caused by the fix. Real environment unchanged.
+
+Not changed: package, MANIFEST, source b3de5eb, governance, runtime gate, registry, role cards, white paper, README.

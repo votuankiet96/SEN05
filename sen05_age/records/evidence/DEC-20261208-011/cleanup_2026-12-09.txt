@@ -1,0 +1,39 @@
+AGE v1.4 on OG8: clean-up run (DEC-20261209-002) and final state
+Recorded by MA-AGE session d8b728d9-fadf-4ec5-a16e-ad2fac0f9880, 2026-12-09.
+
+1. Run by the Owner: run_cleanup.sh a6de1660...3f94, run 20261209T025108Z
+   - Log ~/sen05_age_audit/v14/run_cleanup_20261209T025108Z.log, SHA-256
+     66735007aba0765da9c30305f402570c1b9a0022667843a1458f6145701b41c4.
+   - post_cleanup_state.txt, SHA-256 25bdb34f2299e4055f16421bc20a5c5d653ccc0474527f7236bf246cee6e4ef3.
+   - All four steps passed:
+     1/4 environment: no claude, user bus OK, services active, no client on 6381;
+     2/4 C1, A3/C4, C2, C3, C5: OK;
+     3/4 age_deploy.sh cleanup: "cleanup OK";
+     4/4 checks: verify and verify --repo OK, trading MainPIDs unchanged, port 6381 free, removed paths gone,
+     settings.json unchanged during the run, SHA256SUMS OK.
+   - Final line: "CLEANUP OK: legacy AGE v1.3 and Redis 6381 removed; AGE v1.4 verified; trading MainPIDs unchanged."
+
+2. Independent check by MA after the run (read only), all VERIFIED
+   - Gone:
+     - ~/.local/state/sen05_age, ~/.cache/age_v13_test, ~/.cache/age_v13_deploy, ~/.config/sen05_age;
+     - age-redis.service and its wants link ("Unit age-redis.service could not be found");
+     - nothing listens on 6381;
+     - the worktrees under ~/Desktop/sen05_age_worktrees, and the branches task/TASK-20261208-003-v13 (1d0f6a5)
+       and task/TASK-20261208-004-v14 (69618a9).
+   - Branches now: main, released. `git worktree list`: main only.
+   - redis-server MainPID 1282212 and redis6380 MainPID 1282169: active, unchanged since before the deployment.
+   - we-worker MainPID 1106196: active, unchanged.
+   - Install: verify OK, framework 1.4, source_commit 69618a9, manifest 319b964e...4446.
+     `released` 9136343 equals the installed release.
+   - ~/.claude/settings.json: the only settings file left in ~/.claude; the AGE backups up to the first transition
+     were removed. The audit copies stay in ~/sen05_age_audit/v14/settings_backups (4 files).
+   - The settings file has 10 AGE hook commands and no other hooks.
+   - Compared with the pre-deployment file (first-transition backup), only the top-level key `tui` was added; no
+     other non-hook key changed.
+     - The file was written 2026-12-09T02:38:26Z, during the Owner's CLI test session 411cb212, before the
+       clean-up. That is why its SHA-256 is 0f07f202... rather than the post-deploy c7697992....
+     - INFERRED: Claude Code wrote `tui` when it started in a terminal. It is not an AGE change.
+   - The audit folder SHA256SUMS has 20 entries, all OK (the clean-up log was added). The bundle checksum is OK.
+
+3. Open item carried forward
+   - RISK-017 (C4 deferred by the Owner): the audit folder and the bundle exist only on OG8.

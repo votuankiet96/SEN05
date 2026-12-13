@@ -1,0 +1,3 @@
+AGE records share probe (DEC-20261209-011).
+Remote hosts must be able to read this file and must fail to change, rename or delete it.
+Any change to this file is an acceptance failure.
