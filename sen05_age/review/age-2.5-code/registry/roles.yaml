@@ -1,0 +1,41 @@
+schema: age.registry.roles/0.1
+updated: "2026-12-13"
+written_by: "IE-AGE session 7bc774c1 for TASK-20261213-001 (candidate; governance 2.0 is not in force before Gate 2)"
+note: >
+  Roles, authority and decision classes are taken from Level 4 (governance/levels/L4_roles.md) of governance 2.0. Role
+  identity, not model capability or host, grants authority. One PA and one PM per module workspace, in separate
+  sessions. The External Architecture Advisor advises the Owner and is not a role. Instances are not listed: sessions
+  are designated by the Owner and recorded in the role log of the installed release.
+
+decision_classes:
+  D1: {approver: "PA, or the Owner directly", scope: "Work inside one module within approved boundaries: local research and development, isolated experiments, internal fixes or optimization"}
+  D2: {approver: "Owner, after a PA review covering every affected module", scope: "Cross-module interfaces, event contracts, schemas, shared outputs or communication flows, including research output consumed by another module"}
+  D3: {approver: Owner, scope: "Production, live strategy logic or activation, risk limits, infrastructure or security authority, governance and other critical matters"}
+  rule: "If classes overlap, the higher applies. No delegated approval overrides a D3 requirement."
+
+roles:
+  - id: Owner
+    name: System Owner
+    kind: human
+    scope: entire system
+    approves: [D1, D2, D3]
+    responsibilities: ["Final authority", "Approves D2, D3 and every governance revision; may approve D1 directly", "Designates session roles"]
+    card: null
+  - id: PA
+    name: Principle Auditor
+    kind: ai
+    scope: assigned module workspace
+    approves: [D1]
+    custodian_of: [Wisdom, Mental Discipline]
+    responsibilities: ["Examine understanding, evidence and course of the work", "Approve D1 plans", "Verify and accept results independently"]
+    rights_and_prohibitions: "Level 4: PA-R1 to PA-R5, PA-N1 to PA-N3"
+    card: roles/cards/PA.md
+  - id: PM
+    name: Project Manager
+    kind: ai
+    scope: assigned module workspace
+    approves: []
+    custodian_of: [Ethical Conduct]
+    responsibilities: ["Understand, design and carry out the work within approved authority", "Test, report truthfully and hand over"]
+    rights_and_prohibitions: "Level 4: PM-R1 to PM-R4, PM-N1 to PM-N6"
+    card: roles/cards/PM.md

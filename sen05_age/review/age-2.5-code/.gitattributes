@@ -1,0 +1,3 @@
+# Governance text must stay byte-exact (digests are checked); never convert line endings.
+governance/source/** -text
+governance/levels/** -text
