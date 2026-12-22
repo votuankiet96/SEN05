@@ -6,8 +6,8 @@ StartLimitBurst=20
 
 [Service]
 Type=simple
-WorkingDirectory=/home/administrator/Desktop/decision_engine
-ExecStart=/home/administrator/Desktop/decision_engine/.venv/bin/python -m de.src.main --runner --lane %i
+WorkingDirectory=%h/Desktop/decision_engine
+ExecStart=%h/Desktop/decision_engine/.venv/bin/python -m de.src.main --runner --lane %i
 Restart=on-failure
 RestartSec=5
 Environment=PYTHONUNBUFFERED=1
