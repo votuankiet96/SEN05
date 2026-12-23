@@ -449,6 +449,9 @@ class _Spy(RecordingRedis):
         return super().hgetall(key)
 
 
+CFG = "0123456789abcdef"  # dấu vân tay cfg của các cụm trong test
+
+
 def _trend_table(n: int, start: str = "2026-11-03 00:00") -> pd.DataFrame:
     bartime = pd.date_range(start, periods=n, freq="h").astype("datetime64[us]")
     return pd.DataFrame({"bartime": bartime, "trend_bias": [1 if i % 3 else -1 for i in range(n)]})
@@ -459,12 +462,12 @@ def _writer(client: RecordingRedis) -> ModuleWriter:
 
 
 def _write_trend(client: RecordingRedis, table: pd.DataFrame, symbol: str = "BTCUSD", timeframe: str = "H1") -> None:
-    _writer(client).write(module="trend", symbol=symbol, timeframe=timeframe, rows=bias_rows(table, H1), retention_seconds=10**6, keep_from="2000-01-01 00:00:00")
+    _writer(client).write(module="trend", symbol=symbol, timeframe=timeframe, rows=bias_rows(table, H1), retention_seconds=10**6, keep_from="2000-01-01 00:00:00", cfg=CFG)
 
 
 def _module_engine(client: RecordingRedis, pairs=(("BTCUSD", "H1", "TREND"),), bars: int = 500, events: FakeCore | None = None) -> DataEngine:
     return DataEngine(
-        host="127.0.0.1", port=6380, password="", db=0, key_prefix=MODULE_PREFIX, snapshot_bars=bars, pairs=pairs, modules=True, client=client, events_client=events or FakeCore(),
+        host="127.0.0.1", port=6380, password="", db=0, key_prefix=MODULE_PREFIX, snapshot_bars=bars, pairs=pairs, modules=True, cfg={Pair(*pair): CFG for pair in pairs}, client=client, events_client=events or FakeCore(),
     )
 
 
@@ -490,7 +493,7 @@ def test_read_module_tra_dung_n_moc_moi_nhat_tang_dan_dung_dtype() -> None:
     client = RecordingRedis(emulate=True)
     table = _trend_table(10)
     _write_trend(client, table)
-    frame = read_module(client, symbol="BTCUSD", timeframe="H1", module="TREND", key_prefix=MODULE_PREFIX, snapshot_bars=6)
+    frame = read_module(client, symbol="BTCUSD", timeframe="H1", module="TREND", key_prefix=MODULE_PREFIX, snapshot_bars=6, cfg=CFG)
     assert frame["bartime"].tolist() == table["bartime"].tolist()[-6:]
     assert frame["close_time"].tolist() == (table["bartime"] + H1).tolist()[-6:]
     assert frame["trend_bias"].tolist() == [float(value) for value in table["trend_bias"].tolist()[-6:]]
@@ -506,12 +509,12 @@ def test_read_module_giu_cot_chu_va_xu_ly_list_chua_co() -> None:
             "signal_reason": ["fast SMA crossed above slow SMA", "", "fast SMA crossed below slow SMA"],
         }
     )
-    _writer(client).write(module="ma_cross", symbol="BTCUSD", timeframe="H1", rows=signal_rows(signals, H1), retention_seconds=10**6, keep_from="2000-01-01 00:00:00")
-    frame = read_module(client, symbol="BTCUSD", timeframe="H1", module="MACROSS", key_prefix=MODULE_PREFIX, snapshot_bars=10)
+    _writer(client).write(module="ma_cross", symbol="BTCUSD", timeframe="H1", rows=signal_rows(signals, H1), retention_seconds=10**6, keep_from="2000-01-01 00:00:00", cfg=CFG)
+    frame = read_module(client, symbol="BTCUSD", timeframe="H1", module="MACROSS", key_prefix=MODULE_PREFIX, snapshot_bars=10, cfg=CFG)
     assert frame["bartime"].tolist() == [pd.Timestamp("2026-11-03 00:00"), pd.Timestamp("2026-11-03 02:00")]  # nến không có tín hiệu không có dòng
     assert frame["signal"].tolist() == [1.0, -1.0]
     assert frame["reason"].tolist() == ["fast SMA crossed above slow SMA", "fast SMA crossed below slow SMA"]
-    empty = read_module(client, symbol="BTCUSD", timeframe="H2", module="MACROSS", key_prefix=MODULE_PREFIX, snapshot_bars=10)
+    empty = read_module(client, symbol="BTCUSD", timeframe="H2", module="MACROSS", key_prefix=MODULE_PREFIX, snapshot_bars=10, cfg=CFG)
     assert empty.empty and list(empty.columns) == ["bartime", "close_time"]
 
 
@@ -520,7 +523,7 @@ def test_read_module_bo_moc_het_han_hash_va_canh_bao(caplog: pytest.LogCaptureFi
     _write_trend(client, _trend_table(4))
     del client.hashes["L_MODULE_TREND_BTCUSD_H1:2026-11-03 01:00:00"]
     with caplog.at_level(logging.WARNING):
-        frame = read_module(client, symbol="BTCUSD", timeframe="H1", module="TREND", key_prefix=MODULE_PREFIX, snapshot_bars=10)
+        frame = read_module(client, symbol="BTCUSD", timeframe="H1", module="TREND", key_prefix=MODULE_PREFIX, snapshot_bars=10, cfg=CFG)
     assert len(frame) == 3 and "event=module_stamp_missing" in caplog.text
 
 
@@ -529,7 +532,7 @@ def test_read_module_dong_hong_bi_bo_va_ghi_log_loi_chu_khong_chan_ca_cua_so(cap
     _write_trend(client, _trend_table(4))
     client.hashes["L_MODULE_TREND_BTCUSD_H1:2026-11-03 02:00:00"]["close_time"] = "khong-phai-gio"
     with caplog.at_level(logging.ERROR):
-        frame = read_module(client, symbol="BTCUSD", timeframe="H1", module="TREND", key_prefix=MODULE_PREFIX, snapshot_bars=10)
+        frame = read_module(client, symbol="BTCUSD", timeframe="H1", module="TREND", key_prefix=MODULE_PREFIX, snapshot_bars=10, cfg=CFG)
     assert [stamp.strftime("%H:%M") for stamp in frame["bartime"]] == ["00:00", "01:00", "03:00"] and "event=module_rows_invalid" in caplog.text
 
 
@@ -546,7 +549,7 @@ def test_snapshot_module_lan_dau_doc_day_du_roi_chi_hoi_cua_so_cuoi_list_va_mot_
     assert len(frame) == 9
     assert [read[0] for read in client.reads] == ["lrange", "hgetall"]  # cửa sổ cuối LIST rồi HGETALL của đúng một mốc mới
     assert client.reads[0][2:] == (-HEAD_WINDOW, -1)
-    pd.testing.assert_frame_equal(frame, read_module(client, symbol="BTCUSD", timeframe="H1", module="TREND", key_prefix=MODULE_PREFIX, snapshot_bars=500))
+    pd.testing.assert_frame_equal(frame, read_module(client, symbol="BTCUSD", timeframe="H1", module="TREND", key_prefix=MODULE_PREFIX, snapshot_bars=500, cfg=CFG))
 
 
 def test_snapshot_module_cat_dung_snapshot_bars_va_cap_chua_co_gi_tra_none() -> None:

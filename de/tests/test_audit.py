@@ -62,14 +62,14 @@ class AuditScenario:
         computed = strategy.detect(self.trigger, **profile.params)
         raw = computed[computed["signal"] != 0]
         self.raw_stamps = [stamp_of(bar) for bar in raw["bartime"]]
-        put_rows(self.output, RAW_KEY, [(stamp_of(r.bartime), {"close_time": stamp_of(r.bartime + TEN), "signal": str(int(r.signal)), "reason": r.signal_reason}) for r in raw.itertuples()])
+        put_rows(self.output, RAW_KEY, [(stamp_of(r.bartime), {"close_time": stamp_of(r.bartime + TEN), "signal": str(int(r.signal)), "reason": r.signal_reason, "cfg": self.plan.cfg_of("US30", "M10", "ma_cross")}) for r in raw.itertuples()])
         raw_frame = pd.DataFrame({"bartime": raw["bartime"].astype("datetime64[us]"), "close_time": (raw["bartime"] + TEN).astype("datetime64[us]"), "signal": raw["signal"].astype(float), "reason": raw["signal_reason"]}).reset_index(drop=True)
         trends = {}
         for name in ("macd", "sma20"):
             factor = self.plan.trend(name, "US30", "M30")
             frame = pd.DataFrame({"bartime": self.trend["bartime"], "close_time": self.trend["bartime"] + THIRTY, "trend_bias": factor.function(self.trend, **factor.params).astype(float)})
             trends[name] = frame
-            put_rows(self.output, f"L_MODULE_TREND_{name.upper()}_US30_M30", [(stamp_of(r.bartime), {"close_time": stamp_of(r.close_time), "trend_bias": str(int(r.trend_bias))}) for r in frame.itertuples()])
+            put_rows(self.output, f"L_MODULE_TREND_{name.upper()}_US30_M30", [(stamp_of(r.bartime), {"close_time": stamp_of(r.close_time), "trend_bias": str(int(r.trend_bias)), "cfg": self.plan.cfg_of("US30", "M30", name)}) for r in frame.itertuples()])
             for r in frame.itertuples():
                 self.set_written(f"L_MODULE_TREND_{name.upper()}_US30_M30", stamp_of(r.bartime), 2 * 500 * 1800, epoch(r.bartime + THIRTY) + 7.0 + 0.05)
         for stamp in self.raw_stamps:

@@ -144,7 +144,7 @@ def _read_factor(ctx: chart_data.Context, req: chart_data.ViewRequest, target: c
     plan = ctx.plan
     factor = plan.trend(ref.name, req.symbol, ref.timeframe)
     candles = read_candles(target.candles, symbol=req.symbol, timeframe=ref.timeframe, key_prefix=target.source.key_prefix, snapshot_bars=chart_data.READ_BARS)
-    results = read_module(target.output, symbol=req.symbol, timeframe=ref.timeframe, module=module_token(ref.name), key_prefix=plan.output["trend_prefix"], snapshot_bars=plan.snapshot_bars)
+    results = read_module(target.output, symbol=req.symbol, timeframe=ref.timeframe, module=module_token(ref.name), key_prefix=plan.output["trend_prefix"], snapshot_bars=plan.snapshot_bars, cfg=plan.cfg_of(req.symbol, ref.timeframe, ref.name))
     closes = candle_closes(candles, ref.length)
     replay = None
     if len(candles) > factor.warmup_bars:

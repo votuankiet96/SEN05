@@ -132,8 +132,9 @@ def trend_results(frame: pd.DataFrame, blocked: pd.Timestamp) -> pd.DataFrame:
     return out
 
 
-def stored_trend(frame: pd.DataFrame) -> list[tuple[str, dict[str, str]]]:
-    return [(stamp_of(row.bartime), {"close_time": stamp_of(row.close_time), "trend_bias": str(int(row.trend_bias))}) for row in frame.itertuples()]
+def stored_trend(frame: pd.DataFrame, name: str) -> list[tuple[str, dict[str, str]]]:
+    cfg = plan().cfg_of("US30", "M30", name)
+    return [(stamp_of(row.bartime), {"close_time": stamp_of(row.close_time), "trend_bias": str(int(row.trend_bias)), "cfg": cfg}) for row in frame.itertuples()]
 
 
 class Scenario:
@@ -148,7 +149,7 @@ class Scenario:
         put_candles(self.candles, "US30", "M10", self.trigger)
         put_candles(self.candles, "US30", "M30", self.trend_frame)
         for name, frame in self.trends.items():
-            put_rows(self.output, f"L_MODULE_TREND_{name.upper()}_US30_M30", stored_trend(frame))
+            put_rows(self.output, f"L_MODULE_TREND_{name.upper()}_US30_M30", stored_trend(frame, name))
         self.raw_buy, self.raw_sell = T("2026-01-01 12:00"), T("2026-01-01 20:00")
         self.signals = pd.DataFrame(
             {
@@ -161,7 +162,7 @@ class Scenario:
         put_rows(
             self.output,
             "L_DE_MACROSS_US30_M10",
-            [(stamp_of(row.bartime), {"close_time": stamp_of(row.close_time), "signal": str(int(row.signal)), "reason": row.reason}) for row in self.signals.itertuples()],
+            [(stamp_of(row.bartime), {"close_time": stamp_of(row.close_time), "signal": str(int(row.signal)), "reason": row.reason, "cfg": plan().cfg_of("US30", "M10", "ma_cross")}) for row in self.signals.itertuples()],
         )
         refs = [TrendRef("macd", "M30", THIRTY), TrendRef("sma20", "M30", THIRTY)]
         registration = register("ma_cross", ["US30"], "M10", TEN, refs)[0]

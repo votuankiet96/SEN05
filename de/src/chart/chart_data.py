@@ -605,7 +605,7 @@ def _factor_pane(
         return pane, _EMPTY_RESULTS
     window = frame["bartime"] >= first - 2 * length
     shown = frame.loc[window].reset_index(drop=True)
-    results = read_module(output, symbol=req.symbol, timeframe=frame_name, module=module_token(name), key_prefix=plan.output["trend_prefix"], snapshot_bars=plan.snapshot_bars)
+    results = read_module(output, symbol=req.symbol, timeframe=frame_name, module=module_token(name), key_prefix=plan.output["trend_prefix"], snapshot_bars=plan.snapshot_bars, cfg=plan.cfg_of(req.symbol, frame_name, name))
     if kind != "macd":
         pane["candles"] = candle_points(shown)
     pane["series"] = factor_series(name, kind, factor.params, frame, window, stored_bias(results))
@@ -669,7 +669,7 @@ def load_signals(ctx: Context, req: ViewRequest, target: Target) -> Loaded | Non
     first, last_bar = pd.Timestamp(shown["bartime"].iloc[0]), pd.Timestamp(shown["bartime"].iloc[-1])
     position = {pd.Timestamp(stamp): index for index, stamp in enumerate(trigger["bartime"])}
     final = read_signals(target.output, key_prefix=plan.output["signal_prefix"], symbol=req.symbol, timeframe=profile.trigger, strategy=target.name, side_codes=plan.output["side_codes"])
-    raw = read_module(target.output, symbol=req.symbol, timeframe=profile.trigger, module=module_token(target.name), key_prefix=plan.output["strategy_prefix"], snapshot_bars=plan.snapshot_bars)
+    raw = read_module(target.output, symbol=req.symbol, timeframe=profile.trigger, module=module_token(target.name), key_prefix=plan.output["strategy_prefix"], snapshot_bars=plan.snapshot_bars, cfg=plan.cfg_of(req.symbol, profile.trigger, target.name))
     events = _raw_events(raw, position)
     stored_from = pd.Timestamp(trigger["bartime"].iloc[max(0, len(trigger) - plan.snapshot_bars)])
     if req.bars > plan.snapshot_bars:

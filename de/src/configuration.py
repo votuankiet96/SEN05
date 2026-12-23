@@ -24,6 +24,7 @@ Không giữ logic tín hiệu hay quyết định nào: chỉ diễn giải con
 
 from __future__ import annotations
 
+import hashlib
 import importlib
 import inspect
 import json
@@ -31,8 +32,8 @@ import logging
 import math
 import re
 import time
-from collections.abc import Callable, Iterable, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -216,7 +217,7 @@ def upload_config(path: Path = CONFIG_PATH, *, client: redis.Redis | None = None
     local = _bootstrap(file_config)
     shared = shared_config(file_config)
     parse_plan(shared, local["servers"])
-    text = json.dumps(shared, ensure_ascii=False, separators=(",", ":"))
+    text = json.dumps(shared, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
     store = local["store"]
     connection = client if client is not None else _store_client(store)
     try:
@@ -337,10 +338,15 @@ class Plan:
     modules: dict[tuple[str, str, str], TrendFactor]  # (tên yếu tố, symbol, khung) -> yếu tố trend của cặp đó
     price_decimals: dict[str, int]
     trading_hours: TradingHours
+    cfgs: dict[Pair, str] = field(default_factory=dict)  # dấu vân tay ``cfg`` của từng cụm đang chạy: Pair(symbol, khung, TOKEN) -> 16 hex (``fingerprint``); runner ghi nó vào hàng, mọi bộ đọc lọc theo nó
 
     def trend(self, name: str, symbol: str, frame: str) -> TrendFactor:
         """Yếu tố trend ``name`` của cặp (symbol, khung); không có cụm ``MODULE`` thì KeyError."""
         return self.modules[(name, symbol, frame)]
+
+    def cfg_of(self, symbol: str, frame: str, name: str) -> str:
+        """Dấu vân tay ``cfg`` mong đợi của kết quả chiến lược hoặc yếu tố ``name`` ở (symbol, khung): bộ đọc phải truyền nó để bỏ hàng của cấu hình khác. Cặp không chạy thì KeyError."""
+        return self.cfgs[Pair(symbol, frame, module_token(name))]
 
     def trend_names(self) -> tuple[str, ...]:
         """Tên các yếu tố trend có ít nhất một cụm ``MODULE``, theo thứ tự khai."""
@@ -361,20 +367,6 @@ def _name(raw: object, path: str) -> str:
     if not re.fullmatch(r"[a-z0-9_]+", name):
         raise ValueError(f"de_config.yaml: '{path}.{raw}': a name uses lowercase letters, digits and underscores only")
     return name
-
-
-def _symbols(cfg: dict[str, Any], path: str, operating: tuple[str, ...]) -> tuple[str, ...]:
-    """Symbol một chiến lược chạy: danh sách symbol hoặc ``all`` (mọi symbol của các nguồn nến)."""
-    raw = require(cfg, "symbols", f"{path}.symbols")
-    if isinstance(raw, str):
-        if raw.strip().lower() != "all":
-            raise ValueError(f"de_config.yaml: '{path}.symbols' must be a list of symbols or the word 'all'")
-        return operating
-    symbols = _names(raw, f"{path}.symbols")
-    unknown = [symbol for symbol in symbols if symbol not in operating]
-    if unknown:
-        raise ValueError(f"de_config.yaml: '{path}.symbols' lists symbols no candle source feeds: {', '.join(unknown)}")
-    return symbols
 
 
 def _sample_candles(count: int = 120) -> pd.DataFrame:
@@ -451,6 +443,24 @@ def _fields(block: Any, label: str, required: Sequence[str], optional: Sequence[
     if unknown:
         raise ValueError(f"de_config.yaml: cluster '{label}' has unknown fields: {', '.join(unknown)} (known: {', '.join(sorted(known))})")
     return block
+
+
+def _scalar_text(value: Any) -> str:
+    """Chữ chuẩn của một giá trị trường, giống nhau dù giá trị đến từ yaml (kiểu số) hay từ HASH Redis (chuỗi): ``13`` và ``"13"`` cùng là ``13``; ``true`` / ``false`` viết thường; danh sách là JSON gọn."""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, (list, tuple, dict)):
+        return json.dumps(value, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+    return str(value)
+
+
+def fingerprint(fields: dict[str, Any], warmup_rules: dict[str, dict[str, int]], snapshot_bars: int) -> str:
+    """Dấu vân tay ``cfg`` của MỘT cụm TRIGGER hoặc MODULE: 16 ký tự hex đầu của SHA-256 trên các dòng ``trường=giá trị`` đã sắp xếp của cụm (kể cả ``rev``, bỏ trường bắt đầu bằng ``_``), cộng cụm ``GLOBAL:WARMUP``
+    (``<chỉ báo>_factor`` / ``_extra``) và ``snapshot_bars``. Mã tính toán KHÔNG nằm trong đó: sửa mã thì tăng ``rev`` (danh sách kiểm D3). Đây là hàm DUY NHẤT tính nó: runner (ghi), publisher, chart, stats, audit (lọc) và việc dọn đều nhận kết quả từ ``Plan.cfgs``."""
+    lines = [f"{key}={_scalar_text(value)}" for key, value in fields.items() if not str(key).startswith("_")]
+    lines += [f"warmup.{name}_{part}={rule[part]}" for name, rule in warmup_rules.items() for part in ("factor", "extra")]
+    lines.append(f"snapshot_bars={int(snapshot_bars)}")
+    return hashlib.sha256("\n".join(sorted(lines)).encode("utf-8")).hexdigest()[:16]
 
 
 def _flag(block: dict[str, Any], key: str, label: str) -> bool:
@@ -576,6 +586,7 @@ class _TriggerCluster:
     warmup_bars: int
     symbol: str
     frame: str
+    cfg: str
 
 
 @dataclass(frozen=True)
@@ -584,6 +595,7 @@ class _ModuleCluster:
     factor: TrendFactor
     symbol: str
     frame: str
+    cfg: str
 
 
 def _triggers(raw: Any, symbols: tuple[str, ...], timeframes: tuple[str, ...], warmup: Warmup) -> dict[str, _TriggerCluster]:
@@ -611,7 +623,7 @@ def _triggers(raw: Any, symbols: tuple[str, ...], timeframes: tuple[str, ...], w
         if detect_function is None:
             raise ValueError(f"de_config.yaml: de_module/{file}.py has no function detect (named by '{label}.file')")
         params = _bind_params(detect_function, {key: value for key, value in cfg.items() if key not in ("type", "file", "rev") and not str(key).startswith("_")}, label)
-        found[str(raw_id)] = _TriggerCluster(name, detect_function, params, _module_warmup(detect_function, label, warmup, params), symbol, frame)
+        found[str(raw_id)] = _TriggerCluster(name, detect_function, params, _module_warmup(detect_function, label, warmup, params), symbol, frame, fingerprint(cfg, warmup.rules, warmup.snapshot_bars))
     return found
 
 
@@ -633,7 +645,7 @@ def _modules(raw: Any, symbols: tuple[str, ...], timeframes: tuple[str, ...], wa
         if function is None:
             raise ValueError(f"de_config.yaml: '{label}.type' names '{kind}', but de_module/trend.py has no function {BIAS_PREFIX}{kind}")
         params = _bind_params(function, {key: value for key, value in cfg.items() if key not in ("name", "type", "rev") and not str(key).startswith("_")}, label)
-        found[str(raw_id)] = _ModuleCluster(name, TrendFactor(function, params, _module_warmup(function, label, warmup, params)), symbol, frame)
+        found[str(raw_id)] = _ModuleCluster(name, TrendFactor(function, params, _module_warmup(function, label, warmup, params)), symbol, frame, fingerprint(cfg, warmup.rules, warmup.snapshot_bars))
     return found
 
 
@@ -722,7 +734,14 @@ def parse_plan(config: dict[str, Any], servers: dict[str, dict[str, Any]]) -> Pl
             raise ValueError(f"de_config.yaml: cluster 'TRIGGER:{cluster_id}' has no DEPLOY:{cluster_id}")
     profiles: dict[str, list[Profile]] = {}
     used_modules: set[str] = set()
-    for cluster_id, raw_block in deploys.items():
+
+    def position(cluster_id: str) -> tuple[pd.Timedelta, int, str]:
+        """Thứ tự cố định của một cụm, KHÔNG phụ thuộc thứ tự khoá trong tài liệu (HASH Redis và JSON sắp khoá không giữ thứ tự): theo thứ tự symbol của GLOBAL:CANDLES.symbols, rồi id; chiến lược sắp theo tên."""
+        _, symbol, frame = _split_id(cluster_id, f"DEPLOY:{cluster_id}", operating, timeframes)
+        return timeframe_duration(frame), operating.index(symbol), cluster_id
+
+    for cluster_id in sorted(deploys, key=position):
+        raw_block = deploys[cluster_id]
         label = f"DEPLOY:{cluster_id}"
         block = _fields(raw_block, label, ("enabled", "trigger", "trends", "order_type", "atr_period", "max_shift_bars", "trend_wait_seconds"), ("validity_seconds", "validity_bars"))
         if cluster_id not in triggers:
@@ -737,9 +756,11 @@ def parse_plan(config: dict[str, Any], servers: dict[str, dict[str, Any]]) -> Pl
     if unused:
         raise ValueError(f"de_config.yaml: MODULE clusters declared but referenced by no DEPLOY: {', '.join(unused)}")
     strategies: dict[str, Strategy] = {}
-    for cluster_id, trigger in triggers.items():
+    for cluster_id in sorted(triggers, key=position):
+        trigger = triggers[cluster_id]
         if trigger.name in profiles and trigger.name not in strategies:
             strategies[trigger.name] = Strategy(trigger.detect, tuple(profiles[trigger.name]))
+    strategies = {name: strategies[name] for name in sorted(strategies)}
     tokens: dict[str, str] = {}
     for name in (*strategies, *(module.name for module in modules.values())):
         if module_token(name) in tokens and tokens[module_token(name)] != name:
@@ -749,7 +770,11 @@ def parse_plan(config: dict[str, Any], servers: dict[str, dict[str, Any]]) -> Pl
         if strategy_name in {module.name for module in modules.values()}:
             raise ValueError(f"de_config.yaml: '{strategy_name}' is both a strategy (TRIGGER) and a trend (MODULE) name")
     wanted = {(name, profile.symbols[0], frame) for each in strategies.values() for profile in each.profiles for name, frame in profile.trends}
-    running = {(module.name, module.symbol, module.frame): module.factor for module in modules.values() if (module.name, module.symbol, module.frame) in wanted}
+    running = {(module.name, module.symbol, module.frame): module.factor for module in sorted(modules.values(), key=lambda each: (each.name, timeframe_duration(each.frame), operating.index(each.symbol))) if (module.name, module.symbol, module.frame) in wanted}
+    cfgs = {Pair(item.symbol, item.frame, module_token(item.name)): item.cfg for item in modules.values() if (item.name, item.symbol, item.frame) in wanted}
+    for cluster_id, trigger in triggers.items():
+        if any(cluster_id == profile.name.upper() for each in strategies.values() for profile in each.profiles) and trigger.name in strategies:
+            cfgs[Pair(trigger.symbol, trigger.frame, module_token(trigger.name))] = trigger.cfg
     return Plan(
         log_level=log_level,
         reconnect_delay=float(top["reconnect_delay_seconds"]),
@@ -767,6 +792,7 @@ def parse_plan(config: dict[str, Any], servers: dict[str, dict[str, Any]]) -> Pl
         modules=running,
         price_decimals=_price_decimals(live, operating),
         trading_hours=_trading_hours(require(glob, "trading_hours", "global.trading_hours"), servers),
+        cfgs=cfgs,
     )
 
 
@@ -792,6 +818,7 @@ class ModuleJob:
     source: dict[str, Any]
     sink: dict[str, Any]
     store: dict[str, Any]
+    cfgs: dict[Pair, str]  # dấu vân tay cfg của từng cặp (Plan.cfgs): runner ghi nó vào hàng và dọn hàng khác nó
 
 
 @dataclass(frozen=True)
@@ -857,6 +884,7 @@ def build_module_job(plan: Plan, local: dict[str, Any], module: str) -> ModuleJo
             "key_prefix": output["strategy_prefix" if kind == "strategy" else "trend_prefix"], "retention_max_entries": plan.snapshot_bars, **plan.timeouts,
         },
         store=local["store"],
+        cfgs={pair: plan.cfgs[Pair(pair.symbol, pair.timeframe, module_token(module))] for pair in pairs},
     )
 
 
@@ -891,12 +919,12 @@ def build_decision_job(plan: Plan, local: dict[str, Any]) -> DecisionJob:
         candle_pairs=tuple(sorted({pair for pair in routes if not pair.module})),
         strategy_source={
             **{key: output[key] for key in ("host", "port", "password", "db")},
-            "key_prefix": output["strategy_prefix"], "snapshot_bars": plan.snapshot_bars, "modules": True, **plan.timeouts,
+            "key_prefix": output["strategy_prefix"], "snapshot_bars": plan.snapshot_bars, "modules": True, "cfg": {pair: plan.cfgs[pair] for pair in routes if pair.module in strategy_tokens}, **plan.timeouts,
         },
         strategy_pairs=tuple(sorted({pair for pair in routes if pair.module in strategy_tokens})),
         trend_source={
             **{key: output[key] for key in ("host", "port", "password", "db")},
-            "key_prefix": output["trend_prefix"], "snapshot_bars": plan.snapshot_bars, "modules": True, **plan.timeouts,
+            "key_prefix": output["trend_prefix"], "snapshot_bars": plan.snapshot_bars, "modules": True, "cfg": {pair: plan.cfgs[pair] for pair in routes if pair.module in trend_tokens}, **plan.timeouts,
         },
         trend_pairs=tuple(sorted({pair for pair in routes if pair.module in trend_tokens})),
         sink={
@@ -937,6 +965,7 @@ def process_module(job: ModuleJob, engine: Any, writer: Any, pair: Pair) -> int:
         rows=build(window, job.lengths[pair.timeframe]),
         retention_seconds=job.retention[pair.timeframe],
         keep_from=window["bartime"].iloc[0].strftime(STAMP_FORMAT),
+        cfg=job.cfgs[pair],
     )
 
 
@@ -1056,8 +1085,24 @@ class HourGate:
             LOGGER.warning("event=trading_hour_unknown symbol=%s reason=%s ignored=%s enforce=%s", symbol, detail, skipped, self.rule.enforce)
 
 
+def cluster_ids(registration: Registration) -> tuple[str, ...]:
+    """Id các cụm mà một ô quyết định phụ thuộc: cụm TRIGGER/DEPLOY của chiến lược (cùng một id) và cụm MODULE của từng yếu tố tham chiếu, dạng ``<TOKEN>_<SYMBOL>_<KHUNG>`` (cùng khoá với CHANGED)."""
+    ids = [f"{module_token(registration.strategy)}_{registration.symbol}_{registration.trigger_tf}"]
+    ids += [f"{module_token(ref.name)}_{registration.symbol}_{ref.timeframe}" for ref in registration.refs]
+    return tuple(ids)
+
+
+def changed_since(registration: Registration, changed_at: Mapping[str, pd.Timestamp] | None) -> pd.Timestamp | None:
+    """Mốc ``_changed_at`` MUỘN NHẤT trong các cụm mà ô phụ thuộc (None nếu chưa cụm nào có mốc). Quy tắc D1(a): chỉ phát tín hiệu của nến ĐÓNG tại hoặc sau mốc này."""
+    if not changed_at:
+        return None
+    stamps = [as_utc(changed_at[cluster]) for cluster in cluster_ids(registration) if cluster in changed_at]
+    return max(stamps) if stamps else None
+
+
 def process_decision(
-    job: DecisionJob, strategy_engine: Any, trend_engine: Any, candle_engine: Any, writer: Any, registration: Registration, now: pd.Timestamp, waits: TrendWaits, *, hours: HourGate | None = None
+    job: DecisionJob, strategy_engine: Any, trend_engine: Any, candle_engine: Any, writer: Any, registration: Registration, now: pd.Timestamp, waits: TrendWaits, *, hours: HourGate | None = None,
+    changed_at: Mapping[str, pd.Timestamp] | None = None,
 ) -> int:
     """Một ô quyết định cần đánh giá lại (kết quả chiến lược, một yếu tố trend hoặc nến khung trigger của nó vừa đổi): đọc kết quả chiến lược, nến khung trigger và kết quả của từng yếu tố tham chiếu, để
     decision_engine.TrendWaits.decide ra các tín hiệu cuối đang đến lúc phát, rồi ghi từng tín hiệu (``now`` chỉ để kiểm hạn hiệu lực; ``waits`` là sổ cửa sổ chờ của tiến trình publisher, có đồng hồ thật riêng). Mỗi tín hiệu
@@ -1087,7 +1132,11 @@ def process_decision(
             "none" if item.used_close is None else item.used_close.strftime(STAMP_FORMAT), item.late_seconds, profile.trend_wait_seconds,
         )
     published = 0
+    since = changed_since(registration, changed_at)
     for row in decision.fires:
+        if since is not None and signal_window(registration.trigger_length, pd.Timestamp(row["bartime"]), profile.validity_seconds)[0] < since:
+            LOGGER.info("event=signal_skipped reason=before_change strategy=%s symbol=%s timeframe=%s bartime=%s changed_at=%s", registration.strategy, registration.symbol, registration.trigger_tf, pd.Timestamp(row["bartime"]).strftime(STAMP_FORMAT), since.strftime(STAMP_FORMAT))
+            continue
         if hours is not None and hours.holds(registration, row, profile.validity_seconds, now):
             continue
         outcome = writer.publish(
@@ -1192,6 +1241,8 @@ def run_module_lane(
     job: ModuleJob, engine: Any, writer: Any, watcher: Any, *, clock: Callable[[], float] = time.monotonic, should_stop: Callable[[], bool] = lambda: False
 ) -> None:
     """Vòng lặp sự kiện của một tiến trình runner (xem ``_run_loop``): mỗi cặp nến bẩn chạy ``process_module``; quét khởi động theo thứ tự khung lớn trước."""
+    for pair in job.pairs:  # hàng của cfg khác phải đi TRƯỚC khi ghi: ``write`` bỏ qua mốc đã có HASH, nên hàng cũ cùng mốc sẽ chặn hàng mới
+        writer.purge_stale(module=job.module, symbol=pair.symbol, timeframe=pair.timeframe, cfg=job.cfgs[pair])
     keys = tuple(sorted(job.pairs, key=lambda pair: (-job.lengths[pair.timeframe], pair.symbol)))
     _run_loop(
         engines=[engine], keys=keys, route=lambda pair: (pair,), step=lambda pair: _guarded(lambda: process_module(job, engine, writer, pair), pair),

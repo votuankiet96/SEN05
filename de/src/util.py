@@ -26,6 +26,7 @@ from de.src.data_engine import STAMP_FORMAT, candle_key, closing_times, pair_lis
 from de.src.redis_connector import (
     Link,
     hash_exists,
+    purge_list_hash,
     trim_lists_before,
     write_list_hash,
     write_list_hash_many,
@@ -221,20 +222,26 @@ class ModuleWriter:
         self._link.close()
 
     def write(
-        self, *, module: str, symbol: str, timeframe: str, rows: Sequence[tuple[str, dict[str, str]]], retention_seconds: int, keep_from: str
+        self, *, module: str, symbol: str, timeframe: str, rows: Sequence[tuple[str, dict[str, str]]], retention_seconds: int, keep_from: str, cfg: str
     ) -> int:
         """Ghi các dòng ``(mốc, field)`` của một cặp (mỗi mốc đúng một lần, mốc đã có thì bỏ qua) rồi bỏ khỏi LIST các mốc cũ hơn ``keep_from`` (đầu cửa sổ nến đang tính), để LIST chỉ giữ đúng cửa sổ.
-        ``retention_seconds`` là hạn lưu của mỗi HASH. Trả về số mốc thật sự được ghi mới."""
+        ``retention_seconds`` là hạn lưu của mỗi HASH. ``cfg`` (bắt buộc) là dấu vân tay của cụm, ghi vào MỌI hàng để bộ đọc bỏ hàng của cấu hình khác. Trả về số mốc thật sự được ghi mới."""
         list_key = pair_list_key(self._key_prefix, symbol, timeframe, module_token(module))
         written = write_list_hash_many(
             self._client,
             [
-                {"list_key": list_key, "stamp": stamp, "fields": fields, "retention_seconds": retention_seconds, "max_entries": self._retention_max_entries}
+                {"list_key": list_key, "stamp": stamp, "fields": {**fields, "cfg": cfg}, "retention_seconds": retention_seconds, "max_entries": self._retention_max_entries}
                 for stamp, fields in rows
             ],
         )
         trim_lists_before(self._client, [(list_key, keep_from)])
         return written
+
+
+    def purge_stale(self, *, module: str, symbol: str, timeframe: str, cfg: str, dry_run: bool = False) -> int:
+        """Dọn các mốc của LIST (symbol, khung, module) mà HASH có ``cfg`` khác ``cfg`` mong đợi hoặc không có ``cfg`` (kèm HASH của chúng), bằng MỘT script Lua idempotent trên đúng key của cặp này. ``dry_run`` chỉ đếm, không xoá.
+        Trả về số mốc (đã) bị xoá; chạy lần hai, hoặc khi mọi hàng đã đúng cfg, trả 0. KHÔNG chạm tín hiệu cuối (``SignalWriter``): chúng ở key khác và không bao giờ bị dọn tự động."""
+        return purge_list_hash(self._client, pair_list_key(self._key_prefix, symbol, timeframe, module_token(module)), cfg, dry_run=dry_run)
 
 
 class SignalWriter:

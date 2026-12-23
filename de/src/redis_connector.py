@@ -10,6 +10,7 @@ Các file khác chỉ làm việc nghiệp vụ trên kết nối đã có: data
   * ``write_list_hash`` / ``write_list_hash_many`` – ghi List–Hash nguyên tử: LIST ``{list_key}`` giữ các mốc (cũ đứng trước), HASH ``{list_key}:{mốc}`` giữ dữ liệu của mốc đó; ghi đúng một lần, tự chống trùng, không PUBLISH.
   * ``hash_exists`` – HASH của một mốc đã ghi chưa (chỉ đọc): để biết một tín hiệu đã được phát từ trước.
   * ``trim_lists_before`` – bỏ khỏi một LIST (và xoá HASH) các mốc cũ hơn một mốc cho trước: dành cho danh sách chỉ giữ sự kiện.
+  * `purge_list_hash` – dọn các mốc của LIST kết quả module mà HASH có cfg khác cfg mong đợi (hoặc thiếu cfg), kèm HASH; có `dry_run` chỉ đếm. Idempotent.
   * ``write_config`` / ``read_config`` – config có PHIÊN BẢN: LIST ``{key_prefix}`` giữ các số phiên bản (cũ đứng trước), HASH ``{key_prefix}:{phiên bản}`` giữ văn bản config trong field ``config``;
     không hết hạn. Chỉ ghi phiên bản mới khi văn bản khác phiên bản mới nhất, nên khởi động lại mà config không đổi thì không tạo phiên bản.
 Tham số kết nối do configuration.py đưa vào, file này không tự đọc config.
@@ -225,6 +226,29 @@ def trim_lists_before(client: redis.Redis, cutoffs: Iterable[tuple[str, str]]) -
     for list_key, cutoff in cutoffs:
         pipe.eval(_TRIM_LIST_BEFORE_SCRIPT, 1, list_key, cutoff)
     return sum(int(removed) for removed in pipe.execute())  # pipeline rỗng: redis-py trả [] mà không gửi gì
+
+
+# KEYS[1]=list; ARGV[1]=cfg mong đợi, ARGV[2]='1' (chỉ đếm) hoặc '0' (xoá). Mỗi mốc của LIST mà HASH ``KEYS[1]:mốc`` có cfg khác ARGV[1] (kể cả thiếu cfg hay HASH đã mất) bị bỏ khỏi LIST và xoá HASH. Trả về số mốc bị bỏ (hoặc sẽ bị bỏ).
+# Chỉ đọc key suy ra từ KEYS[1] (Redis 8 đơn lẻ cho phép); chạy lại thì trả 0.
+_PURGE_LIST_HASH_SCRIPT = """
+local stale = 0
+for _, stamp in ipairs(redis.call('LRANGE', KEYS[1], 0, -1)) do
+  local key = KEYS[1] .. ':' .. stamp
+  if redis.call('HGET', key, 'cfg') ~= ARGV[1] then
+    stale = stale + 1
+    if ARGV[2] == '0' then
+      redis.call('LREM', KEYS[1], 0, stamp)
+      redis.call('DEL', key)
+    end
+  end
+end
+return stale
+"""
+
+
+def purge_list_hash(client: redis.Redis, list_key: str, cfg: str, *, dry_run: bool = False) -> int:
+    """Dọn (hoặc, với ``dry_run``, chỉ đếm) các mốc của MỘT LIST kết quả module mà HASH có cfg khác ``cfg``. Trả về số mốc bị bỏ."""
+    return int(client.eval(_PURGE_LIST_HASH_SCRIPT, 1, list_key, cfg, "1" if dry_run else "0"))
 
 
 def write_list_hash_many(client: redis.Redis, rows: Iterable[dict[str, Any]]) -> int:

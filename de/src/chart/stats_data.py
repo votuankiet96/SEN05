@@ -590,7 +590,7 @@ def _read_cell(
         start = max(start, replay.coverage)
         raw = replay.raw
     else:
-        raw = read_module(output, symbol=symbol, timeframe=profile.trigger, module=module_token(name), key_prefix=plan.output["strategy_prefix"], snapshot_bars=plan.snapshot_bars)
+        raw = read_module(output, symbol=symbol, timeframe=profile.trigger, module=module_token(name), key_prefix=plan.output["strategy_prefix"], snapshot_bars=plan.snapshot_bars, cfg=plan.cfg_of(symbol, profile.trigger, name))
     raw_bars: dict[pd.Timestamp, int] = {}
     if "signal" in raw.columns:
         for opened, value in zip(raw["bartime"], raw["signal"], strict=True):

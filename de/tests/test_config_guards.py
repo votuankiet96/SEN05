@@ -549,9 +549,9 @@ def test_build_decision_job_dang_ky_o_tham_chieu_moi_yeu_to_va_dinh_tuyen_cac_su
 def test_build_decision_job_nhieu_chien_luoc_moi_chien_luoc_mot_khung_trigger_va_yeu_to_rieng() -> None:
     job = configuration.build_decision_job(parse_legacy(with_combo(shared_config()), SERVERS), local_config())
     assert [(r.strategy, r.symbol, r.trigger_tf) for r in job.registrations] == [
-        ("ma_cross", "US30", "M10"), ("ma_cross", "BTCUSD", "M10"), ("combo", "US30", "M30"), ("combo", "BTCUSD", "M30"),
+        ("combo", "US30", "M30"), ("combo", "BTCUSD", "M30"), ("ma_cross", "US30", "M10"), ("ma_cross", "BTCUSD", "M10"),  # chiến lược sắp theo tên: thứ tự không phụ thuộc thứ tự khoá của tài liệu
     ]
-    combo = job.registrations[3]
+    combo = job.registrations[1]
     assert [(ref.name, ref.timeframe) for ref in combo.refs] == [("macd", "H1")]
     assert job.routes[Pair("BTCUSD", "H1", "MACD")] == (combo,) and job.routes[Pair("BTCUSD", "M30", "COMBO")] == (combo,) and job.routes[Pair("BTCUSD", "M30")] == (combo,)
     assert job.strategies["combo"].profile_for("US30", "M30").order_type == "STOP" and job.strategies["ma_cross"].profile_for("US30", "M10").order_type == "MARKET"

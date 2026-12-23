@@ -466,6 +466,11 @@ def test_runner_doc_lai_cap_nen_khi_event_toi_truoc_list_cua_core_khong_doi_nen_
     assert any(r.getMessage().startswith(f"event=candle_list_lagged symbol=US30 timeframe=H1 bartime={newest}") for r in caplog.records)
 
 
+class _NoPurge:
+    def purge_stale(self, **_: object) -> int:
+        return 0
+
+
 def test_run_module_lane_doc_lai_cap_nen_ma_engine_bao_den_gio_du_khong_co_su_kien(monkeypatch: pytest.MonkeyPatch) -> None:
     job = _module_job_two_frames(on_startup=False)
     seen: list[Pair] = []
@@ -475,7 +480,7 @@ def test_run_module_lane_doc_lai_cap_nen_ma_engine_bao_den_gio_du_khong_co_su_ki
     engine.due_batches = [[], [Pair("US30", "M30")]]
     engine.retry = 0.05
     with pytest.raises(configuration._Reload):
-        configuration.run_module_lane(job, engine, object(), _Watcher([], [], [], [{"type": "pmessage"}]), clock=clock)
+        configuration.run_module_lane(job, engine, _NoPurge(), _Watcher([], [], [], [{"type": "pmessage"}]), clock=clock)
     assert seen == [Pair("US30", "M30")]  # không có event nào mà cặp vẫn được xử lý lại
     assert clock.now == pytest.approx(1000.0 + 3 * 0.05)  # và vòng lặp thức theo ``retry_in``, không chờ 1 giây mỗi vòng
 
@@ -540,7 +545,7 @@ def test_run_module_lane_quet_khoi_dong_khung_lon_truoc_roi_nap_lai_khi_co_confi
     clock = FakeClock()
     watcher = _Watcher([], [], [], [], [{"type": "pmessage"}])  # lần hỏi thứ 5 báo có phiên bản config mới
     with pytest.raises(configuration._Reload):
-        configuration.run_module_lane(job, LoopEngine(clock, job.pairs), object(), watcher, clock=clock)
+        configuration.run_module_lane(job, LoopEngine(clock, job.pairs), _NoPurge(), watcher, clock=clock)
     assert seen == [Pair("BTCUSD", "H1"), Pair("US30", "H1"), Pair("BTCUSD", "M30"), Pair("US30", "M30")]  # khung lớn trước, cùng khung theo tên symbol
 
 
@@ -552,7 +557,7 @@ def test_run_module_lane_chi_xu_ly_cap_nen_co_su_kien_khi_khong_quet_khoi_dong(m
     engine = LoopEngine(clock, job.pairs)
     engine.batches = [[Pair("US30", "M30")], [], [Pair("BTCUSD", "H1")]]
     with pytest.raises(configuration._Reload):
-        configuration.run_module_lane(job, engine, object(), _Watcher([], [], [], [], [{"type": "pmessage"}]), clock=clock)
+        configuration.run_module_lane(job, engine, _NoPurge(), _Watcher([], [], [], [], [{"type": "pmessage"}]), clock=clock)
     assert seen == [Pair("US30", "M30"), Pair("BTCUSD", "H1")]
 
 

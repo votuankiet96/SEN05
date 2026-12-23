@@ -38,7 +38,7 @@ from __future__ import annotations
 
 import logging
 import time
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from typing import Any, NamedTuple
 
 import numpy as np
@@ -120,8 +120,16 @@ def _read_stamps(client: redis.Redis, list_key: str, count: int, *, newest_first
     return list(reversed(client.lrange(list_key, -int(count), -1)))
 
 
-def _fetch_rows(client: redis.Redis, list_key: str, stamps: list[str], *, modules: bool = False) -> tuple[list[dict[str, Any]], list[str]]:
-    """Một pipeline tới HASH của từng mốc (HMGET với nến, HGETALL với module). Trả (các dòng có dữ liệu, mốc mà HASH chưa có)."""
+_STALE_LOGGED: set[tuple[str, str]] = set()  # (LIST, cfg mong đợi) đã ghi ``module_rows_stale``: một lần cho mỗi lần đổi cfg, không phải mỗi lần đọc
+
+
+def _fetch_rows(client: redis.Redis, list_key: str, stamps: list[str], *, modules: bool = False, cfg: str | None = None) -> tuple[list[dict[str, Any]], list[str]]:
+    """Một pipeline tới HASH của từng mốc (HMGET với nến, HGETALL với module). Trả (các dòng có dữ liệu, mốc mà HASH chưa có).
+
+    ĐÂY LÀ CHỖ DUY NHẤT mọi bộ đọc kết quả module đi qua, nên bộ lọc ``cfg`` đặt ở đây: với module, hàng có ``cfg`` khác ``cfg`` mong đợi hoặc không có ``cfg`` bị coi là KHÔNG CÓ (không vào kết quả, không tính là mốc thiếu HASH),
+    và ghi ``event=module_rows_stale`` MỘT lần cho mỗi (LIST, cfg). Nến không có ``cfg`` (Core ghi): ``cfg`` phải None."""
+    if modules != (cfg is not None):
+        raise ValueError("_fetch_rows: cfg is required for module rows and must not be given for candles")
     pipe = client.pipeline(transaction=False)
     for stamp in stamps:
         if modules:
@@ -131,12 +139,16 @@ def _fetch_rows(client: redis.Redis, list_key: str, stamps: list[str], *, module
     values = pipe.execute()
     rows: list[dict[str, Any]] = []
     missing: list[str] = []
+    stale: list[str] = []
     for stamp, fields in zip(stamps, values, strict=True):
         if modules:
             if not fields:
                 missing.append(str(stamp))
                 continue
             row = dict(fields)
+            if row.get("cfg") != cfg:
+                stale.append(str(stamp))
+                continue
         else:
             if fields is None or all(field is None for field in fields):
                 missing.append(str(stamp))
@@ -144,6 +156,9 @@ def _fetch_rows(client: redis.Redis, list_key: str, stamps: list[str], *, module
             row = dict(zip(_HASH_FIELDS, fields, strict=True))
         row["bartime"] = stamp
         rows.append(row)
+    if stale and (list_key, str(cfg)) not in _STALE_LOGGED:
+        _STALE_LOGGED.add((list_key, str(cfg)))
+        LOGGER.warning("event=module_rows_stale list=%s expected_cfg=%s count=%d sample=%s", list_key, cfg, len(stale), stale[:5])
     return rows, missing
 
 
@@ -208,15 +223,15 @@ def _module_frame(rows: list[dict[str, Any]], *, symbol: str, timeframe: str, mo
     return frame.sort_values("bartime").reset_index(drop=True)
 
 
-def read_module(client: redis.Redis, *, symbol: str, timeframe: str, module: str, key_prefix: str, snapshot_bars: int) -> pd.DataFrame:
+def read_module(client: redis.Redis, *, symbol: str, timeframe: str, module: str, key_prefix: str, snapshot_bars: int, cfg: str) -> pd.DataFrame:
     """Đọc ĐẦY ĐỦ ``snapshot_bars`` mốc mới nhất của một module thành bảng tăng dần (hai lượt gọi Redis: LRANGE rồi pipeline HGETALL). LIST chưa có thì bảng rỗng chỉ có bartime/close_time;
-    HASH đã hết hạn của một mốc thì bỏ mốc đó và ghi cảnh báo."""
+    HASH đã hết hạn của một mốc thì bỏ mốc đó và ghi cảnh báo. ``cfg`` (bắt buộc) là dấu vân tay mong đợi của cụm: hàng có cfg khác hoặc thiếu bị bỏ (``_fetch_rows``)."""
     list_key = pair_list_key(key_prefix, symbol, timeframe, module)
     stamps = _read_stamps(client, list_key, snapshot_bars, newest_first=False)
     empty = pd.DataFrame({"bartime": pd.Series(dtype="datetime64[us]"), "close_time": pd.Series(dtype="datetime64[us]")})
     if not stamps:
         return empty
-    rows, missing = _fetch_rows(client, list_key, stamps, modules=True)
+    rows, missing = _fetch_rows(client, list_key, stamps, modules=True, cfg=cfg)
     if missing:
         LOGGER.warning("event=module_stamp_missing symbol=%s timeframe=%s module=%s count=%d sample=%s", symbol, timeframe, module, len(missing), missing[:5])
     if not rows:
@@ -359,6 +374,7 @@ class DataEngine:
         snapshot_bars: int,
         pairs: Iterable[tuple[str, ...]],
         modules: bool = False,
+        cfg: Mapping[Pair, str] | None = None,
         socket_timeout: float = 5.0,
         connect_timeout: float = 5.0,
         healthcheck_interval: int = 30,
@@ -373,6 +389,7 @@ class DataEngine:
         self._db = int(db)
         self._prefix = key_prefix
         self._modules = bool(modules)
+        self._cfg = dict(cfg or {})  # kết quả module: dấu vân tay mong đợi của từng cặp (``Plan.cfgs``); hàng khác cfg bị bỏ ở ``_fetch_rows``
         self._bars = int(snapshot_bars)  # config đã buộc >= 1 (configuration.parse_plan)
         self._pairs: tuple[Pair, ...] = tuple(sorted({_normalized_pair(item) for item in pairs}))
         self._pair_set = frozenset(self._pairs)
@@ -385,6 +402,14 @@ class DataEngine:
         self._clock = clock
         self._expect: dict[Pair, str] = {}  # nến: mốc event mới nhất của mỗi cặp mà bảng chưa chắc đã có
         self._waiting: dict[Pair, _Wait] = {}  # nến: cặp đã đọc mà LIST chưa có mốc event báo
+
+    def _cfg_of(self, pair: Pair) -> str | None:
+        """Dấu vân tay mong đợi của cặp kết quả module (None với nến); module mà thiếu cfg của cặp là lỗi dựng việc, không được đọc không lọc."""
+        if not self._modules:
+            return None
+        if pair not in self._cfg:
+            raise KeyError(f"DataEngine(modules=True) has no expected cfg for {pair}")
+        return self._cfg[pair]
 
     @property
     def pairs(self) -> tuple[Pair, ...]:
@@ -521,9 +546,11 @@ class DataEngine:
         new = list(dict.fromkeys(head[: head.index(entry.head)]))  # mốc mới, mới nhất trước, bỏ trùng liền nhau
         if any(stamp <= entry.head for stamp in new):
             return self._load_full(pair)
-        rows, missing = _fetch_rows(self._reader, list_key, new, modules=self._modules)
+        rows, missing = _fetch_rows(self._reader, list_key, new, modules=self._modules, cfg=self._cfg_of(pair))
         if missing:
             return self._load_full(pair)  # đọc đầy đủ cho đúng cách đọc cũ (bỏ mốc thiếu HASH và cảnh báo)
+        if not rows:
+            return entry.frame  # mọi mốc mới đều khác cfg: coi như chưa có gì mới
         extra = self._frame_of(rows, pair)
         frame = pd.concat([entry.frame, extra], ignore_index=True)
         if len(frame) > self._bars:
@@ -545,7 +572,7 @@ class DataEngine:
 
     def _load_full(self, pair: Pair) -> pd.DataFrame | None:
         if self._modules:
-            frame = read_module(self._reader, symbol=pair.symbol, timeframe=pair.timeframe, module=pair.module, key_prefix=self._prefix, snapshot_bars=self._bars)
+            frame = read_module(self._reader, symbol=pair.symbol, timeframe=pair.timeframe, module=pair.module, key_prefix=self._prefix, snapshot_bars=self._bars, cfg=self._cfg_of(pair))
         else:
             frame = read_candles(self._reader, symbol=pair.symbol, timeframe=pair.timeframe, key_prefix=self._prefix, snapshot_bars=self._bars)
         self._reload.discard(pair)

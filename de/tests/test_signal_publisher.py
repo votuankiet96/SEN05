@@ -398,19 +398,19 @@ def test_module_writer_ghi_dung_key_hash_va_chi_giu_tu_keep_from() -> None:
     client = RecordingRedis(emulate=True)
     writer = _module_writer(client)
     rows = [(f"2026-11-16 10:{minute}:00", {"close_time": f"2026-11-16 10:{minute + 10}:00", "signal": "1", "reason": "r"}) for minute in (10, 20, 30)]
-    assert writer.write(module="ma_cross", symbol="BTCUSD", timeframe="M10", rows=rows, retention_seconds=1200, keep_from="2026-11-16 10:20:00") == 3
+    assert writer.write(module="ma_cross", symbol="BTCUSD", timeframe="M10", rows=rows, retention_seconds=1200, keep_from="2026-11-16 10:20:00", cfg="0123456789abcdef") == 3
     assert client.lists["L_MODULE_MACROSS_BTCUSD_M10"] == ["2026-11-16 10:20:00", "2026-11-16 10:30:00"]  # mốc cũ hơn keep_from bị bỏ cùng HASH
     assert "L_MODULE_MACROSS_BTCUSD_M10:2026-11-16 10:10:00" not in client.hashes
     first = decode_eval(client.calls[0])
     assert first["hash_key"] == "L_MODULE_MACROSS_BTCUSD_M10:2026-11-16 10:10:00" and first["ttl"] == "1200" and first["max"] == "500"
-    assert writer.write(module="ma_cross", symbol="BTCUSD", timeframe="M10", rows=rows[1:], retention_seconds=1200, keep_from="2026-11-16 10:20:00") == 0  # ghi lại: mỗi mốc đúng một lần
+    assert writer.write(module="ma_cross", symbol="BTCUSD", timeframe="M10", rows=rows[1:], retention_seconds=1200, keep_from="2026-11-16 10:20:00", cfg="0123456789abcdef") == 0  # ghi lại: mỗi mốc đúng một lần
 
 
 def test_module_writer_khong_co_dong_nao_van_don_mot_cu_cua_so() -> None:
     client = RecordingRedis(emulate=True)
     writer = _module_writer(client)
-    writer.write(module="trend", symbol="BTCUSD", timeframe="M30", rows=[("2026-11-16 09:00:00", {"close_time": "x", "trend_bias": "1"})], retention_seconds=60, keep_from="2000-01-01 00:00:00")
-    assert writer.write(module="trend", symbol="BTCUSD", timeframe="M30", rows=[], retention_seconds=60, keep_from="2026-11-16 10:00:00") == 0
+    writer.write(module="trend", symbol="BTCUSD", timeframe="M30", rows=[("2026-11-16 09:00:00", {"close_time": "x", "trend_bias": "1"})], retention_seconds=60, keep_from="2000-01-01 00:00:00", cfg="0123456789abcdef")
+    assert writer.write(module="trend", symbol="BTCUSD", timeframe="M30", rows=[], retention_seconds=60, keep_from="2026-11-16 10:00:00", cfg="0123456789abcdef") == 0
     assert client.lists["L_MODULE_TREND_BTCUSD_M30"] == []
 
 
