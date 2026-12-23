@@ -163,7 +163,7 @@ SERVERS: dict = {
     "aen": {"host": "127.0.0.1", "port": 6379, "password": ""},
     "de": {"host": "127.0.0.1", "port": 6380, "password": "mat-khau-de"},
 }
-STORE: dict = {"server": "de", "db": 0, "key_prefix": "L_CONFIG", "keep_versions": 20}
+STORE: dict = {"server": "de", "db": 0, "key_prefix": "L_CONFIG"}
 # Cụm ``warmup`` của config: đúng giá trị của config mẫu (hệ số theo chuẩn ngành TA-Lib PREC_4, atr 20n, khối trạng thái last_break/alternating cố định 150 nến).
 WARMUP: dict = {
     "sma": {"factor": 1, "extra": 0}, "ema": {"factor": 5, "extra": 0}, "atr": {"factor": 20, "extra": 0}, "macd_hist": {"factor": 5, "extra": 0},
@@ -474,34 +474,3 @@ def decode_eval(args: tuple) -> dict:
         "hash_key": str(args[0]), "list_key": str(args[1]), "stamp": str(args[2]), "ttl": str(args[3]), "max": str(args[4]),
         "fields": dict(zip(args[5::2], args[6::2], strict=True)),
     }
-
-
-class FakeConfigRedis:
-    """Redis giả chạy lại đúng ngữ nghĩa của script ghi config: HASH của phiên bản đã có thì không ghi (trả 0); ghi HASH rồi LIST; LIST dài quá thì bỏ phiên bản cũ nhất và xoá HASH của nó."""
-
-    def __init__(self) -> None:
-        self.lists: dict[str, list[str]] = {}
-        self.hashes: dict[str, dict[str, str]] = {}
-        self.evals = 0
-
-    def lindex(self, key: str, index: int) -> str | None:
-        items = self.lists.get(key, [])
-        return items[index] if items else None
-
-    def hget(self, key: str, field: str) -> str | None:
-        return self.hashes.get(key, {}).get(field)
-
-    def eval(self, script: str, numkeys: int, *args: object) -> int:
-        from de.src import redis_connector
-
-        assert script == redis_connector._WRITE_CONFIG_SCRIPT and numkeys == 2
-        hash_key, list_key, version, keep, text = (str(item) for item in args)
-        self.evals += 1
-        if hash_key in self.hashes:
-            return 0
-        self.hashes[hash_key] = {"config": text}
-        stamps = self.lists.setdefault(list_key, [])
-        stamps.append(version)
-        while len(stamps) > int(keep):
-            self.hashes.pop(f"{list_key}:{stamps.pop(0)}", None)
-        return 1

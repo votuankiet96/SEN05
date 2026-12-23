@@ -6,7 +6,7 @@ import logging
 
 import pytest
 import redis
-from engine_support import FakeConfigRedis, RecordingRedis, decode_eval
+from engine_support import RecordingRedis, decode_eval
 
 from de.src import redis_connector
 
@@ -236,51 +236,6 @@ def test_ghi_qua_max_entries_thi_xoa_ca_hash_cua_mot_bi_cat_khong_de_hash_mo_coi
         redis_connector.write_list_hash(client, **{**KWARGS, "stamp": f"2026-11-03 0{hour}:00:00", "max_entries": 3})
     assert client.lists["L_X_US30_H1"] == ["2026-11-03 02:00:00", "2026-11-03 03:00:00", "2026-11-03 04:00:00"]
     assert sorted(k for k in client.hashes if k.startswith("L_X_US30_H1:")) == [f"L_X_US30_H1:2026-11-03 0{h}:00:00" for h in (2, 3, 4)]
-
-
-# =============================================================================
-# Config có phiên bản: LIST các số phiên bản (cũ đứng trước) + HASH ``{key_prefix}:{phiên bản}`` giữ văn bản trong field ``config``, không hết hạn.
-# =============================================================================
-
-
-def test_read_config_chua_co_phien_ban_nao_thi_none() -> None:
-    assert redis_connector.read_config(FakeConfigRedis(), key_prefix="L_CONFIG") is None
-
-
-def test_write_config_phien_ban_dau_la_1_noi_dung_trung_thi_khong_ghi_noi_dung_doi_thi_phien_ban_moi() -> None:
-    client = FakeConfigRedis()
-    assert redis_connector.write_config(client, key_prefix="L_CONFIG", text="a", keep_versions=20) == (1, True)
-    assert redis_connector.write_config(client, key_prefix="L_CONFIG", text="a", keep_versions=20) == (1, False)  # khởi động lại mà config không đổi
-    assert client.evals == 1
-    assert redis_connector.write_config(client, key_prefix="L_CONFIG", text="b", keep_versions=20) == (2, True)
-    assert redis_connector.read_config(client, key_prefix="L_CONFIG") == (2, "b")
-    assert client.lists == {"L_CONFIG": ["1", "2"]} and client.hashes["L_CONFIG:1"] == {"config": "a"}
-
-
-def test_write_config_chi_giu_so_phien_ban_toi_da_va_xoa_hash_cua_phien_ban_bi_bo() -> None:
-    client = FakeConfigRedis()
-    for text in "abcde":
-        redis_connector.write_config(client, key_prefix="L_CONFIG", text=text, keep_versions=3)
-    assert client.lists["L_CONFIG"] == ["3", "4", "5"]
-    assert sorted(client.hashes) == ["L_CONFIG:3", "L_CONFIG:4", "L_CONFIG:5"]  # không để HASH mồ côi
-    assert redis_connector.read_config(client, key_prefix="L_CONFIG") == (5, "e")
-
-
-def test_write_config_hai_ben_cung_tinh_ra_mot_so_phien_ban_thi_mot_ben_thang() -> None:
-    class _Racing(FakeConfigRedis):
-        def eval(self, script: str, numkeys: int, *args: object) -> int:
-            if not self.hashes:  # bên kia ghi phiên bản 1 ngay trước lệnh ghi của ta
-                self.hashes["L_CONFIG:1"] = {"config": "a"}
-                self.lists["L_CONFIG"] = ["1"]
-            return super().eval(script, numkeys, *args)
-
-    assert redis_connector.write_config(_Racing(), key_prefix="L_CONFIG", text="a", keep_versions=20) == (1, False)
-
-
-def test_script_ghi_config_khong_het_han_va_ghi_hash_truoc_list() -> None:
-    script = redis_connector._WRITE_CONFIG_SCRIPT
-    assert "EXPIRE" not in script and "PUBLISH" not in script
-    assert script.index("HSET") < script.index("RPUSH")  # bên nghe keyspace thấy HASH được ghi thì LIST đã có phiên bản mới
 
 
 def test_hash_exists_chi_hoi_redis_key_co_ton_tai_khong() -> None:

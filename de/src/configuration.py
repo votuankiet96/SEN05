@@ -2,13 +2,15 @@
 Đọc config, đăng ký module và điều phối tiến trình cho DE.
 
 Mô tả:
-    1. CONFIG CÓ PHIÊN BẢN TRÊN REDIS. de_config.yaml là NGUỒN; mỗi tiến trình khi khởi động nạp nó lên Redis (``upload_config``: chỉ tạo phiên bản mới khi nội dung khác phiên bản mới nhất) rồi đọc config từ Redis
-       (``fetch_plan``), nên đổi config rồi chạy lại ``main --load-config`` là mọi tiến trình đang chạy dùng ngay (``_Reload``), không cần restart. Hai mục CHỈ ở file yaml, không nạp lên Redis: ``redis.servers``
-       (địa chỉ và MẬT KHẨU mọi Redis) và ``redis.store`` (nơi cất config trên Redis: phải biết trước khi đọc được config). Thiếu khoá nào thì ``parse_plan`` raise KeyError nêu đúng đường dẫn; không có giá trị ngầm
-       (trừ vài tinh chỉnh kỹ thuật thuần của Redis ở ``_REDIS_DEFAULTS``). Config sai thì không được nạp lên Redis.
-    2. ĐĂNG KÝ chỉ bằng config, không viết cứng tên nào trong mã. ``trends:`` khai các yếu tố trend (tên -> ``type`` là hàm ``bias_<type>`` trong de_module/trend.py cùng tham số); ``strategies:`` khai các chiến lược
-       (tên -> ``file`` là file trong de_module/ có hàm ``detect`` cùng tham số của ``detect`` dùng chung, rồi một hay nhiều PROFILE ``profiles:``: mỗi profile là một cách chạy chiến lược với khung trigger, symbol, atr/dời/hiệu lực, loại lệnh và các yếu tố trend tham chiếu kèm khung của từng yếu tố; chiến lược không khai ``profiles:`` có đúng một profile là chính khối của nó). Tham số được kiểm
-       theo chữ ký hàm và bằng một lần chạy thử trên nến giả; tên thừa, thiếu hay vô lý thì config bị từ chối. Mỗi (chiến lược, symbol, khung trigger) chỉ có một profile. Sổ đăng ký các ô quyết định là của decision_engine.register.
+    1. CONFIG THEO CỤM TRÊN REDIS. Redis là NGUỒN (``read_clusters``: một lần đọc nguyên tử mọi cụm); de_config.yaml chỉ được nạp bằng ``main --load-config`` (``load_config``, cần ``--replace`` khi Redis đã có cụm).
+       Tiến trình khởi động mà Redis chưa có config thì ghi ``config_error`` và dừng. Config là các CỤM phẳng ``trường = giá trị``: ``GLOBAL:*`` (CANDLES, OUTPUT, WARMUP, LIVE, TRADING_HOURS), ``TRIGGER:<id>`` (chiến lược và tham số),
+       ``MODULE:<id>`` (yếu tố trend và tham số), ``DEPLOY:<id>`` (một lần triển khai: một trigger với các module nó tham chiếu); id là ``<TOKEN>_<SYMBOL>_<KHUNG>``. Hai mục CHỈ ở file yaml, không nạp lên Redis: ``redis.servers`` (địa chỉ và MẬT KHẨU
+       mọi Redis) và ``redis.store`` (nơi cất config: phải biết trước khi đọc được config). Thiếu khoá nào thì ``parse_plan`` raise KeyError nêu đúng cụm và trường; không có giá trị ngầm (trừ vài tinh chỉnh kỹ thuật thuần của Redis ở
+       ``_REDIS_DEFAULTS``). Config sai thì không được nạp lên Redis. Mỗi lần sửa ghi ``_changed_at`` (giờ Redis) vào cụm và một thông báo ở ``{prefix}:CHANGED``; ``ConfigGate`` của mỗi tiến trình nghe thông báo đó, đọc lại, và chỉ dựng
+       lại việc, chạy lại phần đã đổi (``rerun_set``, so ``cfg`` của từng cặp); trường LẠNH (``COLD_FIELDS``) đổi khi đang chạy thì dừng với ``config_error``. ``cfg`` (``fingerprint``) là dấu vân tay của cụm, ghi vào mọi hàng kết quả.
+    2. ĐĂNG KÝ chỉ bằng config, không viết cứng tên nào trong mã. ``MODULE`` khai yếu tố trend (``type`` là hàm ``bias_<type>`` trong de_module/trend.py cùng tham số); ``TRIGGER`` khai chiến lược (``type`` là tên, ``file`` là file trong de_module/ có hàm
+       ``detect``, cùng tham số của ``detect``); ``DEPLOY`` nối một trigger với các module nó tham chiếu kèm atr/dời/hiệu lực/loại lệnh. Tham số được kiểm theo chữ ký hàm và bằng một lần chạy thử trên nến giả; tên thừa, thiếu hay vô lý thì config bị từ
+       chối. Sổ đăng ký các ô quyết định là của decision_engine.register.
     2b. WARM-UP: cụm ``warmup`` khai HẰNG SỐ số nến warm-up của TỪNG chỉ báo (``factor`` x chu kỳ + ``extra``); công thức của từng chỉ báo nằm ở indicator.py (``@warmup``), module không khai gì: ``parse_plan``
        chạy thử mỗi module trong ``measure_warmup`` và mọi chỉ báo nó gọi tự ghi lại mức cần (mức của module = chỉ báo cửa sổ lớn nhất cộng bộ nhớ của khối trạng thái), kiểm vừa số nến nguồn giữ, rồi mỗi runner đọc đúng cửa sổ ghi
        cộng warm-up của CHÍNH module đó (``ModuleJob.warmup_bars``), publisher đọc nến khung trigger cộng warm-up của ATR.
@@ -67,10 +69,12 @@ from de.src.decision_engine import (
 from de.src.indicator import WARMUP_NAMES, atr, measure_warmup
 from de.src.redis_connector import (
     KeyspaceListener,
+    changed_key,
+    edit_clusters,
     keep_connected,
     make_client,
-    read_config,
-    write_config,
+    read_clusters,
+    read_version,
 )
 from de.src.trading_hour import OUTSIDE, Rule, read_calendars
 from de.src.trading_hour import UNKNOWN as HOURS_UNKNOWN
@@ -177,11 +181,11 @@ def _endpoint(servers: dict[str, dict[str, Any]], name: object, path: str) -> di
 
 
 def _bootstrap(file_config: dict[str, Any]) -> dict[str, Any]:
-    """``{"servers": ..., "store": ...}``: ``redis.servers`` và ``redis.store`` (server, db, key_prefix, keep_versions của nơi cất config trên Redis)."""
+    """``{"servers": ..., "store": ...}``: ``redis.servers`` và ``redis.store`` (server, db, key_prefix của nơi cất config trên Redis)."""
     redis_cfg = require(file_config, "redis", "redis")
     servers = _servers(redis_cfg)
     store_cfg = require(redis_cfg, "store", "redis.store")
-    for key in ("server", "db", "key_prefix", "keep_versions"):
+    for key in ("server", "db", "key_prefix"):
         require(store_cfg, key, f"redis.store.{key}")
     prefix = str(store_cfg["key_prefix"]).strip()
     if not prefix:
@@ -190,7 +194,6 @@ def _bootstrap(file_config: dict[str, Any]) -> dict[str, Any]:
         **_endpoint(servers, store_cfg["server"], "redis.store.server"),
         "db": _int(store_cfg, "db", "redis.store", 0),
         "key_prefix": prefix,
-        "keep_versions": _int(store_cfg, "keep_versions", "redis.store", 1),
     }
     return {"servers": servers, "store": store}
 
@@ -202,7 +205,6 @@ def load_bootstrap(path: Path = CONFIG_PATH) -> dict[str, Any]:
 
 def shared_config(file_config: dict[str, Any]) -> dict[str, Any]:
     """Phần của de_config.yaml được nạp lên Redis: mọi thứ trừ ``redis`` (``redis.servers`` có mật khẩu và ``redis.store`` là chỗ cất config); còn lại là các cụm ``global``, ``triggers``, ``modules``, ``deploys``."""
-    require(file_config, "redis", "redis")
     return {key: value for key, value in file_config.items() if key != "redis"}
 
 
@@ -210,35 +212,112 @@ def _store_client(store: dict[str, Any]) -> redis.Redis:
     return make_client(host=store["host"], port=store["port"], password=store["password"], db=store["db"])
 
 
-def upload_config(path: Path = CONFIG_PATH, *, client: redis.Redis | None = None) -> tuple[int, bool]:
-    """Nạp config trong de_config.yaml lên Redis. Config được kiểm đầy đủ (``parse_plan``) TRƯỚC khi nạp: config sai thì raise và không có gì lên Redis. Trả về ``(số phiên bản đang có hiệu lực,
-    đã tạo phiên bản mới?)``: nội dung không đổi so với phiên bản mới nhất thì không tạo phiên bản."""
+_GLOBAL_CLUSTERS = ("candles", "output", "warmup", "live", "trading_hours")
+_SECTION_OF_LABEL = {"TRIGGER": "triggers", "MODULE": "modules", "DEPLOY": "deploys"}
+COLD_FIELDS: dict[str, tuple[str, ...]] = {
+    "GLOBAL:OUTPUT": ("server", "db", "key_trend", "key_raw", "key_final", "side_BUY", "side_SELL"),
+    "GLOBAL:CANDLES": ("server", "db", "key_prefix", "symbols", "timeframes"),
+}  # trường LẠNH (DE_DESIGN mục 5): đổi chúng cần dừng TẤT CẢ tiến trình; ``--config-set`` từ chối, tiến trình đang chạy mà thấy chúng đổi thì dừng với ``config_error``
+_INT_TEXT = re.compile(r"-?\d+")
+_FLOAT_TEXT = re.compile(r"-?\d+\.\d+")
+
+
+def encode_value(value: Any) -> str:
+    """Giá trị trường thành chuỗi ghi vào HASH của cụm: số, ``true`` / ``false`` và chữ viết nguyên; danh sách và bảng là JSON gọn."""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, (list, tuple, dict)):
+        return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+    return str(value)
+
+
+def decode_value(text: str) -> Any:
+    """Ngược lại của ``encode_value`` (HASH Redis chỉ có chuỗi): ``true`` / ``false``, số nguyên, số thực, JSON (bắt đầu bằng ``[`` hoặc ``{``), còn lại là chữ."""
+    if text in ("true", "false"):
+        return text == "true"
+    if _INT_TEXT.fullmatch(text):
+        return int(text)
+    if _FLOAT_TEXT.fullmatch(text):
+        return float(text)
+    if text[:1] in ("[", "{"):
+        try:
+            return json.loads(text)
+        except ValueError:
+            return text
+    return text
+
+
+def doc_to_clusters(doc: dict[str, Any]) -> dict[str, dict[str, str]]:
+    """Tài liệu cụm (``global`` / ``triggers`` / ``modules`` / ``deploys``) thành ``{nhãn: {field: chuỗi}}``: nhãn là ``GLOBAL:CANDLES``, ``TRIGGER:<id>``... Đã được ``parse_plan`` kiểm trước khi gọi."""
+    clusters: dict[str, dict[str, str]] = {}
+    for name, block in doc["global"].items():
+        clusters[f"GLOBAL:{str(name).upper()}"] = {str(key): encode_value(value) for key, value in block.items()}
+    for label, section in _SECTION_OF_LABEL.items():
+        for cluster_id, block in doc[section].items():
+            clusters[f"{label}:{cluster_id}"] = {str(key): encode_value(value) for key, value in block.items()}
+    return clusters
+
+
+def clusters_to_doc(clusters: dict[str, dict[str, str]]) -> dict[str, Any]:
+    """Ngược lại của ``doc_to_clusters``: dựng tài liệu cụm từ ảnh chụp đọc ở Redis (field ``_changed_at`` ở lại trong cụm, ``parse_plan`` bỏ qua field bắt đầu bằng ``_``)."""
+    doc: dict[str, Any] = {"global": {}, "triggers": {}, "modules": {}, "deploys": {}}
+    for label, fields in clusters.items():
+        kind, _, name = label.partition(":")
+        block = {key: decode_value(value) for key, value in fields.items()}
+        if kind == "GLOBAL":
+            doc["global"][name.lower()] = block
+        elif kind in _SECTION_OF_LABEL:
+            doc[_SECTION_OF_LABEL[kind]][name] = block
+        else:
+            raise ValueError(f"config cluster '{label}' on Redis is not GLOBAL, TRIGGER, MODULE or DEPLOY")
+    return doc
+
+
+def cold_values(doc: dict[str, Any]) -> dict[str, str]:
+    """Giá trị (dạng chữ chuẩn) của các trường lạnh của một tài liệu cụm, khoá ``GLOBAL:OUTPUT.key_raw``..."""
+    values: dict[str, str] = {}
+    for label, fields in COLD_FIELDS.items():
+        block = doc.get("global", {}).get(label.partition(":")[2].lower(), {})
+        for field_name in fields:
+            if field_name in block:
+                values[f"{label}.{field_name}"] = _scalar_text(block[field_name])
+    return values
+
+
+def _store_client(store: dict[str, Any]) -> redis.Redis:
+    return make_client(host=store["host"], port=store["port"], password=store["password"], db=store["db"])
+
+
+def load_config(path: Path = CONFIG_PATH, *, replace: bool = False, client: redis.Redis | None = None) -> int:
+    """``main --load-config``: nạp các cụm của MỘT file (de_config.yaml hoặc file ``--config-export``) lên Redis, sau khi kiểm đầy đủ (``parse_plan``): sai thì raise và không có gì lên Redis. Redis đã có cụm thì cần ``replace``
+    (xoá cụm cũ rồi ghi cụm mới); không thì RuntimeError. Server Redis lấy từ phần ``redis`` của chính file, nếu không có thì từ de_config.yaml. CHANGED liệt kê đúng các cụm đã nạp. Trả về số phiên bản."""
     file_config = _load_yaml(path)
-    local = _bootstrap(file_config)
-    shared = shared_config(file_config)
-    parse_plan(shared, local["servers"])
-    text = json.dumps(shared, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+    local = _bootstrap(file_config) if "redis" in file_config else load_bootstrap()
+    document = shared_config(file_config)
+    parse_plan(document, local["servers"])
     store = local["store"]
     connection = client if client is not None else _store_client(store)
     try:
-        return write_config(connection, key_prefix=store["key_prefix"], text=text, keep_versions=store["keep_versions"])
+        if not replace and read_version(connection, store["key_prefix"]) is not None:
+            raise RuntimeError("Redis already holds config clusters: --load-config needs --replace to overwrite them")
+        return edit_clusters(connection, store["key_prefix"], doc_to_clusters(document), replace=True)
     finally:
         if client is None:
             connection.close()
 
 
 def fetch_plan(local: dict[str, Any], *, client: redis.Redis | None = None) -> tuple[int, Plan]:
-    """Đọc phiên bản config MỚI NHẤT trên Redis và kiểm nó. Chưa có phiên bản nào thì RuntimeError. Trả về ``(số phiên bản, Plan)``."""
+    """Đọc config HIỆN CÓ trên Redis (MỘT lần đọc nguyên tử, K2) và kiểm nó. Chưa có cụm nào thì RuntimeError (tiến trình dừng, không bao giờ tự nạp yaml). Trả về ``(số phiên bản, Plan)``."""
     store = local["store"]
     connection = client if client is not None else _store_client(store)
     try:
-        latest = read_config(connection, key_prefix=store["key_prefix"])
+        snapshot = read_clusters(connection, store["key_prefix"])
     finally:
         if client is None:
             connection.close()
-    if latest is None:
-        raise RuntimeError("Redis chưa có config nào: chạy `python -m de.src.main --load-config` để nạp de_config.yaml")
-    return latest[0], parse_plan(json.loads(latest[1]), local["servers"])
+    if snapshot is None:
+        raise RuntimeError("no config on Redis; run `python -m de.src.main --load-config`")
+    return snapshot[0], parse_plan(clusters_to_doc(snapshot[1]), local["servers"])
 
 
 # -- Plan: config đã kiểm -------------------------------------------------------------------------------------------------------------------------------
@@ -338,6 +417,8 @@ class Plan:
     modules: dict[tuple[str, str, str], TrendFactor]  # (tên yếu tố, symbol, khung) -> yếu tố trend của cặp đó
     price_decimals: dict[str, int]
     trading_hours: TradingHours
+    cold: dict[str, str] = field(default_factory=dict)  # giá trị các trường lạnh (``COLD_FIELDS``): tiến trình đang chạy so với ảnh chụp mới, khác thì dừng (K3)
+    changed_at: dict[str, pd.Timestamp] = field(default_factory=dict)  # ``_changed_at`` (giờ Redis) của từng cụm: id cụm TRIGGER/DEPLOY/MODULE, và GLOBAL:WARMUP, GLOBAL:CANDLES
     cfgs: dict[Pair, str] = field(default_factory=dict)  # dấu vân tay ``cfg`` của từng cụm đang chạy: Pair(symbol, khung, TOKEN) -> 16 hex (``fingerprint``); runner ghi nó vào hàng, mọi bộ đọc lọc theo nó
 
     def trend(self, name: str, symbol: str, frame: str) -> TrendFactor:
@@ -689,6 +770,23 @@ def _deploy(
     return Profile(cluster_id.lower(), trigger.frame, (trigger.symbol,), atr_period, shift, validity, trend_wait, order_type, tuple(refs), atr_bars, trigger.params, trigger.warmup_bars)
 
 
+def _changed_at(config: dict[str, Any]) -> dict[str, pd.Timestamp]:
+    """``_changed_at`` của các cụm có trường này (cụm ghi bởi script sửa, giờ Redis ``TIME``): id cụm (TRIGGER và DEPLOY cùng id thì lấy mốc muộn hơn), cùng ``GLOBAL:WARMUP`` và ``GLOBAL:CANDLES`` (nằm trong dấu vân tay)."""
+    found: dict[str, pd.Timestamp] = {}
+
+    def note(key: str, block: Any) -> None:
+        if isinstance(block, dict) and "_changed_at" in block:
+            stamp = pd.Timestamp(float(block["_changed_at"]), unit="s", tz="UTC")
+            found[key] = max(found[key], stamp) if key in found else stamp
+
+    for name in ("warmup", "candles"):
+        note(f"GLOBAL:{name.upper()}", config.get("global", {}).get(name))
+    for section in ("triggers", "modules", "deploys"):
+        for cluster_id, block in (config.get(section) or {}).items():
+            note(str(cluster_id), block)
+    return found
+
+
 def parse_plan(config: dict[str, Any], servers: dict[str, dict[str, Any]]) -> Plan:
     """Đọc và kiểm TOÀN BỘ config (phần được nạp lên Redis: mọi thứ trừ ``redis``) cùng địa chỉ các Redis. Sai thì KeyError/TypeError/ValueError nêu đúng cụm và trường."""
     known = {"global", "triggers", "modules", "deploys"}
@@ -793,6 +891,8 @@ def parse_plan(config: dict[str, Any], servers: dict[str, dict[str, Any]]) -> Pl
         price_decimals=_price_decimals(live, operating),
         trading_hours=_trading_hours(require(glob, "trading_hours", "global.trading_hours"), servers),
         cfgs=cfgs,
+        cold=cold_values(config),
+        changed_at=_changed_at(config),
     )
 
 
@@ -841,6 +941,7 @@ class DecisionJob:
     store: dict[str, Any]
     schedule_source: dict[str, Any]
     hour_rule: Rule
+    changed_at: dict[str, pd.Timestamp]  # ``_changed_at`` của các cụm mà các ô phụ thuộc (quy tắc D1(a))
 
 
 def result_retention_seconds(snapshot_bars: int, length: pd.Timedelta) -> int:
@@ -934,6 +1035,7 @@ def build_decision_job(plan: Plan, local: dict[str, Any]) -> DecisionJob:
         store=local["store"],
         schedule_source={**plan.trading_hours.source, **plan.timeouts},
         hour_rule=plan.trading_hours.rule,
+        changed_at={key: stamp for key, stamp in plan.changed_at.items() if key in {name for registration in book for name in cluster_ids(registration)}},
     )
 
 
@@ -1086,10 +1188,10 @@ class HourGate:
 
 
 def cluster_ids(registration: Registration) -> tuple[str, ...]:
-    """Id các cụm mà một ô quyết định phụ thuộc: cụm TRIGGER/DEPLOY của chiến lược (cùng một id) và cụm MODULE của từng yếu tố tham chiếu, dạng ``<TOKEN>_<SYMBOL>_<KHUNG>`` (cùng khoá với CHANGED)."""
+    """Id các cụm mà một ô quyết định phụ thuộc: cụm TRIGGER/DEPLOY của chiến lược (cùng một id), cụm MODULE của từng yếu tố tham chiếu, dạng ``<TOKEN>_<SYMBOL>_<KHUNG>`` (cùng khoá với CHANGED)."""
     ids = [f"{module_token(registration.strategy)}_{registration.symbol}_{registration.trigger_tf}"]
     ids += [f"{module_token(ref.name)}_{registration.symbol}_{ref.timeframe}" for ref in registration.refs]
-    return tuple(ids)
+    return (*ids, "GLOBAL:WARMUP", "GLOBAL:CANDLES")  # hai cụm GLOBAL nằm trong dấu vân tay nên cũng cắt mốc
 
 
 def changed_since(registration: Registration, changed_at: Mapping[str, pd.Timestamp] | None) -> pd.Timestamp | None:
@@ -1228,25 +1330,120 @@ def _run_loop(
                 LOGGER.info("event=reconcile_end keys=%d written=%d duration_s=%.1f", total, published, clock() - started)
 
 
-def _watcher_parts(store: dict[str, Any], register_part: Callable[[Any], Any]) -> KeyspaceListener:
-    """Kết nối nghe phiên bản config mới (HASH ``{key_prefix}:{phiên bản}`` vừa được ghi) ở Redis cất config. Phải bật lớp 'K' + 'h' của notify-keyspace-events."""
-    watcher = register_part(KeyspaceListener(host=store["host"], port=store["port"], password=store["password"], db=store["db"]))
-    watcher.ping()
-    watcher.check_flags()
-    watcher.subscribe([f"__keyspace@{store['db']}__:{store['key_prefix']}:*"])
-    return watcher
+def rerun_set(old: Any, new: Any) -> frozenset[Any]:
+    """Việc phải chạy lại khi job đổi từ ``old`` sang ``new`` (so sánh, không dựa vào sự kiện): runner (``ModuleJob``) chạy lại các cặp mới hoặc có ``cfg`` khác; publisher (``DecisionJob``) đánh giá lại các ô mới hoặc có lần
+    triển khai, dấu vân tay của chiến lược hoặc của yếu tố tham chiếu khác. Phần còn lại giữ nguyên (``config_reload_skipped``)."""
+    if isinstance(new, ModuleJob):
+        return frozenset(pair for pair in new.pairs if old.cfgs.get(pair) != new.cfgs[pair])
+
+    def signature(job: DecisionJob, registration: Registration) -> tuple[Any, ...]:
+        profile = job.strategies[registration.strategy].profile_for(registration.symbol, registration.trigger_tf)
+        strategy_pair = Pair(registration.symbol, registration.trigger_tf, module_token(registration.strategy))
+        refs = tuple(Pair(registration.symbol, ref.timeframe, module_token(ref.name)) for ref in registration.refs)
+        return (registration, profile, job.strategy_source["cfg"].get(strategy_pair), tuple(job.trend_source["cfg"].get(pair) for pair in refs))
+
+    before = {registration: signature(old, registration) for registration in old.registrations}
+    return frozenset(registration for registration in new.registrations if before.get(registration) != signature(new, registration))
+
+
+class ConfigGate:
+    """Cổng đổi config của MỘT tiến trình (runner hoặc publisher). Giữ phiên bản đã áp dụng (``version``), Plan và job đang chạy. Khi có event ``hset`` trên ``{prefix}:CHANGED``, ``check`` đọc ``_version``: không mới hơn đã áp dụng
+    (event phát lại sau khi Redis khởi động lại) thì không làm gì; mới hơn thì đọc ảnh chụp nguyên tử, kiểm TOÀN BỘ (sai thì ghi ``config_error`` và GIỮ job đang chạy), so trường lạnh (khác thì ``RuntimeError`` nêu trường: tiến trình dừng, K3), dựng job mới
+    và so với job đang chạy: giống hệt thì ghi ``config_reload_skipped`` và chạy tiếp; khác thì cất job mới cùng ``rerun_set`` để ``take`` trả khi vòng lặp dựng lại. ``client`` cho test."""
+
+    def __init__(self, local: dict[str, Any], make_job: Callable[[Plan, dict[str, Any]], Any], *, client: redis.Redis | None = None) -> None:
+        self.local = local
+        self._make_job = make_job
+        self._client = client
+        self.version = 0
+        self.plan: Plan | None = None
+        self.job: Any = None
+        self._pending: tuple[int, Plan, Any, frozenset[Any]] | None = None
+
+    def _connection(self) -> redis.Redis:
+        if self._client is None:
+            self._client = _store_client(self.local["store"])
+        return self._client
+
+    def close(self) -> None:
+        if self._client is not None:
+            self._client.close()
+            self._client = None
+
+    def take(self) -> tuple[int, Plan, Any, frozenset[Any] | None]:
+        """Việc để chạy NGAY: job đang chờ (cùng tập phải chạy lại) sau một lần đổi config, hoặc lần đọc đầu (``None`` = khởi động bình thường, quét theo ``process_on_startup``)."""
+        if self._pending is not None:
+            self.version, self.plan, self.job, rerun = self._pending
+            self._pending = None
+            return self.version, self.plan, self.job, rerun
+        self.version, self.plan = fetch_plan(self.local, client=self._connection())
+        self.job = self._make_job(self.plan, self.local)
+        return self.version, self.plan, self.job, None
+
+    def check(self) -> bool:
+        """Có job mới phải dựng lại không (xem docstring của lớp)."""
+        from de.src.log import set_log_level
+
+        prefix = self.local["store"]["key_prefix"]
+        current = read_version(self._connection(), prefix)
+        if current is None or current <= self.version:
+            return False
+        try:
+            version, plan = fetch_plan(self.local, client=self._connection())
+            if self.plan is not None:
+                moved = sorted(key for key in {*plan.cold, *self.plan.cold} if plan.cold.get(key) != self.plan.cold.get(key))
+                if moved:
+                    raise RuntimeError(f"cold field changed while running: {', '.join(moved)}; stop every DE process, run --load-config --replace, then start them all")
+            job = self._make_job(plan, self.local)
+        except (KeyError, TypeError, ValueError) as exc:
+            LOGGER.error("event=config_error error=%s action=keep_running_job version=%d", exc, current)
+            self.version = current  # đã xem trạng thái sai này: chỉ phiên bản mới hơn mới được thử lại
+            return False
+        if plan.log_level != self.plan.log_level:
+            set_log_level(plan.log_level)
+        rerun = rerun_set(self.job, job)
+        if job == self.job:
+            LOGGER.info("event=config_reload_skipped version=%d", version)
+            self.version, self.plan = version, plan
+            return False
+        LOGGER.info("event=config_changed version=%d rerun=%d", version, len(rerun))
+        self._pending = (version, plan, job, rerun)
+        return True
+
+
+class ChangeWatcher:
+    """Bộ nghe config của một lần nối: nghe ``{prefix}:CHANGED`` (và chỉ key đó) và chuyển event ``hset`` cho ``ConfigGate.check``; ``poll`` trả danh sách khác rỗng khi vòng lặp phải dựng lại việc."""
+
+    def __init__(self, listener: KeyspaceListener, gate: ConfigGate) -> None:
+        self._listener = listener
+        self._gate = gate
+
+    def poll(self, timeout: float) -> list[dict[str, Any]]:
+        hits = [message for message in self._listener.poll(timeout) if message.get("data") == "hset"]
+        return hits if hits and self._gate.check() else []
+
+
+def _watcher_parts(store: dict[str, Any], gate: ConfigGate, register_part: Callable[[Any], Any]) -> ChangeWatcher:
+    """Kết nối nghe thông báo đổi config (``{key_prefix}:CHANGED``, một key duy nhất) ở Redis cất config. Phải bật lớp 'K' + 'h' của notify-keyspace-events."""
+    listener = register_part(KeyspaceListener(host=store["host"], port=store["port"], password=store["password"], db=store["db"]))
+    listener.ping()
+    listener.check_flags()
+    listener.subscribe([f"__keyspace@{store['db']}__:{changed_key(store['key_prefix'])}"])
+    return ChangeWatcher(listener, gate)
 
 
 def run_module_lane(
-    job: ModuleJob, engine: Any, writer: Any, watcher: Any, *, clock: Callable[[], float] = time.monotonic, should_stop: Callable[[], bool] = lambda: False
+    job: ModuleJob, engine: Any, writer: Any, watcher: Any, *, only: frozenset[Pair] | None = None, clock: Callable[[], float] = time.monotonic, should_stop: Callable[[], bool] = lambda: False
 ) -> None:
-    """Vòng lặp sự kiện của một tiến trình runner (xem ``_run_loop``): mỗi cặp nến bẩn chạy ``process_module``; quét khởi động theo thứ tự khung lớn trước."""
-    for pair in job.pairs:  # hàng của cfg khác phải đi TRƯỚC khi ghi: ``write`` bỏ qua mốc đã có HASH, nên hàng cũ cùng mốc sẽ chặn hàng mới
+    """Vòng lặp sự kiện của một tiến trình runner (xem ``_run_loop``): mỗi cặp nến bẩn chạy ``process_module``; quét khởi động theo thứ tự khung lớn trước.
+    ``only`` (lần chạy lại sau khi config đổi): chỉ các cặp này được dọn và quét lại, các cặp khác chạy tiếp như cũ (``config_reload_skipped``); ``None`` là khởi động bình thường."""
+    scope = job.pairs if only is None else tuple(pair for pair in job.pairs if pair in only)
+    for pair in scope:  # hàng của cfg khác phải đi TRƯỚC khi ghi: ``write`` bỏ qua mốc đã có HASH, nên hàng cũ cùng mốc sẽ chặn hàng mới
         writer.purge_stale(module=job.module, symbol=pair.symbol, timeframe=pair.timeframe, cfg=job.cfgs[pair])
-    keys = tuple(sorted(job.pairs, key=lambda pair: (-job.lengths[pair.timeframe], pair.symbol)))
+    keys = tuple(sorted(scope, key=lambda pair: (-job.lengths[pair.timeframe], pair.symbol)))
     _run_loop(
         engines=[engine], keys=keys, route=lambda pair: (pair,), step=lambda pair: _guarded(lambda: process_module(job, engine, writer, pair), pair),
-        changed=lambda: bool(watcher.poll(0.0)), process_on_startup=job.process_on_startup, wait_seconds=_IDLE_WAIT_SECONDS, clock=clock, should_stop=should_stop,
+        changed=lambda: bool(watcher.poll(0.0)), process_on_startup=job.process_on_startup or only is not None, wait_seconds=_IDLE_WAIT_SECONDS, clock=clock, should_stop=should_stop,
         due=engine.due_pairs, wake=engine.retry_in,  # cặp nến mà event tới trước LIST của Core: đọc lại đúng lúc, không đợi nến kế
     )
 
@@ -1261,6 +1458,7 @@ def run_decision_lane(
     *,
     waits: TrendWaits,
     hours: HourGate | None = None,
+    only: frozenset[Registration] | None = None,
     now: Callable[[], pd.Timestamp] = lambda: pd.Timestamp.now(tz="UTC"),
     clock: Callable[[], float] = time.monotonic,
     should_stop: Callable[[], bool] = lambda: False,
@@ -1270,11 +1468,11 @@ def run_decision_lane(
     cells = {(registration.strategy, registration.symbol, registration.trigger_tf): registration for registration in job.registrations}
     _run_loop(
         engines=[strategy_engine, trend_engine, candle_engine],
-        keys=job.registrations,
+        keys=job.registrations if only is None else tuple(item for item in job.registrations if item in only),
         route=lambda pair: job.routes.get(pair, ()),
-        step=lambda registration: _guarded(lambda: process_decision(job, strategy_engine, trend_engine, candle_engine, writer, registration, now(), waits, hours=hours), registration),
+        step=lambda registration: _guarded(lambda: process_decision(job, strategy_engine, trend_engine, candle_engine, writer, registration, now(), waits, hours=hours, changed_at=job.changed_at), registration),
         changed=lambda: bool(watcher.poll(0.0)),
-        process_on_startup=job.process_on_startup,
+        process_on_startup=job.process_on_startup or only is not None,
         wait_seconds=_DECISION_WAIT_SECONDS,
         clock=clock,
         should_stop=should_stop,
@@ -1283,7 +1481,7 @@ def run_decision_lane(
     )
 
 
-def _run_module_forever(job: ModuleJob) -> None:
+def _run_module_forever(job: ModuleJob, gate: ConfigGate, rerun: frozenset[Any] | None) -> None:
     """Nối Redis, đăng ký nghe đúng các cặp nến và phiên bản config, rồi chạy vòng lặp mãi mãi. Việc nối và nối lại khi mất Redis do ``redis_connector.keep_connected`` làm."""
 
     def connect(register_part: Callable[[Any], Any]) -> tuple[Any, Any, Any]:
@@ -1295,12 +1493,12 @@ def _run_module_forever(job: ModuleJob) -> None:
         flags = engine.check_keyspace_flags()
         subscribed = engine.subscribe()
         LOGGER.info("event=subscribed db=%s key_prefix=%s notify_flags=%s patterns=%d pairs=%d", job.source["db"], job.source["key_prefix"], flags, subscribed, len(job.pairs))
-        return engine, writer, _watcher_parts(job.store, register_part)
+        return engine, writer, _watcher_parts(job.store, gate, register_part)
 
-    keep_connected(connect, lambda parts: run_module_lane(job, *parts), retry_delay_seconds=job.reconnect_delay_seconds)
+    keep_connected(connect, lambda parts: run_module_lane(job, *parts, only=rerun), retry_delay_seconds=job.reconnect_delay_seconds)
 
 
-def _run_decision_forever(job: DecisionJob) -> None:
+def _run_decision_forever(job: DecisionJob, gate: ConfigGate, rerun: frozenset[Any] | None) -> None:
     """Như ``_run_module_forever`` cho publisher: nối nến của nguồn, kết quả chiến lược, kết quả các yếu tố trend (hai bộ đọc, hai tiền tố) và đầu ra ở db0 của DE, nghe các cặp của mọi ô, chạy vòng lặp mãi mãi.
     Redis đầu ra phải bật lớp 'K' + 'h' của notify-keyspace-events (thiếu thì ``check_keyspace_flags`` báo RuntimeError rõ ràng ngay lúc khởi động). Sổ cửa sổ chờ nến trend ``waits`` được tạo MỘT lần ở đây (đồng hồ thật ``time.monotonic``) nên sống qua các lần
     nối lại Redis (mất khi tiến trình khởi động lại hoặc nạp lại config). Cổng giờ giao dịch ``hours`` cũng được tạo một lần; mỗi lần nối nó nhận bộ đọc lịch mới."""
@@ -1323,9 +1521,9 @@ def _run_decision_forever(job: DecisionJob) -> None:
         trend_engine.check_keyspace_flags()
         subscribed = candle_engine.subscribe() + strategy_engine.subscribe() + trend_engine.subscribe()
         LOGGER.info("event=subscribed candle_flags=%s output_flags=%s patterns=%d registrations=%d", candle_flags, output_flags, subscribed, len(job.registrations))
-        return strategy_engine, trend_engine, candle_engine, writer, _watcher_parts(job.store, register_part)
+        return strategy_engine, trend_engine, candle_engine, writer, _watcher_parts(job.store, gate, register_part)
 
-    keep_connected(connect, lambda parts: run_decision_lane(job, *parts, waits=waits, hours=hours), retry_delay_seconds=job.reconnect_delay_seconds)
+    keep_connected(connect, lambda parts: run_decision_lane(job, *parts, waits=waits, hours=hours, only=rerun), retry_delay_seconds=job.reconnect_delay_seconds)
 
 
 # -- lối vào của main.py --------------------------------------------------------------------------------------------------------------------------------
@@ -1336,28 +1534,23 @@ def _lane_name(role: str, part: str = "") -> str:
     return "_".join(name for name in (role, part) if name)
 
 
-def _serve(name: str, make_job: Callable[[Plan, dict[str, Any]], Any], forever: Callable[[Any], None]) -> int:
-    """Khung chạy chung của runner và publisher: ghi log, nạp de_config.yaml lên Redis (khởi tạo), đọc config từ Redis, dựng việc rồi chạy. Có phiên bản config mới thì dựng lại việc và chạy tiếp, không restart.
-    Mất Redis lúc đọc config thì đợi rồi thử lại. Trả về mã thoát: 0 khi dừng êm, 1 khi cấu hình sai (đã ghi event=config_error)."""
+def _serve(name: str, make_job: Callable[[Plan, dict[str, Any]], Any], forever: Callable[[Any, ConfigGate, frozenset[Any] | None], None]) -> int:
+    """Khung chạy chung của runner và publisher: ghi log, đọc config từ Redis (KHÔNG BAO GIỜ nạp từ yaml: chưa có config thì ghi ``config_error`` rồi dừng), dựng việc rồi chạy. Config đổi (thông báo ở ``CHANGED``) thì ``ConfigGate`` quyết:
+    không liên quan tới tiến trình này thì chạy tiếp (``config_reload_skipped``), có thì dựng lại việc và chỉ chạy lại phần đã đổi, không restart. Mất Redis lúc đọc config thì đợi rồi thử lại.
+    Trả về mã thoát: 0 khi dừng êm, 1 khi cấu hình sai hoặc thiếu (đã ghi event=config_error)."""
     from de.src.log import configure_logging, set_log_level
 
     configure_logging("INFO", name)
+    gate: ConfigGate | None = None
     try:
         local = load_bootstrap()
-        uploaded = False
+        gate = ConfigGate(local, make_job)
         while True:
             try:
-                if not uploaded:
-                    version, created = upload_config()
-                    uploaded = True
-                    LOGGER.info("event=config_uploaded version=%d new_version=%s", version, created)
-                version, plan = fetch_plan(local)
+                version, plan, job, rerun = gate.take()
                 set_log_level(plan.log_level)
-                job = make_job(plan, local)
-                LOGGER.info("event=startup lane=%s config_version=%d log_level=%s", name, version, plan.log_level)
-                forever(job)
-            except _Reload:
-                LOGGER.info("event=config_reload lane=%s", name)
+                LOGGER.info("event=startup lane=%s config_version=%d log_level=%s rerun=%s", name, version, plan.log_level, "all" if rerun is None else len(rerun))
+                forever(job, gate, rerun)
             except redis.RedisError as exc:
                 LOGGER.error("event=redis_connection_lost error=%s retry_in_s=%s", exc, _REDIS_DEFAULTS["reconnect_delay_seconds"])
                 time.sleep(_REDIS_DEFAULTS["reconnect_delay_seconds"])
@@ -1366,6 +1559,9 @@ def _serve(name: str, make_job: Callable[[Plan, dict[str, Any]], Any], forever: 
     except (KeyError, TypeError, ValueError, RuntimeError, OSError) as exc:
         LOGGER.critical("event=config_error error=%s", exc)
         return 1
+    finally:
+        if gate is not None:
+            gate.close()
     return 0
 
 
@@ -1379,15 +1575,16 @@ def run_publisher() -> int:
     return _serve(_lane_name("publisher"), build_decision_job, _run_decision_forever)
 
 
-def run_load_config() -> int:
-    """Nạp de_config.yaml lên Redis rồi thoát (gọi từ ``main --load-config``): các tiến trình đang chạy thấy phiên bản mới và dùng ngay. Mã thoát 0 khi xong, 1 khi cấu hình sai."""
+def run_load_config(path: Path = CONFIG_PATH, *, replace: bool = False) -> int:
+    """Nạp các cụm của MỘT file (de_config.yaml hoặc file ``--config-export``) lên Redis rồi thoát (gọi từ ``main --load-config``). Redis đã có cụm thì cần ``replace``. Các tiến trình đang chạy thấy thông báo đổi và áp dụng phần liên quan.
+    Mã thoát 0 khi xong, 1 khi cấu hình sai."""
     from de.src.log import configure_logging
 
     configure_logging("INFO", "load_config")
     try:
-        version, created = upload_config()
+        version = load_config(path, replace=replace)
     except (KeyError, TypeError, ValueError, RuntimeError, OSError, redis.RedisError) as exc:
         LOGGER.critical("event=config_error error=%s", exc)
         return 1
-    LOGGER.info("event=config_uploaded version=%d new_version=%s", version, created)
+    LOGGER.info("event=config_loaded version=%d replace=%s", version, replace)
     return 0

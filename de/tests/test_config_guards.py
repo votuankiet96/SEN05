@@ -13,11 +13,9 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
-import yaml
 from engine_support import (
     SERVERS,
     STORE,
-    FakeConfigRedis,
     local_config,
     parse_legacy,
     plan,
@@ -406,12 +404,12 @@ def _file_config(**changes: object) -> dict:
 def test_bootstrap_doc_servers_va_noi_cat_config_voi_dia_chi_that() -> None:
     local = local_config()
     assert local["servers"] == SERVERS
-    assert local["store"] == {"host": "127.0.0.1", "port": 6380, "password": "mat-khau-de", "db": 0, "key_prefix": "L_CONFIG", "keep_versions": 20}
+    assert local["store"] == {"host": "127.0.0.1", "port": 6380, "password": "mat-khau-de", "db": 0, "key_prefix": "L_CONFIG"}
 
 
 def test_bootstrap_thieu_khoa_hoac_server_la_thi_loi() -> None:
-    with pytest.raises(KeyError, match=r"redis\.store\.keep_versions"):
-        configuration._bootstrap({"redis": {"servers": SERVERS, "store": {k: v for k, v in STORE.items() if k != "keep_versions"}}})
+    with pytest.raises(KeyError, match=r"redis\.store\.key_prefix"):
+        configuration._bootstrap({"redis": {"servers": SERVERS, "store": {k: v for k, v in STORE.items() if k != "key_prefix"}}})
     with pytest.raises(ValueError, match=r"redis\.store\.server.*not declared"):
         configuration._bootstrap({"redis": {"servers": SERVERS, "store": {**STORE, "server": "khong-co"}}})
     with pytest.raises(ValueError, match="key_prefix.*must be configured"):
@@ -427,47 +425,6 @@ def test_phan_nap_len_redis_khong_co_servers_va_store_nen_khong_co_mat_khau() ->
     assert "redis" not in shared and set(shared) == {"global", "triggers", "modules", "deploys"}
     text = json.dumps(shared)
     assert "mat-khau" not in text and "10.11.12.8" not in text  # địa chỉ và mật khẩu Redis chỉ ở file yaml
-
-
-def _write_yaml(tmp_path, config: dict):
-    path = tmp_path / "de_config.yaml"
-    path.write_text(yaml.safe_dump(config, allow_unicode=True, sort_keys=False), encoding="utf-8")
-    return path
-
-
-def test_upload_config_phien_ban_dau_la_1_noi_dung_khong_doi_thi_khong_tao_phien_ban_moi(tmp_path) -> None:
-    client, path = FakeConfigRedis(), _write_yaml(tmp_path, _file_config())
-    assert configuration.upload_config(path, client=client) == (1, True)
-    assert configuration.upload_config(path, client=client) == (1, False)  # khởi động lại mà config không đổi
-    stored = json.loads(client.hashes["L_CONFIG:1"]["config"])
-    assert stored == configuration.shared_config(_file_config())
-    changed = _file_config()
-    changed["modules"][SMA_US]["period"] = 25
-    assert configuration.upload_config(_write_yaml(tmp_path, changed), client=client) == (2, True)  # chỉnh config: phiên bản mới
-    assert client.lists["L_CONFIG"] == ["1", "2"]
-
-
-def test_config_sai_thi_khong_duoc_nap_len_redis(tmp_path) -> None:
-    broken = _file_config()
-    broken["triggers"][MA_US]["fast_ma"] = 99
-    client = FakeConfigRedis()
-    with pytest.raises(ValueError, match="fast_ma"):
-        configuration.upload_config(_write_yaml(tmp_path, broken), client=client)
-    assert client.lists == {} and client.hashes == {} and client.evals == 0
-
-
-def test_fetch_plan_doc_phien_ban_moi_nhat_va_chua_co_config_thi_bao_chay_load_config(tmp_path) -> None:
-    client, local = FakeConfigRedis(), local_config()
-    with pytest.raises(RuntimeError, match="--load-config"):
-        configuration.fetch_plan(local, client=client)
-    configuration.upload_config(_write_yaml(tmp_path, _file_config()), client=client)
-    version, fetched = configuration.fetch_plan(local, client=client)
-    assert version == 1 and fetched == plan()
-    changed = _file_config()
-    changed["deploys"][MA_US]["max_shift_bars"] = 5
-    configuration.upload_config(_write_yaml(tmp_path, changed), client=client)
-    version, fetched = configuration.fetch_plan(local, client=client)
-    assert version == 2 and fetched.strategies["ma_cross"].profile_for("US30", "M10").max_shift_bars == 5  # tiến trình đọc lại là dùng ngay phiên bản mới
 
 
 # =============================================================================

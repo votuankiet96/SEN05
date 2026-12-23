@@ -570,7 +570,7 @@ def configuration_servers() -> dict:
 def test_run_decision_lane_quet_khoi_dong_theo_thu_tu_dang_ky(monkeypatch: pytest.MonkeyPatch) -> None:
     job = configuration.build_decision_job(plan(), local_config())
     seen: list[str] = []
-    monkeypatch.setattr(configuration, "process_decision", lambda job, strategies, trends, candles, writer, registration, now, waits, hours: seen.append(registration.symbol) or 1)
+    monkeypatch.setattr(configuration, "process_decision", lambda job, strategies, trends, candles, writer, registration, now, waits, hours, changed_at: seen.append(registration.symbol) or 1)
     clock = FakeClock()
     with pytest.raises(configuration._Reload):
         configuration.run_decision_lane(
@@ -585,7 +585,7 @@ def test_run_decision_lane_ba_loai_su_kien_deu_danh_dau_o_quyet_dinh_cua_symbol_
     config["redis"]["candles"]["process_on_startup"] = False
     job = configuration.build_decision_job(parse_legacy(config, configuration_servers()), local_config())
     seen: list[str] = []
-    monkeypatch.setattr(configuration, "process_decision", lambda job, strategies, trends, candles, writer, registration, now, waits, hours: seen.append(registration.symbol) or 1)
+    monkeypatch.setattr(configuration, "process_decision", lambda job, strategies, trends, candles, writer, registration, now, waits, hours, changed_at: seen.append(registration.symbol) or 1)
     clock = FakeClock()
     strategies, trends, candles = LoopEngine(clock, job.strategy_pairs), LoopEngine(clock, job.trend_pairs), LoopEngine(clock, job.candle_pairs)
     trends.batches = [[Pair("BTCUSD", "M30", "SMA20")]]  # nến của một yếu tố trend của BTCUSD về
@@ -601,7 +601,7 @@ def test_run_decision_lane_danh_gia_lai_o_co_nen_khung_trigger_dang_cho_list_cua
     config["redis"]["candles"]["process_on_startup"] = False
     job = configuration.build_decision_job(parse_legacy(config, configuration_servers()), local_config())
     seen: list[str] = []
-    monkeypatch.setattr(configuration, "process_decision", lambda job, strategies, trends, candles, writer, registration, now, waits, hours: seen.append(registration.symbol) or 1)
+    monkeypatch.setattr(configuration, "process_decision", lambda job, strategies, trends, candles, writer, registration, now, waits, hours, changed_at: seen.append(registration.symbol) or 1)
     clock = FakeClock()
     strategies, trends, candles = LoopEngine(clock, job.strategy_pairs), LoopEngine(clock, job.trend_pairs), LoopEngine(clock, job.candle_pairs)
     candles.due_batches = [[], [Pair("BTCUSD", "M10")]]  # engine nến báo cặp BTCUSD M10 tới giờ đọc lại, không có event nào
@@ -617,7 +617,7 @@ def test_run_decision_lane_danh_gia_lai_o_vua_het_cua_so_cho_du_khong_co_su_kien
     config["redis"]["candles"]["process_on_startup"] = False
     job = configuration.build_decision_job(parse_legacy(config, configuration_servers()), local_config())
     seen: list[str] = []
-    monkeypatch.setattr(configuration, "process_decision", lambda job, strategies, trends, candles, writer, registration, now, waits, hours: seen.append(registration.symbol) or 1)
+    monkeypatch.setattr(configuration, "process_decision", lambda job, strategies, trends, candles, writer, registration, now, waits, hours, changed_at: seen.append(registration.symbol) or 1)
     clock = FakeClock()
     waits = TrendWaits(clock)
     cell = next((r.strategy, r.symbol, r.trigger_tf) for r in job.registrations if r.symbol == "BTCUSD")
@@ -651,10 +651,10 @@ def test_run_decision_forever_giu_mot_cong_gio_giao_dich_va_gan_bo_doc_lich_moi_
     for name in ("DataEngine", "SignalWriter"):
         monkeypatch.setattr(configuration, name, _Part)
     monkeypatch.setattr(configuration, "ScheduleReader", _Reader)
-    monkeypatch.setattr(configuration, "_watcher_parts", lambda store, register_part: "watcher")
+    monkeypatch.setattr(configuration, "_watcher_parts", lambda store, gate, register_part: "watcher")
     monkeypatch.setattr(configuration, "keep_connected", lambda connect, run, retry_delay_seconds: (run(connect(lambda part: part)), run(connect(lambda part: part))))
     monkeypatch.setattr(configuration, "run_decision_lane", lambda job, *_given, hours, **_rest: seen.append((hours, hours.reader)))
-    configuration._run_decision_forever(job)
+    configuration._run_decision_forever(job, None, None)
     (first, first_reader), (second, second_reader) = seen
     assert first is second and first.rule is job.hour_rule and first_reader is not second_reader and isinstance(first_reader, _Reader)
     assert first_reader.kwargs["db"] == 3 and first_reader.kwargs["key_prefix"] == "L_SCHEDULE"
@@ -779,7 +779,7 @@ def test_run_decision_forever_tao_so_han_cho_mot_lan_va_dung_lai_sau_moi_lan_noi
     parts = ("strategies", "trends", "candles", "writer", "watcher")
     monkeypatch.setattr(configuration, "keep_connected", lambda connect, run, retry_delay_seconds: (run(parts), run(parts)))  # hai lần chạy = một lần nối lại
     monkeypatch.setattr(configuration, "run_decision_lane", lambda job, *_given, waits, **_rest: seen.append(waits))  # DES truyền thêm now=<giờ ảo>
-    configuration._run_decision_forever(job)
+    configuration._run_decision_forever(job, None, None)
     assert len(seen) == 2 and isinstance(seen[0], TrendWaits) and seen[0] is seen[1] and seen[0].clock is time.monotonic  # một sổ cho cả hai lần chạy, đo bằng đồng hồ thật đơn điệu
 
 
@@ -790,29 +790,40 @@ def test_run_decision_forever_tao_so_han_cho_mot_lan_va_dung_lai_sau_moi_lan_noi
 
 @pytest.fixture
 def serve(monkeypatch: pytest.MonkeyPatch):
-    """Giả mọi thứ chạm đĩa/Redis của ``_serve``: log, bootstrap, nạp và đọc config, ngủ. Trả về dict ghi lại các lời gọi."""
+    """Giả mọi thứ chạm đĩa/Redis của ``_serve``: log, bootstrap, đọc config, ngủ. Trả về dict ghi lại các lời gọi."""
     from de.src import log
 
-    calls: dict[str, list] = {"upload": [], "fetch": [], "sleep": []}
+    calls: dict[str, list] = {"fetch": [], "sleep": []}
     monkeypatch.setattr(log, "configure_logging", lambda level, name=None: calls.setdefault("log", []).append(name))
     monkeypatch.setattr(log, "set_log_level", lambda level: None)
     monkeypatch.setattr(configuration, "load_bootstrap", local_config)
-    monkeypatch.setattr(configuration, "upload_config", lambda: calls["upload"].append(1) or (len(calls["upload"]), True))
     monkeypatch.setattr(configuration.time, "sleep", lambda seconds: calls["sleep"].append(seconds))
-    monkeypatch.setattr(configuration, "fetch_plan", lambda local: calls["fetch"].append(1) or (len(calls["fetch"]), plan()))
+    monkeypatch.setattr(configuration, "fetch_plan", lambda local, client=None: calls["fetch"].append(1) or (len(calls["fetch"]), plan()))
+    monkeypatch.setattr(configuration.ConfigGate, "_connection", lambda self: None)
     return calls
 
 
-def test_serve_nap_config_mot_lan_roi_chay_va_co_phien_ban_moi_thi_dung_lai_viec_khong_restart(serve) -> None:
-    runs: list[object] = []
+def test_serve_doc_config_tu_redis_khong_nap_yaml_va_chay_voi_job_dau_tien_quet_het(serve) -> None:
+    runs: list[tuple[object, object]] = []
 
-    def forever(job: object) -> None:
-        runs.append(job)
-        raise configuration._Reload if len(runs) == 1 else SystemExit(0)
+    def forever(job: object, gate: object, rerun: object) -> None:
+        runs.append((job, rerun))
+        raise SystemExit(0)
 
     assert configuration._serve("runner_test", lambda plan, local: ("job", plan.strategies["ma_cross"].profiles[0].params["fast_ma"]), forever) == 0
-    assert len(serve["upload"]) == 1 and len(serve["fetch"]) == 2 and runs == [("job", 13), ("job", 13)]  # nạp một lần, đọc lại và dựng lại việc sau khi có phiên bản mới
-    assert serve["log"] == ["runner_test"]
+    assert len(serve["fetch"]) == 1 and runs == [(("job", 13), None)]  # rerun None: khởi động bình thường; không có lần nạp yaml nào
+    assert serve["log"] == ["runner_test"] and not hasattr(configuration, "upload_config")
+
+
+def test_serve_chua_co_config_tren_redis_thi_ghi_config_error_va_dung(monkeypatch: pytest.MonkeyPatch, serve, caplog: pytest.LogCaptureFixture) -> None:
+    def empty(local: dict, client: object = None) -> tuple[int, object]:
+        raise RuntimeError("no config on Redis; run `python -m de.src.main --load-config`")
+
+    monkeypatch.setattr(configuration, "fetch_plan", empty)
+    ran: list[int] = []
+    with caplog.at_level(logging.CRITICAL):
+        assert configuration._serve("x", lambda plan, local: "job", lambda job, gate, rerun: ran.append(1)) == 1
+    assert "event=config_error error=no config on Redis; run `python -m de.src.main --load-config`" in caplog.text and ran == []
 
 
 def test_serve_config_sai_thi_ma_thoat_1_va_ghi_config_error(serve, caplog: pytest.LogCaptureFixture) -> None:
@@ -820,43 +831,37 @@ def test_serve_config_sai_thi_ma_thoat_1_va_ghi_config_error(serve, caplog: pyte
         raise ValueError("config hong")
 
     with caplog.at_level(logging.CRITICAL):
-        assert configuration._serve("x", make_job, lambda job: None) == 1
+        assert configuration._serve("x", make_job, lambda job, gate, rerun: None) == 1
     assert "event=config_error error=config hong" in caplog.text
 
 
-def test_serve_mat_redis_luc_nap_hoac_doc_config_thi_doi_roi_thu_lai(monkeypatch: pytest.MonkeyPatch, serve) -> None:
-    attempts = {"upload": 0, "fetch": 0}
+def test_serve_mat_redis_luc_doc_config_thi_doi_roi_thu_lai(monkeypatch: pytest.MonkeyPatch, serve) -> None:
+    attempts = {"fetch": 0}
 
-    def upload() -> tuple[int, bool]:
-        attempts["upload"] += 1
-        if attempts["upload"] == 1:
-            raise redis.exceptions.ConnectionError("tat")
-        return 1, True
-
-    def fetch(local: dict) -> tuple[int, object]:
+    def fetch(local: dict, client: object = None) -> tuple[int, object]:
         attempts["fetch"] += 1
         if attempts["fetch"] == 1:
             raise redis.exceptions.ConnectionError("tat")
         return 1, plan()
 
-    monkeypatch.setattr(configuration, "upload_config", upload)
     monkeypatch.setattr(configuration, "fetch_plan", fetch)
 
-    def forever(job: object) -> None:
+    def forever(job: object, gate: object, rerun: object) -> None:
         raise SystemExit(0)
 
     assert configuration._serve("x", lambda plan, local: "job", forever) == 0
-    assert attempts == {"upload": 2, "fetch": 2} and serve["sleep"] == [3, 3]  # nạp lỗi thì nạp lại, rồi đọc lỗi thì đọc lại
+    assert attempts == {"fetch": 2} and serve["sleep"] == [3]
 
 
 def test_run_load_config_ma_thoat_theo_ket_qua(monkeypatch: pytest.MonkeyPatch, serve) -> None:
-    monkeypatch.setattr(configuration, "upload_config", lambda: (3, True))
-    assert configuration.run_load_config() == 0
+    seen: list[bool] = []
+    monkeypatch.setattr(configuration, "load_config", lambda path, replace=False: seen.append(replace) or 3)
+    assert configuration.run_load_config() == 0 and configuration.run_load_config(replace=True) == 0 and seen == [False, True]
 
-    def broken() -> tuple[int, bool]:
+    def broken(path: object, replace: bool = False) -> int:
         raise ValueError("fast_ma sai")
 
-    monkeypatch.setattr(configuration, "upload_config", broken)
+    monkeypatch.setattr(configuration, "load_config", broken)
     assert configuration.run_load_config() == 1
 
 
@@ -875,7 +880,7 @@ def test_runner_lane_la_ten_module_va_publisher_khong_nhan_lane() -> None:
     "argv",
     [
         [], ["--runner"], ["--runner", "--lane", "ma_cross.default"], ["--runner", "--lane", "ma-cross"], ["--publisher", "--lane", "default"],  # bỏ nguồn nến (26/11): lane chỉ là tên module
-        ["--load-config", "--lane", "macd"], ["--runner", "--publisher"], ["--publisher", "--symbols", "US30"],  # --symbols đã bỏ (26/11)
+        ["--load-config", "--lane", "macd"], ["--runner", "--publisher"], ["--publisher", "--replace"], ["--publisher", "--symbols", "US30"],  # --symbols đã bỏ (26/11)
     ],
 )
 def test_tham_so_sai_thi_argparse_thoat_ma_2(argv: list[str]) -> None:
@@ -890,8 +895,9 @@ def test_main_giao_dung_viec_cho_configuration(monkeypatch: pytest.MonkeyPatch) 
     monkeypatch.setattr(signal, "signal", lambda *_: None)
     monkeypatch.setattr(configuration, "run_runner", lambda **kwargs: ("runner", kwargs) and 11)
     monkeypatch.setattr(configuration, "run_publisher", lambda **kwargs: 12)
-    monkeypatch.setattr(configuration, "run_load_config", lambda: 13)
+    monkeypatch.setattr(configuration, "run_load_config", lambda path=None, replace=False: 13 + int(replace))
     assert main.main(["--runner", "--lane", "trend"]) == 11 and main.main(["--publisher"]) == 12 and main.main(["--load-config"]) == 13
+    assert main.main(["--load-config", "export.yaml", "--replace"]) == 14
 
 
 def test_process_decision_dung_profile_cua_o_quyet_dinh_hieu_luc_rieng_theo_profile() -> None:

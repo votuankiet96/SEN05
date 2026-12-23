@@ -12,7 +12,7 @@ Mỗi bước trả lời một câu hỏi của chủ hệ:
   * OE: tín hiệu cuối nào có dòng trong sổ lệnh OE (Redis db3, ``L_OE_{TÀI KHOẢN}_{CHIẾN LƯỢC}_{SYMBOL}_{KHUNG}:{mốc}``), lệnh đầu tiên tạo sau lúc DE ghi tín hiệu bao lâu và có trong hạn hiệu lực không.
 
 Nguồn bằng chứng, tất cả là lệnh ĐỌC: nến Core (danh sách nến, ``tmu``), kết quả chiến lược và yếu tố, tín hiệu cuối, hạn lưu còn lại của từng tín hiệu cuối (suy giờ DE ghi, như trang Audit) và sổ lệnh OE.
-Mốc "lần nạp config mới nhất" Redis không lưu (``L_CONFIG:{phiên bản}`` chỉ có văn bản config); nó đọc từ dòng log ``event=config_uploaded version=N new_version=True`` (chủ hệ chốt 30/11: cách A, không đổi engine).
+Mốc "lần nạp config mới nhất" Redis không lưu (Redis chỉ có ``_changed_at`` của từng cụm); nó đọc từ dòng log ``event=config_loaded version=N replace=...`` (chủ hệ chốt 30/11: cách A, không đổi engine).
 Tín hiệu cuối chỉ lưu ``retention_seconds`` (7 ngày) nên cửa sổ đếm không bao giờ dài hơn mức đó (chủ hệ chốt: 7 ngày gần nhất là đủ); khi bị cắt, trang ghi rõ.
 
 Sổ lệnh OE là hợp đồng của hệ thống KHÁC (OE, ngoài repo): vị trí (``OE_LEDGER_DB``, ``OE_LEDGER_PREFIX``) viết ở đây, không ở ``de_config.yaml``, vì sửa config tạo phiên bản mới và làm dịch mốc đếm.
@@ -63,7 +63,7 @@ ROWS_MAX = 3000
 SLICE_LEAD_BARS = 60  # số nến trigger lấy TRƯỚC một tín hiệu thô khi xét lại nó: đủ để ATR có giá trị (``evaluate`` không phát nến chưa có ATR)
 LOG_DIR = Path(__file__).resolve().parents[2] / "logs"
 LOG_FILES = ("de_run_load_config.log*", "de_run_publisher.log*")
-_CONFIG_LINE = re.compile(r"^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}),\d+ .*event=config_uploaded version=(\d+) new_version=True")
+_CONFIG_LINE = re.compile(r"^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}),\d+ .*event=config_loaded version=(\d+) replace=(?:True|False)")
 _LEG_CREATED = re.compile(r"^L\d+_created_at$")
 _LEG_STATUS = re.compile(r"^L(\d+)_status$")
 
@@ -112,7 +112,7 @@ OE_TEXT = {
 
 
 def config_loaded_at(version: int, log_dir: Path | None = None) -> pd.Timestamp | None:
-    """Giờ (UTC, không múi giờ) phiên bản config ``version`` được nạp lần đầu, đọc từ dòng log ``event=config_uploaded version=N new_version=True`` (log ghi giờ máy: đổi sang UTC). Tìm ở log của ``--load-config``
+    """Giờ (UTC, không múi giờ) phiên bản config ``version`` được nạp lần đầu, đọc từ dòng log ``event=config_loaded version=N replace=...`` (log ghi giờ máy: đổi sang UTC). Tìm ở log của ``--load-config``
     rồi log của publisher (kể cả các bản đã xoay vòng). Không thấy (log mất, hoặc phiên bản nạp trước khi log còn) thì None."""
     found: pd.Timestamp | None = None
     directory = LOG_DIR if log_dir is None else log_dir
@@ -121,7 +121,7 @@ def config_loaded_at(version: int, log_dir: Path | None = None) -> pd.Timestamp 
             try:
                 with path.open(encoding="utf-8", errors="replace") as handle:
                     for line in handle:
-                        if "event=config_uploaded" not in line:
+                        if "event=config_loaded" not in line:
                             continue
                         match = _CONFIG_LINE.match(line)
                         if match and int(match.group(2)) == version:

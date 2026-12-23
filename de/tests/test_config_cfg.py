@@ -8,18 +8,12 @@ from __future__ import annotations
 import copy
 import json
 import logging
-import shutil
-import socket
-import subprocess
-import time
 from pathlib import Path
 
 import pandas as pd
 import pytest
-import redis
 from engine_support import (
     SERVERS,
-    STORE,
     FakeSnapshots,
     local_config,
     plan,
@@ -288,18 +282,6 @@ def test_F1_dang_ky_theo_thu_tu_co_dinh_du_tai_lieu_xao_tron_hay_qua_json_sap_kh
         assert job.registrations == base_job.registrations and job.candle_pairs == base_job.candle_pairs
 
 
-def test_F1_doi_thu_tu_cum_trong_yaml_khong_tao_phien_ban_config_moi(tmp_path: Path) -> None:
-    import yaml
-    from engine_support import FakeConfigRedis
-
-    file_config = {**clusters(), "redis": {"servers": copy.deepcopy(SERVERS), "store": dict(STORE)}}
-    client, path = FakeConfigRedis(), tmp_path / "de_config.yaml"
-    path.write_text(yaml.safe_dump(file_config, sort_keys=False), encoding="utf-8")
-    assert configuration.upload_config(path, client=client) == (1, True)
-    path.write_text(yaml.safe_dump(_shuffled(file_config), sort_keys=False), encoding="utf-8")
-    assert configuration.upload_config(path, client=client) == (1, False)
-
-
 # =============================================================================
 # D1(a) mức đơn vị: nến đóng trước _changed_at thì không phát.
 # =============================================================================
@@ -349,7 +331,7 @@ def test_D1a_nen_dong_tai_hoac_sau_changed_at_thi_phat() -> None:
 
 def test_D1a_lay_mốc_muon_nhat_trong_cac_cum_ma_o_phu_thuoc_va_bo_qua_cum_khac() -> None:
     _, registration, _ = _combo_scenario()
-    assert configuration.cluster_ids(registration) == ("COMBO_BTCUSD_M30", "MACD_BTCUSD_H1")
+    assert configuration.cluster_ids(registration) == ("COMBO_BTCUSD_M30", "MACD_BTCUSD_H1", "GLOBAL:WARMUP", "GLOBAL:CANDLES")
     late, early = T("2026-11-16 10:40:00", tz="UTC"), T("2026-11-16 09:00:00", tz="UTC")
     assert configuration.changed_since(registration, {"COMBO_BTCUSD_M30": early, "MACD_BTCUSD_H1": late, "SMA20_BTCUSD_M30": T("2030-01-01", tz="UTC")}) == late  # yếu tố trend đổi cũng chặn
     assert configuration.changed_since(registration, {"SMA20_BTCUSD_M30": late}) is None and configuration.changed_since(registration, None) is None
@@ -360,33 +342,6 @@ def test_D1a_lay_mốc_muon_nhat_trong_cac_cum_ma_o_phu_thuoc_va_bo_qua_cum_khac
 # =============================================================================
 # B4, B6. Dọn trên Redis tạm.
 # =============================================================================
-
-
-@pytest.fixture
-def temp_redis(tmp_path: Path):
-    """Một redis-server tạm: cổng tự chọn, chỉ 127.0.0.1, không lưu đĩa. Test tắt đúng tiến trình đã mở."""
-    binary = shutil.which("redis-server")
-    if binary is None:
-        pytest.skip("redis-server is not installed")
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        port = probe.getsockname()[1]
-    process = subprocess.Popen([binary, "--port", str(port), "--bind", "127.0.0.1", "--save", "", "--appendonly", "no", "--dir", str(tmp_path)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    client = redis.Redis(host="127.0.0.1", port=port, decode_responses=True)
-    try:
-        for _ in range(100):
-            try:
-                client.ping()
-                break
-            except redis.ConnectionError:
-                time.sleep(0.05)
-        else:
-            pytest.fail("temporary redis-server did not start")
-        yield client
-    finally:
-        client.close()
-        process.terminate()
-        process.wait(timeout=10)
 
 
 def _writer(client, prefix: str) -> ModuleWriter:

@@ -4,7 +4,7 @@ Kịch bản dựng từ chính hàm của engine (``detect``, ``bias_*``, ``eva
 sổ lệnh OE giả ở db3 với hai tài khoản. Mỗi test đòi đúng một con số của phễu (thô, được phát, epoch, OE) hoặc cố ý làm sai MỘT thứ (xoá một tín hiệu cuối, nến epoch về trễ, thiếu lệnh OE, lệnh OE chậm...) và đòi đúng lý do.
 Giá trị mong đợi được tính ĐỘC LẬP ở test (từ danh sách tín hiệu của kịch bản), không chép từ kết quả của hàm đang test.
 
-Đồng hồ giả ``scn.now``: 10 phút sau nến trigger cuối. Giờ ghi tín hiệu cuối dựng ngược từ hạn lưu (``PTTL``) như bộ kiểm suy ra. Log giả có dòng ``config_uploaded`` của phiên bản 7, ghi giờ máy: test đặt múi giờ UTC.
+Đồng hồ giả ``scn.now``: 10 phút sau nến trigger cuối. Giờ ghi tín hiệu cuối dựng ngược từ hạn lưu (``PTTL``) như bộ kiểm suy ra. Log giả có dòng ``config_loaded`` của phiên bản 7, ghi giờ máy: test đặt múi giờ UTC.
 """
 
 from __future__ import annotations
@@ -45,9 +45,9 @@ RETENTION = 604800
 FINAL_KEY = "L_CHANNEL_MACROSS_US30_M10"
 CONFIG_LOADED = "2026-01-01 00:00:00"
 LOG_LINES = (
-    "2025-12-30 09:00:00,100 INFO    load_config[1] configuration.run_load_config:1132: event=config_uploaded version=6 new_version=True\n"
-    "2026-01-01 00:00:00,120 INFO    load_config[2] configuration.run_load_config:1132: event=config_uploaded version=7 new_version=True\n"
-    "2026-01-03 12:00:00,000 INFO    publisher[3] configuration.serve:1:  event=config_uploaded version=7 new_version=False\n"
+    "2025-12-30 09:00:00,100 INFO    load_config[1] configuration.run_load_config:1132: event=config_loaded version=6 replace=False\n"
+    "2026-01-01 00:00:00,120 INFO    load_config[2] configuration.run_load_config:1132: event=config_loaded version=7 replace=False\n"
+    "2026-01-03 12:00:00,000 INFO    publisher[3] configuration.serve:1:  event=startup lane=publisher config_version=7\n"
 )
 
 
@@ -185,7 +185,7 @@ def attention(out: dict, level: str) -> list[dict]:
 
 
 def test_the_config_load_time_is_read_from_the_log_line_of_that_version(scn: StatsScenario) -> None:
-    assert stats_data.config_loaded_at(7, scn.log_dir) == T("2026-01-01 00:00:00")   # không lấy dòng new_version=False, không lấy phiên bản 6
+    assert stats_data.config_loaded_at(7, scn.log_dir) == T("2026-01-01 00:00:00")   # không lấy dòng khởi động của publisher, không lấy phiên bản 6
     assert stats_data.config_loaded_at(6, scn.log_dir) == T("2025-12-30 09:00:00")
     assert stats_data.config_loaded_at(8, scn.log_dir) is None
 

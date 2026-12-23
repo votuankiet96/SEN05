@@ -80,7 +80,7 @@ def _imports(name: str) -> set[str]:
 
 def test_chi_redis_connector_noi_redis_nghe_keyspace_ghi_va_doc_config() -> None:
     creates, called = _redis_usage("redis_connector")
-    assert creates and {"psubscribe", "pubsub", "get_message", "config_get", "eval", "pipeline", "lindex", "hget", "exists"} <= called
+    assert creates and {"psubscribe", "pubsub", "get_message", "config_get", "eval", "pipeline", "hget", "exists"} <= called
     assert not called & DATA_COMMANDS  # không đọc nến hay kết quả module
 
 

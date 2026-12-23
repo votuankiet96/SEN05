@@ -11,8 +11,8 @@ Các file khác chỉ làm việc nghiệp vụ trên kết nối đã có: data
   * ``hash_exists`` – HASH của một mốc đã ghi chưa (chỉ đọc): để biết một tín hiệu đã được phát từ trước.
   * ``trim_lists_before`` – bỏ khỏi một LIST (và xoá HASH) các mốc cũ hơn một mốc cho trước: dành cho danh sách chỉ giữ sự kiện.
   * `purge_list_hash` – dọn các mốc của LIST kết quả module mà HASH có cfg khác cfg mong đợi (hoặc thiếu cfg), kèm HASH; có `dry_run` chỉ đếm. Idempotent.
-  * ``write_config`` / ``read_config`` – config có PHIÊN BẢN: LIST ``{key_prefix}`` giữ các số phiên bản (cũ đứng trước), HASH ``{key_prefix}:{phiên bản}`` giữ văn bản config trong field ``config``;
-    không hết hạn. Chỉ ghi phiên bản mới khi văn bản khác phiên bản mới nhất, nên khởi động lại mà config không đổi thì không tạo phiên bản.
+  * ``read_clusters`` / ``edit_clusters`` / ``read_version`` – config THEO CỤM: mỗi cụm một HASH ``{prefix}:{NHÃN}``, ``{prefix}:CHANGED`` là thông báo đổi (một field mỗi cụm cộng ``_version``), ``{prefix}:LOG`` là sổ thay đổi.
+    Đọc là một script chỉ-đọc nguyên tử; sửa là một script nguyên tử lấy ``_changed_at`` từ Redis ``TIME``.
 Tham số kết nối do configuration.py đưa vào, file này không tự đọc config.
 """
 
@@ -261,44 +261,96 @@ def write_list_hash_many(client: redis.Redis, rows: Iterable[dict[str, Any]]) ->
     return sum(int(created) for created in pipe.execute())
 
 
-# -- config có phiên bản -------------------------------------------------------------------------------------------------------------------------------
+# -- config theo cụm -----------------------------------------------------------------------------------------------------------------------------------
+# Mỗi cụm là một HASH ``{prefix}:{NHÃN}`` (NHÃN dạng ``TRIGGER:<id>``, ``GLOBAL:CANDLES``...) gồm các field ``tên=chuỗi``. ``{prefix}:CHANGED`` là HASH thông báo: một field cho mỗi cụm đang có (giá trị là số phiên bản của lần đổi
+# cuối) và ``_version``; mọi lần sửa ghi nó TRONG CÙNG lệnh nguyên tử với dữ liệu, bằng đúng MỘT lệnh HSET, nên có đúng một event ``hset`` trên key này. ``{prefix}:LOG`` là LIST mỗi dòng một thay đổi.
+CONFIG_LOG_LIMIT = 10_000
+CHANGED_FIELD_VERSION = "_version"
 
-# KEYS[1]=hash của phiên bản KEYS[2]=list; ARGV[1]=phiên bản ARGV[2]=số phiên bản tối đa giữ ARGV[3]=văn bản config.
-# HASH của phiên bản đã có thì không ghi (hai tiến trình khởi động cùng lúc cùng tính ra một số phiên bản: chỉ một bên thắng). Ghi HASH rồi LIST trong MỘT vòng gọi nguyên tử nên bên nghe keyspace
-# báo "HASH vừa được ghi" luôn đọc được phiên bản mới nhất ở LIST; LIST dài quá thì bỏ phiên bản CŨ NHẤT khỏi LIST và xoá luôn HASH của nó. Config không có hạn lưu (không EXPIRE).
-_WRITE_CONFIG_SCRIPT = """
-if redis.call('EXISTS', KEYS[1]) == 1 then
-  return 0
+# KEYS[1]=CHANGED; ARGV[1]=prefix. CHỈ ĐỌC, một lần gọi nguyên tử (K2): danh sách cụm lấy từ chính CHANGED, rồi HGETALL từng cụm, nên một cụm tạo ra giữa chừng nằm trọn trong ảnh chụp hoặc không có trong nó.
+# Redis ở đây là bản đơn lẻ nên script được đọc key do chính nó suy ra.
+_READ_CLUSTERS_SCRIPT = """
+local changed = redis.call('HGETALL', KEYS[1])
+local out = {changed}
+for i = 1, #changed, 2 do
+  local label = changed[i]
+  if string.sub(label, 1, 1) ~= '_' then
+    out[#out + 1] = {label, redis.call('HGETALL', ARGV[1] .. ':' .. label)}
+  end
 end
-redis.call('HSET', KEYS[1], 'config', ARGV[3])
-redis.call('RPUSH', KEYS[2], ARGV[1])
-local excess = redis.call('LLEN', KEYS[2]) - tonumber(ARGV[2])
-while excess > 0 do
-  local oldest = redis.call('LPOP', KEYS[2])
-  redis.call('DEL', KEYS[2] .. ':' .. oldest)
-  excess = excess - 1
+return out
+"""
+
+# KEYS[1]=CHANGED, KEYS[2]=LOG; ARGV[1]=prefix, ARGV[2]=1 nếu thay thế toàn bộ, ARGV[3]=số dòng LOG tối đa, ARGV[4]=JSON {nhãn: {field: giá trị}}. Trong MỘT lần gọi: (thay thế: xoá mọi cụm cũ), ghi các field, ``_changed_at`` lấy từ
+# ``redis.call('TIME')`` (đồng hồ của máy Redis, không phải của client: K1), một dòng LOG cho mỗi field đổi (version, giờ, nhãn, field, giá trị cũ, giá trị mới), rồi đúng MỘT HSET lên CHANGED (mỗi cụm đã ghi = số phiên bản mới, và ``_version``).
+# Trả về số phiên bản mới.
+_EDIT_CLUSTERS_SCRIPT = """
+local edits = cjson.decode(ARGV[4])
+local t = redis.call('TIME')
+local now = string.format('%d.%06d', tonumber(t[1]), tonumber(t[2]))
+local version = tonumber(redis.call('HGET', KEYS[1], '_version') or '0') + 1
+local replace = ARGV[2] == '1'
+local pairs_out = {}
+if replace then
+  local old = redis.call('HGETALL', KEYS[1])
+  for i = 1, #old, 2 do
+    if string.sub(old[i], 1, 1) ~= '_' then
+      redis.call('DEL', ARGV[1] .. ':' .. old[i])
+      if edits[old[i]] == nil then
+        redis.call('HDEL', KEYS[1], old[i])
+        redis.call('LPUSH', KEYS[2], table.concat({version, now, old[i], '-', 'removed', '-'}, '|'))
+      end
+    end
+  end
 end
-return 1
+for label, fields in pairs(edits) do
+  local key = ARGV[1] .. ':' .. label
+  for field, value in pairs(fields) do
+    local before = redis.call('HGET', key, field)
+    if before ~= value then
+      redis.call('LPUSH', KEYS[2], table.concat({version, now, label, field, before or '-', value}, '|'))
+    end
+    redis.call('HSET', key, field, value)
+  end
+  redis.call('HSET', key, '_changed_at', now)
+  pairs_out[#pairs_out + 1] = label
+  pairs_out[#pairs_out + 1] = version
+end
+pairs_out[#pairs_out + 1] = '_version'
+pairs_out[#pairs_out + 1] = version
+redis.call('HSET', KEYS[1], unpack(pairs_out))
+redis.call('LTRIM', KEYS[2], 0, tonumber(ARGV[3]) - 1)
+return version
 """
 
 
-def read_config(client: redis.Redis, *, key_prefix: str) -> tuple[int, str] | None:
-    """Phiên bản MỚI NHẤT của config: ``(số phiên bản, văn bản)``, hoặc None nếu chưa có phiên bản nào."""
-    version = client.lindex(key_prefix, -1)
-    if version is None:
+def changed_key(prefix: str) -> str:
+    return f"{prefix}:CHANGED"
+
+
+def read_version(client: redis.Redis, prefix: str) -> int | None:
+    """``_version`` của CHANGED (số lần sửa đã ghi), hoặc None nếu chưa có config nào."""
+    value = client.hget(changed_key(prefix), CHANGED_FIELD_VERSION)
+    return None if value is None else int(value)
+
+
+def read_clusters(client: redis.Redis, prefix: str) -> tuple[int, dict[str, dict[str, str]]] | None:
+    """Ảnh chụp NGUYÊN TỬ của mọi cụm: ``(số phiên bản, {nhãn: {field: giá trị}})``, hoặc None nếu chưa có config (không có CHANGED). Field ``_changed_at`` có trong từng cụm."""
+    raw = client.eval(_READ_CLUSTERS_SCRIPT, 1, changed_key(prefix), prefix)
+    header = raw[0]
+    if not header:
         return None
-    text = client.hget(f"{key_prefix}:{version}", "config")
-    return None if text is None else (int(version), str(text))
+    listed = dict(zip(header[0::2], header[1::2], strict=True))
+    clusters = {label: dict(zip(flat[0::2], flat[1::2], strict=True)) for label, flat in raw[1:]}
+    return int(listed.get(CHANGED_FIELD_VERSION, 0)), clusters
 
 
-def write_config(client: redis.Redis, *, key_prefix: str, text: str, keep_versions: int) -> tuple[int, bool]:
-    """Đưa ``text`` lên làm phiên bản config mới NẾU khác phiên bản mới nhất. Trả về ``(số phiên bản đang có hiệu lực, đã ghi phiên bản mới?)``: văn bản trùng phiên bản mới nhất thì không ghi gì."""
-    latest = read_config(client, key_prefix=key_prefix)
-    if latest is not None and latest[1] == text:
-        return latest[0], False
-    version = 1 if latest is None else latest[0] + 1
-    created = bool(int(client.eval(_WRITE_CONFIG_SCRIPT, 2, f"{key_prefix}:{version}", key_prefix, str(version), str(int(keep_versions)), text)))
-    if created:
-        return version, True
-    current = read_config(client, key_prefix=key_prefix)
-    return (version if current is None else current[0]), False
+def edit_clusters(client: redis.Redis, prefix: str, edits: dict[str, dict[str, str]], *, replace: bool = False) -> int:
+    """Ghi các field của một hay nhiều cụm trong MỘT lệnh nguyên tử (xem ``_EDIT_CLUSTERS_SCRIPT``): ``_changed_at`` từ Redis ``TIME``, LOG, và một HSET lên CHANGED. ``replace`` xoá mọi cụm không có trong ``edits``
+    và mọi field cũ của cụm có trong ``edits``. Trả về số phiên bản mới. Giá trị phải là chuỗi (``configuration.encode_value``)."""
+    import json
+
+    for label, fields in edits.items():
+        if not fields or not all(isinstance(value, str) for value in fields.values()):
+            raise ValueError(f"cluster '{label}': every field value must be text")
+    return int(client.eval(_EDIT_CLUSTERS_SCRIPT, 2, changed_key(prefix), f"{prefix}:LOG", prefix, "1" if replace else "0", str(CONFIG_LOG_LIMIT), json.dumps(edits, ensure_ascii=False)))
