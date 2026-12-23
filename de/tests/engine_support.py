@@ -231,57 +231,10 @@ def local_config() -> dict:
 
 
 def to_clusters(legacy: dict) -> dict:
-    """Đổi config lồng kiểu cũ (``redis.candles``, ``strategies`` với ``profiles``...) sang tài liệu CỤM của 2a (``global``, ``triggers``, ``modules``, ``deploys``). Dùng cho test: các test dựng config cũ rồi đổi từng trường,
-    nên giữ hình dạng cũ ở fixture và đổi sang cụm ngay trước ``parse_plan``. Mỗi (chiến lược, profile, symbol) thành một cặp cụm TRIGGER + DEPLOY, mỗi (yếu tố, symbol, khung) được tham chiếu thành một cụm MODULE. Hai profile cùng
-    (chiến lược, symbol, khung trigger) là ValueError (như config cũ)."""
-    import copy
+    """Đổi config lồng kiểu Pha 1 sang tài liệu cụm: dùng đúng hàm của công cụ chuyển đổi (``de.src.migrate_config``) nên test kiểm luôn công cụ."""
+    from de.src import migrate_config
 
-    from de.src.util import module_token
-
-    legacy = copy.deepcopy(legacy)
-    redis_cfg, candles, output = legacy["redis"], legacy["redis"]["candles"], legacy["redis"]["output"]
-    symbols = [str(item).upper() for item in candles["symbols"]]
-    live_block = {"log_level": legacy["live"]["log_level"]}
-    for symbol, digits in legacy["live"].get("price_decimals", {}).items():
-        live_block[f"price_decimals_{symbol}"] = digits
-    for key in ("socket_timeout_seconds", "socket_connect_timeout_seconds", "healthcheck_interval_seconds", "reconnect_delay_seconds"):
-        if key in redis_cfg:
-            live_block[key] = redis_cfg[key]
-    candles_block = {key: candles[key] for key in ("server", "db", "key_prefix", "symbols", "timeframes", "snapshot_bars", "process_on_startup")}
-    if "source_max_bars" in candles:
-        candles_block["source_max_bars"] = candles["source_max_bars"]
-    output_block = {key: output[key] for key in ("server", "db", "order_types", "default_price_decimals", "retention_seconds", "retention_max_entries")}
-    output_block.update(key_trend=output["keys"]["trend_result"], key_raw=output["keys"]["strategy_signal"], key_final=output["keys"]["final_signal"], side_BUY=output["side_codes"]["BUY"], side_SELL=output["side_codes"]["SELL"])
-    warmup_block = {f"{name}_{part}": value for name, rule in legacy["warmup"].items() for part, value in rule.items()}
-    triggers: dict = {}
-    deploys: dict = {}
-    modules: dict = {}
-    validity_keys = ("validity_seconds", "validity_bars")
-    for name, block in legacy["strategies"].items():
-        shared = {key: value for key, value in block.items() if key not in ("file", "params", "profiles")}
-        for profile in block.get("profiles", {"default": {}}).values():
-            merged = {**shared, **profile}
-            if any(key in profile for key in validity_keys):
-                merged = {key: value for key, value in merged.items() if key not in validity_keys or key in profile}
-            wanted = symbols if str(merged["symbols"]).lower() == "all" else [str(item).upper() for item in merged["symbols"]]
-            for symbol in wanted:
-                cluster_id = f"{module_token(name)}_{symbol}_{str(merged['trigger']).upper()}"
-                if cluster_id in triggers:
-                    raise ValueError(f"profiles of '{name}' both run {symbol} on {merged['trigger']}: each (strategy, symbol, trigger timeframe) needs exactly one profile")
-                triggers[cluster_id] = {"type": name, "file": block["file"], "rev": 1, **block["params"]}
-                refs = []
-                for trend_name, frame in merged["trend"].items():
-                    module_id = f"{module_token(trend_name)}_{symbol}_{str(frame).upper()}"
-                    trend = legacy["trends"][trend_name]
-                    modules[module_id] = {"name": trend_name, "type": trend["type"], "rev": 1, **{key: value for key, value in trend.items() if key != "type"}}
-                    refs.append(f"MODULE:{module_id}")
-                deploy = {"enabled": True, "trigger": f"TRIGGER:{cluster_id}", "trends": refs}
-                deploy.update({key: merged[key] for key in ("order_type", "atr_period", "max_shift_bars", "trend_wait_seconds", *validity_keys) if key in merged})
-                deploys[cluster_id] = deploy
-    return {
-        "global": {"candles": candles_block, "output": output_block, "warmup": warmup_block, "live": live_block, "trading_hours": copy.deepcopy(legacy["trading_hours"])},
-        "triggers": triggers, "modules": modules, "deploys": deploys,
-    }
+    return migrate_config.to_clusters(legacy)
 
 
 def parse_legacy(config: dict, servers: dict):

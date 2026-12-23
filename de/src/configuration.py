@@ -33,6 +33,7 @@ import json
 import logging
 import math
 import re
+import sys
 import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -51,6 +52,7 @@ from de.src.data_engine import (
     DataEngine,
     Pair,
     ScheduleReader,
+    pair_list_key,
 )
 from de.src.de_module import trend as trend_module
 from de.src.decision_engine import (
@@ -73,6 +75,7 @@ from de.src.redis_connector import (
     edit_clusters,
     keep_connected,
     make_client,
+    purge_list_hash,
     read_clusters,
     read_version,
 )
@@ -151,7 +154,7 @@ def _names(raw: Any, path: str) -> tuple[str, ...]:
 # -- bootstrap: phần CHỈ có ở de_config.yaml -----------------------------------------------------------------------------------------------------------
 
 
-def _load_yaml(path: Path) -> dict[str, Any]:
+def load_yaml(path: Path) -> dict[str, Any]:
     with path.open("r", encoding="utf-8") as handle:
         loaded = yaml.safe_load(handle) or {}
     if not isinstance(loaded, dict):
@@ -159,7 +162,7 @@ def _load_yaml(path: Path) -> dict[str, Any]:
     return loaded
 
 
-def _servers(redis_cfg: dict[str, Any]) -> dict[str, dict[str, Any]]:
+def load_servers(redis_cfg: dict[str, Any]) -> dict[str, dict[str, Any]]:
     """Đọc ``redis.servers``: mọi Redis mà DE nói chuyện tới (nguồn nến và Redis đầu ra), mỗi cái khai MỘT lần với đủ host, port, password (password "" = không AUTH)."""
     raw = require(redis_cfg, "servers", "redis.servers")
     if not isinstance(raw, dict) or not raw:
@@ -183,7 +186,7 @@ def _endpoint(servers: dict[str, dict[str, Any]], name: object, path: str) -> di
 def _bootstrap(file_config: dict[str, Any]) -> dict[str, Any]:
     """``{"servers": ..., "store": ...}``: ``redis.servers`` và ``redis.store`` (server, db, key_prefix của nơi cất config trên Redis)."""
     redis_cfg = require(file_config, "redis", "redis")
-    servers = _servers(redis_cfg)
+    servers = load_servers(redis_cfg)
     store_cfg = require(redis_cfg, "store", "redis.store")
     for key in ("server", "db", "key_prefix"):
         require(store_cfg, key, f"redis.store.{key}")
@@ -200,7 +203,7 @@ def _bootstrap(file_config: dict[str, Any]) -> dict[str, Any]:
 
 def load_bootstrap(path: Path = CONFIG_PATH) -> dict[str, Any]:
     """Phần bootstrap của de_config.yaml (xem ``_bootstrap``): đủ để nối tới Redis và đọc config từ đó."""
-    return _bootstrap(_load_yaml(path))
+    return _bootstrap(load_yaml(path))
 
 
 def shared_config(file_config: dict[str, Any]) -> dict[str, Any]:
@@ -217,6 +220,7 @@ _SECTION_OF_LABEL = {"TRIGGER": "triggers", "MODULE": "modules", "DEPLOY": "depl
 COLD_FIELDS: dict[str, tuple[str, ...]] = {
     "GLOBAL:OUTPUT": ("server", "db", "key_trend", "key_raw", "key_final", "side_BUY", "side_SELL"),
     "GLOBAL:CANDLES": ("server", "db", "key_prefix", "symbols", "timeframes"),
+    "GLOBAL:TRADING_HOURS": ("server", "db", "key_prefix"),  # nơi OE ghi lịch giao dịch (PA H1)
 }  # trường LẠNH (DE_DESIGN mục 5): đổi chúng cần dừng TẤT CẢ tiến trình; ``--config-set`` từ chối, tiến trình đang chạy mà thấy chúng đổi thì dừng với ``config_error``
 _INT_TEXT = re.compile(r"-?\d+")
 _FLOAT_TEXT = re.compile(r"-?\d+\.\d+")
@@ -291,7 +295,7 @@ def _store_client(store: dict[str, Any]) -> redis.Redis:
 def load_config(path: Path = CONFIG_PATH, *, replace: bool = False, client: redis.Redis | None = None) -> int:
     """``main --load-config``: nạp các cụm của MỘT file (de_config.yaml hoặc file ``--config-export``) lên Redis, sau khi kiểm đầy đủ (``parse_plan``): sai thì raise và không có gì lên Redis. Redis đã có cụm thì cần ``replace``
     (xoá cụm cũ rồi ghi cụm mới); không thì RuntimeError. Server Redis lấy từ phần ``redis`` của chính file, nếu không có thì từ de_config.yaml. CHANGED liệt kê đúng các cụm đã nạp. Trả về số phiên bản."""
-    file_config = _load_yaml(path)
+    file_config = load_yaml(path)
     local = _bootstrap(file_config) if "redis" in file_config else load_bootstrap()
     document = shared_config(file_config)
     parse_plan(document, local["servers"])
@@ -1188,7 +1192,7 @@ class HourGate:
 
 
 def cluster_ids(registration: Registration) -> tuple[str, ...]:
-    """Id các cụm mà một ô quyết định phụ thuộc: cụm TRIGGER/DEPLOY của chiến lược (cùng một id), cụm MODULE của từng yếu tố tham chiếu, dạng ``<TOKEN>_<SYMBOL>_<KHUNG>`` (cùng khoá với CHANGED)."""
+    """Id các cụm mà một ô quyết định phụ thuộc: cụm TRIGGER/DEPLOY của chiến lược (cùng một id), cụm MODULE của từng yếu tố tham chiếu, dạng ``<TOKEN>_<SYMBOL>_<KHUNG>`` (id trần, không có loại TRIGGER/DEPLOY/MODULE: TRIGGER và DEPLOY cùng id gộp làm một, lấy mốc muộn hơn). Khác với khoá của CHANGED, vốn có loại (``TRIGGER:<id>``)."""
     ids = [f"{module_token(registration.strategy)}_{registration.symbol}_{registration.trigger_tf}"]
     ids += [f"{module_token(ref.name)}_{registration.symbol}_{ref.timeframe}" for ref in registration.refs]
     return (*ids, "GLOBAL:WARMUP", "GLOBAL:CANDLES")  # hai cụm GLOBAL nằm trong dấu vân tay nên cũng cắt mốc
@@ -1587,4 +1591,195 @@ def run_load_config(path: Path = CONFIG_PATH, *, replace: bool = False) -> int:
         LOGGER.critical("event=config_error error=%s", exc)
         return 1
     LOGGER.info("event=config_loaded version=%d replace=%s", version, replace)
+    return 0
+
+
+# -- lệnh quản trị config (2d): xem, sửa, chép, xuất, dọn -----------------------------------------------------------------------------------------------
+# Mọi lệnh sửa đi qua MỘT lần ``edit_clusters`` (nguyên tử: ``_changed_at`` từ Redis TIME, LOG, đúng một HSET lên CHANGED) sau khi kiểm TOÀN BỘ kết quả bằng ``parse_plan``; sai thì không có gì lên Redis.
+_WIDE_FIELDS: dict[str, tuple[str, ...] | None] = {"GLOBAL:WARMUP": None, "GLOBAL:CANDLES": ("snapshot_bars",)}  # field RỘNG: đổi là cfg của (gần) mọi cặp đổi; None = mọi field của cụm
+_COLD_WAY = "stop every DE process, run `python -m de.src.main --load-config FILE --replace`, then start them all"
+
+
+class ConfigRefused(ValueError):
+    """Lệnh quản trị bị từ chối vì một quy tắc (trường lạnh, sửa rộng thiếu ``--yes``, cụm không có...): không có gì được ghi."""
+
+
+def _cluster_kind(label: str) -> str:
+    return label.partition(":")[0]
+
+
+def _require_snapshot(client: redis.Redis, prefix: str) -> tuple[int, dict[str, dict[str, str]]]:
+    snapshot = read_clusters(client, prefix)
+    if snapshot is None:
+        raise ConfigRefused("no config on Redis; run `python -m de.src.main --load-config`")
+    return snapshot
+
+
+def _plan_of(clusters: dict[str, dict[str, str]], servers: dict[str, dict[str, Any]]) -> Plan:
+    return parse_plan(clusters_to_doc(clusters), servers)
+
+
+def _is_wide(label: str, field_name: str) -> bool:
+    if label not in _WIDE_FIELDS:
+        return False
+    names = _WIDE_FIELDS[label]
+    return names is None or field_name in names
+
+
+def config_list(client: redis.Redis, prefix: str) -> list[str]:
+    """Mỗi cụm một dòng ``NHÃN  changed_at=<giờ Redis của lần đổi cuối>``; dòng đầu là phiên bản hiện tại."""
+    version, clusters = _require_snapshot(client, prefix)
+    lines = [f"version={version} clusters={len(clusters)}"]
+    lines.extend(f"{label}  changed_at={clusters[label].get('_changed_at', '?')}" for label in sorted(clusters))
+    return lines
+
+
+def config_show(client: redis.Redis, prefix: str, label: str, field_name: str | None = None) -> list[str]:
+    """Các dòng ``field=giá trị`` của một cụm (hoặc đúng một field). Cụm hoặc field không có thì ``ConfigRefused``. Cụm không chứa bí mật: mật khẩu Redis chỉ ở yaml (``redis.servers``)."""
+    _, clusters = _require_snapshot(client, prefix)
+    if label not in clusters:
+        raise ConfigRefused(f"no cluster '{label}' (see --config-list)")
+    fields = clusters[label]
+    if field_name is not None:
+        if field_name not in fields:
+            raise ConfigRefused(f"cluster '{label}' has no field '{field_name}'")
+        return [f"{field_name}={fields[field_name]}"]
+    return [f"{key}={fields[key]}" for key in sorted(fields)]
+
+
+def _changed_pairs(old: Plan, new: Plan) -> int:
+    return sum(1 for pair, cfg in new.cfgs.items() if old.cfgs.get(pair) != cfg) + sum(1 for pair in old.cfgs if pair not in new.cfgs)
+
+
+def config_set(client: redis.Redis, local: dict[str, Any], label: str, assignments: Sequence[str], *, yes: bool = False) -> list[str]:
+    """``--config-set``: đổi một hay nhiều field của MỘT cụm đang có. Từ chối (không ghi gì): field LẠNH (cả khi ``yes``), sửa RỘNG (WARMUP, ``snapshot_bars``) thiếu ``yes``, field bắt đầu bằng ``_``,
+    kết quả không qua ``parse_plan``. Không field nào đổi giá trị thì không ghi (không tạo thay đổi giả). Trả về các dòng kết quả."""
+    prefix = local["store"]["key_prefix"]
+    _, clusters = _require_snapshot(client, prefix)
+    if label not in clusters:
+        raise ConfigRefused(f"no cluster '{label}' to edit (--config-copy creates a trigger, module or deploy)")
+    updates: dict[str, str] = {}
+    for item in assignments:
+        field_name, separator, text = item.partition("=")
+        field_name = field_name.strip()
+        if not separator or not field_name:
+            raise ConfigRefused(f"'{item}' is not field=value")
+        if field_name.startswith("_"):
+            raise ConfigRefused(f"'{field_name}' is a system field and cannot be edited")
+        if field_name in COLD_FIELDS.get(label, ()):
+            raise ConfigRefused(f"{label}.{field_name} is a cold field and --config-set never changes it (not even with --yes): {_COLD_WAY}")
+        updates[field_name] = encode_value(decode_value(text.strip()))
+    changes = {name: value for name, value in updates.items() if clusters[label].get(name) != value}
+    if not changes:
+        return [f"no change: {label} already has these values (nothing written)"]
+    edited = {key: {**fields, **changes} if key == label else dict(fields) for key, fields in clusters.items()}
+    old_plan, new_plan = _plan_of(clusters, local["servers"]), _plan_of(edited, local["servers"])
+    pairs = _changed_pairs(old_plan, new_plan)
+    wide = sorted(name for name in changes if _is_wide(label, name))
+    if wide and not yes:
+        raise ConfigRefused(
+            f"{label}.{', '.join(wide)} is a wide edit: it changes the cfg of {pairs} of {len(new_plan.cfgs)} pairs, so each module result of those pairs is deleted and recomputed; "
+            "nothing written; repeat with --yes if that is intended"
+        )
+    version = edit_clusters(client, prefix, {label: changes})
+    return [f"version={version} {label} " + " ".join(f"{name}={value}" for name, value in changes.items()), f"pairs with a new cfg: {pairs} of {len(new_plan.cfgs)}"]
+
+
+def config_copy(client: redis.Redis, local: dict[str, Any], source: str, target: str) -> list[str]:
+    """``--config-copy``: chép một DEPLOY hoặc một MODULE sang id mới (cùng loại, chưa có). Chép DEPLOY chép luôn TRIGGER cùng id (một DEPLOY không đứng một mình), đổi ``trigger`` theo id mới, và đổi symbol của mỗi MODULE
+    nó tham chiếu sang symbol của id mới (MODULE đó chưa có thì được tạo, bản sao của MODULE cũ). Toàn bộ kết quả phải qua ``parse_plan`` rồi mới ghi, trong MỘT lần ``edit_clusters``. Cụm TRIGGER hoặc GLOBAL không chép riêng được."""
+    prefix = local["store"]["key_prefix"]
+    _, clusters = _require_snapshot(client, prefix)
+    if source not in clusters:
+        raise ConfigRefused(f"no cluster '{source}' (see --config-list)")
+    kind, _, source_id = source.partition(":")
+    if kind not in ("DEPLOY", "MODULE"):
+        raise ConfigRefused("only a DEPLOY (with its TRIGGER) or a MODULE can be copied; copy the DEPLOY to copy its trigger")
+    target_id = target.partition(":")[2]
+    if _cluster_kind(target) != kind or not _CLUSTER_ID.fullmatch(target_id):
+        raise ConfigRefused(f"'{target}' must be {kind}:<TOKEN>_<SYMBOL>_<TF>")
+    if target in clusters:
+        raise ConfigRefused(f"cluster '{target}' already exists (--config-set edits it)")
+
+    def plain(label: str) -> dict[str, str]:
+        return {key: value for key, value in clusters[label].items() if not key.startswith("_")}
+
+    created = {target: plain(source)}
+    if kind == "DEPLOY":
+        if f"TRIGGER:{target_id}" in clusters:
+            raise ConfigRefused(f"cluster 'TRIGGER:{target_id}' already exists")
+        new_symbol = target_id.split("_")[1]
+        created[f"TRIGGER:{target_id}"] = plain(f"TRIGGER:{source_id}")
+        refs = []
+        for ref in decode_value(created[target]["trends"]):
+            token, _, frame = ref.partition(":")[2].split("_")
+            moved = f"MODULE:{token}_{new_symbol}_{frame}"
+            refs.append(moved)
+            if moved not in clusters and ref in clusters:
+                created[moved] = plain(ref)
+        created[target] = {**created[target], "trigger": f"TRIGGER:{target_id}", "trends": encode_value(refs)}
+    _plan_of({**clusters, **created}, local["servers"])
+    version = edit_clusters(client, prefix, created)
+    return [f"version={version} copied {source} to {target}: " + ", ".join(sorted(created))]
+
+
+def config_export(client: redis.Redis, prefix: str, path: Path) -> list[str]:
+    """``--config-export FILE``: ghi MỌI cụm ra yaml dạng văn bản (không field ``_``), nạp lại được bằng ``--load-config FILE --replace``. File không có bí mật (không có ``redis``). Từ chối ghi đè file có sẵn."""
+    version, clusters = _require_snapshot(client, prefix)
+    document = clusters_to_doc({label: {key: value for key, value in fields.items() if not key.startswith("_")} for label, fields in clusters.items()})
+    try:
+        handle = path.open("x", encoding="utf-8")  # "x": không ghi đè file có sẵn
+    except FileExistsError:
+        raise ConfigRefused(f"{path} already exists") from None
+    with handle:
+        yaml.safe_dump(document, handle, sort_keys=False, allow_unicode=True)
+    return [f"exported version={version}: {len(clusters)} clusters to {path}"]
+
+
+def purge_stale_rows(client: redis.Redis, plan: Plan, output: redis.Redis, *, dry_run: bool) -> list[str]:
+    """``--purge-stale [--dry-run]``: với từng LIST kết quả module (chiến lược và yếu tố trend) của config hiện tại, bỏ (hoặc chỉ đếm khi ``dry_run``) các mốc có ``cfg`` khác cfg đang chạy. Tín hiệu cuối không bị chạm.
+    Trả về mỗi key có hàng cũ một dòng và dòng tổng."""
+    lines: list[str] = []
+    total = 0
+    strategy_tokens = {module_token(name) for name in plan.strategies}
+    for pair, cfg in sorted(plan.cfgs.items()):
+        prefix = plan.output["strategy_prefix" if pair.module in strategy_tokens else "trend_prefix"]
+        key = pair_list_key(prefix, pair.symbol, pair.timeframe, pair.module)
+        stale = purge_list_hash(output, key, cfg, dry_run=dry_run)
+        if stale:
+            lines.append(f"{key} stale={stale}")
+            total += stale
+    lines.append(f"{'would delete' if dry_run else 'deleted'} {total} stale rows in {len(lines)} keys")
+    return lines
+
+
+def run_config_command(command: str, arguments: Sequence[str], *, yes: bool = False, target: str = "", dry_run: bool = False) -> int:
+    """Lối vào của các lệnh quản trị (``main --config-*`` / ``--purge-stale``): in kết quả ra stdout, lỗi ra stderr, mã thoát 0 hoặc 1. Chỉ cluster và field được in, không bao giờ in ``redis.servers``."""
+    local = load_bootstrap()
+    prefix = local["store"]["key_prefix"]
+    client = _store_client(local["store"])
+    try:
+        if command == "list":
+            lines = config_list(client, prefix)
+        elif command == "show":
+            lines = config_show(client, prefix, arguments[0], arguments[1] if len(arguments) > 1 else None)
+        elif command == "set":
+            lines = config_set(client, local, arguments[0], arguments[1:], yes=yes)
+        elif command == "copy":
+            lines = config_copy(client, local, arguments[0], target)
+        elif command == "export":
+            lines = config_export(client, prefix, Path(arguments[0]))
+        else:
+            plan = fetch_plan(local, client=client)[1]
+            output = make_client(host=plan.output["host"], port=plan.output["port"], password=plan.output["password"], db=plan.output["db"])
+            try:
+                lines = purge_stale_rows(client, plan, output, dry_run=dry_run)
+            finally:
+                output.close()
+    except (ConfigRefused, KeyError, TypeError, ValueError, RuntimeError, OSError, redis.RedisError) as exc:
+        print(f"refused: {exc}" if isinstance(exc, ConfigRefused) else f"error: {type(exc).__name__}: {exc}", file=sys.stderr)
+        return 1
+    finally:
+        client.close()
+    print("\n".join(lines))
     return 0

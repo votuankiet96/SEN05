@@ -1,5 +1,6 @@
 """Lối vào mỏng của một tiến trình DE: ``python -m de.src.main --runner --lane <module>`` (chạy MỘT chiến lược hoặc MỘT yếu tố trend đã đăng ký ở config trên nến của nguồn, ghi kết quả
-vào db0), ``--publisher`` (đọc kết quả module và nến, ra tín hiệu cuối vào db0 và báo kênh) hoặc ``--load-config [FILE]`` (nạp các cụm của de_config.yaml hoặc một file ``--config-export`` lên Redis rồi thoát).
+vào db0), ``--publisher`` (đọc kết quả module và nến, ra tín hiệu cuối vào db0 và báo kênh) hoặc ``--load-config [FILE]`` (nạp các cụm của de_config.yaml hoặc một file ``--config-export`` lên Redis rồi thoát), hoặc một lệnh quản trị config: ``--config-list``, ``--config-show CỤM [FIELD]``, ``--config-set CỤM field=giá_trị...
+[--yes]``, ``--config-copy CỤM --to CỤM_MỚI``, ``--config-export FILE``, ``--purge-stale [--dry-run]``.
 
 Chỉ đọc tham số dòng lệnh, bắt SIGTERM rồi giao cho ``configuration.run_runner`` / ``run_publisher`` / ``run_load_config``: mọi điều phối nằm ở configuration.py. Redis là nguồn config: tiến trình khởi động mà
 Redis chưa có config thì ghi ``config_error`` và dừng (không bao giờ tự nạp yaml); nạp lần đầu và nạp lại từ file là ``--load-config`` (cần ``--replace`` khi Redis đã có cụm).
@@ -40,7 +41,16 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
     role.add_argument("--runner", action="store_true", help="chạy MỘT chiến lược hoặc MỘT yếu tố trend (khoá ở strategies: hoặc trends: của config) và ghi kết quả vào db0 của DE")
     role.add_argument("--publisher", action="store_true", help="đọc kết quả module và nến, ra tín hiệu cuối vào db0 của DE và báo kênh")
     role.add_argument("--load-config", nargs="?", const="", default=None, metavar="FILE", help="nạp các cụm của de_config.yaml (mặc định) hoặc của FILE (yaml hoặc --config-export) lên Redis rồi thoát")
+    role.add_argument("--config-list", action="store_true", help="liệt kê các cụm config trên Redis và phiên bản của lần đổi cuối")
+    role.add_argument("--config-show", nargs="+", metavar=("CỤM", "FIELD"), help="in các field của một cụm (hoặc một field)")
+    role.add_argument("--config-set", nargs="+", metavar=("CỤM", "field=giá_trị"), help="đổi field của một cụm đang có (kiểm trọn kết quả rồi ghi nguyên tử)")
+    role.add_argument("--config-copy", metavar="CỤM", help="chép một cụm TRIGGER, MODULE hoặc DEPLOY sang id mới (kèm --to)")
+    role.add_argument("--config-export", metavar="FILE", help="xuất mọi cụm ra file yaml (không có bí mật)")
+    role.add_argument("--purge-stale", action="store_true", help="dọn hàng kết quả module có cfg khác cfg đang chạy (kèm --dry-run để chỉ đếm)")
     parser.add_argument("--replace", action="store_true", help="--load-config: cho phép ghi đè khi Redis đã có cụm")
+    parser.add_argument("--yes", action="store_true", help="--config-set: xác nhận sửa RỘNG (warmup, snapshot_bars) làm tính lại mọi cặp bị ảnh hưởng")
+    parser.add_argument("--to", default="", metavar="CỤM_MỚI", help="--config-copy: nhãn của cụm mới")
+    parser.add_argument("--dry-run", action="store_true", help="--purge-stale: chỉ đếm, không xoá")
     parser.add_argument("--lane", type=_lane_text, default="", help="runner: tên module (vd ma_cross, macd)")
     args = parser.parse_args(list(argv))
     if args.runner:
@@ -50,6 +60,16 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
         parser.error("--lane is for --runner only")
     if args.replace and args.load_config is None:
         parser.error("--replace is for --load-config only")
+    if args.yes and not args.config_set:
+        parser.error("--yes is for --config-set only")
+    if args.dry_run and not args.purge_stale:
+        parser.error("--dry-run is for --purge-stale only")
+    if bool(args.to) != bool(args.config_copy):
+        parser.error("--to goes with --config-copy (and only with it)")
+    if args.config_set and len(args.config_set) < 2:
+        parser.error("--config-set needs a cluster and at least one field=value")
+    if args.config_show and len(args.config_show) > 2:
+        parser.error("--config-show takes a cluster and optionally one field")
     return args
 
 
@@ -60,6 +80,18 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.load_config is not None:
         return configuration.run_load_config(Path(args.load_config) if args.load_config else configuration.CONFIG_PATH, replace=args.replace)
+    if args.config_list:
+        return configuration.run_config_command("list", ())
+    if args.config_show:
+        return configuration.run_config_command("show", args.config_show)
+    if args.config_set:
+        return configuration.run_config_command("set", args.config_set, yes=args.yes)
+    if args.config_copy:
+        return configuration.run_config_command("copy", (args.config_copy,), target=args.to)
+    if args.config_export:
+        return configuration.run_config_command("export", (args.config_export,))
+    if args.purge_stale:
+        return configuration.run_config_command("purge", (), dry_run=args.dry_run)
     if args.publisher:
         return configuration.run_publisher()
     return configuration.run_runner(lane=args.lane)

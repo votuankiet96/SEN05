@@ -5,6 +5,7 @@ Tài liệu này là bản kiến trúc chung và quy chuẩn duy nhất của r
 `de/` (DE chạy thật).
 > [2026-12-22] Văn bản dưới đây mô tả máy `og18`; DE nay chạy trên máy `de8` (production, thay og18; DEC-DE-20261222-001). Nội dung nhắc og18 là lịch sử, không sửa.
 
+> [2026-12-23] TASK-DE-20261223-002 (Pha 2, nhánh `de-config-hot`, chưa triển khai): config nay là các cụm trên Redis, mục 7.1 viết lại; các chỗ khác còn nhắc `upload_config`, `config_uploaded`, `keep_versions`, `L_CONFIG:{phiên bản}` hay sửa yaml rồi `--load-config` là mô tả của bản đang chạy trước Pha 2 (lịch sử), đọc theo 7.1.
 > Tài liệu thiết kế đã duyệt của module DE, trước đây là `CLAUDE.md` (đổi tên ngày 2026-12-20, TASK-DE-20261220-001). Số mục 1-11 giữ nguyên: "CLAUDE.md mục X" trong hồ sơ cũ là mục X ở đây.
 > Chỉ dẫn cho agent (quyền, quy trình, vai) thuộc AGE và `catchup.md`, không nằm ở đây. Nhật ký thay đổi theo ngày (16/11-06/12/2026) ở Phụ lục A; số đo bổ sung ở Phụ lục B; hệ thống liên quan ở Phụ lục C.
 > Các dòng đánh dấu `[added from memory ...]` được thêm từ auto-memory lúc chuyển đổi; mọi chữ khác là nguyên văn bản cũ.
@@ -649,29 +650,28 @@ là đồng hồ THẬT, không phải giờ nến hay giờ ảo (mục 4.3 lu�
 
 ## 7. `de_config.yaml`, vận hành và launcher
 
-### 7.1 Config có phiên bản trên Redis
+### 7.1 Config "nóng" theo cụm trên Redis (TASK-DE-20261223-002, Pha 2)
 
-`de/src/de_config.yaml` (**gitignored**, có mật khẩu Redis) là **nguồn**. Mỗi
-tiến trình khi khởi động nạp nó lên Redis (`upload_config`: chỉ tạo phiên bản mới khi
-nội dung khác phiên bản mới nhất), rồi **đọc config từ Redis** (`fetch_plan`). Hệ quả:
+**Redis là nguồn config.** Tiến trình DE KHÔNG đọc yaml lúc chạy và không bao giờ tự nạp yaml: khởi động mà Redis chưa có config thì ghi `event=config_error` ("no config on Redis") và dừng. Yaml chỉ vào Redis qua lệnh `--load-config`.
 
-- Sửa `de_config.yaml` rồi chạy
-  `./.venv/bin/python -m de.src.main --load-config` là mọi tiến trình đang
-  chạy dùng ngay, **không cần restart**. Config sai thì không có gì lên Redis.
-- Hai mục chỉ ở file, không nạp lên Redis: `redis.servers` (địa chỉ và mật khẩu mọi
-  Redis) và `redis.store` (nơi cất config: `server`, `db`, `key_prefix: L_CONFIG`,
-  `keep_versions`). Config trên Redis = LIST `L_CONFIG` giữ số phiên bản, HASH
-  `L_CONFIG:{phiên bản}` giữ văn bản trong field `config`, không hết hạn.
-- `run_de.sh` KHÔNG có mục nạp config (bỏ 2026-11-26): nạp nóng bằng đúng lệnh trên. Restart DE (mục 3 của launcher) cũng nạp `de_config.yaml` hiện tại vì mỗi tiến trình nạp nó lên Redis lúc khởi động
-  (chỉ tạo phiên bản mới khi nội dung khác), nhưng phải dừng cả DE.
+- **Cụm.** Mỗi cụm là một HASH phẳng `{prefix}:{NHÃN}` (prefix = `redis.store.key_prefix`, `L_CONFIG`) gồm các field `tên=chuỗi`:
+  - `GLOBAL:CANDLES|OUTPUT|WARMUP|LIVE|TRADING_HOURS`;
+  - `TRIGGER:<id>` (chiến lược sinh tín hiệu thô: `type`, `file`, `rev`, tham số), `MODULE:<id>` (yếu tố trend: `name`, `type`, `rev`, tham số), `DEPLOY:<id>` (một trigger triển khai cùng các MODULE nó tham chiếu: `enabled`, `trigger`, `trends`, `order_type`, `atr_period`, `max_shift_bars`, `trend_wait_seconds`, `validity_seconds` hoặc `validity_bars`);
+  - id có dạng `<TOKEN>_<SYMBOL>_<KHUNG>` (vd `MACROSS_US30_M10`); `DEPLOY:<id>.trigger` phải đúng `TRIGGER:<id>`;
+  - field bắt đầu bằng `_` là của hệ thống (`_changed_at` = giờ Redis `TIME` của lần sửa cuối), bị bỏ qua khi kiểm và khi tính dấu vân tay.
+- **Thông báo.** `{prefix}:CHANGED` là HASH: một field cho mỗi cụm (số phiên bản của lần đổi cuối) và `_version`. Mỗi lần sửa ghi đúng MỘT `HSET` lên nó trong cùng lệnh nguyên tử (Lua `edit_clusters`) với dữ liệu; tiến trình chỉ nghe `__keyspace@db__:{prefix}:CHANGED` (sự kiện `hset`). `{prefix}:LOG` là LIST (`version|giờ|cụm|field|cũ|mới`, tối đa 10 000 dòng). Đọc config là MỘT script Lua chỉ đọc (ảnh chụp nguyên tử). Sự kiện phát lại (nạp AOF, nghe lại) vô hại: tiến trình so `_version` và bỏ qua phiên bản không mới hơn.
+- **Đổi nóng.** Tiến trình thấy `CHANGED` thì đọc ảnh chụp, kiểm trọn nó (`parse_plan`); sai thì giữ việc đang chạy và ghi `config_error action=keep_running_job`. Hợp lệ thì chỉ cặp nào có `cfg` mới được dọn và tính lại (`config_reload_skipped` cho phần còn lại). `cfg` = 16 hex đầu của SHA-256 trên các dòng `field=giá trị` đã sắp của cụm TRIGGER/MODULE (không có field `_`) cùng quy tắc warm-up và `snapshot_bars`; mọi hàng `L_DE_*` và `L_MODULE_TREND_*` mang `cfg`, bộ đọc bỏ hàng có `cfg` khác (`module_rows_stale`). Tín hiệu cuối `L_CHANNEL_*` không bao giờ bị dọn. **Quy tắc D1(a):** sau một thay đổi chỉ phát tín hiệu của nến ĐÓNG tại hoặc sau `_changed_at` muộn nhất của các cụm ô đó phụ thuộc (DEPLOY, TRIGGER, MODULE tham chiếu, `GLOBAL:WARMUP`, `GLOBAL:CANDLES`).
+- **Trường LẠNH** (`configuration.COLD_FIELDS`): `GLOBAL:OUTPUT` (`server, db, key_trend, key_raw, key_final, side_BUY, side_SELL`), `GLOBAL:CANDLES` (`server, db, key_prefix, symbols, timeframes`), `GLOBAL:TRADING_HOURS` (`server, db, key_prefix`). Chúng chỉ đổi qua: DỪNG mọi tiến trình DE, `--load-config FILE --replace`, rồi bật lại tất cả. `--config-set` từ chối chúng (kể cả có `--yes`); tiến trình đang chạy mà thấy chúng đổi thì ghi `config_error` và thoát mã 1. Trường RỘNG (`GLOBAL:WARMUP`, `GLOBAL:CANDLES.snapshot_bars`) đổi làm tính lại gần như mọi cặp nên `--config-set` đòi `--yes`.
+- **Thứ tự đăng ký cố định**, không phụ thuộc thứ tự khoá của tài liệu: DEPLOY theo (độ dài khung, thứ tự symbol trong `GLOBAL:CANDLES.symbols`, id); chiến lược theo tên; yếu tố trend theo (tên, khung, symbol).
+- **Yaml chỉ giữ hai mục** `redis.servers` (địa chỉ và mật khẩu mọi Redis) và `redis.store` (`server`, `db`, `key_prefix`): không lên Redis, đọc từ file mỗi lần cần nối. Phần còn lại của yaml (`global`, `triggers`, `modules`, `deploys`) chỉ được nạp bằng `--load-config`.
 
-File config mẫu: `de/src/de_config.example.yaml` (bản cũ đã xoá 2026-11-18, ở `~/de_backups/*.example.yaml.deleted_20261118`; tạo lại
-2026-11-25; xoá khỏi bản đẩy 2026-11-26 rồi tạo lại 2026-11-27 theo lệnh chủ hệ, chỉnh theo cấu trúc config v22: nguồn nến khai thẳng ở `redis.candles`, không còn `redis.enabled` và `sources:`). Không có bí mật nào, mật khẩu để `""`; `.gitignore` chỉ chặn `de_config.yaml` thật nên file mẫu đẩy lên GitHub được. Dựng config cho một
-máy mới: `cp de/src/de_config.example.yaml de/src/de_config.yaml`, thay địa chỉ và mật khẩu Redis, rồi `--load-config`. Bản mẫu chỉ có 4 profile tiêu biểu
-(`ma_cross` m5, m30, h1 và `combo` m30), bản đang chạy có đủ 10 (mục 1); các tham số, `trends`, `warmup` và `output` giống bản đang chạy. Mẫu đã qua
-`parse_plan` ngày 2026-11-27 (phần chung giống hệt config thật, trừ máy chủ Redis và số profile) nhưng CHƯA có test tự động giữ nó khớp với mã: đổi cấu trúc config thì phải sửa cả file mẫu (bản 25/11 đã lỗi thời sau các đợt đổi 26/11 mà không ai hay).
+**Lệnh** (`./.venv/bin/python -m de.src.main ...`): `--load-config [FILE] [--replace]` (FILE là yaml hoặc file `--config-export`; Redis đã có cụm thì bắt buộc `--replace`; kiểm trọn trước khi ghi); `--config-list`; `--config-show CỤM [FIELD]`; `--config-set CỤM field=giá_trị... [--yes]` (kiểm trọn kết quả bằng `parse_plan`, một lần ghi nguyên tử; giá trị không đổi thì không ghi); `--config-copy DEPLOY:<id> --to DEPLOY:<id mới>` (chép luôn TRIGGER cùng id và các MODULE tham chiếu đổi sang symbol mới) hoặc chép một MODULE; `--config-export FILE` (mọi cụm, không có bí mật); `--purge-stale [--dry-run]` (đếm hoặc xoá hàng kết quả module có `cfg` khác cfg đang chạy). Nạp file mới: `python -m de.src.migrate_config <yaml cũ> <yaml mới>` chuyển yaml lồng của Pha 1 sang dạng cụm (một lần, quyền 600, không in nội dung). Sửa tay bằng `redis-cli` KHÔNG qua CHANGED nên không được hỗ trợ.
 
-### 7.2 Cấu trúc config
+**Vận hành.** Hàng kết quả module ghi trước Pha 2 không có `cfg`: lần khởi động đầu sau triển khai dọn hết và tính lại từ nến nguồn (thời gian trên dữ liệu thật chưa đo: mục kiểm của D3). Đồng hồ máy Redis là đồng hồ của `_changed_at` (K1): de8 hiện KHÔNG đồng bộ NTP, phải đồng bộ trước khi triển khai. Đổi mã làm đổi kết quả của một module thì phải tăng `rev` của cụm đó (vào dấu vân tay), nếu không hàng cũ vẫn hợp lệ.
+
+File config mẫu: `de/src/de_config.example.yaml` hiện CHƯA có trong repo; mục 7.2 dưới đây là dạng LỒNG của Pha 1, dạng đầu vào của `migrate_config`.
+
+### 7.2 Cấu trúc config (dạng lồng của Pha 1: đầu vào của `migrate_config`; dạng chạy thật là các cụm của 7.1)
 
 ```yaml
 redis:
