@@ -32,7 +32,7 @@ from de.src.decision_engine import TrendRef, evaluate, register
 
 TEN, THIRTY = pd.Timedelta(minutes=10), pd.Timedelta(minutes=30)
 NOW = pd.Timestamp("2026-01-02 09:21:00", tz="UTC").timestamp()
-FINAL_KEY, RAW_KEY = "L_DE_MACROSS_US30_M10", "L_MODSTR_MACROSS_US30_M10"
+FINAL_KEY, RAW_KEY = "L_CHANNEL_MACROSS_US30_M10", "L_DE_MACROSS_US30_M10"
 RETENTION = 604800
 T = pd.Timestamp
 
@@ -68,9 +68,9 @@ class AuditScenario:
             factor = self.plan.trends[name]
             frame = pd.DataFrame({"bartime": self.trend["bartime"], "close_time": self.trend["bartime"] + THIRTY, "trend_bias": factor.function(self.trend, **factor.params).astype(float)})
             trends[name] = frame
-            put_rows(self.output, f"L_MODTRE_{name.upper()}_US30_M30", [(stamp_of(r.bartime), {"close_time": stamp_of(r.close_time), "trend_bias": str(int(r.trend_bias))}) for r in frame.itertuples()])
+            put_rows(self.output, f"L_MODULE_TREND_{name.upper()}_US30_M30", [(stamp_of(r.bartime), {"close_time": stamp_of(r.close_time), "trend_bias": str(int(r.trend_bias))}) for r in frame.itertuples()])
             for r in frame.itertuples():
-                self.set_written(f"L_MODTRE_{name.upper()}_US30_M30", stamp_of(r.bartime), 2 * 500 * 1800, epoch(r.bartime + THIRTY) + 7.0 + 0.05)
+                self.set_written(f"L_MODULE_TREND_{name.upper()}_US30_M30", stamp_of(r.bartime), 2 * 500 * 1800, epoch(r.bartime + THIRTY) + 7.0 + 0.05)
         for stamp in self.raw_stamps:
             self.set_written(RAW_KEY, stamp, 2 * 500 * 600, epoch(T(stamp) + TEN) + 5.0 + 0.06)
 
@@ -342,7 +342,7 @@ def test_each_card_tells_which_trend_bar_was_used_and_when_things_happened(scn: 
 
 
 def test_A_a_closed_bar_without_a_stored_result_is_a_failure(scn: AuditScenario) -> None:
-    scn.remove("L_MODTRE_MACD_US30_M30", stamp_of(scn.trend["bartime"].iloc[-20]))
+    scn.remove("L_MODULE_TREND_MACD_US30_M30", stamp_of(scn.trend["bartime"].iloc[-20]))
     out = scn.audit()
     assert status(out)["A"] == rules.BAD and "1 of" in out["verdict"][0]["text"]
     (item,) = found(out, "A", rules.BAD)
@@ -353,7 +353,7 @@ def to_new_ttl(scn: AuditScenario, now: float = NOW) -> None:
     """Dựng lại hạn lưu của MỌI hàng kết quả module như thể chúng được ghi SAU khi hạn đổi (cộng 3 ngày), giữ nguyên giờ ghi, đọc ở thời điểm ``now``."""
     seconds = {"M10": 600, "M30": 1800}
     for key in list(scn.output.pttl_ms):
-        if key.startswith(("L_MODSTR_", "L_MODTRE_")):
+        if key.startswith(("L_DE_", "L_MODULE_TREND_")):
             old_total = 2 * 500 * seconds[key.split(":")[0].rsplit("_", 1)[1]]
             written = NOW - (old_total * 1000 - scn.output.pttl_ms[key]) / 1000
             scn.output.pttl_ms[key] = int((old_total + 3 * 86400) * 1000 - (now - written) * 1000)
@@ -362,14 +362,14 @@ def to_new_ttl(scn: AuditScenario, now: float = NOW) -> None:
 def test_A_reads_the_write_time_the_same_for_the_old_and_the_new_result_ttl(scn: AuditScenario, monkeypatch: pytest.MonkeyPatch) -> None:
     stamp = stamp_of(scn.trend["bartime"].iloc[-30])
     tmu = epoch(scn.trend["bartime"].iloc[-30] + THIRTY) + 7.0
-    scn.set_written("L_MODTRE_MACD_US30_M30", stamp, OLD_TTL, tmu + 0.05)
+    scn.set_written("L_MODULE_TREND_MACD_US30_M30", stamp, OLD_TTL, tmu + 0.05)
     monkeypatch.setattr(rules, "RESULT_TTL_CHANGED_AT", T("2027-01-01"))   # mọi hàng tháng 1/2026 nằm TRƯỚC mốc đổi hạn: hạn cũ
     before = audit_data_verdict(scn)
     to_new_ttl(scn)
     monkeypatch.setattr(rules, "RESULT_TTL_CHANGED_AT", T("2025-12-01"))   # cũng các hàng đó nhưng nằm SAU mốc đổi hạn: hạn mới
     after = audit_data_verdict(scn)
     assert before == after and before[0] == rules.OK   # cùng phản ứng 0,05 s thì cùng kết luận, không lệch 3 ngày
-    scn.set_written("L_MODTRE_MACD_US30_M30", stamp, NEW_TTL, tmu + 2.0)   # hạn mới mà chậm 2 giây vẫn bị bắt (không bị hiểu thành giờ ghi ở tương lai và bỏ qua)
+    scn.set_written("L_MODULE_TREND_MACD_US30_M30", stamp, NEW_TTL, tmu + 2.0)   # hạn mới mà chậm 2 giây vẫn bị bắt (không bị hiểu thành giờ ghi ở tương lai và bỏ qua)
     assert status(scn.audit())["A"] == rules.WARN
 
 
@@ -392,17 +392,17 @@ def test_E_result_rows_older_than_three_days_are_read_with_the_right_ttl(scn: Au
 
 def test_A_a_slow_runner_is_a_look_and_a_backfill_is_only_information(scn: AuditScenario) -> None:
     tmu = epoch(scn.trend["bartime"].iloc[-30] + THIRTY) + 7.0
-    scn.set_written("L_MODTRE_MACD_US30_M30", stamp_of(scn.trend["bartime"].iloc[-30]), 2 * 500 * 1800, tmu + 2.0)
+    scn.set_written("L_MODULE_TREND_MACD_US30_M30", stamp_of(scn.trend["bartime"].iloc[-30]), 2 * 500 * 1800, tmu + 2.0)
     out = scn.audit()
     assert status(out)["A"] == rules.WARN and "came more than 0.5 s after Core saved the candle" in found(out, "A", rules.WARN)[0]["text"]
-    scn.set_written("L_MODTRE_MACD_US30_M30", stamp_of(scn.trend["bartime"].iloc[-30]), 2 * 500 * 1800, tmu + 3600.0)   # ghi bù sau restart, không phải phản ứng chậm
+    scn.set_written("L_MODULE_TREND_MACD_US30_M30", stamp_of(scn.trend["bartime"].iloc[-30]), 2 * 500 * 1800, tmu + 3600.0)   # ghi bù sau restart, không phải phản ứng chậm
     out = scn.audit()
     assert status(out)["A"] == rules.OK and "Not counted: 1 back-filled result(s)" in out["verdict"][0]["text"]
     assert found(out, "A", rules.INFO) and "written long after the candle" in found(out, "A", rules.INFO)[0]["text"]
 
 
 def test_B_a_stored_trend_bias_that_differs_from_the_replay_is_a_failure(scn: AuditScenario) -> None:
-    key = f"L_MODTRE_SMA20_US30_M30:{stamp_of(scn.trend['bartime'].iloc[-40])}"
+    key = f"L_MODULE_TREND_SMA20_US30_M30:{stamp_of(scn.trend['bartime'].iloc[-40])}"
     scn.output.hashes[key]["trend_bias"] = "0" if scn.output.hashes[key]["trend_bias"] != "0" else "1"
     out = scn.audit()
     assert status(out)["B"] == rules.BAD
@@ -568,7 +568,7 @@ def test_the_evidence_tables_hold_the_real_numbers_that_were_compared(scn: Audit
 
 def test_when_de_is_wrong_the_evidence_shows_the_wrong_numbers(scn: AuditScenario) -> None:
     scn.set_written(FINAL_KEY, scn.delayed, RETENTION, scn.baseline[scn.delayed] + 10.0)   # quyết sớm, mà tín hiệu này dùng nến trend cũ (sửa comment bên dưới) nên không được quyết sớm
-    key = f"L_MODTRE_SMA20_US30_M30:{stamp_of(scn.trend['bartime'].iloc[-2])}"
+    key = f"L_MODULE_TREND_SMA20_US30_M30:{stamp_of(scn.trend['bartime'].iloc[-2])}"
     scn.output.hashes[key]["trend_bias"] = "0" if scn.output.hashes[key]["trend_bias"] != "0" else "1"   # kết quả lưu sai (một trong các nến mới nhất, để hiện trong bảng ví dụ)
     bar = rules.used_trend_bars(scn.output.hashes[f"{FINAL_KEY}:{scn.delayed}"]["comment"])["macd"][1]
     scn.output.hashes[f"{FINAL_KEY}:{scn.delayed}"]["comment"] = scn.output.hashes[f"{FINAL_KEY}:{scn.delayed}"]["comment"].replace(f"macd@M30 bar {bar:%Y-%m-%d %H:%M}", f"macd@M30 bar {bar - THIRTY:%Y-%m-%d %H:%M}")   # dùng nhầm nến

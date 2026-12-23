@@ -74,7 +74,8 @@ from de.src.redis_connector import (
 from de.src.trading_hour import OUTSIDE, Rule, read_calendars
 from de.src.trading_hour import UNKNOWN as HOURS_UNKNOWN
 from de.src.util import (
-    ORDER_TYPES,
+    SIDES,
+    SUPPORTED_ORDER_TYPES,
     ModuleWriter,
     SignalWriter,
     as_utc,
@@ -379,27 +380,72 @@ def _source(candles_cfg: dict[str, Any], servers: dict[str, dict[str, Any]]) -> 
     )
 
 
+_OUTPUT_KEY_ROLES = ("trend_result", "strategy_signal", "final_signal")  # ba loại key đầu ra: yếu tố trend, tín hiệu thô của chiến lược, tín hiệu cuối cho OE
+_RETIRED_OUTPUT_KEYS = {  # khoá cũ của redis.output -> chỗ thay thế (bị TỪ CHỐI, không ánh xạ ngầm)
+    "strategy_prefix": "redis.output.keys.strategy_signal",
+    "trend_prefix": "redis.output.keys.trend_result",
+    "signal_prefix": "redis.output.keys.final_signal",
+    "channel_prefix": "nothing: there is no Pub/Sub channel and no ledger any more (the final signal is read by keyspace event); delete it",
+}
+
+
 def _output(redis_cfg: dict[str, Any], servers: dict[str, dict[str, Any]]) -> dict[str, Any]:
-    """Đọc ``redis.output``: Redis đầu ra của DE và MỘT db duy nhất cho mọi đầu ra (kết quả chiến lược ``strategy_prefix``, kết quả yếu tố trend ``trend_prefix``, tín hiệu cuối ``signal_prefix``, kênh và sổ ghi nhận mang tên kênh ``channel_prefix``)."""
+    """Đọc ``redis.output``: Redis đầu ra của DE và MỘT db duy nhất cho mọi đầu ra.
+    ``keys``: tên (tiền tố) ba loại key (``trend_result`` yếu tố trend, ``strategy_signal`` tín hiệu thô của chiến lược, ``final_signal`` tín hiệu cuối cho OE). ``side_codes``: BUY và SELL -> số nguyên dương khác nhau
+    (``tradeSide`` của tín hiệu cuối). ``order_types``: các loại lệnh được dùng, chọn trong ``util.SUPPORTED_ORDER_TYPES``. ``default_price_decimals``: số lẻ của symbol không khai ở ``live.price_decimals``.
+    Khoá cũ (``strategy_prefix``, ``trend_prefix``, ``signal_prefix``, ``channel_prefix``) bị từ chối, kèm chỗ thay thế."""
     cfg = require(redis_cfg, "output", "redis.output")
-    for key in ("server", "db", "strategy_prefix", "trend_prefix", "signal_prefix", "channel_prefix", "retention_seconds", "retention_max_entries"):
+    for old, replacement in _RETIRED_OUTPUT_KEYS.items():
+        if old in cfg:
+            raise ValueError(f"de_config.yaml: 'redis.output.{old}' is no longer accepted; use {replacement}")
+    for key in ("server", "db", "keys", "side_codes", "order_types", "default_price_decimals", "retention_seconds", "retention_max_entries"):
         require(cfg, key, f"redis.output.{key}")
-    for key in ("strategy_prefix", "trend_prefix", "signal_prefix", "channel_prefix"):
-        if not str(cfg[key]).strip():
-            raise ValueError(f"de_config.yaml: 'redis.output.{key}' must be configured")
-    key_prefixes = [str(cfg[key]).strip() for key in ("strategy_prefix", "trend_prefix", "signal_prefix", "channel_prefix")]
-    if len(set(key_prefixes)) != len(key_prefixes):
-        raise ValueError("de_config.yaml: 'redis.output.strategy_prefix', 'trend_prefix', 'signal_prefix' and 'channel_prefix' must differ from each other (they name different keys in the same db)")
+    keys_cfg = cfg["keys"]
+    if not isinstance(keys_cfg, dict) or set(keys_cfg) != set(_OUTPUT_KEY_ROLES):
+        raise ValueError(f"de_config.yaml: 'redis.output.keys' must map exactly {', '.join(_OUTPUT_KEY_ROLES)} to a key name")
+    names = {role: str(keys_cfg[role]).strip() for role in _OUTPUT_KEY_ROLES}
+    for role, name in names.items():
+        if not name or not re.fullmatch(r"[A-Za-z0-9]+(_[A-Za-z0-9]+)*", name):
+            raise ValueError(f"de_config.yaml: 'redis.output.keys.{role}' must be letters, digits and single underscores (e.g. SIGNAL_NAME), got '{keys_cfg[role]}'")
+    for first, second in ((a, b) for a in _OUTPUT_KEY_ROLES for b in _OUTPUT_KEY_ROLES if a != b):
+        if names[first] == names[second] or names[second].startswith(f"{names[first]}_"):
+            raise ValueError(
+                f"de_config.yaml: 'redis.output.keys.{first}' ({names[first]}) and 'keys.{second}' ({names[second]}) must differ and neither may be the other followed by '_...' "
+                "(they name different keys in the same db and a pattern for one would match the other)"
+            )
+    codes_cfg = cfg["side_codes"]
+    if not isinstance(codes_cfg, dict) or set(codes_cfg) != set(SIDES):
+        raise ValueError(f"de_config.yaml: 'redis.output.side_codes' must map exactly {' and '.join(SIDES)} to a number")
+    side_codes: dict[str, int] = {}
+    for side in SIDES:
+        code = codes_cfg[side]
+        if isinstance(code, bool) or not isinstance(code, int) or code <= 0:
+            raise ValueError(f"de_config.yaml: 'redis.output.side_codes.{side}' must be a positive integer, got {code!r}")
+        side_codes[side] = code
+    if len(set(side_codes.values())) != len(side_codes):
+        raise ValueError("de_config.yaml: 'redis.output.side_codes' must give BUY and SELL different numbers")
+    types_cfg = cfg["order_types"]
+    if not isinstance(types_cfg, list) or not types_cfg or not all(isinstance(item, str) for item in types_cfg):
+        raise TypeError("de_config.yaml: 'redis.output.order_types' must be a list of order types (at least one)")
+    order_types = tuple(item.strip().upper() for item in types_cfg)
+    unsupported = [item for item in order_types if item not in SUPPORTED_ORDER_TYPES]
+    if unsupported or len(set(order_types)) != len(order_types):
+        raise ValueError(f"de_config.yaml: 'redis.output.order_types' may list each of {', '.join(SUPPORTED_ORDER_TYPES)} once; got {', '.join(order_types)}")
+    default_decimals = cfg["default_price_decimals"]
+    if isinstance(default_decimals, bool) or not isinstance(default_decimals, int) or not 0 <= default_decimals <= 8:
+        raise ValueError(f"de_config.yaml: 'redis.output.default_price_decimals' must be an integer between 0 and 8, got {default_decimals!r}")
     retention = _int(cfg, "retention_seconds", "redis.output", 1)
     if retention > _MAX_SIGNAL_TTL_SECONDS:
         raise ValueError(f"redis.output.retention_seconds ({retention}) exceeds the 7-day maximum a signal may live ({_MAX_SIGNAL_TTL_SECONDS} seconds)")
     return {
         **_endpoint(servers, cfg["server"], "redis.output.server"),
         "db": _int(cfg, "db", "redis.output", 0),
-        "strategy_prefix": str(cfg["strategy_prefix"]).strip(),
-        "trend_prefix": str(cfg["trend_prefix"]).strip(),
-        "signal_prefix": str(cfg["signal_prefix"]).strip(),
-        "channel_prefix": str(cfg["channel_prefix"]).strip(),
+        "strategy_prefix": names["strategy_signal"],
+        "trend_prefix": names["trend_result"],
+        "signal_prefix": names["final_signal"],
+        "side_codes": side_codes,
+        "order_types": order_types,
+        "default_price_decimals": default_decimals,
         "retention_seconds": retention,
         "retention_max_entries": _int(cfg, "retention_max_entries", "redis.output", 1),
     }
@@ -550,7 +596,7 @@ def _profile_blocks(block: dict[str, Any], path: str) -> list[tuple[str, str, di
 
 
 def _profile(
-    name: str, label: str, block: dict[str, Any], path: str, trends: dict[str, TrendFactor], allowed: tuple[str, ...], operating: tuple[str, ...], warmup: Warmup
+    name: str, label: str, block: dict[str, Any], path: str, trends: dict[str, TrendFactor], allowed: tuple[str, ...], operating: tuple[str, ...], warmup: Warmup, order_types: tuple[str, ...]
 ) -> Profile:
     """Đọc và kiểm MỘT profile đã ghép đủ trường (``block``, đường dẫn ``path``): khung trigger, symbol, số nến dời, atr, hiệu lực, hạn chờ nến trend, loại lệnh và các yếu tố trend tham chiếu. ``label`` là tên dùng trong thông báo lỗi
     (tên chiến lược, kèm tên profile nếu chiến lược có nhiều profile)."""
@@ -567,8 +613,8 @@ def _profile(
         atr(_sample_candles(), atr_period)
     atr_bars = warmup.check(f"{path}.atr_period", atr_measured.bars)
     order_type = str(require(block, "order_type", f"{path}.order_type")).strip().upper()
-    if order_type not in ORDER_TYPES:
-        raise ValueError(f"de_config.yaml: '{path}.order_type' must be one of {', '.join(ORDER_TYPES)}, got '{order_type}'")
+    if order_type not in order_types:
+        raise ValueError(f"de_config.yaml: '{path}.order_type' must be one of redis.output.order_types ({', '.join(order_types)}), got '{order_type}'")
     references = require(block, "trend", f"{path}.trend")
     if not isinstance(references, dict) or not references:
         raise TypeError(f"de_config.yaml: '{path}.trend' must map trend name -> timeframe (at least one)")
@@ -589,7 +635,7 @@ def _profile(
 
 
 def _strategies(
-    config: dict[str, Any], trends: dict[str, TrendFactor], allowed: tuple[str, ...], operating: tuple[str, ...], warmup: Warmup
+    config: dict[str, Any], trends: dict[str, TrendFactor], allowed: tuple[str, ...], operating: tuple[str, ...], warmup: Warmup, order_types: tuple[str, ...], output_names: tuple[str, str, str]
 ) -> dict[str, Strategy]:
     """Đọc ``strategies``: mỗi chiến lược là tên -> {file, params, và một hay nhiều profile}. Mỗi profile (``profiles:``, bắt buộc) khai đủ {trigger, symbols,
     atr_period, max_shift_bars, validity_seconds hoặc validity_bars, trend_wait_seconds, order_type, trend} hoặc khai (hoặc kế thừa từ phần chung ở mức chiến lược) đủ chừng ấy trường. Mỗi (symbol, khung trigger)
@@ -619,13 +665,13 @@ def _strategies(
         profiles: list[Profile] = []
         for profile_name, profile_path, merged in _profile_blocks(block, path):
             label = f"{name}.{profile_name}"
-            profile = _profile(profile_name, label, merged, profile_path, trends, allowed, operating, warmup)
+            profile = _profile(profile_name, label, merged, profile_path, trends, allowed, operating, warmup, order_types)
             for symbol in profile.symbols:
                 slot = (module_token(name), symbol, profile.trigger)
                 if slot in owner:
                     raise ValueError(
                         f"de_config.yaml: profiles '{owner[slot]}' and '{label}' both run {symbol} on {profile.trigger}: each (strategy, symbol, trigger timeframe) needs exactly one profile "
-                        f"(the final signal key L_DE_{slot[0]}_{symbol}_{profile.trigger} has no profile name)"
+                        f"(the final signal key {output_names[2]}_{slot[0]}_{symbol}_{profile.trigger} has no profile name)"
                     )
                 owner[slot] = label
             profiles.append(profile)
@@ -681,7 +727,7 @@ def parse_plan(config: dict[str, Any], servers: dict[str, dict[str, Any]]) -> Pl
     output = _output(redis_cfg, servers)
 
     trends = _trends(config, warmup)
-    strategies = _strategies(config, trends, timeframes, operating, warmup)
+    strategies = _strategies(config, trends, timeframes, operating, warmup, output["order_types"], (output["strategy_prefix"], output["trend_prefix"], output["signal_prefix"]))
 
     live = require(config, "live", "live")
     log_level = str(require(live, "log_level", "live.log_level")).upper()
@@ -833,8 +879,8 @@ def build_decision_job(plan: Plan, local: dict[str, Any]) -> DecisionJob:
         },
         trend_pairs=tuple(sorted({pair for pair in routes if pair.module in trend_tokens})),
         sink={
-            **{key: output[key] for key in ("host", "port", "password", "db", "channel_prefix", "retention_seconds", "retention_max_entries")},
-            "key_prefix": output["signal_prefix"], "price_decimals": plan.price_decimals, **plan.timeouts,
+            **{key: output[key] for key in ("host", "port", "password", "db", "side_codes", "order_types", "retention_seconds", "retention_max_entries")},
+            "key_prefix": output["signal_prefix"], "price_decimals": plan.price_decimals, "default_price_decimals": output["default_price_decimals"], **plan.timeouts,
         },
         store=local["store"],
         schedule_source={**plan.trading_hours.source, **plan.timeouts},

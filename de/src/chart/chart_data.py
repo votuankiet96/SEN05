@@ -2,17 +2,17 @@
 Dữ liệu cho chart của DE: dựng JSON mà trang ``chart_page.html`` vẽ. File này CHỈ ĐỌC Redis và KHÔNG làm việc của engine.
 
 Một khung nhìn = (chiến lược, profile) x symbol. Trang gồm:
-    * pane giá (khung trigger): nến, dấu tín hiệu THÔ của chiến lược (chấm nhỏ, ở ``L_MODSTR_*``) và dấu tín hiệu CUỐI sau khi lọc trend (mũi tên BUY/SELL, ở ``L_DE_*``); tín hiệu thô mà không có mũi tên
+    * pane giá (khung trigger): nến, dấu tín hiệu THÔ của chiến lược (chấm nhỏ, ở ``{strategy_signal}_*``) và dấu tín hiệu CUỐI sau khi lọc trend (mũi tên BUY/SELL, ở ``{final_signal}_*``); tín hiệu thô mà không có mũi tên
       cuối là bị trend chặn (hoặc hết số nến dời, hoặc nến trend về trễ);
     * mỗi yếu tố trend của profile một pane ở KHUNG RIÊNG của nó: nến (trừ macd), đường chỉ báo của yếu tố (sma: SMA; break: đỉnh/đáy của N nến trước; macd: histogram) tính từ nến Redis bằng chính hàm của
-      ``de/src/indicator.py`` và tô màu theo bias đã lưu ở ``L_MODTRE_*`` (xanh +1, đỏ -1, xám 0 hoặc chưa có kết quả);
+      ``de/src/indicator.py`` và tô màu theo bias đã lưu ở ``{trend_result}_*`` (xanh +1, đỏ -1, xám 0 hoặc chưa có kết quả);
     * khi bấm vào một dấu: từng nến mà engine đã xét: yếu tố nào nhìn nến trend nào, bias bao nhiêu, có cùng chiều không.
 Trang thứ hai là trang AUDIT (``audit_data.py``, ``audit_rules.py``): kiểm DE có chạy đúng cơ chế keyspace và luật epoch không; bảng tín hiệu thô và cuối nằm trong ngăn chi tiết của trang đó. Phần đọc tín hiệu
 (``load_signals``) dùng chung cho hai trang.
 Ở khung trigger còn vẽ các đường TẠO RA tín hiệu thô của chiến lược theo tham số nó khai ở config (``strategy_series``): SMA nhanh/chậm (``fast_ma``/``slow_ma``) hoặc SMA (``ma_period``) trên pane giá, và MACD Histogram
 (``macd_fast``/``macd_slow``/``macd_signal``) ở một pane riêng ngay dưới pane giá (histogram tô theo dấu: dương xác nhận BUY, âm xác nhận SELL). ATR không vẽ.
 
-Nguồn dữ liệu (đều là lệnh ĐỌC): nến bằng ``data_engine.read_candles`` (Redis nguồn), kết quả chiến lược/yếu tố bằng ``data_engine.read_module``, tín hiệu cuối (List-Hash ``L_DE_*``) bằng ``read_signals``
+Nguồn dữ liệu (đều là lệnh ĐỌC): nến bằng ``data_engine.read_candles`` (Redis nguồn), kết quả chiến lược/yếu tố bằng ``data_engine.read_module``, tín hiệu cuối (List-Hash ``{final_signal}_*``) bằng ``read_signals``
 ở đây. Nến trend mà engine tham chiếu cho từng nến trigger được chọn bằng CHÍNH ``decision_engine.merge_closed_reference`` (không chép lại luật epoch). Gốc và số nến dời của một tín hiệu cuối đọc thẳng
 từ ``comment`` mà engine ghi (``signal bar <giờ>, fired +N bar(s)``), không phỏng đoán; comment kiểu cũ (không có ``trend:``) thì không biết gốc.
 
@@ -24,6 +24,7 @@ File này KHÔNG làm các việc sau:
 
 from __future__ import annotations
 
+import logging
 import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -37,7 +38,9 @@ from de.src import configuration
 from de.src.data_engine import STAMP_FORMAT, pair_list_key, read_candles, read_module
 from de.src.decision_engine import merge_closed_reference
 from de.src.indicator import macd_hist, prior_high, prior_low, sma
-from de.src.util import module_token
+from de.src.util import module_token, side_name
+
+LOGGER = logging.getLogger(__name__)
 
 # Sức chứa LIST nến của nguồn (Core giữ 1200): đọc nhiều hơn cũng không có. 300 nến ĐẦU chỉ để chỉ báo kịp ấm, không hiển thị.
 READ_BARS = 1200
@@ -171,8 +174,8 @@ def _source_of(plan: configuration.Plan, symbol: str) -> configuration.Source:
 # -- đọc Redis (chỉ lệnh đọc) --------------------------------------------------------------------------------------------------------------------
 
 
-def read_signals(client: redis.Redis, *, key_prefix: str, symbol: str, timeframe: str, strategy: str) -> list[tuple[str, dict[str, str]]]:
-    """Tín hiệu cuối DE đã ghi cho (chiến lược, symbol, khung trigger): [(mốc, field HASH)] tăng dần, key ``L_DE_{CHIẾN LƯỢC}_{SYMBOL}_{KHUNG}``; chỉ giữ dòng có field ``strategy`` là ``strategy``. HASH đã hết hạn thì bỏ."""
+def read_signals(client: redis.Redis, *, key_prefix: str, symbol: str, timeframe: str, strategy: str, side_codes: Mapping[str, int]) -> list[tuple[str, dict[str, str]]]:
+    """Tín hiệu cuối DE đã ghi cho (chiến lược, symbol, khung trigger): [(mốc, field HASH)] tăng dần, key ``{final_signal}_{CHIẾN LƯỢC}_{SYMBOL}_{KHUNG}``; ``tradeSide`` (số) được đổi thành BUY hoặc SELL theo ``side_codes``, dòng có số lạ bị bỏ; chỉ giữ dòng có field ``strategy`` là ``strategy``. HASH đã hết hạn thì bỏ."""
     list_key = pair_list_key(key_prefix, symbol, timeframe, module_token(strategy))
     stamps = client.lrange(list_key, 0, -1)
     if not stamps:
@@ -180,7 +183,15 @@ def read_signals(client: redis.Redis, *, key_prefix: str, symbol: str, timeframe
     pipe = client.pipeline(transaction=False)
     for stamp in stamps:
         pipe.hgetall(f"{list_key}:{stamp}")
-    rows = [(stamp, fields) for stamp, fields in zip(stamps, pipe.execute(), strict=True) if fields and str(fields.get("strategy", "")).lower() == strategy]
+    rows: list[tuple[str, dict[str, str]]] = []
+    for stamp, fields in zip(stamps, pipe.execute(), strict=True):
+        if not fields or str(fields.get("strategy", "")).lower() != strategy:
+            continue
+        side = side_name(fields.get("tradeSide", ""), side_codes)
+        if side is None:
+            LOGGER.warning("event=signal_side_unknown key=%s:%s tradeSide=%s", list_key, stamp, fields.get("tradeSide", ""))
+            continue
+        rows.append((stamp, {**fields, "tradeSide": side}))
     return sorted(rows, key=lambda row: row[0])
 
 
@@ -376,7 +387,7 @@ def final_rows(
         opened = pd.Timestamp(stamp)
         if opened < first:
             continue
-        side = "BUY" if str(fields.get("tradeSide", "")).upper() == "BUY" else "SELL"
+        side = str(fields["tradeSide"])  # read_signals already turned the stored number into BUY or SELL
         origin = origin_from_comment(str(fields.get("comment", "")), opened)
         expires = _number(fields.get("expirationTimestamp"))
         rows.append(
@@ -403,7 +414,7 @@ def final_rows(
 def raw_rows(
     results: pd.DataFrame, first: pd.Timestamp, length: pd.Timedelta, finals: list[dict[str, Any]], last_bar: pd.Timestamp, max_shift_bars: int, position: Mapping[pd.Timestamp, int]
 ) -> list[dict[str, Any]]:
-    """Tín hiệu thô của chiến lược (``L_MODSTR_*``) từ ``first`` trở đi thành dòng bảng/dấu. ``decidedAt`` = nến phát của tín hiệu cuối lấy nó làm gốc (None nếu chưa có); ``pending`` = nến mới nhất
+    """Tín hiệu thô của chiến lược (``{strategy_signal}_*``) từ ``first`` trở đi thành dòng bảng/dấu. ``decidedAt`` = nến phát của tín hiệu cuối lấy nó làm gốc (None nếu chưa có); ``pending`` = nến mới nhất
     còn cách nến tín hiệu không quá ``max_shift_bars`` nến (đếm theo ``position``) nên DE có thể còn đang chờ trend."""
     rows: list[dict[str, Any]] = []
     if results.empty or "signal" not in results.columns:
@@ -624,7 +635,7 @@ class Loaded:
 
 
 def load_signals(ctx: Context, req: ViewRequest, target: Target) -> Loaded | None:
-    """Đọc nến trigger, tín hiệu thô (``L_MODSTR_*``) và tín hiệu cuối (``L_DE_*``) rồi nối chúng; ghi tham số, số đếm và cảnh báo vào ``target.meta``. Chưa có nến trigger nào thì None (meta có cảnh báo)."""
+    """Đọc nến trigger, tín hiệu thô (``{strategy_signal}_*``) và tín hiệu cuối (``{final_signal}_*``) rồi nối chúng; ghi tham số, số đếm và cảnh báo vào ``target.meta``. Chưa có nến trigger nào thì None (meta có cảnh báo)."""
     plan, profile, meta = ctx.plan, target.profile, target.meta
     length = configuration.timeframe_duration(profile.trigger)
     trigger = read_candles(target.candles, symbol=req.symbol, timeframe=profile.trigger, key_prefix=target.source.key_prefix, snapshot_bars=READ_BARS)
@@ -637,7 +648,7 @@ def load_signals(ctx: Context, req: ViewRequest, target: Target) -> Loaded | Non
     shown = trigger.loc[window].reset_index(drop=True)
     first, last_bar = pd.Timestamp(shown["bartime"].iloc[0]), pd.Timestamp(shown["bartime"].iloc[-1])
     position = {pd.Timestamp(stamp): index for index, stamp in enumerate(trigger["bartime"])}
-    final = read_signals(target.output, key_prefix=plan.output["signal_prefix"], symbol=req.symbol, timeframe=profile.trigger, strategy=target.name)
+    final = read_signals(target.output, key_prefix=plan.output["signal_prefix"], symbol=req.symbol, timeframe=profile.trigger, strategy=target.name, side_codes=plan.output["side_codes"])
     raw = read_module(target.output, symbol=req.symbol, timeframe=profile.trigger, module=module_token(target.name), key_prefix=plan.output["strategy_prefix"], snapshot_bars=plan.snapshot_bars)
     events = _raw_events(raw, position)
     stored_from = pd.Timestamp(trigger["bartime"].iloc[max(0, len(trigger) - plan.snapshot_bars)])

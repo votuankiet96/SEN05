@@ -140,7 +140,7 @@ class Scenario:
         put_candles(self.candles, "US30", "M10", self.trigger)
         put_candles(self.candles, "US30", "M30", self.trend_frame)
         for name, frame in self.trends.items():
-            put_rows(self.output, f"L_MODTRE_{name.upper()}_US30_M30", stored_trend(frame))
+            put_rows(self.output, f"L_MODULE_TREND_{name.upper()}_US30_M30", stored_trend(frame))
         self.raw_buy, self.raw_sell = T("2026-01-01 12:00"), T("2026-01-01 20:00")
         self.signals = pd.DataFrame(
             {
@@ -152,7 +152,7 @@ class Scenario:
         )
         put_rows(
             self.output,
-            "L_MODSTR_MACROSS_US30_M10",
+            "L_DE_MACROSS_US30_M10",
             [(stamp_of(row.bartime), {"close_time": stamp_of(row.close_time), "signal": str(int(row.signal)), "reason": row.reason}) for row in self.signals.itertuples()],
         )
         refs = [TrendRef("macd", "M30", THIRTY), TrendRef("sma20", "M30", THIRTY)]
@@ -163,7 +163,7 @@ class Scenario:
         assert len(decided.fires) == 1, "the scenario must produce exactly one decided signal"
         self.fire = decided.fires[0]
         self.final_at = self.fire["bartime"]
-        put_rows(self.output, "L_DE_MACROSS_US30_M10", [(stamp_of(self.final_at), self.final_fields(self.fire))])
+        put_rows(self.output, "L_CHANNEL_MACROSS_US30_M10", [(stamp_of(self.final_at), self.final_fields(self.fire))])
         stores = {("127.0.0.1", 6379, 0): self.candles, ("127.0.0.1", 6380, 0): self.output, ("127.0.0.1", 6380, 3): FakeStore()}   # db3: lịch giao dịch do OE ghi (kịch bản này chưa có)
         self.context = chart_data.Context(7, plan(), lambda endpoint, db: stores[(endpoint["host"], int(endpoint["port"]), db)])
 
@@ -171,7 +171,7 @@ class Scenario:
     def final_fields(fire: pd.Series) -> dict[str, str]:
         close = fire["bartime"] + TEN
         return {
-            "symbol": "US30", "timeframe": "M10", "strategy": "ma_cross", "bartime": fire["bartime"].isoformat(), "tradeSide": "BUY" if fire["signal"] > 0 else "SELL", "orderType": "MARKET",
+            "symbol": "US30", "timeframe": "M10", "strategy": "ma_cross", "bartime": fire["bartime"].isoformat(), "tradeSide": "1" if fire["signal"] > 0 else "2", "orderType": "MARKET",
             "expirationTimestamp": str(int((close + pd.Timedelta(seconds=300) - T("1970-01-01")).total_seconds())), "clientOrderId": "ma_cross:M10:US30:20260101T122000Z",
             "comment": str(fire["signal_reason"]), "atr": repr(float(fire["atr"])), "valid_from": close.isoformat(),
         }
@@ -326,8 +326,8 @@ def test_an_unchanged_fingerprint_returns_only_the_meta(scenario: Scenario) -> N
     first = scenario.view()
     again = scenario.view(token=first["token"])
     assert again["changed"] is False and "panes" not in again and again["meta"]["configVersion"] == 7
-    scenario.output.lists["L_DE_MACROSS_US30_M10"].append("2026-01-02 09:10:00")
-    scenario.output.hashes["L_DE_MACROSS_US30_M10:2026-01-02 09:10:00"] = {"strategy": "ma_cross", "tradeSide": "SELL", "comment": "x"}
+    scenario.output.lists["L_CHANNEL_MACROSS_US30_M10"].append("2026-01-02 09:10:00")
+    scenario.output.hashes["L_CHANNEL_MACROSS_US30_M10:2026-01-02 09:10:00"] = {"strategy": "ma_cross", "tradeSide": "2", "comment": "x"}
     assert scenario.view(token=first["token"])["changed"] is True
 
 
@@ -340,7 +340,7 @@ def test_the_view_reads_and_never_writes(scenario: Scenario) -> None:
 
 def test_missing_data_gives_a_warning_not_a_crash(scenario: Scenario) -> None:
     scenario.candles.lists.pop("L_CANDLE_US30_M30")
-    scenario.output.lists.pop("L_MODSTR_MACROSS_US30_M10")
+    scenario.output.lists.pop("L_DE_MACROSS_US30_M10")
     view = scenario.view()
     assert [p["id"] for p in view["panes"]] == ["price", "trigger.macd", "trend.macd", "trend.sma20"]
     assert any("No M30 candles for US30" in w for w in view["meta"]["warnings"])

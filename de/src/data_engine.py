@@ -21,7 +21,7 @@ Hợp đồng nến (Core ghi): LIST ``{key_prefix}_{SYMBOL}_{TF}`` giữ các m
 nên so sánh chuỗi đúng thứ tự thời gian). Core ghi mỗi nến bằng HMSET (Redis phát event ``hset``) rồi LPUSH/LTRIM, nên chỉ cần lớp 'K' + 'h' trong ``notify-keyspace-events``. CHANNEL là nơi duy nhất chứa
 tên key vừa bị ghi (payload chỉ là tên lệnh).
 
-Hợp đồng module (util.ModuleWriter ghi bằng ``redis_connector.write_list_hash``, RPUSH nên MỚI NHẤT ĐỨNG CUỐI): LIST ``{key_prefix}_{MODULE}_{SYMBOL}_{TF}``, vd ``L_MODSTR_MACROSS_BTCUSD_M10`` (chiến lược) hoặc ``L_MODTRE_MACD_BTCUSD_M30`` (yếu tố trend). MODULE là tên (bỏ gạch dưới, viết hoa) của một chiến lược đã đăng ký (CHỈ các nến CÓ
+Hợp đồng module (util.ModuleWriter ghi bằng ``redis_connector.write_list_hash``, RPUSH nên MỚI NHẤT ĐỨNG CUỐI): LIST ``{key_prefix}_{MODULE}_{SYMBOL}_{TF}``, vd ``{strategy_signal}_MACROSS_BTCUSD_M10`` (chiến lược) hoặc ``{trend_result}_MACD_BTCUSD_M30`` (yếu tố trend). MODULE là tên (bỏ gạch dưới, viết hoa) của một chiến lược đã đăng ký (CHỈ các nến CÓ
 tín hiệu, mỗi nến một sự kiện: HASH có ``signal`` và ``reason``) hoặc của một yếu tố trend (mọi nến của khung của nó: HASH có ``trend_bias``). Cả hai HASH ``<key LIST>:{mốc}`` đều có ``close_time`` (giờ ĐÓNG nến, dùng để
 ghép theo luật nến đóng), nên đọc bằng HGETALL. Chế độ module nghe MỘT mẫu cho mỗi module thay vì mỗi cặp một mẫu; cặp thừa trong cùng module bị ``_handle_message`` bỏ.
 
@@ -77,7 +77,7 @@ class Pair(NamedTuple):
 
 def pair_list_key(key_prefix: str, symbol: str, timeframe: str, module: str = "") -> str:
     """LIST các mốc của một cặp. Nến, mới nhất đứng đầu: ``{key_prefix}_{SYMBOL}_{TIMEFRAME}`` (SYMBOL trước, khung sau: ``L_CANDLE_US30_M10``). Kết quả module, mới nhất đứng cuối:
-    ``{key_prefix}_{MODULE}_{SYMBOL}_{TIMEFRAME}``: ``L_MODSTR_MACROSS_BTCUSD_M10``. Phần nào rỗng (tiền tố, module) thì bỏ."""
+    ``{key_prefix}_{MODULE}_{SYMBOL}_{TIMEFRAME}``: ``{strategy_signal}_MACROSS_BTCUSD_M10``. Phần nào rỗng (tiền tố, module) thì bỏ."""
     return "_".join(part for part in (key_prefix, module.upper(), symbol.upper(), timeframe.upper()) if part)
 
 

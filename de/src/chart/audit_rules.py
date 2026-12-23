@@ -229,13 +229,13 @@ def coverage_missing(candle_tmu: Mapping[str, float | None], stored: set[str], n
 
 
 def replay_bias(function: Callable[..., Any], params: Mapping[str, Any], candles: pd.DataFrame, closes: pd.Series) -> pd.DataFrame:
-    """Tính lại hướng của một yếu tố trend (``bias_<loại>`` của engine) trên nến Core: bảng (bartime, close_time, trend_bias) đúng hình dạng kết quả DE lưu ở ``L_MODTRE_*``. ``closes`` là giờ đóng của từng nến của ``candles`` (cùng chỉ số)."""
+    """Tính lại hướng của một yếu tố trend (``bias_<loại>`` của engine) trên nến Core: bảng (bartime, close_time, trend_bias) đúng hình dạng kết quả DE lưu ở ``{trend_result}_*``. ``closes`` là giờ đóng của từng nến của ``candles`` (cùng chỉ số)."""
     bias = np.asarray(function(candles, **params), dtype=float)
     return pd.DataFrame({"bartime": candles["bartime"].astype("datetime64[us]"), "close_time": closes.astype("datetime64[us]"), "trend_bias": bias})
 
 
 def replay_raw(detect: Callable[..., pd.DataFrame], params: Mapping[str, Any], candles: pd.DataFrame, closes: pd.Series) -> pd.DataFrame:
-    """Tính lại tín hiệu thô của chiến lược (``detect`` của engine) trên nến Core: chỉ các nến có tín hiệu, đúng hình dạng kết quả DE lưu ở ``L_MODSTR_*`` (bartime, close_time, signal, reason). ``closes`` là giờ đóng của từng nến của ``candles``."""
+    """Tính lại tín hiệu thô của chiến lược (``detect`` của engine) trên nến Core: chỉ các nến có tín hiệu, đúng hình dạng kết quả DE lưu ở ``{strategy_signal}_*`` (bartime, close_time, signal, reason). ``closes`` là giờ đóng của từng nến của ``candles``."""
     computed = detect(candles, **params)
     rows = computed.loc[computed["signal"] != 0]
     return pd.DataFrame(

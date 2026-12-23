@@ -645,7 +645,7 @@ def test_candle_close_cua_engine_doc_truc_tiep_khong_can_cap_da_dang_ky_va_chi_c
 
 
 def test_candle_close_chi_cho_engine_nen_khong_cho_engine_module() -> None:
-    engine = DataEngine(host="127.0.0.1", port=6379, password="", db=0, key_prefix="L_MODSTR", snapshot_bars=10, pairs=[("US30", "H1", "MACROSS")], modules=True, client=RecordingRedis(), events_client=RecordingRedis())
+    engine = DataEngine(host="127.0.0.1", port=6379, password="", db=0, key_prefix="L_DE", snapshot_bars=10, pairs=[("US30", "H1", "MACROSS")], modules=True, client=RecordingRedis(), events_client=RecordingRedis())
     with pytest.raises(ValueError, match="candle_close reads candles"):
         engine.candle_close("US30", "H1", ["2026-11-26 10:00:00"])
 

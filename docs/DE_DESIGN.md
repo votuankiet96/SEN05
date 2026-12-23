@@ -30,8 +30,8 @@ nến ĐÃ ĐÓNG trong Redis  ->  chiến lược + yếu tố trend  ->  tín 
 2. Mỗi chiến lược tìm nến có tín hiệu thô; mỗi yếu tố trend cho biết khung lớn đang
    ủng hộ hướng nào; `decision_engine.py` áp luật chốt (không nhìn trước tương lai,
    dời, hủy, bỏ).
-3. Ghi tín hiệu cuối vào Redis đầu ra và báo một kênh Pub/Sub để **OE** (Order Engine,
-   hệ thống khác, ngoài repo này) đọc và đặt lệnh.
+3. Ghi tín hiệu cuối vào Redis đầu ra (LIST + HASH); **OE** (Order Engine,
+   hệ thống khác, ngoài repo này) đọc bằng keyspace event `hset` của HASH đó và đặt lệnh (không còn kênh Pub/Sub: TASK-DE-20261223-001).
 
 **Không làm trong repo này**: đọc SQL Server, đặt lệnh, tính khối lượng, đặt SL/TP,
 Discord, xuất CSV, dashboard backtest. DE chỉ ghi `atr` để OE tự tính khối lượng.
@@ -161,12 +161,12 @@ de/
                            lịch giao dịch OE ghi (`ScheduleReader`, `read_schedule`: mục 4.6).
     redis_connector.py     Cửa DUY NHẤT nối và ghi Redis: make_client, Link,
                            KeyspaceListener, keep_connected, write_list_hash(_many),
-                           write_list_hash_with_record (tín hiệu + sổ ghi nhận, một lệnh Lua),
+                           (không còn bản có sổ ghi nhận: bỏ ở TASK-DE-20261223-001),
                            hash_exists (chỉ đọc: một mốc đã ghi chưa),
                            trim_lists_before, write_config/read_config.
     util.py                Phía XUẤT BẢN: dựng tên key/kênh, nội dung HASH, hạn hiệu
-                           lực; ModuleWriter (kết quả module), SignalWriter (tín hiệu + sổ ghi nhận
-                           cuối + báo kênh). Không tự gọi lệnh Redis.
+                           lực; ModuleWriter (kết quả module), SignalWriter (tín hiệu
+                           cuối, một lệnh Lua, không PUBLISH). Không tự gọi lệnh Redis.
     decision_engine.py     Sổ đăng ký ô quyết định + luật chốt tín hiệu (mục 4.3), kể cả
                            TrendWaits: sổ cửa sổ chờ nến trend (chỉ ở bộ nhớ, đồng hồ do
                            người gọi đưa vào), `Claim` (engine kết luận gì về từng yếu tố
@@ -237,13 +237,13 @@ Redis nguồn (nến đã đóng)
 runner   (mỗi chiến lược HOẶC yếu tố trend một tiến trình)
    |  ghi kết quả module vào Redis đầu ra
    v
-L_MODSTR_*  (kết quả chiến lược)    L_MODTRE_*  (kết quả yếu tố trend)
+L_DE_*  (tín hiệu thô của chiến lược)    L_MODULE_TREND_*  (kết quả yếu tố trend)   [tên lấy từ redis.output.keys]
    |  keyspace notification (cả hai) + nến khung trigger của nguồn
    v
 publisher  (MỘT tiến trình)
-   |  epoch / cửa sổ chờ nến trend / dời / hủy / bỏ -> ghi tín hiệu cuối + PUBLISH một kênh
+   |  epoch / cửa sổ chờ nến trend / dời / hủy / bỏ -> ghi tín hiệu cuối (không PUBLISH)
    v
-L_DE_{CHIẾN LƯỢC}_{SYMBOL}_{KHUNG}  +  kênh L_CHANNEL_*   ->   OE
+L_CHANNEL_{CHIẾN LƯỢC}_{SYMBOL}_{KHUNG}  (LIST + HASH)   ->   OE đọc bằng keyspace event hset
 ```
 
 - **runner** (`--runner --lane <tên>`): `<tên>` là khoá ở `strategies:` hoặc
@@ -269,23 +269,19 @@ mỗi tiến trình có MỘT kết nối đọc và các kết nối nghe riên
 
 | Tiến trình | Nghe keyspace (PSUBSCRIBE) | Đọc khi có sự kiện | Ghi |
 |---|---|---|---|
-| runner `ma_cross` | Core (127.0.0.1:6379 db0): mỗi (symbol, khung trigger) một mẫu `__keyspace@0__:L_CANDLE_{SYMBOL}_{KHUNG}:*` = 64 mẫu (8 symbol x M5, M10, M15, M20, M30, M45, H1, H2) | cửa sổ nến của cặp vừa đổi | `L_MODSTR_MACROSS_*` ở Redis `de` (127.0.0.1:6380) db0 |
-| runner `combo` | Core: 16 mẫu (8 symbol x M30, M45) | như trên | `L_MODSTR_COMBO_*` |
-| runner `macd`, `sma20` | Core: 64 mẫu mỗi runner (8 symbol x 8 khung: `macd` M10, M15, M20, M30, M45, H1, H2, H3; `sma20` M15, M20, M30, M45, H1, H2, H3, H4) | như trên | `L_MODTRE_MACD_*`, `L_MODTRE_SMA20_*` |
-| publisher | Core: 64 mẫu nến khung trigger (8 symbol x M5, M10, M15, M20, M30, M45, H1, H2); Redis `de` db0: MỘT mẫu mỗi module `__keyspace@0__:L_MODSTR_{MODULE}_*:*` (2 chiến lược) và `__keyspace@0__:L_MODTRE_{MODULE}_*:*` (2 yếu tố) | nến khung trigger, kết quả chiến lược và kết quả các yếu tố trend của ô vừa đổi | `L_DE_*` + PUBLISH `L_CHANNEL_*` ở Redis `de` db0 |
+| runner `ma_cross` | Core (127.0.0.1:6379 db0): mỗi (symbol, khung trigger) một mẫu `__keyspace@0__:L_CANDLE_{SYMBOL}_{KHUNG}:*` = 64 mẫu (8 symbol x M5, M10, M15, M20, M30, M45, H1, H2) | cửa sổ nến của cặp vừa đổi | `L_DE_MACROSS_*` ở Redis `de` (127.0.0.1:6380) db0 |
+| runner `combo` | Core: 16 mẫu (8 symbol x M30, M45) | như trên | `L_DE_COMBO_*` |
+| runner `macd`, `sma20` | Core: 64 mẫu mỗi runner (8 symbol x 8 khung: `macd` M10, M15, M20, M30, M45, H1, H2, H3; `sma20` M15, M20, M30, M45, H1, H2, H3, H4) | như trên | `L_MODULE_TREND_MACD_*`, `L_MODULE_TREND_SMA20_*` |
+| publisher | Core: 64 mẫu nến khung trigger (8 symbol x M5, M10, M15, M20, M30, M45, H1, H2); Redis `de` db0: MỘT mẫu mỗi module `__keyspace@0__:L_DE_{MODULE}_*:*` (2 chiến lược) và `__keyspace@0__:L_MODULE_TREND_{MODULE}_*:*` (2 yếu tố) | nến khung trigger, kết quả chiến lược và kết quả các yếu tố trend của ô vừa đổi | `L_DE_*` + PUBLISH `L_CHANNEL_*` ở Redis `de` db0 |
 | publisher (không nghe) | Redis `de` db3: HGETALL `L_SCHEDULE_{SYMBOL}` đúng lúc phán một tín hiệu cuối (mục 4.6) | lịch giao dịch OE ghi | không ghi |
 | mọi tiến trình | Redis `de` db0: `__keyspace@0__:L_CONFIG:*` (1 mẫu) | phiên bản config mới | không ghi (nạp config bằng `--load-config`) |
 
 Điều cần nhớ: (1) publisher KHÔNG nghe nến của yếu tố trend ở Core; nó biết một nến trend
-đã đóng khi runner của yếu tố đó ghi dòng kết quả vào `L_MODTRE_*` (sự kiện HSET ở Redis
+đã đóng khi runner của yếu tố đó ghi dòng kết quả vào `L_MODULE_TREND_*` (sự kiện HSET ở Redis
 `de`). (2) Chỉ sự kiện `hset` được xử lý và nó chỉ nói "HASH này vừa được ghi": mọi dữ liệu
 đều đọc lại từ Redis. (3) Ngoài bộ đệm đọc và sổ cửa sổ chờ (mục 4.3 luật 5), các tiến trình không
-giữ trạng thái nào: trạng thái nằm ở Redis (nến của Core, `L_MODSTR_*`, `L_MODTRE_*`,
-`L_DE_*`, `L_CONFIG`). (4) OE (ngoài repo) nghe kênh `L_CHANNEL_*` bằng SUBSCRIBE theo danh sách
-tên kênh, mỗi kênh 4 kết nối; danh sách do phía OE khai nên số kênh đổi theo OE (kiểm 2026-11-23: 56 kênh
-lúc 13:45 UTC gồm COMBO M30, M45 và MACROSS M5, M10, M20, M30, M45, mỗi cái 8 symbol; 40 kênh lúc 14:42 UTC,
-không còn kênh COMBO; 56 kênh từ 14:46 UTC gồm MACROSS M5, M10, M20, M30, M45, H1, H2; 64 kênh từ 15:31 UTC, thêm 8 kênh MACROSS M15 của
-khung trigger mới; từ 13:51 UTC vẫn không có COMBO). (5) Từ 2026-11-26 publisher còn đọc thêm (HMGET) `closing` và `closingtime` trên nến Core của những nến VỪA được quyết
+giữ trạng thái nào: trạng thái nằm ở Redis (nến của Core, `L_DE_*` (thô), `L_MODULE_TREND_*`,
+`L_CHANNEL_*` (tín hiệu cuối), `L_CONFIG`). (4) OE (ngoài repo) từng nghe kênh `L_CHANNEL_*` bằng SUBSCRIBE (quan sát 2026-11-23, trước TASK-DE-20261223-001, ghi ở mục "OE" cuối tài liệu); từ TASK-DE-20261223-001 không còn kênh: OE đăng ký keyspace event `hset` trên `L_CHANNEL_*` ở Redis `de` db0 (mục 5). (5) Từ 2026-11-26 publisher còn đọc thêm (HMGET) `closing` và `closingtime` trên nến Core của những nến VỪA được quyết
 để đối chiếu epoch (mục 4.3): không nghe thêm gì, mỗi nến một lần, sau khi tín hiệu đã ghi. (6) Event `hset` của nến chỉ nói "HASH nến vừa được ghi", không nói LIST đã có mốc đó: Core ghi HASH rồi mới LPUSH và nến tới máy này qua replica (mục 4.2, 5).
 
 ### 4.2 Vòng lặp sự kiện (`configuration._run_loop`)
@@ -557,7 +553,7 @@ warm-up <= 1200 (số nến nguồn giữ), kiểm lúc nạp config; `max_shift
 Giới hạn đã biết: hằng số của khối trạng thái là số cố định (đo ở OG8: khoảng giữa hai
 setup combo thường vài nến, lớn nhất từng thấy 345); chỉ báo EMA/Wilder chu kỳ lớn hoặc
 yếu tố `break` với lookback > 100 phải nâng hằng số, nếu không config bị từ chối khi vượt
-nến nguồn giữ. Mỗi `L_MODSTR_*`/`L_MODTRE_*` LIST giữ `snapshot_bars`
+nến nguồn giữ. Mỗi `L_DE_*`/`L_MODULE_TREND_*` LIST giữ `snapshot_bars`
 mốc (mốc cũ hơn đầu cửa sổ bị bỏ, xoá luôn HASH); mỗi HASH của module hết hạn sau
 `2 x snapshot_bars x độ dài khung` giây CỘNG 3 ngày (`_RESULT_TTL_GAP_SECONDS`, từ 2026-11-26): không có 3 ngày đó thì HASH M5 (83,3 giờ) hết hạn
 trước khi mốc rời cửa sổ 500 nến khi cửa sổ vắt qua cuối tuần (khoảng 90 giờ), runner ghi lại dòng và đẩy mốc vào LIST lần hai. HASH đã ghi trước
@@ -594,11 +590,9 @@ tự kiểm (mục 4.2).
 
 | Key | Nội dung |
 |---|---|
-| LIST `L_MODSTR_{CHIẾN LƯỢC}_{SYMBOL}_{KHUNG}` + HASH `<LIST>:{mốc}` | Kết quả chiến lược, chỉ có dòng ở nến **có tín hiệu**: `close_time`, `signal`, `reason`. Mới nhất đứng **cuối**. |
-| LIST `L_MODTRE_{YẾU TỐ}_{SYMBOL}_{KHUNG}` + HASH | Kết quả yếu tố trend, có dòng ở **mọi nến** của khung của nó: `close_time` (giờ đóng THẬT của nến, mục 4.3 luật 1; hàng ghi trước 2026-12-05 18:01:12 UTC mang giờ mở cộng độ dài khung), `trend_bias`. |
-| LIST `L_DE_{CHIẾN LƯỢC}_{SYMBOL}_{KHUNG}` + HASH `<LIST>:{mốc}` | **Tín hiệu cuối cho OE.** Key có tên chiến lược (viết hoa, bỏ gạch dưới, đúng như tên kênh: `L_DE_MACROSS_US30_M30`, `L_DE_COMBO_US30_M30`) nên nhiều chiến lược chạy chung một (symbol, khung trigger) được; mỗi (chiến lược, symbol, khung trigger) chỉ có đúng một profile (config kiểm). Từ 2026-11-20; trước đó key là `L_DE_{SYMBOL}_{KHUNG}` (không có tên chiến lược) và mỗi (symbol, khung) chỉ cho một chiến lược. |
-| Kênh Pub/Sub `L_CHANNEL_{CHIẾN LƯỢC}_{SYMBOL}_{KHUNG}` | Message chỉ là **mốc** (`YYYY-MM-DD HH:MM:SS`) của tín hiệu vừa ghi. Kênh không lưu gì (không hiện ở `KEYS`/`SCAN`, chỉ thấy bằng `PUBSUB CHANNELS` khi có người nghe). |
-| LIST `L_CHANNEL_{CHIẾN LƯỢC}_{SYMBOL}_{KHUNG}` + HASH `<LIST>:{mốc}` | **Sổ ghi nhận** (từ 2026-12-06 16:16:12 UTC): LIST và HASH mang ĐÚNG TÊN KÊNH (key và kênh Pub/Sub là hai không gian tên riêng của Redis nên không đụng nhau). Mỗi tín hiệu đã publish một dòng: `symbol`, `timeframe`, `strategy` (tên thật, chữ thường), `bartime` (ISO, giờ **mở** nến phát, trùng mốc), `tradeSide` (**số** theo `ProtoOATradeSide`: BUY `1`, SELL `2`; HASH `L_DE_*` vẫn ghi chữ), `clientOrderId` (nối với HASH `L_DE_*`). Mới nhất đứng **cuối**. Cùng lệnh Lua nguyên tử với tín hiệu nên có dòng sổ khi và chỉ khi tín hiệu được ghi từ lúc có sổ; cùng `retention_seconds` (tối đa 7 ngày) và `retention_max_entries` (500) với `L_DE_*`. Để đối chiếu với WE và tra symbol nào chạy chiến lược nào, có tín hiệu lúc nào. |
+| LIST `{strategy_signal}_{CHIẾN LƯỢC}_{SYMBOL}_{KHUNG}` (mẫu `L_DE_...`) + HASH `<LIST>:{mốc}` | **Tín hiệu thô** của chiến lược, chỉ có dòng ở nến **có tín hiệu**: `close_time`, `signal` (+1 BUY, -1 SELL), `reason`. Mới nhất đứng **cuối**. Tên do `redis.output.keys.strategy_signal`. |
+| LIST `{trend_result}_{YẾU TỐ}_{SYMBOL}_{KHUNG}` (mẫu `L_MODULE_TREND_...`) + HASH | Kết quả yếu tố trend, có dòng ở **mọi nến** của khung của nó: `close_time` (giờ đóng THẬT của nến, mục 4.3 luật 1; hàng ghi trước 2026-12-05 18:01:12 UTC mang giờ mở cộng độ dài khung), `trend_bias`. |
+| LIST `{final_signal}_{CHIẾN LƯỢC}_{SYMBOL}_{KHUNG}` (mẫu `L_CHANNEL_...`) + HASH `<LIST>:{mốc}` | **Tín hiệu cuối cho OE** (từ TASK-DE-20261223-001; trước đó key này là `L_DE_*` và có thêm kênh Pub/Sub cùng sổ ghi nhận, đã bỏ). Key có tên chiến lược (viết hoa, bỏ gạch dưới: `L_CHANNEL_MACROSS_US30_M30`, `L_CHANNEL_COMBO_US30_M30`) nên nhiều chiến lược chạy chung một (symbol, khung trigger) được; mỗi (chiến lược, symbol, khung trigger) chỉ có đúng một profile (config kiểm). **Dấu vết của lần phát chính là HASH này**; OE đọc bằng keyspace event `hset` (xem dưới). Tên do `redis.output.keys.final_signal`. |
 
 Trong tên key/kênh, tên chiến lược hay yếu tố viết hoa và **bỏ gạch dưới**
 (`ma_cross` → `MACROSS`), nên không hai tên nào được trùng sau phép đổi đó (config
@@ -610,7 +604,7 @@ cTrader nơi khớp được:
 | Nhóm | Field |
 |---|---|
 | Định danh | `symbol`, `timeframe`, `strategy` (chữ thường), `bartime` (ISO, giờ **mở** nến) |
-| Đặt lệnh | `tradeSide` (`BUY`/`SELL`), `orderType` (`MARKET`/`STOP`), `stopPrice` (chỉ lệnh STOP), `expirationTimestamp` (epoch **giây**), `clientOrderId` (`{chiến lược}:{KHUNG}:{SYMBOL}:{YYYYMMDDTHHMMSSZ}`), `comment` |
+| Đặt lệnh | `tradeSide` (**số** theo `redis.output.side_codes`, mẫu BUY `1`, SELL `2`; ở tín hiệu thô `signal` vẫn là +1/-1), `orderType` (`MARKET`/`STOP`, chọn trong `redis.output.order_types`), `stopPrice` (chỉ lệnh STOP), `expirationTimestamp` (epoch **giây**), `clientOrderId` (`{chiến lược}:{KHUNG}:{SYMBOL}:{YYYYMMDDTHHMMSSZ}`), `comment` |
 | Hỗ trợ OE | `atr`, `valid_from` (ISO, giờ **đóng** nến = sớm nhất được vào lệnh) |
 
 `entry` và `atr` làm tròn theo `live.price_decimals` của symbol (không khai thì 2 số
@@ -624,15 +618,15 @@ trigger). Chưa phát mà quá hạn → bỏ, log `signal_expired` (đã phát 
 OE quyết định làm gì trong đó.
 
 **Ghi một lần, nguyên tử** (`redis_connector._WRITE_LIST_HASH_SCRIPT`, Lua): nếu HASH
-của mốc đã tồn tại thì không làm gì và **không PUBLISH** lại (nên bên nhận không bao giờ
-bị báo hai lần, log `signal_already_published`); nếu chưa thì HSET + EXPIRE + RPUSH, bỏ mốc
-cũ nhất (và xoá HASH của nó) khi LIST dài quá `retention_max_entries`, rồi PUBLISH.
+của mốc đã tồn tại thì không làm gì (nên bên nhận không bao giờ
+thấy hai lần `hset` về cùng một mốc do DE ghi, log `signal_already_published`); nếu chưa thì HSET + EXPIRE + RPUSH, bỏ mốc
+cũ nhất (và xoá HASH của nó) khi LIST dài quá `retention_max_entries`. **Không PUBLISH** và không có sổ ghi nhận.
 Hạn lưu mỗi tín hiệu `redis.output.retention_seconds` **tối đa 7 ngày** (khai lớn hơn
-thì từ chối lúc nạp config); LIST `L_DE_*` giữ tối đa `retention_max_entries` mốc
+thì từ chối lúc nạp config); LIST `L_CHANNEL_*` giữ tối đa `retention_max_entries` mốc
 (500).
 
-**Pub/Sub là at-most-once**: OE phải vừa nghe kênh vừa tự quét lại `L_DE_*` định kỳ
-để không bỏ sót khi mất kết nối.
+**Keyspace event không lưu gì (at-most-once)**: OE phải vừa nghe vừa tự quét lại `L_CHANNEL_*` định kỳ và khi nối lại để không bỏ sót; `expirationTimestamp` chặn việc đặt lệnh quá hạn. DE sinh ra các event `hset` (ghi mốc), `expire`, `del` (cắt mốc cũ), `expired` (hết hạn): OE chỉ lọc `hset`. Phụ thuộc: Redis `de` bật `notify-keyspace-events` có lớp `K` và `h` (`Kh`). Event `hset` có thể được phát lại khi Redis có AOF khởi động lại (đã thấy ở og18, trên de8 mới là suy luận); chống trùng là việc của OE (`clientOrderId`).
+Đổi tên key đầu ra hoặc mã chiều lệnh ở config thì **restart mọi tiến trình DE cùng lúc** cho tới khi một task sau quyết cách khác (key đã ghi dưới tên cũ nằm lại tới khi hết hạn lưu; OE phải chuyển sang tên mới cùng lúc).
 
 **Lịch giao dịch (đầu vào, do OE ghi, DE chỉ đọc; từ 2026-12-03):** Redis `de` db3, HASH `L_SCHEDULE_{SYMBOL}` (SYMBOL là tên phía DE), mỗi tài khoản cTrader một field (tên account như trong khoá sổ lệnh), giá trị là một
 chuỗi JSON: `schema` (1), `broker_symbol`, `trading_mode`, `time_zone`, `schedule` (`[[startSecond, endSecond], ...]` giây kể từ Chủ nhật 00:00), `holidays` (`name`, `time_zone`, `date_days` kể từ 1/1/1970, `recurring`,
@@ -694,10 +688,13 @@ redis:
   output:                        # MỘT db cho mọi đầu ra
     server: de
     db: 0
-    strategy_prefix: L_MODSTR
-    trend_prefix: L_MODTRE
-    signal_prefix: L_DE
-    channel_prefix: L_CHANNEL     # tên kênh Pub/Sub VÀ tên LIST/HASH của sổ ghi nhận (mục 5); phải khác strategy_prefix, trend_prefix, signal_prefix
+    keys:                        # tên (tiền tố) ba loại key; phải khác nhau và không cái nào là cái khác cộng '_...'
+      trend_result: L_MODULE_TREND
+      strategy_signal: L_DE
+      final_signal: L_CHANNEL
+    side_codes: {BUY: 1, SELL: 2}  # số của tradeSide ở tín hiệu cuối (nguyên dương, khác nhau)
+    order_types: [MARKET, STOP]    # chọn trong những loại mà mã làm được
+    default_price_decimals: 2      # symbol không khai ở live.price_decimals
     retention_seconds: 604800    # tối đa 7 ngày
     retention_max_entries: 500
 warmup:                          # ĐÚNG các tên chỉ báo của indicator.WARMUP_NAMES, mỗi tên {factor, extra}
@@ -760,7 +757,7 @@ chung), `profiles` rỗng hoặc một profile không phải mapping; tên trùn
 dưới; module cần `snapshot_bars` + warm-up > 1200; cụm `warmup` thiếu hoặc thừa chỉ báo, hoặc
 một chỉ báo không khai đúng `factor` + `extra`; `max_shift_bars >= snapshot_bars`; thiếu `profiles:`;
 `retention_seconds > 604800`; `price_decimals` cho symbol không thuộc DE hoặc ngoài 0..8;
-`strategy_prefix`/`trend_prefix`/`signal_prefix`/`channel_prefix` trùng nhau (từ 2026-12-06 `channel_prefix` cũng đặt tên key của sổ ghi nhận); thiếu `trading_hours` hoặc một trong bảy khoá của nó, `server` không khai, `db < 0`, `key_prefix` rỗng, biên âm, `max_age_seconds < 1`, `enforce` không phải true/false.
+`redis.output.keys` thiếu, thừa, trùng nhau hoặc cái này là cái kia cộng `_...`; khoá cũ `strategy_prefix`/`trend_prefix`/`signal_prefix`/`channel_prefix` (bị từ chối, có chỗ thay thế); `side_codes` không đúng hai chiều BUY và SELL, số không nguyên dương hoặc trùng; `order_types` ngoài MARKET, STOP; `default_price_decimals` ngoài 0..8; thiếu `trading_hours` hoặc một trong bảy khoá của nó, `server` không khai, `db < 0`, `key_prefix` rỗng, biên âm, `max_age_seconds < 1`, `enforce` không phải true/false.
 
 ### 7.3 Cài đặt
 
@@ -880,7 +877,7 @@ Ba trang của `de/src/chart/`, mở bằng mục 4 của `run_de.sh`. Đổi m�
 - **Audit** (`/audit`; từ 2026-12-06 không còn mục "Things to look at", mỗi phép tự có bảng chứng minh và mỗi tín hiệu có thẻ riêng): sáu phép kiểm cho một khung nhìn, đọc Redis rồi tính lại bằng chính hàm của engine: A keyspace (nến Core nào cũng có kết quả, runner ghi trong 0,5 s), B tính lại ra cùng kết quả, C quyết định giống, D nến trend đúng luật epoch, E cửa sổ chờ. **Phép E (sửa 2026-11-30):** DE không được ghi tín hiệu cuối sớm hơn `trend_wait_seconds` sau lúc thấy tín hiệu thô, TRỪ khi mọi yếu tố trend đều đã dùng nến đóng đúng giờ đóng nến trigger (đọc từ comment, `decided_at_epoch`): luật B cho quyết ngay, và khi đó quyết sau 0 tới 30 s đều đúng. Giờ DE ghi một hàng suy từ hạn lưu còn lại: tín hiệu cuối một hạn duy nhất (`retention_seconds`); kết quả module hai hạn (cũ `2 x snapshot_bars x khung`, mới cộng thêm 3 ngày), hàng ghi TRƯỚC 2026-11-26 13:51 UTC mang hạn cũ, SAU mang hạn mới (`RESULT_TTL_CHANGED_AT`; đo trên 33.164 hàng trend: hạn cũ ghi muộn nhất 13:50:10, hạn mới sớm nhất 14:00:05). Không có mốc này thì hàng hạn mới quá 3 ngày tuổi bị hiểu muộn hơn thật 3 ngày. Hàng hạn cũ của khung H2 sống 83 ngày nên mốc còn cần tới khoảng giữa tháng 2/2027. `RULE_LIVE_SINCE` (2026-11-23 15:34 UTC, tín hiệu quyết trước đó không bị phán xét) hết tác dụng từ 2026-11-30 vì tín hiệu cuối chỉ lưu 7 ngày. **Giờ đóng nến trend (2026-12-05):** Audit và Thống kê dùng giờ đóng THẬT của nến Core (`data_engine.closing_times`) cho luật epoch (`audit_data.candle_closes`, `audit_rules.trend_reference`, `decided_at_epoch`), nhưng nến đóng trước 2026-12-05 18:01:12 UTC được chấm theo giờ mở cộng độ dài khung vì DE lúc đó dùng giờ ấy (`CLOSE_TIME_LIVE_SINCE`, `as_run_closes`); mốc này hết tác dụng khi các kết quả cũ hết hạn. Phép C còn báo `bad` cho vài tín hiệu cũ hơn 7 ngày (có từ trước, không liên quan).
 - **Thống kê** (`/stats`, `stats_data.py`): đếm CẢ HỆ THỐNG từ lần nạp config mới nhất (không chọn khung nhìn), không tự làm mới: tính khi mở trang và khi bấm Refresh, mỗi lần khoảng 8 giây. Bốn bước: (1) tín hiệu thô, (2) được phát (có tín hiệu cuối nêu nó làm gốc, đọc từ comment), (3) tại điểm epoch (nến trigger của tín hiệu cuối có nến trend nào đóng đúng giờ đóng: mọi yếu tố / một phần / không), (4) OE đặt lệnh đúng lúc. Số liệu 2026-11-30 04:42 UTC (config v22 nạp 26/11 15:26:21, 3,55 ngày): thô 287, phát 226 (210 MA Cross, 16 Combo mà OE không nghe), epoch mọi yếu tố 49 / một phần 96 / không 81, OE đúng lúc 182 trên 196 tín hiệu OE phải đặt (trung vị 0,0 s, chậm nhất 5,8 s; tài khoản chậm nhất 8,6 s).
   - **Mốc đếm:** Redis không lưu giờ nạp config (`L_CONFIG:{phiên bản}` chỉ có văn bản), nên đọc từ dòng log `event=config_uploaded version=N new_version=True` (cách A, chủ hệ chốt; giờ log là giờ máy, đổi sang UTC). Cửa sổ không quá `retention_seconds` (7 ngày: chủ hệ chốt 7 ngày gần nhất là đủ); không thấy dòng log thì đếm 7 ngày và trang ghi rõ.
-  - **Tín hiệu thô được TÍNH LẠI từ nến Core** (`detect` của engine, như phép B của Audit), không đọc `L_MODSTR_*`: Redis chỉ giữ kết quả thô của 500 nến cuối mỗi khung (M5 chỉ khoảng 1,7 ngày). Chỉ đếm từ nến đã ấm (sau warm-up của chiến lược và của yếu tố trend); ô nào nến Core (1200 nến) chưa đủ thì đếm từ muộn hơn mốc config (`window.laterStarts`). Cửa sổ vượt khoảng 3,6 ngày thì các profile M5 bị cắt.
+  - **Tín hiệu thô được TÍNH LẠI từ nến Core** (`detect` của engine, như phép B của Audit), không đọc `L_DE_*` (thô): Redis chỉ giữ kết quả thô của 500 nến cuối mỗi khung (M5 chỉ khoảng 1,7 ngày). Chỉ đếm từ nến đã ấm (sau warm-up của chiến lược và của yếu tố trend); ô nào nến Core (1200 nến) chưa đủ thì đếm từ muộn hơn mốc config (`window.laterStarts`). Cửa sổ vượt khoảng 3,6 ngày thì các profile M5 bị cắt.
   - **Số phận của tín hiệu thô không được phát** (chạy `evaluate` trên đoạn nến ngắn quanh nó, mọi nến trend đã về): trend không đồng thuận, bị hủy bởi tín hiệu ngược chiều, nến epoch không về, nến epoch về trễ hơn cửa sổ chờ (theo thiết kế, đọc `tmu` của Core), hoặc luật nói phát mà DE không phát (cần xem). Ngày 2026-11-30: 60 không đồng thuận, 1 còn đang chờ, 0 ca khác.
   - **Sổ lệnh OE** (Redis `de` db3, schema "3"): key `L_OE_{TÀI KHOẢN}_{CHIẾN LƯỢC}_{SYMBOL}_{KHUNG}:{mốc nến phát}`, `group_id` = `clientOrderId`. Vị trí (db 3, tiền tố `L_OE`) viết cứng trong `stats_data.py`, KHÔNG ở `de_config.yaml`, vì sửa config tạo phiên bản mới và làm dịch mốc đếm. "Đúng lúc" (chủ hệ chốt): lệnh tạo trong [giờ đóng nến, hạn hiệu lực] và trong 10 s sau khi DE ghi tín hiệu; nhiều tài khoản thì tài khoản CHẬM nhất quyết định; đồng hồ OE là máy khác nên cho lệch 2 s. Kết quả: đúng lúc, chậm, quá hạn, sớm bất thường, không có lệnh, chờ (tín hiệu vừa phát), OE bỏ qua, không nghe.
   - **OE bỏ qua (`held`):** tín hiệu không có lệnh nào mà OE đã có vị thế MỞ cùng chiều ở kênh (chiến lược, symbol, khung) ở MỌI tài khoản đang giao dịch kênh. Luật của OE (đọc mã OE 22/11): đã có chân cùng chiều thì bỏ, không ghi gì ở sổ lệnh. Kiểm lại trên dữ liệu 30/11: 14 trong 28 tín hiệu không lệnh khớp luật này. Chiến lược mà OE không có lệnh nào trong cửa sổ (Combo) là "không nghe", không tính là thiếu. Vị thế mở từ tín hiệu cũ hơn cửa sổ đếm vẫn được xét.
@@ -918,7 +915,7 @@ Ba trang của `de/src/chart/`, mở bằng mục 4 của `run_de.sh`. Đổi m�
 | `test_signal_publisher.py` | `decision_engine` (đăng ký, dời, hủy, `evaluate`, sổ cửa sổ chờ `TrendWaits` với đồng hồ giả: chờ tối đa một cửa sổ, quyết sớm khi mọi yếu tố `PRESENT`, bỏ khi điểm epoch thiếu nến, nến về sau, hẹn giờ; `Claim`, `Decision.claims` và `confirm_epoch` đối chiếu với Core: mọi trạng thái x `closing` có/không/thiếu, giờ đóng, nhìn trước) và `util` (tên key, nội dung, hạn, ghi db) |
 | `test_epoch_exhaustive.py` | Luật epoch và cửa sổ chờ so với một MÔ HÌNH LUẬT số nguyên độc lập (không dùng pandas): `reference_state` + `merge_closed_reference` trên mọi tập nến trend đã về (không giả định lưới đều), `evaluate` trên miền thu nhỏ nhiều tín hiệu mỗi lần gọi (kể cả nến chưa hết cửa sổ, quyết sớm khi mọi yếu tố `PRESENT`, và tín hiệu thô bị bỏ), cộng mẫu ngẫu nhiên hạt 2311; quyết sớm luôn là tập con của quyết sau cửa sổ và không bỏ tín hiệu nào; kiểm cả `claims` (một claim cho mỗi nến đã quyết x yếu tố, trạng thái và nến trend đã dùng đúng mô hình, hạt 2611); khoảng 30 giây |
 | `test_data_engine.py` | Đọc nến/kết quả module, bộ đệm gia tăng phải giống hệt đọc đầy đủ, nghe keyspace; `read_candle_close` / `DataEngine.candle_close` (chuẩn hoá `closing`, thiếu/rỗng/sai khuôn thì không biết, bảng nến không đổi cột); sổ chờ LIST (event tới trước LIST: cặp vào sổ chờ, nhịp giãn dần, đọc lại thấy nến và ghi `candle_list_lagged`, quá hạn ghi `candle_not_in_list` và bỏ, event mới hơn giữ giờ lần đầu, ghi bù nến cũ và engine module không vào sổ) |
-| `test_redis_connector.py` | Nối, nghe, nối lại, ghi List–Hash nguyên tử; `write_list_hash_with_record` (bốn khoá và đúng thứ tự đối số gửi lên Redis, cấu trúc script: tín hiệu đã có thì dừng, sổ chỉ ghi khi chưa có, PUBLISH sau cả hai lần ghi) |
+| `test_redis_connector.py` | Nối, nghe, nối lại, ghi List–Hash nguyên tử; script ghi List–Hash (đúng thứ tự đối số, không PUBLISH, không có bản có sổ; đã có thì dừng) và các test khác; chỉ ghi khi chưa có, PUBLISH sau cả hai lần ghi) |
 | `test_lane.py` | Xử lý một việc (kể cả cửa sổ chờ nến trend qua `process_decision`: đồng hồ giả, log `signal_skipped` và `trend_arrived_after_decision`, giờ ảo nhảy mà đồng hồ thật không, quyết sớm; móc `wake`/`due` của vòng lặp (thức đúng giờ hẹn, runner và publisher đọc lại cặp nến chờ LIST, kể cả một vòng thật với `DataEngine` + `FakeCore` tái hiện đúng sự cố 30/11-01/12); đối chiếu epoch với Core qua `process_decision`: `epoch_confirmed` / `epoch_unconfirmed` / `epoch_mismatch` / `epoch_confirmation_failed`, mỗi nến một lần, tín hiệu giống hệt), vòng lặp sự kiện, nạp lại config không restart, `main.py` |
 | `test_log.py` | File log riêng mỗi tiến trình, quy ước logger |
 | `test_chart.py` | Trang Chart và máy chủ: dựng khung nhìn từ Redis giả, gốc của tín hiệu cuối đọc từ comment, chỉ GET, chart không ghi/nghe Redis và chỉ import phần đọc/tính của engine |
@@ -993,8 +990,8 @@ trên. Không phải sửa file nào khác.
 - Dự phòng event tới trước LIST (mục 4.2) chỉ phủ trường hợp CÓ event: lúc link replication tới Core đứt rồi đồng bộ đầy đủ (29/11 10:38-10:50 UTC, 12 phút, 59 MB) không có event nào cho các nến trong bản đồng bộ, nên DE vẫn chỉ xử lý ở event kế
   tiếp. Tín hiệu đã mất trước 2026-12-02 (GER40 M10 30/11 08:10, US30 M5 30/11 23:30, JP225 M5 01/12 15:40) không lấy lại được. Chưa bắt trực tiếp lần nào khe hở lớn hơn 0,6 ms, nên nguyên nhân khe hở (Core tạm dừng giữa hai lệnh hay luồng replication bị cắt đoạn)
   là giả thuyết; dòng `candle_list_lagged` sẽ cho số đo thật.
-- Sổ ghi nhận `L_CHANNEL_*` (mục 5) chỉ có từ 2026-12-06 16:16:12 UTC; các tín hiệu phát trước đó (còn trong `L_DE_*`, tối đa 7 ngày) KHÔNG được ghi bù (chủ hệ chưa yêu cầu; ghi bù là một lần ghi riêng từ `L_DE_*`). Sổ giữ cùng hạn 7 ngày và 500 mốc với `L_DE_*`, nên đối chiếu dài hơn thế phải lấy dữ liệu ra khỏi Redis. Tên key giống tên kênh Pub/Sub (hai không gian tên riêng, không đụng nhau về kỹ thuật) nên dễ nhầm khi đọc; công cụ nào quét `L_CHANNEL*` bằng `KEYS`/`SCAN` sẽ thấy sổ, không phải kênh. Tín hiệu bị quy chuẩn giờ giao dịch chặn khi `enforce: true` không được publish nên cũng không có dòng sổ. Đổi chuẩn: tên Mentor đưa ban đầu không có tên chiến lược; sổ có tên chiến lược theo lệnh chủ hệ, để MA Cross và Combo cùng (symbol, khung, nến) không đè nhau.
-- Đổi tham số của một chiến lược đang chạy **chưa** tự xoá kết quả cũ trong `L_MODSTR_*`:
+- Sổ ghi nhận (`L_CHANNEL_*` cũ, 2026-12-06) và kênh Pub/Sub đã bỏ ở TASK-DE-20261223-001; `L_CHANNEL_*` nay là tín hiệu cuối (mục 5). Dữ liệu cũ dưới tên cũ (nếu có) không được chuyển; chưa có DE nào chạy trên de8.
+- Đổi tham số của một chiến lược đang chạy **chưa** tự xoá kết quả cũ trong `L_DE_*` (tín hiệu thô):
   cần chọn giữa xoá rồi tính lại, hoặc đặt tên mới cho chiến lược.
 - Tham số của chiến lược/yếu tố hiện chỉ nhận **số nguyên >= 1** (`_bind_params`).
 - Nến về Redis nguồn **sau** giờ đóng (không tức thì), và độ trễ khác nhau theo nguồn
@@ -1080,7 +1077,7 @@ Hai phép đo chỉ đọc của ngày 2026-12-05, chép từ auto-memory lúc c
 
 Chép từ auto-memory lúc chuyển đổi. Các dòng ghi ngày quan sát gốc; chưa kiểm lại (nhiệm vụ chuyển đổi không được SSH hay đọc Redis). Không có thông tin đăng nhập: hỏi chủ hệ khi cần, không lưu vào tài liệu. Địa chỉ và trạng thái máy khác thuộc về registry và hồ sơ của module tương ứng, không phải thiết kế của DE.
 
-- **OE** (máy Windows 10.11.12.10; quan sát 2026-11-22 và 2026-12-03): nghe kênh `L_CHANNEL_*` bằng SUBSCRIBE theo danh sách tên, đọc HASH `L_DE_{CHIẾN LƯỢC}_{SYMBOL}_{KHUNG}:{mốc}`; dùng `tradeSide`, `stopPrice` (STOP), `atr`, `valid_from`, `expirationTimestamp`, `clientOrderId`, `comment`; không kiểm lại dữ liệu của DE (không chống trùng, không kiểm hợp lệ). Đặt lệnh: SL bằng 2,618 ATR, ba chân TP ở 2,618, 3,330 và 4,236 ATR, mỗi chân một phần ba ngân sách rủi ro; rủi ro tổng chia đều cho số kênh. Cấu hình nóng ở Redis db4 (`OE_CFG_<tài khoản>`). OE lấy lịch giao dịch từ cTrader và bỏ tín hiệu khi sàn đóng; MetaTrader (mtapi) không có lịch phiên. Tham số và cách đặt lệnh là việc của chủ hệ.
+- **OE** (máy Windows 10.11.12.10; quan sát 2026-11-22 và 2026-12-03, TRƯỚC TASK-DE-20261223-001: lúc đó nghe kênh `L_CHANNEL_*` bằng SUBSCRIBE và đọc HASH `L_DE_...:{mốc}`; từ task này OE đọc keyspace event `hset` trên `L_CHANNEL_*` và `tradeSide` là số; phía OE chưa kiểm): nghe kênh `L_CHANNEL_*` bằng SUBSCRIBE theo danh sách tên, đọc HASH `L_DE_{CHIẾN LƯỢC}_{SYMBOL}_{KHUNG}:{mốc}`; dùng `tradeSide`, `stopPrice` (STOP), `atr`, `valid_from`, `expirationTimestamp`, `clientOrderId`, `comment`; không kiểm lại dữ liệu của DE (không chống trùng, không kiểm hợp lệ). Đặt lệnh: SL bằng 2,618 ATR, ba chân TP ở 2,618, 3,330 và 4,236 ATR, mỗi chân một phần ba ngân sách rủi ro; rủi ro tổng chia đều cho số kênh. Cấu hình nóng ở Redis db4 (`OE_CFG_<tài khoản>`). OE lấy lịch giao dịch từ cTrader và bỏ tín hiệu khi sàn đóng; MetaTrader (mtapi) không có lịch phiên. Tham số và cách đặt lệnh là việc của chủ hệ.
 - **BO** (máy Windows 10.11.12.20; 2026-11-22): hệ thống backtest; nhận tín hiệu từ Redis của WE, chạy cTrader CLI trên tick thật, lưu kết quả ở SQL Server `bo_research` và dashboard cục bộ. Không đọc trực tiếp từ DE.
 - **DF** (máy Windows 10.11.12.6; 2026-12-02): chương trình datafeed lấy nến từ TradingView và SenApi (nội bộ qua ZeroTier, 8 symbol x 14 khung từ 12/11, TradingView dự phòng); ghi Redis `L_CANDLE_{SYMBOL}_{KHUNG}`, tức nguồn nến Core AEN mà DE đọc qua bản sao. DF bỏ qua tin mô tả symbol trả lời `resolve_symbol` (chứa phiên, múi giờ, ngày lễ [U]); muốn dùng giờ giao dịch từ DF thì sửa ở DF, không ở DE.
 - **Đường tới Core AEN** (og18 = máy ảo Hyper-V 10.11.12.18; 2026-10-15): Redis 6379 là bản sao của master Core qua mạng ZeroTier `Global_Redis_Overlay`; đường đi qua relay nước ngoài, RTT khoảng 186 ms do NAT đối xứng của nhà mạng; DE đọc bản sao cục bộ nên không nhân RTT. Log Redis 11 ngày (04-15/10): 24 khoảng đứt tổng khoảng 154 phút, dài nhất 96 phút, 18 trên 21 lần nối lại bằng partial resync, 4 lần full resync 25 giây tới 749 giây trong lúc DE đọc dữ liệu cũ. Ghi chú an ninh chưa xử lý [U, kiểm 2026-10-15]: Redis 6379 trên og18 không mật khẩu, nghe trên 10.11.12.18, `slave_read_only:0`, tường lửa tắt; thiết bị cùng LAN đọc và ghi được nến mà DE dùng. Kiểm lại bằng `zerotier-cli peers` trước khi tin trạng thái relay.

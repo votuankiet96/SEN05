@@ -1,7 +1,7 @@
 """
 Máy chủ chart của DE: trang web CHỈ ĐỌC, chạy khi người dùng mở nó (không phải một tiến trình của DE, không có unit systemd).
 
-Vẽ nến mà Core ghi (Redis nguồn), tín hiệu thô của chiến lược (``L_MODSTR_*``), tín hiệu cuối đã lọc trend (``L_DE_*``) và các yếu tố trend (``L_MODTRE_*``) của DE đang chạy; việc dựng dữ liệu là của ``chart_data.py``.
+Vẽ nến mà Core ghi (Redis nguồn), tín hiệu thô của chiến lược (``{strategy_signal}_*``), tín hiệu cuối đã lọc trend (``{final_signal}_*``) và các yếu tố trend (``{trend_result}_*``) của DE đang chạy; việc dựng dữ liệu là của ``chart_data.py``.
 Ba trang riêng: ``/`` (``chart_page.html``: biểu đồ) và ``/audit`` (``audit_page.html``: kiểm DE có chạy đúng cơ chế keyspace và luật epoch không, dữ liệu ở ``audit_data.py``) nhớ cùng lựa chọn qua địa chỉ: chọn một khung nhìn (chiến lược hoặc chiến lược.profile) rồi symbol; khung trigger và các yếu tố trend (mỗi yếu tố một khung) do config quy định nên không chọn tự do.
 ``/stats`` (``stats_page.html``, dữ liệu ở ``stats_data.py``) đếm tín hiệu của CẢ HỆ THỐNG từ lần nạp config mới nhất: thô, được phát, tại điểm epoch, OE đặt lệnh đúng lúc; không chọn khung nhìn và không tự làm mới (tính khi mở trang và khi bấm Refresh).
 

@@ -4,8 +4,8 @@ Dữ liệu cho trang THỐNG KÊ (``/stats``): đếm tín hiệu của DE từ
     tín hiệu thô  ->  được phát (tín hiệu cuối)  ->  tại điểm trigger có epoch  ->  OE đặt lệnh đúng lúc (sổ lệnh OE ở db3)
 
 Mỗi bước trả lời một câu hỏi của chủ hệ:
-  * THÔ: bao nhiêu nến có tín hiệu thô của chiến lược (``L_MODSTR_*``) kể từ lần nạp config mới nhất. Số ngày đếm từ giờ nạp tới bây giờ.
-  * ĐƯỢC PHÁT: bao nhiêu tín hiệu cuối DE đã ghi (``L_DE_*``); nối với tín hiệu thô bằng GỐC đọc từ comment của tín hiệu cuối (``chart_data.origin_from_comment``). Tín hiệu thô không được phát thì có LÝ DO:
+  * THÔ: bao nhiêu nến có tín hiệu thô của chiến lược (``{strategy_signal}_*``) kể từ lần nạp config mới nhất. Số ngày đếm từ giờ nạp tới bây giờ.
+  * ĐƯỢC PHÁT: bao nhiêu tín hiệu cuối DE đã ghi (``{final_signal}_*``); nối với tín hiệu thô bằng GỐC đọc từ comment của tín hiệu cuối (``chart_data.origin_from_comment``). Tín hiệu thô không được phát thì có LÝ DO:
     xét lại bằng chính ``decision_engine.evaluate`` trên nến Core và kết quả yếu tố trend đã lưu (hậu kiến, mọi nến trend đã về): bị hủy bởi tín hiệu thô ngược chiều, trend không đồng thuận trong số nến dời,
     nến trend ở điểm epoch không bao giờ về, hoặc luật nói phát mà DE không phát (nến epoch về trễ hơn cửa sổ chờ thì là THEO THIẾT KẾ; còn lại là ``unexplained``, cần xem);
   * EPOCH: với mỗi tín hiệu cuối, nến trigger đóng lúc ``Ce`` có nến trend nào của từng yếu tố đóng đúng ``Ce`` không (danh sách nến trend của Core): mọi yếu tố, một phần, không yếu tố nào;
@@ -418,7 +418,7 @@ def _replay(ctx: chart_data.Context, loader: _Loader, strategy: configuration.St
 
 @dataclass(eq=False)
 class _Final:
-    """Một tín hiệu cuối trong cửa sổ đếm: ``stamp`` là giờ mở nến phát (mốc ở ``L_DE_*``), ``used`` là nến trend DE đã dùng (đọc từ comment), ``epoch`` và ``oe`` là kết quả hai phép kiểm sau này."""
+    """Một tín hiệu cuối trong cửa sổ đếm: ``stamp`` là giờ mở nến phát (mốc ở ``{final_signal}_*``), ``used`` là nến trend DE đã dùng (đọc từ comment), ``epoch`` và ``oe`` là kết quả hai phép kiểm sau này."""
 
     key: str
     label: str
@@ -596,7 +596,7 @@ def _read_cell(
         for opened, value in zip(raw["bartime"], raw["signal"], strict=True):
             if np.isfinite(value) and value != 0 and pd.Timestamp(opened) + length >= start:
                 raw_bars[pd.Timestamp(opened)] = 1 if value > 0 else -1
-    rows = chart_data.read_signals(output, key_prefix=plan.output["signal_prefix"], symbol=symbol, timeframe=profile.trigger, strategy=name)
+    rows = chart_data.read_signals(output, key_prefix=plan.output["signal_prefix"], symbol=symbol, timeframe=profile.trigger, strategy=name, side_codes=plan.output["side_codes"])
     final_key = pair_list_key(plan.output["signal_prefix"], symbol, profile.trigger, module_token(name))
     written = audit_data.read_written(output, final_key, [stamp for stamp, _ in rows], (plan.output["retention_seconds"],), clock)
     finals: list[_Final] = []
@@ -607,7 +607,7 @@ def _read_cell(
         comment = str(fields.get("comment", ""))
         origin = chart_data.origin_from_comment(comment, opened)
         anchor = opened if origin is None else origin.bar
-        side = "BUY" if str(fields.get("tradeSide", "")).upper() == "BUY" else "SELL"
+        side = str(fields["tradeSide"])  # read_signals already turned the stored number into BUY or SELL
         try:
             expires: float | None = float(fields["expirationTimestamp"])
         except (KeyError, ValueError):

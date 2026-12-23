@@ -44,7 +44,7 @@ def test_parse_plan_doc_dung_gia_tri_va_mo_rong_symbols_all_thanh_moi_symbol_cua
     assert set(result.strategies) == {"ma_cross"} and set(result.trends) == {"macd", "sma20"}
     assert result.trends["macd"].function is trend_module.bias_macd and result.trends["macd"].params == {"fast": 5, "slow": 25, "signal": 5}
     assert result.trends["sma20"].function is trend_module.bias_sma and result.trends["sma20"].params == {"period": 20}
-    assert result.output["strategy_prefix"] == "L_MODSTR" and result.output["trend_prefix"] == "L_MODTRE" and result.output["signal_prefix"] == "L_DE" and result.output["host"] == "127.0.0.1" and result.output["db"] == 0
+    assert result.output["strategy_prefix"] == "L_DE" and result.output["trend_prefix"] == "L_MODULE_TREND" and result.output["signal_prefix"] == "L_CHANNEL" and result.output["host"] == "127.0.0.1" and result.output["db"] == 0
     assert result.price_decimals == {} and result.timeouts == {"socket_timeout": 5.0, "connect_timeout": 5.0, "healthcheck_interval": 30} and result.reconnect_delay == 3.0
 
 
@@ -76,8 +76,10 @@ def test_dang_ky_them_yeu_to_break20_chi_bang_config() -> None:
     [
         (("redis", "candles", "snapshot_bars"), "redis.candles.snapshot_bars"),
         (("redis", "candles", "process_on_startup"), "redis.candles.process_on_startup"),
-        (("redis", "output", "strategy_prefix"), "redis.output.strategy_prefix"),
-        (("redis", "output", "trend_prefix"), "redis.output.trend_prefix"),
+        (("redis", "output", "keys"), "redis.output.keys"),
+        (("redis", "output", "side_codes"), "redis.output.side_codes"),
+        (("redis", "output", "order_types"), "redis.output.order_types"),
+        (("redis", "output", "default_price_decimals"), "redis.output.default_price_decimals"),
         (("redis", "output", "retention_seconds"), "redis.output.retention_seconds"),
         (("strategies", "ma_cross", "file"), "strategies.ma_cross.file"),
         (("strategies", "ma_cross", "trigger"), "strategies.ma_cross.profiles.default.trigger"),
@@ -160,11 +162,29 @@ def _edit(config: dict, path: tuple[str, ...], value: object) -> dict:
         (("redis", "candles", "snapshot_bars"), 0, "snapshot_bars"),
         (("redis", "candles", "timeframes"), ["M10", "Q9"], "Unsupported timeframe"),
         (("redis", "output", "retention_seconds"), 604801, "7-day maximum"),
-        (("redis", "output", "channel_prefix"), " ", "channel_prefix.*must be configured"),
-        (("redis", "output", "trend_prefix"), " ", "trend_prefix.*must be configured"),
-        (("redis", "output", "trend_prefix"), "L_MODSTR", "must differ from each other"),
-        (("redis", "output", "signal_prefix"), "L_MODTRE", "must differ from each other"),
-        (("redis", "output", "channel_prefix"), "L_DE", "must differ from each other"),  # kênh cũng đặt tên sổ ghi nhận (LIST + HASH), nên không được trùng tiền tố khoá nào
+        (("redis", "output", "strategy_prefix"), "L_X", r"'redis.output.strategy_prefix' is no longer accepted; use redis.output.keys.strategy_signal"),  # khoá cũ: từ chối, không ánh xạ ngầm
+        (("redis", "output", "trend_prefix"), "L_X", r"trend_prefix' is no longer accepted; use redis.output.keys.trend_result"),
+        (("redis", "output", "signal_prefix"), "L_X", r"signal_prefix' is no longer accepted; use redis.output.keys.final_signal"),
+        (("redis", "output", "channel_prefix"), "L_X", r"channel_prefix' is no longer accepted.*no Pub/Sub channel"),
+        (("redis", "output", "keys"), {"trend_result": "A", "strategy_signal": "B"}, "must map exactly"),
+        (("redis", "output", "keys"), {"trend_result": "A", "strategy_signal": "B", "final_signal": "C", "extra": "D"}, "must map exactly"),
+        (("redis", "output", "keys", "trend_result"), " ", "keys.trend_result.*letters, digits"),
+        (("redis", "output", "keys", "trend_result"), "L__X", "keys.trend_result.*letters, digits"),
+        (("redis", "output", "keys", "final_signal"), "L_DE", "must differ"),  # trùng tên thì hai loại key lẫn vào nhau
+        (("redis", "output", "keys", "final_signal"), "L_DE_X", "neither may be the other followed"),  # mẫu của L_DE_* khớp luôn key của L_DE_X_*
+        (("redis", "output", "keys", "strategy_signal"), "L_MODULE", "neither may be the other followed"),
+        (("redis", "output", "side_codes"), {"BUY": 1}, "must map exactly BUY and SELL"),
+        (("redis", "output", "side_codes"), {"BUY": 1, "SELL": 2, "FLAT": 3}, "must map exactly BUY and SELL"),
+        (("redis", "output", "side_codes"), {"BUY": 1, "SELL": 1}, "different numbers"),
+        (("redis", "output", "side_codes"), {"BUY": 0, "SELL": 2}, "BUY.*positive integer"),
+        (("redis", "output", "side_codes"), {"BUY": -1, "SELL": 2}, "BUY.*positive integer"),
+        (("redis", "output", "side_codes"), {"BUY": "1", "SELL": 2}, "BUY.*positive integer"),
+        (("redis", "output", "side_codes"), {"BUY": True, "SELL": 2}, "BUY.*positive integer"),
+        (("redis", "output", "order_types"), ["LIMIT"], "may list each of MARKET, STOP once"),  # chỉ chọn trong những loại mà mã làm được
+        (("redis", "output", "order_types"), ["MARKET", "MARKET"], "may list each of MARKET, STOP once"),
+        (("redis", "output", "order_types"), [], "list of order types"),
+        (("redis", "output", "default_price_decimals"), 9, "default_price_decimals.*between 0 and 8"),
+        (("redis", "output", "default_price_decimals"), True, "default_price_decimals.*between 0 and 8"),
         (("redis", "output", "server"), "khong-co", "redis.output.server.*not declared"),
         (("trading_hours", "server"), "khong-co", "trading_hours.server.*not declared"),
         (("trading_hours", "db"), -1, "trading_hours.db.*integer >= 0"),
@@ -193,7 +213,7 @@ def test_khung_yeu_to_nho_hon_khung_trigger_thi_tu_choi_va_bang_hoac_lon_hon_thi
 
 def test_nhieu_chien_luoc_chay_chung_symbol_va_khung_trigger_duoc_vi_key_tin_hieu_cuoi_co_ten_chien_luoc() -> None:
     config = with_combo(shared_config())
-    config["strategies"]["combo"]["trigger"] = "M10"  # MA Cross và Combo cùng chạy US30 trên M10: key L_DE_MACROSS_US30_M10 và L_DE_COMBO_US30_M10 khác nhau
+    config["strategies"]["combo"]["trigger"] = "M10"  # MA Cross và Combo cùng chạy US30 trên M10: key tín hiệu cuối của hai chiến lược khác nhau (tên chiến lược nằm trong key)
     config["strategies"]["combo"]["trend"] = {"macd": "M45"}
     result = configuration.parse_plan(config, SERVERS)
     assert result.strategies["ma_cross"].profile_for("US30", "M10").trigger == "M10" and result.strategies["combo"].profile_for("US30", "M10").trigger == "M10"
@@ -329,14 +349,14 @@ def test_build_module_job_chien_luoc_chay_o_khung_trigger_va_do_nguon_nuoi() -> 
         "host": "127.0.0.1", "port": 6379, "password": "", "db": 0, "key_prefix": "L_CANDLE", "snapshot_bars": 650,  # 500 nến cửa sổ ghi + 150 nến warm-up của MA Cross
         "socket_timeout": 5.0, "connect_timeout": 5.0, "healthcheck_interval": 30,
     }
-    assert job.sink["key_prefix"] == "L_MODSTR" and job.sink["retention_max_entries"] == 500 and job.sink["db"] == 0 and job.sink["password"] == "mat-khau-de"
+    assert job.sink["key_prefix"] == "L_DE" and job.sink["retention_max_entries"] == 500 and job.sink["db"] == 0 and job.sink["password"] == "mat-khau-de"
     assert job.retention == {"M10": 600_000 + 3 * 86400}  # 2 x 500 nến x 600 giây + 3 ngày: HASH sống lâu hơn cửa sổ giữ kể cả khi cửa sổ vắt qua cuối tuần
     assert job.warmup_bars == 150 and job.process_on_startup and job.params["fast_ma"] == 13 and job.store["key_prefix"] == "L_CONFIG"
 
 
 def test_build_module_job_yeu_to_chay_o_khung_cua_cac_chien_luoc_tham_chieu_no() -> None:
     job = configuration.build_module_job(plan(), local_config(), "macd")
-    assert job.kind == "trend" and job.function is trend_module.bias_macd and job.params == {"fast": 5, "slow": 25, "signal": 5} and job.sink["key_prefix"] == "L_MODTRE"
+    assert job.kind == "trend" and job.function is trend_module.bias_macd and job.params == {"fast": 5, "slow": 25, "signal": 5} and job.sink["key_prefix"] == "L_MODULE_TREND"
     assert job.pairs == (Pair("US30", "M30"), Pair("BTCUSD", "M30")) and job.source["host"] == "127.0.0.1" and job.retention == {"M30": 1_800_000 + 3 * 86400}
     two_frames = configuration.build_module_job(configuration.parse_plan(with_combo(shared_config()), SERVERS), local_config(), "macd")  # macd còn được combo tham chiếu ở khung H1
     assert two_frames.pairs == (Pair("US30", "M30"), Pair("BTCUSD", "M30"), Pair("US30", "H1"), Pair("BTCUSD", "H1")) and set(two_frames.lengths) == {"M30", "H1"}
@@ -359,9 +379,10 @@ def test_build_decision_job_dang_ky_o_tham_chieu_moi_yeu_to_va_dinh_tuyen_cac_su
     assert job.candle_pairs == (Pair("BTCUSD", "M10"), Pair("US30", "M10"))
     assert job.strategy_pairs == (Pair("BTCUSD", "M10", "MACROSS"), Pair("US30", "M10", "MACROSS"))
     assert job.trend_pairs == (Pair("BTCUSD", "M30", "MACD"), Pair("BTCUSD", "M30", "SMA20"), Pair("US30", "M30", "MACD"), Pair("US30", "M30", "SMA20"))
-    assert job.candle_source["snapshot_bars"] == 600 and job.strategy_source["snapshot_bars"] == 500 and job.strategy_source["modules"] is True and job.strategy_source["key_prefix"] == "L_MODSTR"
-    assert job.trend_source["snapshot_bars"] == 500 and job.trend_source["modules"] is True and job.trend_source["key_prefix"] == "L_MODTRE"
-    assert job.sink["key_prefix"] == "L_DE" and job.sink["channel_prefix"] == "L_CHANNEL" and job.sink["retention_seconds"] == 604800 and job.sink["price_decimals"] == {}
+    assert job.candle_source["snapshot_bars"] == 600 and job.strategy_source["snapshot_bars"] == 500 and job.strategy_source["modules"] is True and job.strategy_source["key_prefix"] == "L_DE"
+    assert job.trend_source["snapshot_bars"] == 500 and job.trend_source["modules"] is True and job.trend_source["key_prefix"] == "L_MODULE_TREND"
+    assert job.sink["key_prefix"] == "L_CHANNEL" and "channel_prefix" not in job.sink and job.sink["retention_seconds"] == 604800 and job.sink["price_decimals"] == {}
+    assert job.sink["side_codes"] == {"BUY": 1, "SELL": 2} and job.sink["order_types"] == ("MARKET", "STOP") and job.sink["default_price_decimals"] == 2
     assert job.strategies["ma_cross"].profiles[0].max_shift_bars == 3 and job.strategies["ma_cross"].profiles[0].validity_seconds == 600
 
 
@@ -581,7 +602,7 @@ def test_profile_ghi_de_tung_truong_cua_phan_chung_va_hieu_luc_khai_bang_cach_na
         (lambda profiles, block: profiles["m20"].update(trigger="M7"), ValueError, r"profiles\.m20\.trigger' is M7, which is not in redis\.candles\.timeframes"),
         (lambda profiles, block: profiles.update({"M30": {"trigger": "M30", "trend": {"macd": "H1"}}}), ValueError, "a name uses lowercase letters"),
         (lambda profiles, block: profiles["m20"].update(trend={"macd": "M10"}), ValueError, "strategy ma_cross.m20: trend macd on M10 is smaller than trigger timeframe M20"),
-        (lambda profiles, block: profiles["m20"].update(trigger="M10", trend={"macd": "M30"}), ValueError, r"profiles 'ma_cross.m10' and 'ma_cross.m20' both run US30 on M10: each \(strategy, symbol, trigger timeframe\) needs exactly one profile.*L_DE_MACROSS_US30_M10"),
+        (lambda profiles, block: profiles["m20"].update(trigger="M10", trend={"macd": "M30"}), ValueError, r"profiles 'ma_cross.m10' and 'ma_cross.m20' both run US30 on M10: each \(strategy, symbol, trigger timeframe\) needs exactly one profile.*L_CHANNEL_MACROSS_US30_M10"),
         (lambda profiles, block: profiles["m20"].update(validity_seconds=300, validity_bars=1), ValueError, "declares both validity_seconds and validity_bars"),  # profile khai cả hai cách (chỉ khai một cách thì đè phần chung)
     ],
 )
@@ -718,3 +739,21 @@ def test_trading_hours_dung_thi_thanh_nguon_lich_va_quy_chuan_cua_publisher() ->
     job = configuration.build_decision_job(result, configuration._bootstrap({"redis": {"servers": SERVERS, "store": STORE}}))
     assert job.hour_rule is rule and job.schedule_source["db"] == 3 and job.schedule_source["key_prefix"] == "L_SCHEDULE" and "socket_timeout" in job.schedule_source
 
+
+
+def test_order_type_cua_chien_luoc_phai_nam_trong_order_types_cua_output() -> None:
+    config = shared_config()
+    config["redis"]["output"]["order_types"] = ["MARKET"]
+    config["strategies"]["ma_cross"]["order_type"] = "STOP"
+    with pytest.raises(ValueError, match=r"order_type' must be one of redis.output.order_types \(MARKET\), got 'STOP'"):
+        configuration.parse_plan(config, SERVERS)
+    config["strategies"]["ma_cross"]["order_type"] = "MARKET"
+    assert configuration.parse_plan(config, SERVERS).output["order_types"] == ("MARKET",)
+
+
+def test_bang_ma_chieu_lenh_va_ten_key_doi_o_config_la_doi_o_ket_qua_khong_sua_ma() -> None:
+    config = shared_config()
+    config["redis"]["output"]["side_codes"] = {"BUY": 7, "SELL": 9}
+    config["redis"]["output"]["keys"] = {"trend_result": "T_RES", "strategy_signal": "S_RAW", "final_signal": "F_SIG"}
+    output = configuration.parse_plan(config, SERVERS).output
+    assert output["side_codes"] == {"BUY": 7, "SELL": 9} and (output["trend_prefix"], output["strategy_prefix"], output["signal_prefix"]) == ("T_RES", "S_RAW", "F_SIG")

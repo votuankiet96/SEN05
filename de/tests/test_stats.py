@@ -42,7 +42,7 @@ from de.src.decision_engine import TrendRef, evaluate, register
 TEN, THIRTY = pd.Timedelta(minutes=10), pd.Timedelta(minutes=30)
 T = pd.Timestamp
 RETENTION = 604800
-FINAL_KEY = "L_DE_MACROSS_US30_M10"
+FINAL_KEY = "L_CHANNEL_MACROSS_US30_M10"
 CONFIG_LOADED = "2026-01-01 00:00:00"
 LOG_LINES = (
     "2025-12-30 09:00:00,100 INFO    load_config[1] configuration.run_load_config:1132: event=config_uploaded version=6 new_version=True\n"

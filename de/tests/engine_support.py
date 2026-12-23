@@ -180,7 +180,8 @@ def shared_config(**changes: object) -> dict:
         "redis": {
             "candles": {"timeframes": list(GROUP_TIMEFRAMES), "snapshot_bars": 500, "process_on_startup": True, "server": "aen", "db": 0, "key_prefix": PREFIX, "symbols": list(GROUP_SYMBOLS)},
             "output": {
-                "server": "de", "db": 0, "strategy_prefix": "L_MODSTR", "trend_prefix": "L_MODTRE", "signal_prefix": "L_DE", "channel_prefix": "L_CHANNEL",
+                "server": "de", "db": 0, "keys": {"trend_result": "L_MODULE_TREND", "strategy_signal": "L_DE", "final_signal": "L_CHANNEL"},
+                "side_codes": {"BUY": 1, "SELL": 2}, "order_types": ["MARKET", "STOP"], "default_price_decimals": 2,
                 "retention_seconds": 604800, "retention_max_entries": 500,
             },
         },
@@ -339,7 +340,6 @@ class RecordingRedis:
         self.created = created
         self.emulate = emulate
         self.calls: list[tuple] = []
-        self.ledger_calls: list[dict] = []  # phần SỔ GHI NHẬN của mỗi lần ghi tín hiệu (script 4 khoá): key HASH, key LIST, mốc, hạn lưu, số mốc tối đa, field
         self.seen: set[str] = set()
         self.lists: dict[str, list[str]] = {}
         self.hashes: dict[str, dict[str, str]] = {}
@@ -370,7 +370,7 @@ class RecordingRedis:
             return 0
         self.seen.add(key)
         values = [str(item) for item in args]
-        self.hashes[key] = dict(zip(values[7::2], values[8::2], strict=True))
+        self.hashes[key] = dict(zip(values[5::2], values[6::2], strict=True))
         stamps = self.lists.setdefault(values[1], [])
         stamps.append(values[2])
         while len(stamps) > int(values[4]):  # như script thật: mốc cũ nhất ra khỏi LIST thì HASH của nó cũng bị xoá
@@ -379,31 +379,7 @@ class RecordingRedis:
             self.seen.discard(f"{values[1]}:{gone}")
         return 1
 
-    def record_with_ledger(self, args: tuple) -> int:
-        """Giả lập script ghi tín hiệu kèm sổ ghi nhận (4 khoá). Phần TÍN HIỆU vào ``calls`` đúng khuôn của script 2 khoá (nên ``decode_eval`` đọc được như cũ); sổ ghi nhận vào ``ledger_calls`` và, khi ``emulate``,
-        được lưu thật ở ``lists`` / ``hashes`` (mỗi mốc đúng một lần, cắt theo số mốc tối đa như tín hiệu)."""
-        values = [str(item) for item in args]
-        signal_hash, signal_list, ledger_hash, ledger_list, stamp, ttl, max_entries, channel, message, count = values[:10]
-        signal_fields, ledger_fields = values[10 : 10 + int(count)], values[10 + int(count) :]
-        created = self.record((signal_hash, signal_list, stamp, ttl, max_entries, channel, message, *signal_fields))
-        if created:
-            self.ledger_calls.append({
-                "hash_key": ledger_hash, "list_key": ledger_list, "stamp": stamp, "ttl": ttl, "max": max_entries, "fields": dict(zip(ledger_fields[::2], ledger_fields[1::2], strict=True)),
-            })
-            if self.emulate and ledger_hash not in self.seen:
-                self.seen.add(ledger_hash)
-                self.hashes[ledger_hash] = dict(zip(ledger_fields[::2], ledger_fields[1::2], strict=True))
-                stamps = self.lists.setdefault(ledger_list, [])
-                stamps.append(stamp)
-                while len(stamps) > int(max_entries):
-                    gone = stamps.pop(0)
-                    self.hashes.pop(f"{ledger_list}:{gone}", None)
-                    self.seen.discard(f"{ledger_list}:{gone}")
-        return created
-
     def eval(self, script: str, numkeys: int, *args: object) -> int:
-        if numkeys == 4:
-            return self.record_with_ledger(args)
         return self.trim(args) if numkeys == 1 else self.record(args)
 
     def exists(self, key: str) -> int:
@@ -434,10 +410,10 @@ class RecordingRedis:
 
 
 def decode_eval(args: tuple) -> dict:
-    """Một lệnh EVAL đã ghi -> các phần của nó: key HASH, key LIST, mốc, hạn lưu, số mốc tối đa, kênh, message và các trường."""
+    """Một lệnh EVAL đã ghi -> các phần của nó: key HASH, key LIST, mốc, hạn lưu, số mốc tối đa và các trường (không có kênh: script không PUBLISH)."""
     return {
         "hash_key": str(args[0]), "list_key": str(args[1]), "stamp": str(args[2]), "ttl": str(args[3]), "max": str(args[4]),
-        "channel": str(args[5]), "message": str(args[6]), "fields": dict(zip(args[7::2], args[8::2], strict=True)),
+        "fields": dict(zip(args[5::2], args[6::2], strict=True)),
     }
 
 

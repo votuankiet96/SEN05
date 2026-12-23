@@ -1,5 +1,5 @@
 [Unit]
-Description=de publisher - module results in Redis DB0 (L_MODSTR_* and L_MODTRE_*) + Core AEN trigger candles -> epoch, shift, cancel -> final signals in Redis DB0 (L_DE_*) and channel L_CHANNEL_* - user service
+Description=de publisher - module results in Redis DB0 ({strategy_signal}_* and {trend_result}_*) + Core AEN trigger candles -> epoch, shift, cancel -> final signals in Redis DB0 ({final_signal}_*) and channel {final_signal}_* - user service
 After=default.target
 StartLimitIntervalSec=300
 StartLimitBurst=20

@@ -1,5 +1,5 @@
 [Unit]
-Description=de runner %i (ten chien luoc hoac yeu to trend khai o de_config.yaml) - Core AEN candles -> module results in Redis DB0 (L_MODSTR_* for a strategy, L_MODTRE_* for a trend factor) for every registered symbol and timeframe - user service
+Description=de runner %i (ten chien luoc hoac yeu to trend khai o de_config.yaml) - Core AEN candles -> module results in Redis DB0 ({strategy_signal}_* for a strategy, {trend_result}_* for a trend factor) for every registered symbol and timeframe - user service
 After=default.target
 StartLimitIntervalSec=300
 StartLimitBurst=20

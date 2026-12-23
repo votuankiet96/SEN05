@@ -7,8 +7,7 @@ Các file khác chỉ làm việc nghiệp vụ trên kết nối đã có: data
   * ``Link`` – một kết nối tới một db: ``client``, ``ping``, ``close``.
   * ``KeyspaceListener`` – kết nối chuyên NGHE keyspace notification: kiểm cờ ``K`` + ``h``, đăng ký mẫu và chờ xác nhận, lấy message đang chờ.
   * ``keep_connected`` – vòng "nối, chạy, mất Redis thì ghi log, đợi rồi nối lại" dùng chung cho mọi loại tiến trình.
-  * ``write_list_hash`` / ``write_list_hash_many`` – ghi List–Hash nguyên tử: LIST ``{list_key}`` giữ các mốc (cũ đứng trước), HASH ``{list_key}:{mốc}`` giữ dữ liệu của mốc đó; ghi đúng một lần, tự chống trùng,
-    tuỳ chọn PUBLISH một kênh.
+  * ``write_list_hash`` / ``write_list_hash_many`` – ghi List–Hash nguyên tử: LIST ``{list_key}`` giữ các mốc (cũ đứng trước), HASH ``{list_key}:{mốc}`` giữ dữ liệu của mốc đó; ghi đúng một lần, tự chống trùng, không PUBLISH.
   * ``hash_exists`` – HASH của một mốc đã ghi chưa (chỉ đọc): để biết một tín hiệu đã được phát từ trước.
   * ``trim_lists_before`` – bỏ khỏi một LIST (và xoá HASH) các mốc cũ hơn một mốc cho trước: dành cho danh sách chỉ giữ sự kiện.
   * ``write_config`` / ``read_config`` – config có PHIÊN BẢN: LIST ``{key_prefix}`` giữ các số phiên bản (cũ đứng trước), HASH ``{key_prefix}:{phiên bản}`` giữ văn bản config trong field ``config``;
@@ -152,16 +151,15 @@ def keep_connected(
 
 # -- ghi List–Hash nguyên tử ---------------------------------------------------------------------------------------------------------------------------
 
-# KEYS[1]=hash KEYS[2]=list; ARGV[1]=mốc ARGV[2]=retention_seconds ARGV[3]=max_entries ARGV[4]=kênh ('' = không publish) ARGV[5]=message ARGV[6..]=field1 value1 ...
-# "Đã ghi chưa?" được trả lời bằng việc HASH có tồn tại không: một bản trùng (event ghi lại, restart) không ghi và không publish gì, nên bên nhận không bao giờ bị báo hai lần về cùng một mốc.
+# KEYS[1]=hash KEYS[2]=list; ARGV[1]=mốc ARGV[2]=retention_seconds ARGV[3]=max_entries ARGV[4..]=field1 value1 ...
+# "Đã ghi chưa?" được trả lời bằng việc HASH có tồn tại không: một bản trùng (event ghi lại, restart) không ghi gì, nên bên nhận không bao giờ thấy hai lần ``hset`` về cùng một mốc do DE ghi.
 # Nếu chưa có, trong MỘT vòng gọi nguyên tử: HASH (TTL retention_seconds) và LIST được ghi trước; LIST dài quá max_entries thì bỏ mốc CŨ NHẤT khỏi LIST VÀ xoá luôn HASH của mốc đó (không để HASH mồ côi
-# sống tới hết TTL: key trong Redis luôn đúng bằng số mốc đang giữ); rồi (nếu có kênh) message được PUBLISH.
-# Kênh không lưu gì: bên nhận lỡ lượt giao at-most-once của Pub/Sub thì đọc lại từ LIST/HASH.
+# sống tới hết TTL: key trong Redis luôn đúng bằng số mốc đang giữ). Không PUBLISH: bên nhận (OE) đọc bằng keyspace event ``hset`` của HASH; keyspace event không lưu gì nên bên nhận lỡ thì đọc lại từ LIST/HASH.
 _WRITE_LIST_HASH_SCRIPT = """
 if redis.call('EXISTS', KEYS[1]) == 1 then
   return 0
 end
-redis.call('HSET', KEYS[1], unpack(ARGV, 6))
+redis.call('HSET', KEYS[1], unpack(ARGV, 4))
 redis.call('EXPIRE', KEYS[1], ARGV[2])
 redis.call('RPUSH', KEYS[2], ARGV[1])
 local excess = redis.call('LLEN', KEYS[2]) - tonumber(ARGV[3])
@@ -170,17 +168,14 @@ while excess > 0 do
   redis.call('DEL', KEYS[2] .. ':' .. oldest)
   excess = excess - 1
 end
-if ARGV[4] ~= '' then
-  redis.call('PUBLISH', ARGV[4], ARGV[5])
-end
 return 1
 """
 
 
 def _eval_args(
-    list_key: str, stamp: str, fields: dict[str, str], retention_seconds: int, max_entries: int, channel: str, message: str
+    list_key: str, stamp: str, fields: dict[str, str], retention_seconds: int, max_entries: int
 ) -> tuple[Any, ...]:
-    args: list[str] = [stamp, str(int(retention_seconds)), str(int(max_entries)), channel, message]
+    args: list[str] = [stamp, str(int(retention_seconds)), str(int(max_entries))]
     for field, value in fields.items():
         args.append(field)
         args.append(value)
@@ -195,65 +190,10 @@ def write_list_hash(
     fields: dict[str, str],
     retention_seconds: int,
     max_entries: int,
-    channel: str = "",
-    message: str = "",
 ) -> bool:
-    """Ghi MỘT mốc theo List–Hash, nguyên tử và đúng một lần: HASH ``{list_key}:{stamp}`` (hết hạn sau ``retention_seconds``), mốc nối cuối LIST ``list_key`` (giữ tối đa ``max_entries`` mốc mới nhất)
-    và, nếu ``channel`` khác rỗng, PUBLISH ``message`` lên kênh đó. Mốc đã có sẵn thì không làm gì. Trả về True chỉ khi nó thật sự ghi."""
-    return bool(int(client.eval(*_eval_args(list_key, stamp, fields, retention_seconds, max_entries, channel, message))))
-
-
-# Như _WRITE_LIST_HASH_SCRIPT nhưng ghi thêm MỘT SỔ GHI NHẬN cùng lúc, và luôn có kênh. KEYS[1]=hash tín hiệu KEYS[2]=list tín hiệu KEYS[3]=hash sổ KEYS[4]=list sổ;
-# ARGV[1]=mốc ARGV[2]=retention_seconds ARGV[3]=max_entries ARGV[4]=kênh ARGV[5]=message ARGV[6]=số phần tử ARGV của field tín hiệu (2 x số field)
-# ARGV[7..]=field1 value1 ... của tín hiệu rồi (hết phần đó) field1 value1 ... của sổ. Tín hiệu và sổ dùng chung hạn lưu và số mốc tối đa.
-# Chưa có HASH tín hiệu thì trong MỘT vòng gọi nguyên tử: ghi tín hiệu, ghi sổ (mỗi mốc đúng một lần: HASH sổ đã có thì không thêm mốc vào LIST sổ lần nữa), rồi PUBLISH. Nên sổ có dòng
-# của một mốc khi và chỉ khi tín hiệu của mốc đó được ghi từ lúc có sổ; không bao giờ lệch nhau. Tín hiệu đã có HASH thì không làm gì (kể cả sổ), như script không sổ.
-_WRITE_LIST_HASH_RECORD_SCRIPT = """
-local function push(hash_key, list_key, first, last)
-  redis.call('HSET', hash_key, unpack(ARGV, first, last))
-  redis.call('EXPIRE', hash_key, ARGV[2])
-  redis.call('RPUSH', list_key, ARGV[1])
-  local excess = redis.call('LLEN', list_key) - tonumber(ARGV[3])
-  while excess > 0 do
-    local oldest = redis.call('LPOP', list_key)
-    redis.call('DEL', list_key .. ':' .. oldest)
-    excess = excess - 1
-  end
-end
-if redis.call('EXISTS', KEYS[1]) == 1 then
-  return 0
-end
-local signal_last = 6 + tonumber(ARGV[6])
-push(KEYS[1], KEYS[2], 7, signal_last)
-if redis.call('EXISTS', KEYS[3]) == 0 then
-  push(KEYS[3], KEYS[4], signal_last + 1, #ARGV)
-end
-redis.call('PUBLISH', ARGV[4], ARGV[5])
-return 1
-"""
-
-
-def write_list_hash_with_record(
-    client: redis.Redis,
-    *,
-    list_key: str,
-    stamp: str,
-    fields: dict[str, str],
-    record_list_key: str,
-    record_fields: dict[str, str],
-    retention_seconds: int,
-    max_entries: int,
-    channel: str,
-    message: str,
-) -> bool:
-    """Ghi MỘT mốc theo List–Hash (như ``write_list_hash``) VÀ một dòng sổ ghi nhận cùng mốc (HASH ``{record_list_key}:{stamp}``, mốc nối cuối LIST ``record_list_key``), rồi PUBLISH ``message`` lên ``channel``, tất cả nguyên tử
-    và đúng một lần. Mốc đã có sẵn thì không làm gì. Trả về True chỉ khi nó thật sự ghi."""
-    signal_args = [item for pair in fields.items() for item in pair]
-    record_args = [item for pair in record_fields.items() for item in pair]
-    return bool(int(client.eval(
-        _WRITE_LIST_HASH_RECORD_SCRIPT, 4, f"{list_key}:{stamp}", list_key, f"{record_list_key}:{stamp}", record_list_key,
-        stamp, str(int(retention_seconds)), str(int(max_entries)), channel, message, str(len(signal_args)), *signal_args, *record_args,
-    )))
+    """Ghi MỘT mốc theo List–Hash, nguyên tử và đúng một lần: HASH ``{list_key}:{stamp}`` (hết hạn sau ``retention_seconds``), mốc nối cuối LIST ``list_key`` (giữ tối đa ``max_entries`` mốc mới nhất).
+    Không PUBLISH. Mốc đã có sẵn thì không làm gì. Trả về True chỉ khi nó thật sự ghi."""
+    return bool(int(client.eval(*_eval_args(list_key, stamp, fields, retention_seconds, max_entries))))
 
 
 def hash_exists(client: redis.Redis, key: str) -> bool:
@@ -292,7 +232,7 @@ def write_list_hash_many(client: redis.Redis, rows: Iterable[dict[str, Any]]) ->
     pipe = client.pipeline(transaction=False)
     for row in rows:
         pipe.eval(*_eval_args(
-            row["list_key"], row["stamp"], row["fields"], row["retention_seconds"], row["max_entries"], row.get("channel", ""), row.get("message", ""),
+            row["list_key"], row["stamp"], row["fields"], row["retention_seconds"], row["max_entries"],
         ))
     return sum(int(created) for created in pipe.execute())
 

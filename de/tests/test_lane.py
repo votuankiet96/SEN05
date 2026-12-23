@@ -71,10 +71,10 @@ def test_process_module_ma_cross_chi_ghi_nen_co_tin_hieu_trong_cua_so_sau_warm_u
     window = bars.iloc[warm:]  # ``warm`` nến đầu chỉ để chỉ báo kịp ấm, không ghi
     expected = [stamp_of(t) for t, u, d in zip(window["bartime"], up.iloc[warm:], down.iloc[warm:], strict=True) if u or d]
     assert written == len(expected) > 0
-    assert client.lists["L_MODSTR_MACROSS_BTCUSD_M10"] == expected
-    first = client.hashes[f"L_MODSTR_MACROSS_BTCUSD_M10:{expected[0]}"]
+    assert client.lists["L_DE_MACROSS_BTCUSD_M10"] == expected
+    first = client.hashes[f"L_DE_MACROSS_BTCUSD_M10:{expected[0]}"]
     assert first["close_time"] == stamp_of(T(expected[0]) + pd.Timedelta(minutes=10)) and first["signal"] in ("1", "-1") and first["reason"].startswith("fast SMA crossed")
-    assert client.trims[-1] == ("L_MODSTR_MACROSS_BTCUSD_M10", stamp_of(window["bartime"].iloc[0]))  # bỏ các mốc cũ hơn đầu cửa sổ ghi
+    assert client.trims[-1] == ("L_DE_MACROSS_BTCUSD_M10", stamp_of(window["bartime"].iloc[0]))  # bỏ các mốc cũ hơn đầu cửa sổ ghi
     assert client.calls[0][3] == "859200"  # hạn lưu HASH = 2 x 500 nến x 600 giây + 3 ngày
 
 
@@ -91,7 +91,7 @@ def test_process_module_yeu_to_trend_ghi_moi_nen_cua_cua_so_voi_huong_dung_va_ch
     bars = make_bars(500 + warm, freq="30min")
     engine = FakeSnapshots({Pair("BTCUSD", "M30"): bars})
     assert configuration.process_module(job, engine, writer, Pair("BTCUSD", "M30")) == 500
-    key = f"L_MODTRE_{name.upper()}_BTCUSD_M30"
+    key = f"L_MODULE_TREND_{name.upper()}_BTCUSD_M30"
     assert client.lists[key] == [stamp_of(t) for t in bars["bartime"].iloc[warm:]]
     close = bars["close"]
     macd = _ema(close, 5) - _ema(close, 25)
@@ -109,7 +109,7 @@ def test_process_module_break20_va_combo_chay_o_khung_rieng_cua_chung_theo_dang_
     assert (break_job.warmup_bars, configuration.build_module_job(combo_plan, local_config(), "combo").warmup_bars) == (171, 300)  # break: đỉnh/đáy 21 + bộ nhớ 150; combo: MACD 150 + xen kẽ 150
     bars = make_bars(500 + break_job.warmup_bars, freq="45min")
     assert configuration.process_module(break_job, FakeSnapshots({Pair("BTCUSD", "M45"): bars}), writer, Pair("BTCUSD", "M45")) == 500
-    key = "L_MODTRE_BREAK20_BTCUSD_M45"
+    key = "L_MODULE_TREND_BREAK20_BTCUSD_M45"
     assert [int(client.hashes[f"{key}:{stamp}"]["trend_bias"]) for stamp in client.lists[key]] == trend_module.bias_break(bars, lookback=20)[break_job.warmup_bars :].tolist()
     combo_job = configuration.build_module_job(combo_plan, local_config(), "combo")
     combo_writer, combo_client = _writer(combo_job)
@@ -118,8 +118,8 @@ def test_process_module_break20_va_combo_chay_o_khung_rieng_cua_chung_theo_dang_
     warm = combo_job.warmup_bars
     signals = combo_strategy.detect(combo_bars, **combo_job.params)["signal"].iloc[warm:]
     expected = [stamp_of(t) for t, s in zip(combo_bars["bartime"].iloc[warm:], signals, strict=True) if s != 0]
-    assert written == len(expected) > 0 and combo_client.lists["L_MODSTR_COMBO_BTCUSD_M30"] == expected
-    assert combo_client.hashes[f"L_MODSTR_COMBO_BTCUSD_M30:{expected[0]}"]["reason"].startswith(("bullish candle", "bearish candle"))
+    assert written == len(expected) > 0 and combo_client.lists["L_DE_COMBO_BTCUSD_M30"] == expected
+    assert combo_client.hashes[f"L_DE_COMBO_BTCUSD_M30:{expected[0]}"]["reason"].startswith(("bullish candle", "bearish candle"))
 
 
 def test_process_module_chua_co_nen_hoac_chua_du_warm_up_thi_khong_ghi_gi(caplog: pytest.LogCaptureFixture) -> None:
@@ -166,8 +166,8 @@ def test_process_decision_doc_ba_thu_roi_ghi_tin_hieu_cuoi_va_chay_lai_khong_ghi
     job, registration, strategies, trends, candles, writer, client = _decision()
     assert _process(job, strategies, trends, candles, writer, registration, NOW) == 1
     assert set(strategies.asked) == {Pair("BTCUSD", "M10", "MACROSS")} and set(trends.asked) == {Pair("BTCUSD", "M30", "MACD"), Pair("BTCUSD", "M30", "SMA20")} and set(candles.asked) == {Pair("BTCUSD", "M10")}  # _process gọi hai lần (bắt đầu chờ, rồi hết cửa sổ)
-    assert client.lists["L_DE_MACROSS_BTCUSD_M10"] == ["2026-11-16 10:20:00"]
-    assert client.hashes["L_DE_MACROSS_BTCUSD_M10:2026-11-16 10:20:00"]["tradeSide"] == "BUY"
+    assert client.lists["L_CHANNEL_MACROSS_BTCUSD_M10"] == ["2026-11-16 10:20:00"]
+    assert client.hashes["L_CHANNEL_MACROSS_BTCUSD_M10:2026-11-16 10:20:00"]["tradeSide"] == "1"
     assert _process(job, strategies, trends, candles, writer, registration, NOW) == 0  # đánh giá lại khi có sự kiện khác: bản trùng không ghi và không báo kênh lại
 
 
@@ -201,9 +201,9 @@ def test_hai_chien_luoc_chay_chung_symbol_va_khung_trigger_ghi_vao_hai_key_va_ha
     writer = SignalWriter(**job.sink, client=client)
     for name in ("ma_cross", "combo"):
         assert _process(job, strategies, trends, candles, writer, registrations[name], NOW) == 1
-    assert client.lists["L_DE_MACROSS_BTCUSD_M10"] == ["2026-11-16 10:20:00"] and client.lists["L_DE_COMBO_BTCUSD_M10"] == ["2026-11-16 10:20:00"]
-    assert (client.hashes["L_DE_MACROSS_BTCUSD_M10:2026-11-16 10:20:00"]["orderType"], client.hashes["L_DE_COMBO_BTCUSD_M10:2026-11-16 10:20:00"]["orderType"]) == ("MARKET", "STOP")
-    assert list(dict.fromkeys(decode_eval(call)["channel"] for call in client.calls)) == ["L_CHANNEL_MACROSS_BTCUSD_M10", "L_CHANNEL_COMBO_BTCUSD_M10"]  # mỗi chiến lược báo kênh của nó, không đè nhau (lần gọi thứ hai của _process chỉ thử ghi trùng: cùng kênh, Lua không báo lại)
+    assert client.lists["L_CHANNEL_MACROSS_BTCUSD_M10"] == ["2026-11-16 10:20:00"] and client.lists["L_CHANNEL_COMBO_BTCUSD_M10"] == ["2026-11-16 10:20:00"]
+    assert (client.hashes["L_CHANNEL_MACROSS_BTCUSD_M10:2026-11-16 10:20:00"]["orderType"], client.hashes["L_CHANNEL_COMBO_BTCUSD_M10:2026-11-16 10:20:00"]["orderType"]) == ("MARKET", "STOP")
+    assert all(len(call) == 5 + 2 * len(decode_eval(call)["fields"]) for call in client.calls)  # không còn kênh và message trong lệnh EVAL: chỉ hash, list, mốc, hạn lưu, số mốc tối đa và field
     for name in ("ma_cross", "combo"):
         assert _process(job, strategies, trends, candles, writer, registrations[name], NOW) == 0  # chạy lại: mỗi bên chỉ chặn bản trùng của chính nó
 
@@ -222,11 +222,11 @@ def test_process_decision_combo_bo_lo_luc_nen_dong_van_phat_khi_con_hieu_luc_dun
     strategies, trends, candle_engine = FakeSnapshots({Pair("BTCUSD", "M30", "COMBO"): signals}), FakeSnapshots({Pair("BTCUSD", "H1", "MACD"): macd}), FakeSnapshots({Pair("BTCUSD", "M30"): candles})
     still_valid = T("2026-11-16 11:35:00", tz="UTC")  # hiệu lực của tín hiệu tới 12:00
     assert _process(job, strategies, trends, candle_engine, writer, registration, still_valid) == 1
-    assert client.lists["L_DE_COMBO_BTCUSD_M30"] == ["2026-11-16 10:00:00"] and client.hashes["L_DE_COMBO_BTCUSD_M30:2026-11-16 10:00:00"]["orderType"] == "STOP"
+    assert client.lists["L_CHANNEL_COMBO_BTCUSD_M30"] == ["2026-11-16 10:00:00"] and client.hashes["L_CHANNEL_COMBO_BTCUSD_M30:2026-11-16 10:00:00"]["orderType"] == "STOP"
     with caplog.at_level(logging.INFO):
         assert _process(job, strategies, trends, candle_engine, writer, registration, still_valid) == 0  # xét lại: đã phát, không ghi và không báo kênh lại
         assert _process(job, strategies, trends, candle_engine, writer, registration, T("2026-11-16 12:10:00", tz="UTC")) == 0
-    assert "event=signal_already_published" in caplog.text and "event=signal_expired" not in caplog.text and len(client.lists["L_DE_COMBO_BTCUSD_M30"]) == 1  # Lua trả 0: không thêm mốc, không báo kênh
+    assert "event=signal_already_published" in caplog.text and "event=signal_expired" not in caplog.text and len(client.lists["L_CHANNEL_COMBO_BTCUSD_M30"]) == 1  # Lua trả 0: không thêm mốc, không báo kênh
     fresh = RecordingRedis(emulate=True)
     assert _process(job, strategies, trends, candle_engine, SignalWriter(**job.sink, client=fresh), registration, T("2026-11-16 12:10:00", tz="UTC")) == 0 and fresh.calls == []  # chưa phát và đã quá hạn: bỏ thật
 
@@ -273,7 +273,7 @@ def test_process_decision_nen_trend_o_diem_epoch_da_ve_thi_quyet_ngay_con_khong_
     job, registration, strategies, _, candles, writer, client = _decision()
     watch = Stopwatch()
     assert _process(job, strategies, _trend_pair(*ARRIVED), candles, writer, registration, watch.at(0), watch.waits, settle=False) == 1  # nến M30 đóng đúng 10:30 đã về (PRESENT): quyết ngay, không đợi cửa sổ
-    assert client.lists["L_DE_MACROSS_BTCUSD_M10"] == ["2026-11-16 10:20:00"]
+    assert client.lists["L_CHANNEL_MACROSS_BTCUSD_M10"] == ["2026-11-16 10:20:00"]
     for seconds, expected in ((29.999, 0), (30.0, 1)):
         job, registration, strategies, _, candles, writer, client = _decision()
         watch = Stopwatch()
@@ -290,7 +290,7 @@ def test_process_decision_nen_trend_ve_trong_cua_so_thi_phat_ngay_khi_ve_va_khon
         assert _process(job, strategies, _trend_pair(*ARRIVED), candles, writer, registration, watch.at(5), watch.waits, settle=False) == 1  # về lúc giây 5: mọi yếu tố PRESENT nên quyết và phát ngay, không đợi tới giây 30
         assert _process(job, strategies, _trend_pair(*ARRIVED), candles, writer, registration, watch.at(30), watch.waits, settle=False) == 0  # hết cửa sổ: đã phát, bản trùng
         assert _process(job, strategies, _trend_pair(*ARRIVED), candles, writer, registration, watch.at(200), watch.waits, settle=False) == 0  # đã phát: bản trùng, không phải bỏ vì chờ
-    assert client.lists["L_DE_MACROSS_BTCUSD_M10"] == ["2026-11-16 10:20:00"] and "event=signal_skipped" not in caplog.text
+    assert client.lists["L_CHANNEL_MACROSS_BTCUSD_M10"] == ["2026-11-16 10:20:00"] and "event=signal_skipped" not in caplog.text
 
 
 def test_process_decision_ghi_canh_bao_mot_lan_khi_nen_trend_dong_dung_gio_ve_sau_khi_da_quyet_bang_nen_cu(caplog: pytest.LogCaptureFixture) -> None:
@@ -355,7 +355,7 @@ def test_process_decision_cua_so_do_bang_dong_ho_that_cua_so_khong_theo_now_nen_
     assert _process(job, strategies, far, candle_engine, writer, registration, virtual_later, watch.waits, settle=False) == 0  # cửa sổ đo bằng đồng hồ thật: chưa hết
     watch.at(30)
     assert _process(job, strategies, far, candle_engine, writer, registration, virtual_later, watch.waits, settle=False) == 1  # hết 30 giây thật: quyết bằng nến H1 gần nhất (BUY) nên phát
-    assert client.lists["L_DE_COMBO_BTCUSD_M30"] == ["2026-11-16 10:30:00"]
+    assert client.lists["L_CHANNEL_COMBO_BTCUSD_M30"] == ["2026-11-16 10:30:00"]
 
 
 # =============================================================================
@@ -707,7 +707,7 @@ def test_gio_giao_dich_chi_ghi_log_thi_tin_hieu_ngoai_cua_so_van_phat_va_log_dun
     reader = _Schedules(CLOSES_SOON)
     with caplog.at_level(logging.INFO):
         published, client = _gated(_gate(enforce=False, reader=reader))
-    assert published == 1 and client.lists["L_DE_MACROSS_BTCUSD_M10"] == ["2026-11-16 10:20:00"]
+    assert published == 1 and client.lists["L_CHANNEL_MACROSS_BTCUSD_M10"] == ["2026-11-16 10:20:00"]
     assert _messages(caplog, "trading_hour_outside") == [
         "event=trading_hour_outside strategy=ma_cross symbol=BTCUSD timeframe=M10 bartime=2026-11-16 10:20:00 entry=2026-11-16 10:30:00 judged=1 blocking=MC1:closes_in_1800s(outside_hours)"
     ]
@@ -729,7 +729,7 @@ def test_gio_giao_dich_bat_chan_thi_tin_hieu_ngoai_cua_so_bi_bo_han_khong_ghi_gi
 def test_gio_giao_dich_trong_cua_so_thi_phat_nhu_thuong(caplog: pytest.LogCaptureFixture) -> None:
     with caplog.at_level(logging.INFO):
         published, client = _gated(_gate(enforce=True, reader=_Schedules(OPEN_LONG)))
-    assert published == 1 and client.lists["L_DE_MACROSS_BTCUSD_M10"] == ["2026-11-16 10:20:00"]
+    assert published == 1 and client.lists["L_CHANNEL_MACROSS_BTCUSD_M10"] == ["2026-11-16 10:20:00"]
     assert not _messages(caplog, "signal_blocked_trading_hour") and not _messages(caplog, "trading_hour_unknown")
 
 
@@ -742,7 +742,7 @@ def test_gio_giao_dich_khong_biet_thi_van_phat_va_canh_bao_mot_lan(reader: _Sche
     with caplog.at_level(logging.INFO):
         published, client = _gated(gate)
         _gated(gate)
-    assert published == 1 and client.lists["L_DE_MACROSS_BTCUSD_M10"] == ["2026-11-16 10:20:00"]
+    assert published == 1 and client.lists["L_CHANNEL_MACROSS_BTCUSD_M10"] == ["2026-11-16 10:20:00"]
     warnings = [record for record in caplog.records if "event=trading_hour_unknown " in record.getMessage()]
     assert len(warnings) == 1 and warnings[0].levelno == logging.WARNING and f"symbol=BTCUSD reason={reason} " in warnings[0].getMessage()
 
@@ -905,7 +905,7 @@ def test_process_decision_dung_profile_cua_o_quyet_dinh_hieu_luc_rieng_theo_prof
         clients[symbol] = RecordingRedis(emulate=True)
         published[symbol] = _process(job, strategies, trends, FakeSnapshots({Pair(symbol, "M10"): _candles("10:20")}), SignalWriter(**job.sink, client=clients[symbol]), registration, late)
     assert published == {"US30": 0, "BTCUSD": 1} and clients["US30"].calls == []
-    fields = clients["BTCUSD"].hashes["L_DE_MACROSS_BTCUSD_M10:2026-11-16 10:20:00"]
+    fields = clients["BTCUSD"].hashes["L_CHANNEL_MACROSS_BTCUSD_M10:2026-11-16 10:20:00"]
     assert int(fields["expirationTimestamp"]) - int(T(fields["valid_from"], tz="UTC").timestamp()) == 1800  # hiệu lực của profile btc, không phải của profile us
 
 
@@ -937,7 +937,7 @@ def _confirm_run(caplog: pytest.LogCaptureFixture, **options):
 
 def test_process_decision_doi_chieu_epoch_voi_core_khop_thi_ghi_epoch_confirmed_cho_tung_yeu_to_va_doc_core_dung_mot_lan(caplog: pytest.LogCaptureFixture) -> None:
     published, client, records, candles = _confirm_run(caplog, closes=_core_closes())
-    assert published == 1 and client.lists["L_DE_MACROSS_BTCUSD_M10"] == [TRIGGER_STAMP]
+    assert published == 1 and client.lists["L_CHANNEL_MACROSS_BTCUSD_M10"] == [TRIGGER_STAMP]
     lines = [record.getMessage() for record in records]
     assert len(lines) == 2 and all(line.startswith("event=epoch_confirmed ") for line in lines) and all(record.levelno == logging.INFO for record in records)
     for name in ("macd", "sma20"):
@@ -966,7 +966,7 @@ def test_process_decision_moi_nen_chi_doi_chieu_mot_lan_du_danh_gia_lai_nhieu_la
 
 def test_process_decision_core_noi_khung_trend_khong_dong_thi_epoch_mismatch_canh_bao_nhung_tin_hieu_van_phat_nhu_cu(caplog: pytest.LogCaptureFixture) -> None:
     published, client, records, _ = _confirm_run(caplog, closes=_core_closes(closing=frozenset({"M10"})))
-    assert published == 1 and client.lists["L_DE_MACROSS_BTCUSD_M10"] == [TRIGGER_STAMP]  # đối chiếu lệch không chặn tín hiệu
+    assert published == 1 and client.lists["L_CHANNEL_MACROSS_BTCUSD_M10"] == [TRIGGER_STAMP]  # đối chiếu lệch không chặn tín hiệu
     assert len(records) == 2 and all(record.levelno == logging.WARNING and "event=epoch_mismatch" in record.getMessage() for record in records)
     assert "engine=present core_closes=no" in records[0].getMessage() and "epoch_point engine_extra_epoch_point" in records[0].getMessage()
     assert "checks=epoch_point:mismatch,trigger_close_time:ok,trend_close_time:ok" in records[0].getMessage()
@@ -995,7 +995,7 @@ def test_process_decision_core_noi_nen_trend_ke_tiep_da_dong_kip_ma_engine_dung_
     with caplog.at_level(logging.INFO):
         published = _process(job, strategies, trends, candles, writer, registration, NOW)
     records = [record for record in caplog.records if "event=epoch_" in record.getMessage()]
-    assert published == 1 and client.lists["L_DE_MACROSS_BTCUSD_M10"] == [TRIGGER_STAMP]  # tín hiệu vẫn phát như cũ: đối chiếu chỉ cảnh báo
+    assert published == 1 and client.lists["L_CHANNEL_MACROSS_BTCUSD_M10"] == [TRIGGER_STAMP]  # tín hiệu vẫn phát như cũ: đối chiếu chỉ cảnh báo
     assert len(records) == 2 and all(record.levelno == logging.WARNING and record.getMessage().startswith("event=epoch_mismatch ") for record in records)
     assert "engine=none core_closes=unknown" in records[0].getMessage() and "trend_close_time newer_candle_closed next_open=2026-11-16 10:15:00 core=2026-11-16 10:30:00" in records[0].getMessage()
     assert candles.close_asked == [("BTCUSD", "M10", [TRIGGER_STAMP]), ("BTCUSD", "M30", ["2026-11-16 09:30:00", "2026-11-16 10:15:00"])]  # nến đã dùng và nến kế tiếp, cùng một lần đọc
@@ -1010,7 +1010,7 @@ def test_process_decision_core_thieu_truong_thi_epoch_unconfirmed_info_khong_pha
 @pytest.mark.parametrize("error", [RuntimeError("boom"), redis.ConnectionError("down")])
 def test_process_decision_loi_khi_doi_chieu_chi_ghi_canh_bao_va_khong_lam_mat_tin_hieu(caplog: pytest.LogCaptureFixture, error: Exception) -> None:
     published, client, _, _ = _confirm_run(caplog, close_error=error)
-    assert published == 1 and client.lists["L_DE_MACROSS_BTCUSD_M10"] == [TRIGGER_STAMP]
+    assert published == 1 and client.lists["L_CHANNEL_MACROSS_BTCUSD_M10"] == [TRIGGER_STAMP]
     assert caplog.text.count("event=epoch_confirmation_failed strategy=ma_cross symbol=BTCUSD timeframe=M10") == 1 and f"error={type(error).__name__}" in caplog.text
 
 
