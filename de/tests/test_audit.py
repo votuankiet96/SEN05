@@ -58,14 +58,15 @@ class AuditScenario:
                 tmu = (close + pd.Timedelta(seconds=delay)).strftime("%Y-%m-%d %H:%M:%S.%f")[:-3]
                 self.candles.hashes[f"L_CANDLE_US30_{frame}:{stamp_of(bar)}"].update({"tmu": tmu, "closing": "M10" + (",M30" if close.minute % 30 == 0 else "")})
 
-        computed = strategy.detect(self.trigger, **strategy.params)
+        profile = strategy.profile_for("US30", "M10")
+        computed = strategy.detect(self.trigger, **profile.params)
         raw = computed[computed["signal"] != 0]
         self.raw_stamps = [stamp_of(bar) for bar in raw["bartime"]]
         put_rows(self.output, RAW_KEY, [(stamp_of(r.bartime), {"close_time": stamp_of(r.bartime + TEN), "signal": str(int(r.signal)), "reason": r.signal_reason}) for r in raw.itertuples()])
         raw_frame = pd.DataFrame({"bartime": raw["bartime"].astype("datetime64[us]"), "close_time": (raw["bartime"] + TEN).astype("datetime64[us]"), "signal": raw["signal"].astype(float), "reason": raw["signal_reason"]}).reset_index(drop=True)
         trends = {}
         for name in ("macd", "sma20"):
-            factor = self.plan.trends[name]
+            factor = self.plan.trend(name, "US30", "M30")
             frame = pd.DataFrame({"bartime": self.trend["bartime"], "close_time": self.trend["bartime"] + THIRTY, "trend_bias": factor.function(self.trend, **factor.params).astype(float)})
             trends[name] = frame
             put_rows(self.output, f"L_MODULE_TREND_{name.upper()}_US30_M30", [(stamp_of(r.bartime), {"close_time": stamp_of(r.close_time), "trend_bias": str(int(r.trend_bias))}) for r in frame.itertuples()])
@@ -298,14 +299,15 @@ def test_reaction_statistics_and_coverage_ignore_bars_just_written() -> None:
 def test_replaying_uses_the_engine_functions_and_returns_the_shape_de_stores() -> None:
     pl = plan()
     trend = make_bars(66, "30min")
-    factor = pl.trends["macd"]
+    factor = pl.trend("macd", "US30", "M30")
     replay = rules.replay_bias(factor.function, factor.params, trend, trend["bartime"] + THIRTY)
     assert list(replay.columns) == ["bartime", "close_time", "trend_bias"] and (replay["close_time"] - replay["bartime"] == THIRTY).all()
     assert replay["trend_bias"].tolist() == list(factor.function(trend, **factor.params).astype(float))
     strategy = pl.strategies["ma_cross"]
     trigger = make_bars(200, "10min")
-    raw = rules.replay_raw(strategy.detect, strategy.params, trigger, trigger["bartime"] + TEN)
-    computed = strategy.detect(trigger, **strategy.params)
+    profile = strategy.profile_for("US30", "M10")
+    raw = rules.replay_raw(strategy.detect, profile.params, trigger, trigger["bartime"] + TEN)
+    computed = strategy.detect(trigger, **profile.params)
     assert raw["bartime"].tolist() == computed.loc[computed["signal"] != 0, "bartime"].tolist() and set(raw["signal"]) <= {1.0, -1.0} and len(raw) == 6
 
 
@@ -649,7 +651,7 @@ def test_the_audit_only_reads_redis(scn: AuditScenario) -> None:
 def test_the_history_gives_every_published_signal_and_the_seconds_after_the_bar_closed(scn: AuditScenario) -> None:
     history = audit_data.build_history(scn.context, clock=lambda: NOW)
     assert len(history["points"]) == 2 and history["now"] == NOW and history["ruleLiveSince"] == epoch(rules.RULE_LIVE_SINCE)
-    assert {p["k"] for p in history["points"]} == {"ma_cross.default US30"} and {p["w"] for p in history["points"]} == {30.0}
+    assert {p["k"] for p in history["points"]} == {"ma_cross.m10 US30"} and {p["w"] for p in history["points"]} == {30.0}
     assert [p["e"] for p in history["points"]] == [True, True]   # cả hai tín hiệu dùng nến trend đóng đúng giờ đóng nến trigger: được quyết sớm
     for item, fire in zip(history["points"], sorted(scn.fires, key=lambda f: f["bartime"]), strict=True):
         close = epoch(fire["bartime"] + TEN)

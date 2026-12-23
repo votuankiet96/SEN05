@@ -16,7 +16,15 @@ from pathlib import Path
 import pandas as pd
 import pytest
 import redis
-from engine_support import PREFIX, SERVERS, bar_row, make_bars, plan, shared_config
+from engine_support import (
+    PREFIX,
+    SERVERS,
+    bar_row,
+    make_bars,
+    parse_legacy,
+    plan,
+    shared_config,
+)
 
 from de.src import configuration
 from de.src.chart import chart_data, chart_server
@@ -226,7 +234,7 @@ def test_a_strategy_with_profiles_gets_one_view_per_profile() -> None:
     strategy = config["strategies"]["ma_cross"]
     del strategy["trigger"], strategy["trend"]
     strategy["profiles"] = {"m10": {"trigger": "M10", "trend": {"macd": "M30", "sma20": "M30"}}, "m20": {"trigger": "M20", "trend": {"macd": "M30", "sma20": "H1"}}}
-    found = chart_data.views(configuration.parse_plan(config, SERVERS))
+    found = chart_data.views(parse_legacy(config, SERVERS))
     assert sorted(found) == ["ma_cross.m10", "ma_cross.m20"]
     labels = {key: chart_data.view_label(name, strategy_, profile) for key, (name, strategy_, profile) in found.items()}
     assert labels == {"ma_cross.m10": "MA Cross (m10)", "ma_cross.m20": "MA Cross (m20)"}

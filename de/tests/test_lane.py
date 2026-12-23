@@ -23,6 +23,7 @@ from engine_support import (
     decode_eval,
     local_config,
     make_bars,
+    parse_legacy,
     plan,
     shared_config,
     stamp_of,
@@ -103,7 +104,7 @@ def test_process_module_yeu_to_trend_ghi_moi_nen_cua_cua_so_voi_huong_dung_va_ch
 
 
 def test_process_module_break20_va_combo_chay_o_khung_rieng_cua_chung_theo_dang_ky_trong_config() -> None:
-    combo_plan = configuration.parse_plan(with_break20(with_combo(shared_config())), configuration_servers())
+    combo_plan = parse_legacy(with_break20(with_combo(shared_config())), configuration_servers())
     break_job = configuration.build_module_job(combo_plan, local_config(), "break20")
     writer, client = _writer(break_job)
     assert (break_job.warmup_bars, configuration.build_module_job(combo_plan, local_config(), "combo").warmup_bars) == (171, 300)  # break: đỉnh/đáy 21 + bộ nhớ 150; combo: MACD 150 + xen kẽ 150
@@ -116,7 +117,7 @@ def test_process_module_break20_va_combo_chay_o_khung_rieng_cua_chung_theo_dang_
     combo_bars = make_bars(500 + combo_job.warmup_bars, freq="30min")
     written = configuration.process_module(combo_job, FakeSnapshots({Pair("BTCUSD", "M30"): combo_bars}), combo_writer, Pair("BTCUSD", "M30"))
     warm = combo_job.warmup_bars
-    signals = combo_strategy.detect(combo_bars, **combo_job.params)["signal"].iloc[warm:]
+    signals = combo_strategy.detect(combo_bars, **combo_job.params[Pair("BTCUSD", "M30")])["signal"].iloc[warm:]
     expected = [stamp_of(t) for t, s in zip(combo_bars["bartime"].iloc[warm:], signals, strict=True) if s != 0]
     assert written == len(expected) > 0 and combo_client.lists["L_DE_COMBO_BTCUSD_M30"] == expected
     assert combo_client.hashes[f"L_DE_COMBO_BTCUSD_M30:{expected[0]}"]["reason"].startswith(("bullish candle", "bearish candle"))
@@ -191,7 +192,7 @@ def test_hai_chien_luoc_chay_chung_symbol_va_khung_trigger_ghi_vao_hai_key_va_ha
     config = with_combo(shared_config())
     config["strategies"]["combo"]["trigger"] = "M10"  # MA Cross và Combo cùng chạy BTCUSD trên M10
     config["strategies"]["combo"]["trend"] = {"macd": "M30"}
-    job = configuration.build_decision_job(configuration.parse_plan(config, configuration_servers()), local_config())
+    job = configuration.build_decision_job(parse_legacy(config, configuration_servers()), local_config())
     registrations = {r.strategy: r for r in job.registrations if r.symbol == "BTCUSD"}
     assert set(registrations) == {"ma_cross", "combo"} and set(job.routes[Pair("BTCUSD", "M10")]) >= set(registrations.values())  # một nến M10 đánh thức cả hai ô
     strategies = FakeSnapshots({Pair("BTCUSD", "M10", "MACROSS"): _signals(("10:20", 1)), Pair("BTCUSD", "M10", "COMBO"): _signals(("10:20", 1))})
@@ -209,7 +210,7 @@ def test_hai_chien_luoc_chay_chung_symbol_va_khung_trigger_ghi_vao_hai_key_va_ha
 
 
 def test_process_decision_combo_bo_lo_luc_nen_dong_van_phat_khi_con_hieu_luc_dung_mot_lan_va_het_han_thi_bo(caplog: pytest.LogCaptureFixture) -> None:
-    job = configuration.build_decision_job(configuration.parse_plan(with_combo(shared_config()), configuration_servers()), local_config())
+    job = configuration.build_decision_job(parse_legacy(with_combo(shared_config()), configuration_servers()), local_config())
     registration = next(r for r in job.registrations if r.strategy == "combo" and r.symbol == "BTCUSD")
     opens = pd.to_datetime(["2026-11-16 10:00"]).astype("datetime64[us]")
     signals = pd.DataFrame({"bartime": opens, "close_time": opens + pd.Timedelta(minutes=30), "signal": [1.0], "reason": ["bullish candle crossing above MA, MACD histogram > 0"]})
@@ -316,7 +317,7 @@ def test_process_decision_dung_cua_so_cua_chinh_profile_cua_o() -> None:
         "trigger": "M10", "atr_period": 5, "max_shift_bars": 3, "validity_seconds": 600, "order_type": "MARKET", "trend": {"macd": "M30", "sma20": "M30"}, "trend_wait_seconds": 30,
         "profiles": {"us": {"symbols": ["US30"], "trend_wait_seconds": 45}, "btc": {"symbols": ["BTCUSD"]}},  # us chờ 45 giây, btc kế thừa 30 giây
     }
-    job = configuration.build_decision_job(configuration.parse_plan(config, configuration_servers()), local_config())
+    job = configuration.build_decision_job(parse_legacy(config, configuration_servers()), local_config())
     published = {}
     for symbol in ("US30", "BTCUSD"):
         registration = next(r for r in job.registrations if r.symbol == symbol)
@@ -332,7 +333,7 @@ def test_process_decision_dung_cua_so_cua_chinh_profile_cua_o() -> None:
 
 
 def test_process_decision_cua_so_do_bang_dong_ho_that_cua_so_khong_theo_now_nen_gio_ao_cua_des_nhay_600_giay_khong_rut_ngan_cua_so() -> None:
-    job = configuration.build_decision_job(configuration.parse_plan(with_combo(shared_config()), configuration_servers()), local_config())
+    job = configuration.build_decision_job(parse_legacy(with_combo(shared_config()), configuration_servers()), local_config())
     registration = next(r for r in job.registrations if r.strategy == "combo" and r.symbol == "BTCUSD")
     opens = pd.to_datetime(["2026-11-16 10:30"]).astype("datetime64[us]")  # nến M30 mở 10:30 đóng 11:00 = giờ đóng nến H1 mở 10:00
     signals = pd.DataFrame({"bartime": opens, "close_time": opens + pd.Timedelta(minutes=30), "signal": [1.0], "reason": ["bullish candle crossing above MA, MACD histogram > 0"]})
@@ -529,7 +530,7 @@ def _module_job_two_frames(*, on_startup: bool):
     config = with_combo(shared_config())
     # macd chạy ở hai khung: M30 (ma_cross) và H1 (combo)
     config["redis"]["candles"]["process_on_startup"] = on_startup
-    return configuration.build_module_job(configuration.parse_plan(config, configuration_servers()), local_config(), "macd")
+    return configuration.build_module_job(parse_legacy(config, configuration_servers()), local_config(), "macd")
 
 
 def test_run_module_lane_quet_khoi_dong_khung_lon_truoc_roi_nap_lai_khi_co_config_moi(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -577,7 +578,7 @@ def test_run_decision_lane_quet_khoi_dong_theo_thu_tu_dang_ky(monkeypatch: pytes
 def test_run_decision_lane_ba_loai_su_kien_deu_danh_dau_o_quyet_dinh_cua_symbol_do(monkeypatch: pytest.MonkeyPatch) -> None:
     config = shared_config()
     config["redis"]["candles"]["process_on_startup"] = False
-    job = configuration.build_decision_job(configuration.parse_plan(config, configuration_servers()), local_config())
+    job = configuration.build_decision_job(parse_legacy(config, configuration_servers()), local_config())
     seen: list[str] = []
     monkeypatch.setattr(configuration, "process_decision", lambda job, strategies, trends, candles, writer, registration, now, waits, hours: seen.append(registration.symbol) or 1)
     clock = FakeClock()
@@ -593,7 +594,7 @@ def test_run_decision_lane_ba_loai_su_kien_deu_danh_dau_o_quyet_dinh_cua_symbol_
 def test_run_decision_lane_danh_gia_lai_o_co_nen_khung_trigger_dang_cho_list_cua_core(monkeypatch: pytest.MonkeyPatch) -> None:
     config = shared_config()
     config["redis"]["candles"]["process_on_startup"] = False
-    job = configuration.build_decision_job(configuration.parse_plan(config, configuration_servers()), local_config())
+    job = configuration.build_decision_job(parse_legacy(config, configuration_servers()), local_config())
     seen: list[str] = []
     monkeypatch.setattr(configuration, "process_decision", lambda job, strategies, trends, candles, writer, registration, now, waits, hours: seen.append(registration.symbol) or 1)
     clock = FakeClock()
@@ -609,7 +610,7 @@ def test_run_decision_lane_danh_gia_lai_o_co_nen_khung_trigger_dang_cho_list_cua
 def test_run_decision_lane_danh_gia_lai_o_vua_het_cua_so_cho_du_khong_co_su_kien(monkeypatch: pytest.MonkeyPatch) -> None:
     config = shared_config()
     config["redis"]["candles"]["process_on_startup"] = False
-    job = configuration.build_decision_job(configuration.parse_plan(config, configuration_servers()), local_config())
+    job = configuration.build_decision_job(parse_legacy(config, configuration_servers()), local_config())
     seen: list[str] = []
     monkeypatch.setattr(configuration, "process_decision", lambda job, strategies, trends, candles, writer, registration, now, waits, hours: seen.append(registration.symbol) or 1)
     clock = FakeClock()
@@ -687,7 +688,7 @@ OPEN_LONG = _calendar_until(86400 + 20 * 3600)  # đóng 20:00 thứ Hai: còn t
 def _gate(*, enforce: bool, reader: _Schedules) -> configuration.HourGate:
     config = shared_config()
     config["trading_hours"]["enforce"] = enforce
-    gate = configuration.HourGate(configuration.parse_plan(config, configuration_servers()).trading_hours.rule)
+    gate = configuration.HourGate(parse_legacy(config, configuration_servers()).trading_hours.rule)
     gate.reader = reader
     return gate
 
@@ -804,7 +805,7 @@ def test_serve_nap_config_mot_lan_roi_chay_va_co_phien_ban_moi_thi_dung_lai_viec
         runs.append(job)
         raise configuration._Reload if len(runs) == 1 else SystemExit(0)
 
-    assert configuration._serve("runner_test", lambda plan, local: ("job", plan.strategies["ma_cross"].params["fast_ma"]), forever) == 0
+    assert configuration._serve("runner_test", lambda plan, local: ("job", plan.strategies["ma_cross"].profiles[0].params["fast_ma"]), forever) == 0
     assert len(serve["upload"]) == 1 and len(serve["fetch"]) == 2 and runs == [("job", 13), ("job", 13)]  # nạp một lần, đọc lại và dựng lại việc sau khi có phiên bản mới
     assert serve["log"] == ["runner_test"]
 
@@ -895,7 +896,7 @@ def test_process_decision_dung_profile_cua_o_quyet_dinh_hieu_luc_rieng_theo_prof
         "trigger": "M10", "atr_period": 5, "max_shift_bars": 3, "trend_wait_seconds": 30, "order_type": "MARKET", "trend": {"macd": "M30", "sma20": "M30"},
         "profiles": {"us": {"symbols": ["US30"], "validity_seconds": 300}, "btc": {"symbols": ["BTCUSD"], "validity_seconds": 1800}},  # cùng khung M10, symbol tách đôi
     }
-    job = configuration.build_decision_job(configuration.parse_plan(config, configuration_servers()), local_config())
+    job = configuration.build_decision_job(parse_legacy(config, configuration_servers()), local_config())
     late = T("2026-11-16 10:40:00", tz="UTC")  # 10 phút sau giờ đóng nến tín hiệu 10:30: quá hạn 300 giây của us, còn trong 1800 giây của btc
     published, clients = {}, {}
     for symbol in ("US30", "BTCUSD"):

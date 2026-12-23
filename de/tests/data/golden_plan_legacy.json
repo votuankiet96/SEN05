@@ -1,0 +1,856 @@
+{
+ "base": {
+  "log_level": "INFO",
+  "modules": {
+   "macd|BTCUSD|M30": {
+    "function": "bias_macd",
+    "params": {
+     "fast": 5,
+     "signal": 5,
+     "slow": 25
+    },
+    "warmup_bars": 150
+   },
+   "macd|US30|M30": {
+    "function": "bias_macd",
+    "params": {
+     "fast": 5,
+     "signal": 5,
+     "slow": 25
+    },
+    "warmup_bars": 150
+   },
+   "sma20|BTCUSD|M30": {
+    "function": "bias_sma",
+    "params": {
+     "period": 20
+    },
+    "warmup_bars": 20
+   },
+   "sma20|US30|M30": {
+    "function": "bias_sma",
+    "params": {
+     "period": 20
+    },
+    "warmup_bars": 20
+   }
+  },
+  "output": {
+   "db": 0,
+   "default_price_decimals": 2,
+   "host": "127.0.0.1",
+   "order_types": [
+    "MARKET",
+    "STOP"
+   ],
+   "password": "mat-khau-de",
+   "port": 6380,
+   "retention_max_entries": 500,
+   "retention_seconds": 604800,
+   "side_codes": {
+    "BUY": 1,
+    "SELL": 2
+   },
+   "signal_prefix": "L_CHANNEL",
+   "strategy_prefix": "L_DE",
+   "trend_prefix": "L_MODULE_TREND"
+  },
+  "price_decimals": {},
+  "process_on_startup": true,
+  "reconnect_delay": 3.0,
+  "snapshot_bars": 500,
+  "source": {
+   "db": 0,
+   "host": "127.0.0.1",
+   "key_prefix": "L_CANDLE",
+   "password": "",
+   "port": 6379,
+   "symbols": [
+    "US30",
+    "BTCUSD"
+   ]
+  },
+  "timeouts": {
+   "connect_timeout": 5.0,
+   "healthcheck_interval": 30,
+   "socket_timeout": 5.0
+  },
+  "trading_hours": {
+   "close_margin": 3600.0,
+   "enforce": false,
+   "max_age": 604800.0,
+   "open_margin": 3600.0,
+   "source": {
+    "db": 3,
+    "host": "127.0.0.1",
+    "key_prefix": "L_SCHEDULE",
+    "password": "mat-khau-de",
+    "port": 6380
+   }
+  },
+  "triggers": {
+   "ma_cross|BTCUSD|M10": {
+    "atr_period": 5,
+    "atr_warmup_bars": 100,
+    "function": "mac_strategy",
+    "max_shift_bars": 3,
+    "order_type": "MARKET",
+    "params": {
+     "fast_ma": 13,
+     "macd_fast": 5,
+     "macd_signal": 5,
+     "macd_slow": 25,
+     "slow_ma": 34
+    },
+    "profile": "default",
+    "trend_wait_seconds": 30,
+    "trends": [
+     [
+      "macd",
+      "M30"
+     ],
+     [
+      "sma20",
+      "M30"
+     ]
+    ],
+    "validity_seconds": 600,
+    "warmup_bars": 150
+   },
+   "ma_cross|US30|M10": {
+    "atr_period": 5,
+    "atr_warmup_bars": 100,
+    "function": "mac_strategy",
+    "max_shift_bars": 3,
+    "order_type": "MARKET",
+    "params": {
+     "fast_ma": 13,
+     "macd_fast": 5,
+     "macd_signal": 5,
+     "macd_slow": 25,
+     "slow_ma": 34
+    },
+    "profile": "default",
+    "trend_wait_seconds": 30,
+    "trends": [
+     [
+      "macd",
+      "M30"
+     ],
+     [
+      "sma20",
+      "M30"
+     ]
+    ],
+    "validity_seconds": 600,
+    "warmup_bars": 150
+   }
+  },
+  "warmup_rules": {
+   "alternating": {
+    "extra": 150,
+    "factor": 0
+   },
+   "atr": {
+    "extra": 0,
+    "factor": 20
+   },
+   "ema": {
+    "extra": 0,
+    "factor": 5
+   },
+   "last_break": {
+    "extra": 150,
+    "factor": 0
+   },
+   "macd_hist": {
+    "extra": 0,
+    "factor": 5
+   },
+   "prior_high": {
+    "extra": 1,
+    "factor": 1
+   },
+   "prior_low": {
+    "extra": 1,
+    "factor": 1
+   },
+   "sma": {
+    "extra": 0,
+    "factor": 1
+   }
+  }
+ },
+ "break20": {
+  "log_level": "INFO",
+  "modules": {
+   "break20|BTCUSD|M45": {
+    "function": "bias_break",
+    "params": {
+     "lookback": 20
+    },
+    "warmup_bars": 171
+   },
+   "break20|US30|M45": {
+    "function": "bias_break",
+    "params": {
+     "lookback": 20
+    },
+    "warmup_bars": 171
+   },
+   "macd|BTCUSD|M30": {
+    "function": "bias_macd",
+    "params": {
+     "fast": 5,
+     "signal": 5,
+     "slow": 25
+    },
+    "warmup_bars": 150
+   },
+   "macd|US30|M30": {
+    "function": "bias_macd",
+    "params": {
+     "fast": 5,
+     "signal": 5,
+     "slow": 25
+    },
+    "warmup_bars": 150
+   },
+   "sma20|BTCUSD|M30": {
+    "function": "bias_sma",
+    "params": {
+     "period": 20
+    },
+    "warmup_bars": 20
+   },
+   "sma20|US30|M30": {
+    "function": "bias_sma",
+    "params": {
+     "period": 20
+    },
+    "warmup_bars": 20
+   }
+  },
+  "output": {
+   "db": 0,
+   "default_price_decimals": 2,
+   "host": "127.0.0.1",
+   "order_types": [
+    "MARKET",
+    "STOP"
+   ],
+   "password": "mat-khau-de",
+   "port": 6380,
+   "retention_max_entries": 500,
+   "retention_seconds": 604800,
+   "side_codes": {
+    "BUY": 1,
+    "SELL": 2
+   },
+   "signal_prefix": "L_CHANNEL",
+   "strategy_prefix": "L_DE",
+   "trend_prefix": "L_MODULE_TREND"
+  },
+  "price_decimals": {},
+  "process_on_startup": true,
+  "reconnect_delay": 3.0,
+  "snapshot_bars": 500,
+  "source": {
+   "db": 0,
+   "host": "127.0.0.1",
+   "key_prefix": "L_CANDLE",
+   "password": "",
+   "port": 6379,
+   "symbols": [
+    "US30",
+    "BTCUSD"
+   ]
+  },
+  "timeouts": {
+   "connect_timeout": 5.0,
+   "healthcheck_interval": 30,
+   "socket_timeout": 5.0
+  },
+  "trading_hours": {
+   "close_margin": 3600.0,
+   "enforce": false,
+   "max_age": 604800.0,
+   "open_margin": 3600.0,
+   "source": {
+    "db": 3,
+    "host": "127.0.0.1",
+    "key_prefix": "L_SCHEDULE",
+    "password": "mat-khau-de",
+    "port": 6380
+   }
+  },
+  "triggers": {
+   "combo|BTCUSD|M30": {
+    "atr_period": 5,
+    "atr_warmup_bars": 100,
+    "function": "combo_strategy",
+    "max_shift_bars": 0,
+    "order_type": "STOP",
+    "params": {
+     "ma_period": 20,
+     "macd_fast": 5,
+     "macd_signal": 5,
+     "macd_slow": 25
+    },
+    "profile": "default",
+    "trend_wait_seconds": 30,
+    "trends": [
+     [
+      "break20",
+      "M45"
+     ]
+    ],
+    "validity_seconds": 5400,
+    "warmup_bars": 300
+   },
+   "combo|US30|M30": {
+    "atr_period": 5,
+    "atr_warmup_bars": 100,
+    "function": "combo_strategy",
+    "max_shift_bars": 0,
+    "order_type": "STOP",
+    "params": {
+     "ma_period": 20,
+     "macd_fast": 5,
+     "macd_signal": 5,
+     "macd_slow": 25
+    },
+    "profile": "default",
+    "trend_wait_seconds": 30,
+    "trends": [
+     [
+      "break20",
+      "M45"
+     ]
+    ],
+    "validity_seconds": 5400,
+    "warmup_bars": 300
+   },
+   "ma_cross|BTCUSD|M10": {
+    "atr_period": 5,
+    "atr_warmup_bars": 100,
+    "function": "mac_strategy",
+    "max_shift_bars": 3,
+    "order_type": "MARKET",
+    "params": {
+     "fast_ma": 13,
+     "macd_fast": 5,
+     "macd_signal": 5,
+     "macd_slow": 25,
+     "slow_ma": 34
+    },
+    "profile": "default",
+    "trend_wait_seconds": 30,
+    "trends": [
+     [
+      "macd",
+      "M30"
+     ],
+     [
+      "sma20",
+      "M30"
+     ]
+    ],
+    "validity_seconds": 600,
+    "warmup_bars": 150
+   },
+   "ma_cross|US30|M10": {
+    "atr_period": 5,
+    "atr_warmup_bars": 100,
+    "function": "mac_strategy",
+    "max_shift_bars": 3,
+    "order_type": "MARKET",
+    "params": {
+     "fast_ma": 13,
+     "macd_fast": 5,
+     "macd_signal": 5,
+     "macd_slow": 25,
+     "slow_ma": 34
+    },
+    "profile": "default",
+    "trend_wait_seconds": 30,
+    "trends": [
+     [
+      "macd",
+      "M30"
+     ],
+     [
+      "sma20",
+      "M30"
+     ]
+    ],
+    "validity_seconds": 600,
+    "warmup_bars": 150
+   }
+  },
+  "warmup_rules": {
+   "alternating": {
+    "extra": 150,
+    "factor": 0
+   },
+   "atr": {
+    "extra": 0,
+    "factor": 20
+   },
+   "ema": {
+    "extra": 0,
+    "factor": 5
+   },
+   "last_break": {
+    "extra": 150,
+    "factor": 0
+   },
+   "macd_hist": {
+    "extra": 0,
+    "factor": 5
+   },
+   "prior_high": {
+    "extra": 1,
+    "factor": 1
+   },
+   "prior_low": {
+    "extra": 1,
+    "factor": 1
+   },
+   "sma": {
+    "extra": 0,
+    "factor": 1
+   }
+  }
+ },
+ "combo": {
+  "log_level": "INFO",
+  "modules": {
+   "macd|BTCUSD|H1": {
+    "function": "bias_macd",
+    "params": {
+     "fast": 5,
+     "signal": 5,
+     "slow": 25
+    },
+    "warmup_bars": 150
+   },
+   "macd|BTCUSD|M30": {
+    "function": "bias_macd",
+    "params": {
+     "fast": 5,
+     "signal": 5,
+     "slow": 25
+    },
+    "warmup_bars": 150
+   },
+   "macd|US30|H1": {
+    "function": "bias_macd",
+    "params": {
+     "fast": 5,
+     "signal": 5,
+     "slow": 25
+    },
+    "warmup_bars": 150
+   },
+   "macd|US30|M30": {
+    "function": "bias_macd",
+    "params": {
+     "fast": 5,
+     "signal": 5,
+     "slow": 25
+    },
+    "warmup_bars": 150
+   },
+   "sma20|BTCUSD|M30": {
+    "function": "bias_sma",
+    "params": {
+     "period": 20
+    },
+    "warmup_bars": 20
+   },
+   "sma20|US30|M30": {
+    "function": "bias_sma",
+    "params": {
+     "period": 20
+    },
+    "warmup_bars": 20
+   }
+  },
+  "output": {
+   "db": 0,
+   "default_price_decimals": 2,
+   "host": "127.0.0.1",
+   "order_types": [
+    "MARKET",
+    "STOP"
+   ],
+   "password": "mat-khau-de",
+   "port": 6380,
+   "retention_max_entries": 500,
+   "retention_seconds": 604800,
+   "side_codes": {
+    "BUY": 1,
+    "SELL": 2
+   },
+   "signal_prefix": "L_CHANNEL",
+   "strategy_prefix": "L_DE",
+   "trend_prefix": "L_MODULE_TREND"
+  },
+  "price_decimals": {},
+  "process_on_startup": true,
+  "reconnect_delay": 3.0,
+  "snapshot_bars": 500,
+  "source": {
+   "db": 0,
+   "host": "127.0.0.1",
+   "key_prefix": "L_CANDLE",
+   "password": "",
+   "port": 6379,
+   "symbols": [
+    "US30",
+    "BTCUSD"
+   ]
+  },
+  "timeouts": {
+   "connect_timeout": 5.0,
+   "healthcheck_interval": 30,
+   "socket_timeout": 5.0
+  },
+  "trading_hours": {
+   "close_margin": 3600.0,
+   "enforce": false,
+   "max_age": 604800.0,
+   "open_margin": 3600.0,
+   "source": {
+    "db": 3,
+    "host": "127.0.0.1",
+    "key_prefix": "L_SCHEDULE",
+    "password": "mat-khau-de",
+    "port": 6380
+   }
+  },
+  "triggers": {
+   "combo|BTCUSD|M30": {
+    "atr_period": 5,
+    "atr_warmup_bars": 100,
+    "function": "combo_strategy",
+    "max_shift_bars": 0,
+    "order_type": "STOP",
+    "params": {
+     "ma_period": 20,
+     "macd_fast": 5,
+     "macd_signal": 5,
+     "macd_slow": 25
+    },
+    "profile": "default",
+    "trend_wait_seconds": 30,
+    "trends": [
+     [
+      "macd",
+      "H1"
+     ]
+    ],
+    "validity_seconds": 5400,
+    "warmup_bars": 300
+   },
+   "combo|US30|M30": {
+    "atr_period": 5,
+    "atr_warmup_bars": 100,
+    "function": "combo_strategy",
+    "max_shift_bars": 0,
+    "order_type": "STOP",
+    "params": {
+     "ma_period": 20,
+     "macd_fast": 5,
+     "macd_signal": 5,
+     "macd_slow": 25
+    },
+    "profile": "default",
+    "trend_wait_seconds": 30,
+    "trends": [
+     [
+      "macd",
+      "H1"
+     ]
+    ],
+    "validity_seconds": 5400,
+    "warmup_bars": 300
+   },
+   "ma_cross|BTCUSD|M10": {
+    "atr_period": 5,
+    "atr_warmup_bars": 100,
+    "function": "mac_strategy",
+    "max_shift_bars": 3,
+    "order_type": "MARKET",
+    "params": {
+     "fast_ma": 13,
+     "macd_fast": 5,
+     "macd_signal": 5,
+     "macd_slow": 25,
+     "slow_ma": 34
+    },
+    "profile": "default",
+    "trend_wait_seconds": 30,
+    "trends": [
+     [
+      "macd",
+      "M30"
+     ],
+     [
+      "sma20",
+      "M30"
+     ]
+    ],
+    "validity_seconds": 600,
+    "warmup_bars": 150
+   },
+   "ma_cross|US30|M10": {
+    "atr_period": 5,
+    "atr_warmup_bars": 100,
+    "function": "mac_strategy",
+    "max_shift_bars": 3,
+    "order_type": "MARKET",
+    "params": {
+     "fast_ma": 13,
+     "macd_fast": 5,
+     "macd_signal": 5,
+     "macd_slow": 25,
+     "slow_ma": 34
+    },
+    "profile": "default",
+    "trend_wait_seconds": 30,
+    "trends": [
+     [
+      "macd",
+      "M30"
+     ],
+     [
+      "sma20",
+      "M30"
+     ]
+    ],
+    "validity_seconds": 600,
+    "warmup_bars": 150
+   }
+  },
+  "warmup_rules": {
+   "alternating": {
+    "extra": 150,
+    "factor": 0
+   },
+   "atr": {
+    "extra": 0,
+    "factor": 20
+   },
+   "ema": {
+    "extra": 0,
+    "factor": 5
+   },
+   "last_break": {
+    "extra": 150,
+    "factor": 0
+   },
+   "macd_hist": {
+    "extra": 0,
+    "factor": 5
+   },
+   "prior_high": {
+    "extra": 1,
+    "factor": 1
+   },
+   "prior_low": {
+    "extra": 1,
+    "factor": 1
+   },
+   "sma": {
+    "extra": 0,
+    "factor": 1
+   }
+  }
+ },
+ "profiles": {
+  "log_level": "INFO",
+  "modules": {
+   "macd|BTCUSD|M30": {
+    "function": "bias_macd",
+    "params": {
+     "fast": 5,
+     "signal": 5,
+     "slow": 25
+    },
+    "warmup_bars": 150
+   },
+   "macd|US30|M30": {
+    "function": "bias_macd",
+    "params": {
+     "fast": 5,
+     "signal": 5,
+     "slow": 25
+    },
+    "warmup_bars": 150
+   },
+   "sma20|BTCUSD|M30": {
+    "function": "bias_sma",
+    "params": {
+     "period": 20
+    },
+    "warmup_bars": 20
+   },
+   "sma20|US30|M30": {
+    "function": "bias_sma",
+    "params": {
+     "period": 20
+    },
+    "warmup_bars": 20
+   }
+  },
+  "output": {
+   "db": 0,
+   "default_price_decimals": 2,
+   "host": "127.0.0.1",
+   "order_types": [
+    "MARKET",
+    "STOP"
+   ],
+   "password": "mat-khau-de",
+   "port": 6380,
+   "retention_max_entries": 500,
+   "retention_seconds": 604800,
+   "side_codes": {
+    "BUY": 1,
+    "SELL": 2
+   },
+   "signal_prefix": "L_CHANNEL",
+   "strategy_prefix": "L_DE",
+   "trend_prefix": "L_MODULE_TREND"
+  },
+  "price_decimals": {
+   "US30": 1
+  },
+  "process_on_startup": true,
+  "reconnect_delay": 3.0,
+  "snapshot_bars": 500,
+  "source": {
+   "db": 0,
+   "host": "127.0.0.1",
+   "key_prefix": "L_CANDLE",
+   "password": "",
+   "port": 6379,
+   "symbols": [
+    "US30",
+    "BTCUSD"
+   ]
+  },
+  "timeouts": {
+   "connect_timeout": 5.0,
+   "healthcheck_interval": 30,
+   "socket_timeout": 5.0
+  },
+  "trading_hours": {
+   "close_margin": 3600.0,
+   "enforce": false,
+   "max_age": 604800.0,
+   "open_margin": 3600.0,
+   "source": {
+    "db": 3,
+    "host": "127.0.0.1",
+    "key_prefix": "L_SCHEDULE",
+    "password": "mat-khau-de",
+    "port": 6380
+   }
+  },
+  "triggers": {
+   "ma_cross|BTCUSD|M20": {
+    "atr_period": 5,
+    "atr_warmup_bars": 100,
+    "function": "mac_strategy",
+    "max_shift_bars": 3,
+    "order_type": "MARKET",
+    "params": {
+     "fast_ma": 13,
+     "macd_fast": 5,
+     "macd_signal": 5,
+     "macd_slow": 25,
+     "slow_ma": 34
+    },
+    "profile": "m20",
+    "trend_wait_seconds": 30,
+    "trends": [
+     [
+      "macd",
+      "M30"
+     ],
+     [
+      "sma20",
+      "M30"
+     ]
+    ],
+    "validity_seconds": 1200,
+    "warmup_bars": 150
+   },
+   "ma_cross|US30|M10": {
+    "atr_period": 5,
+    "atr_warmup_bars": 100,
+    "function": "mac_strategy",
+    "max_shift_bars": 3,
+    "order_type": "MARKET",
+    "params": {
+     "fast_ma": 13,
+     "macd_fast": 5,
+     "macd_signal": 5,
+     "macd_slow": 25,
+     "slow_ma": 34
+    },
+    "profile": "m10",
+    "trend_wait_seconds": 30,
+    "trends": [
+     [
+      "macd",
+      "M30"
+     ],
+     [
+      "sma20",
+      "M30"
+     ]
+    ],
+    "validity_seconds": 600,
+    "warmup_bars": 150
+   }
+  },
+  "warmup_rules": {
+   "alternating": {
+    "extra": 150,
+    "factor": 0
+   },
+   "atr": {
+    "extra": 0,
+    "factor": 20
+   },
+   "ema": {
+    "extra": 0,
+    "factor": 5
+   },
+   "last_break": {
+    "extra": 150,
+    "factor": 0
+   },
+   "macd_hist": {
+    "extra": 0,
+    "factor": 5
+   },
+   "prior_high": {
+    "extra": 1,
+    "factor": 1
+   },
+   "prior_low": {
+    "extra": 1,
+    "factor": 1
+   },
+   "sma": {
+    "extra": 0,
+    "factor": 1
+   }
+  }
+ }
+}

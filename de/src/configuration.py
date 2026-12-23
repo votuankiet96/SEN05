@@ -90,9 +90,6 @@ LOGGER = logging.getLogger(__name__)
 CONFIG_PATH = Path(__file__).resolve().parent / "de_config.yaml"
 STRATEGY_PACKAGE = "de.src.de_module"  # nơi chứa các file chiến lược (có hàm detect) và trend.py (các hàm bias_<tên>)
 BIAS_PREFIX = "bias_"
-_STRATEGY_KEYS = ("file", "params")  # chỉ khai ở mức chiến lược: runner chạy MỘT hàm với MỘT bộ tham số cho mọi profile của nó
-_VALIDITY_KEYS = ("validity_seconds", "validity_bars")  # hai cách khai hiệu lực, khai đúng một
-_PROFILE_KEYS = ("trigger", "symbols", "atr_period", "max_shift_bars", *_VALIDITY_KEYS, "trend_wait_seconds", "order_type", "trend")  # các trường một profile khai (hoặc kế thừa từ phần chung ở mức chiến lược)
 # Tinh chỉnh kỹ thuật thuần của Redis (chưa từng cần operator đổi); khai thêm ở ``redis:`` của de_config.yaml thì đè lên.
 _REDIS_DEFAULTS: dict[str, Any] = {
     "socket_timeout_seconds": 5,
@@ -203,9 +200,9 @@ def load_bootstrap(path: Path = CONFIG_PATH) -> dict[str, Any]:
 
 
 def shared_config(file_config: dict[str, Any]) -> dict[str, Any]:
-    """Phần của de_config.yaml được nạp lên Redis: mọi thứ trừ ``redis.servers`` (mật khẩu) và ``redis.store`` (chỗ cất config)."""
-    redis_cfg = {key: value for key, value in require(file_config, "redis", "redis").items() if key not in ("servers", "store")}
-    return {**{key: value for key, value in file_config.items() if key != "redis"}, "redis": redis_cfg}
+    """Phần của de_config.yaml được nạp lên Redis: mọi thứ trừ ``redis`` (``redis.servers`` có mật khẩu và ``redis.store`` là chỗ cất config); còn lại là các cụm ``global``, ``triggers``, ``modules``, ``deploys``."""
+    require(file_config, "redis", "redis")
+    return {key: value for key, value in file_config.items() if key != "redis"}
 
 
 def _store_client(store: dict[str, Any]) -> redis.Redis:
@@ -219,7 +216,7 @@ def upload_config(path: Path = CONFIG_PATH, *, client: redis.Redis | None = None
     local = _bootstrap(file_config)
     shared = shared_config(file_config)
     parse_plan(shared, local["servers"])
-    text = json.dumps(shared, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+    text = json.dumps(shared, ensure_ascii=False, separators=(",", ":"))
     store = local["store"]
     connection = client if client is not None else _store_client(store)
     try:
@@ -283,7 +280,7 @@ class Warmup:
 
 @dataclass(frozen=True)
 class TrendFactor:
-    """Một yếu tố trend đã đăng ký (``trends.<tên>``): hàm ``bias_<type>`` của de_module/trend.py, tham số của nó (khoá viết thường) và số nến warm-up nó cần (đo bằng ``measure_warmup``, hằng số ở cụm ``warmup``)."""
+    """Một yếu tố trend của MỘT cặp (symbol, khung) (cụm ``MODULE:<TÊN>_<SYMBOL>_<KHUNG>``): hàm ``bias_<type>`` của de_module/trend.py, tham số của cụm đó (khoá viết thường) và số nến warm-up nó cần (đo bằng ``measure_warmup``, hằng số ở cụm ``GLOBAL:WARMUP``)."""
 
     function: Callable[..., Any]
     params: dict[str, Any]
@@ -292,37 +289,36 @@ class TrendFactor:
 
 @dataclass(frozen=True)
 class Profile:
-    """Một profile của chiến lược (``strategies.<tên>.profiles.<profile>``) = MỘT cách chạy chiến lược: khung trigger, symbol, tham số quyết định (atr, số nến dời, hiệu lực, hạn chờ nến trend), loại lệnh và các yếu tố trend tham chiếu:
-    ``trends`` là các cặp (tên yếu tố, khung của yếu tố). Chiến lược không khai ``profiles:`` có đúng một profile tên ``default``."""
+    """Một lần triển khai chiến lược (cụm ``DEPLOY:<CHIẾN LƯỢC>_<SYMBOL>_<KHUNG>``) = MỘT cặp (symbol, khung trigger): tham số quyết định (atr, số nến dời, hiệu lực, hạn chờ nến trend), loại lệnh, các yếu tố trend tham chiếu
+    (``trends`` là các cặp (tên yếu tố, khung của yếu tố)) và THAM SỐ + warm-up của chính cặp này (cụm ``TRIGGER`` cùng id). ``symbols`` luôn có đúng một symbol; ``name`` là id cụm viết thường."""
 
     name: str
     trigger: str
     symbols: tuple[str, ...]
     atr_period: int
     max_shift_bars: int
-    validity_seconds: int  # hiệu lực tính bằng GIÂY; config khai ``validity_seconds`` hoặc ``validity_bars`` (số nến của khung trigger, đổi ra giây ở ``_validity_seconds``)
+    validity_seconds: int  # hiệu lực tính bằng GIÂY; cụm khai ``validity_seconds`` hoặc ``validity_bars`` (số nến của khung trigger, đổi ra giây ở ``_validity_seconds``)
     trend_wait_seconds: int  # cửa sổ chờ TỐI ĐA (timeout) sau mỗi tín hiệu thô, GIÂY: nến mà mọi yếu tố đã có nến đóng đúng giờ (PRESENT) quyết ngay, nến còn lại chờ tối đa cửa sổ rồi mới quyết; điểm epoch mà nến trend chưa về khi hết cửa sổ thì bỏ hẳn tín hiệu thô (decision_engine.TrendWaits); luôn ngắn hơn ``validity_seconds``
     order_type: str
     trends: tuple[tuple[str, str], ...]
     atr_warmup_bars: int  # số nến warm-up của ATR gắn vào tín hiệu cuối (publisher đọc nến khung trigger với chừng này nến thêm); ATR được làm tròn và dùng tính volume nên cần chính xác tới số lẻ cuối
+    params: dict[str, Any]  # tham số của hàm ``detect`` cho cặp này
+    warmup_bars: int  # số nến warm-up chạy ``detect`` với các tham số trên
 
 
 @dataclass(frozen=True)
 class Strategy:
-    """Một chiến lược đã đăng ký (``strategies.<tên>``): hàm ``detect`` của file chiến lược, tham số của nó và số nến warm-up chạy ``detect`` (đo bằng ``measure_warmup``, hằng số ở cụm ``warmup``), DÙNG CHUNG cho mọi
-    profile vì runner chạy một hàm với một bộ tham số; cùng các profile của nó."""
+    """Một chiến lược đã đăng ký (tên ``type`` của các cụm ``TRIGGER``): hàm ``detect`` của file chiến lược, cùng các lần triển khai (``profiles``, mỗi cặp (symbol, khung trigger) một cái, mỗi cái có tham số riêng)."""
 
     detect: Callable[..., pd.DataFrame]
-    params: dict[str, Any]
-    warmup_bars: int
     profiles: tuple[Profile, ...]
 
     def profile_for(self, symbol: str, trigger: str) -> Profile:
-        """Profile chạy (symbol, khung trigger) này. Mỗi (symbol, khung trigger) có đúng một profile trong MỘT chiến lược (config kiểm lúc nạp); không có thì KeyError."""
+        """Lần triển khai chạy (symbol, khung trigger) này; không có thì KeyError."""
         for profile in self.profiles:
             if profile.trigger == trigger and symbol in profile.symbols:
                 return profile
-        raise KeyError(f"no profile runs {symbol} on {trigger}")
+        raise KeyError(f"no deploy runs {symbol} on {trigger}")
 
 
 @dataclass(frozen=True)
@@ -338,9 +334,17 @@ class Plan:
     source: Source
     output: dict[str, Any]
     strategies: dict[str, Strategy]
-    trends: dict[str, TrendFactor]
+    modules: dict[tuple[str, str, str], TrendFactor]  # (tên yếu tố, symbol, khung) -> yếu tố trend của cặp đó
     price_decimals: dict[str, int]
     trading_hours: TradingHours
+
+    def trend(self, name: str, symbol: str, frame: str) -> TrendFactor:
+        """Yếu tố trend ``name`` của cặp (symbol, khung); không có cụm ``MODULE`` thì KeyError."""
+        return self.modules[(name, symbol, frame)]
+
+    def trend_names(self) -> tuple[str, ...]:
+        """Tên các yếu tố trend có ít nhất một cụm ``MODULE``, theo thứ tự khai."""
+        return tuple(dict.fromkeys(name for name, _, _ in self.modules))
 
 
 @dataclass(frozen=True)
@@ -349,106 +353,6 @@ class TradingHours:
 
     source: dict[str, Any]
     rule: Rule
-
-
-def _trading_hours(config: dict[str, Any], servers: dict[str, dict[str, Any]]) -> TradingHours:
-    """Đọc ``trading_hours`` (bắt buộc, đủ bảy khoá): ``server``, ``db``, ``key_prefix`` của nơi OE ghi lịch; ``open_margin_seconds``, ``close_margin_seconds`` (>= 0), ``max_age_seconds`` (>= 1) và ``enforce`` (true/false)."""
-    cfg = require(config, "trading_hours", "trading_hours")
-    if not isinstance(cfg, dict):
-        raise TypeError("de_config.yaml: 'trading_hours' must be a mapping")
-    for key in ("server", "db", "key_prefix", "open_margin_seconds", "close_margin_seconds", "max_age_seconds", "enforce"):
-        require(cfg, key, f"trading_hours.{key}")
-    prefix = str(cfg["key_prefix"]).strip()
-    if not prefix:
-        raise ValueError("de_config.yaml: 'trading_hours.key_prefix' must be configured")
-    if not isinstance(cfg["enforce"], bool):
-        raise TypeError("de_config.yaml: 'trading_hours.enforce' must be true or false")
-    rule = Rule(
-        open_margin=timedelta(seconds=_int(cfg, "open_margin_seconds", "trading_hours", 0)), close_margin=timedelta(seconds=_int(cfg, "close_margin_seconds", "trading_hours", 0)),
-        max_age=timedelta(seconds=_int(cfg, "max_age_seconds", "trading_hours", 1)), enforce=cfg["enforce"],
-    )
-    return TradingHours({**_endpoint(servers, cfg["server"], "trading_hours.server"), "db": _int(cfg, "db", "trading_hours", 0), "key_prefix": prefix}, rule)
-
-
-def _source(candles_cfg: dict[str, Any], servers: dict[str, dict[str, Any]]) -> Source:
-    """Đọc nguồn nến DUY NHẤT khai thẳng ở ``redis.candles``: ``server`` (tên ở ``redis.servers``), ``db``, ``key_prefix`` và ``symbols`` (danh sách symbol nguồn nuôi)."""
-    for key in ("server", "db", "key_prefix", "symbols"):
-        require(candles_cfg, key, f"redis.candles.{key}")
-    return Source(
-        _endpoint(servers, candles_cfg["server"], "redis.candles.server"), _int(candles_cfg, "db", "redis.candles", 0), str(candles_cfg["key_prefix"]),
-        _names(candles_cfg["symbols"], "redis.candles.symbols"),
-    )
-
-
-_OUTPUT_KEY_ROLES = ("trend_result", "strategy_signal", "final_signal")  # ba loại key đầu ra: yếu tố trend, tín hiệu thô của chiến lược, tín hiệu cuối cho OE
-_RETIRED_OUTPUT_KEYS = {  # khoá cũ của redis.output -> chỗ thay thế (bị TỪ CHỐI, không ánh xạ ngầm)
-    "strategy_prefix": "redis.output.keys.strategy_signal",
-    "trend_prefix": "redis.output.keys.trend_result",
-    "signal_prefix": "redis.output.keys.final_signal",
-    "channel_prefix": "nothing: there is no Pub/Sub channel and no ledger any more (the final signal is read by keyspace event); delete it",
-}
-
-
-def _output(redis_cfg: dict[str, Any], servers: dict[str, dict[str, Any]]) -> dict[str, Any]:
-    """Đọc ``redis.output``: Redis đầu ra của DE và MỘT db duy nhất cho mọi đầu ra.
-    ``keys``: tên (tiền tố) ba loại key (``trend_result`` yếu tố trend, ``strategy_signal`` tín hiệu thô của chiến lược, ``final_signal`` tín hiệu cuối cho OE). ``side_codes``: BUY và SELL -> số nguyên dương khác nhau
-    (``tradeSide`` của tín hiệu cuối). ``order_types``: các loại lệnh được dùng, chọn trong ``util.SUPPORTED_ORDER_TYPES``. ``default_price_decimals``: số lẻ của symbol không khai ở ``live.price_decimals``.
-    Khoá cũ (``strategy_prefix``, ``trend_prefix``, ``signal_prefix``, ``channel_prefix``) bị từ chối, kèm chỗ thay thế."""
-    cfg = require(redis_cfg, "output", "redis.output")
-    for old, replacement in _RETIRED_OUTPUT_KEYS.items():
-        if old in cfg:
-            raise ValueError(f"de_config.yaml: 'redis.output.{old}' is no longer accepted; use {replacement}")
-    for key in ("server", "db", "keys", "side_codes", "order_types", "default_price_decimals", "retention_seconds", "retention_max_entries"):
-        require(cfg, key, f"redis.output.{key}")
-    keys_cfg = cfg["keys"]
-    if not isinstance(keys_cfg, dict) or set(keys_cfg) != set(_OUTPUT_KEY_ROLES):
-        raise ValueError(f"de_config.yaml: 'redis.output.keys' must map exactly {', '.join(_OUTPUT_KEY_ROLES)} to a key name")
-    names = {role: str(keys_cfg[role]).strip() for role in _OUTPUT_KEY_ROLES}
-    for role, name in names.items():
-        if not name or not re.fullmatch(r"[A-Za-z0-9]+(_[A-Za-z0-9]+)*", name):
-            raise ValueError(f"de_config.yaml: 'redis.output.keys.{role}' must be letters, digits and single underscores (e.g. SIGNAL_NAME), got '{keys_cfg[role]}'")
-    for first, second in ((a, b) for a in _OUTPUT_KEY_ROLES for b in _OUTPUT_KEY_ROLES if a != b):
-        if names[first] == names[second] or names[second].startswith(f"{names[first]}_"):
-            raise ValueError(
-                f"de_config.yaml: 'redis.output.keys.{first}' ({names[first]}) and 'keys.{second}' ({names[second]}) must differ and neither may be the other followed by '_...' "
-                "(they name different keys in the same db and a pattern for one would match the other)"
-            )
-    codes_cfg = cfg["side_codes"]
-    if not isinstance(codes_cfg, dict) or set(codes_cfg) != set(SIDES):
-        raise ValueError(f"de_config.yaml: 'redis.output.side_codes' must map exactly {' and '.join(SIDES)} to a number")
-    side_codes: dict[str, int] = {}
-    for side in SIDES:
-        code = codes_cfg[side]
-        if isinstance(code, bool) or not isinstance(code, int) or code <= 0:
-            raise ValueError(f"de_config.yaml: 'redis.output.side_codes.{side}' must be a positive integer, got {code!r}")
-        side_codes[side] = code
-    if len(set(side_codes.values())) != len(side_codes):
-        raise ValueError("de_config.yaml: 'redis.output.side_codes' must give BUY and SELL different numbers")
-    types_cfg = cfg["order_types"]
-    if not isinstance(types_cfg, list) or not types_cfg or not all(isinstance(item, str) for item in types_cfg):
-        raise TypeError("de_config.yaml: 'redis.output.order_types' must be a list of order types (at least one)")
-    order_types = tuple(item.strip().upper() for item in types_cfg)
-    unsupported = [item for item in order_types if item not in SUPPORTED_ORDER_TYPES]
-    if unsupported or len(set(order_types)) != len(order_types):
-        raise ValueError(f"de_config.yaml: 'redis.output.order_types' may list each of {', '.join(SUPPORTED_ORDER_TYPES)} once; got {', '.join(order_types)}")
-    default_decimals = cfg["default_price_decimals"]
-    if isinstance(default_decimals, bool) or not isinstance(default_decimals, int) or not 0 <= default_decimals <= 8:
-        raise ValueError(f"de_config.yaml: 'redis.output.default_price_decimals' must be an integer between 0 and 8, got {default_decimals!r}")
-    retention = _int(cfg, "retention_seconds", "redis.output", 1)
-    if retention > _MAX_SIGNAL_TTL_SECONDS:
-        raise ValueError(f"redis.output.retention_seconds ({retention}) exceeds the 7-day maximum a signal may live ({_MAX_SIGNAL_TTL_SECONDS} seconds)")
-    return {
-        **_endpoint(servers, cfg["server"], "redis.output.server"),
-        "db": _int(cfg, "db", "redis.output", 0),
-        "strategy_prefix": names["strategy_signal"],
-        "trend_prefix": names["trend_result"],
-        "signal_prefix": names["final_signal"],
-        "side_codes": side_codes,
-        "order_types": order_types,
-        "default_price_decimals": default_decimals,
-        "retention_seconds": retention,
-        "retention_max_entries": _int(cfg, "retention_max_entries", "redis.output", 1),
-    }
 
 
 def _name(raw: object, path: str) -> str:
@@ -501,26 +405,6 @@ def _bind_params(function: Callable[..., Any], raw: Any, path: str) -> dict[str,
     return params
 
 
-def _warmup(config: dict[str, Any], snapshot_bars: int, source_max_bars: int) -> Warmup:
-    """Đọc cụm ``warmup``: ĐÚNG các chỉ báo ở ``indicator.WARMUP_NAMES`` (thiếu là KeyError, thừa là ValueError để gõ sai tên không âm thầm bị bỏ qua), mỗi chỉ báo khai ``factor`` + ``extra`` (số nguyên >= 0)."""
-    raw = require(config, "warmup", "warmup")
-    if not isinstance(raw, dict):
-        raise TypeError("de_config.yaml: 'warmup' must map indicator name -> {factor, extra}")
-    rules: dict[str, dict[str, int]] = {}
-    for name in WARMUP_NAMES:
-        block = require(raw, name, f"warmup.{name}")
-        path = f"warmup.{name}"
-        if not isinstance(block, dict):
-            raise TypeError(f"de_config.yaml: '{path}' must be a mapping: {{factor, extra}}")
-        if set(block) != {"factor", "extra"}:
-            raise ValueError(f"de_config.yaml: '{path}' must have exactly the keys factor and extra")
-        rules[name] = {"factor": _int(block, "factor", path, 0), "extra": _int(block, "extra", path, 0)}
-    unknown = sorted(str(name) for name in raw if name not in WARMUP_NAMES)
-    if unknown:
-        raise ValueError(f"de_config.yaml: 'warmup' has unknown indicators: {', '.join(unknown)} (known: {', '.join(WARMUP_NAMES)})")
-    return Warmup(rules, snapshot_bars, source_max_bars)
-
-
 def _module_warmup(function: Callable[..., Any], path: str, warmup: Warmup, params: dict[str, Any]) -> int:
     """Số nến warm-up của một module (``detect`` của chiến lược hoặc ``bias_<type>`` của yếu tố trend): chạy thử nó trên nến giả trong ``measure_warmup``, mọi chỉ báo nó gọi tự ghi lại mức cần của lời gọi
     (công thức khai ở indicator.py, hằng số ở cụm ``warmup``); mức của module là kết quả, rồi kiểm vừa số nến nguồn giữ. Module KHÔNG khai số nến nào: gọi chỉ báo chính là khai báo."""
@@ -530,26 +414,6 @@ def _module_warmup(function: Callable[..., Any], path: str, warmup: Warmup, para
     except (ValueError, TypeError, KeyError) as exc:
         raise ValueError(f"de_config.yaml: '{path}': {exc}") from exc
     return warmup.check(path, measured.bars)
-
-
-def _trends(config: dict[str, Any], warmup: Warmup) -> dict[str, TrendFactor]:
-    """Đọc ``trends``: mỗi yếu tố là tên -> {type, tham số}; ``type`` là hàm ``bias_<type>`` trong de_module/trend.py."""
-    raw = require(config, "trends", "trends")
-    if not isinstance(raw, dict) or not raw:
-        raise TypeError("de_config.yaml: 'trends' must map trend name -> {type, parameters}")
-    trends: dict[str, TrendFactor] = {}
-    for raw_name, block in raw.items():
-        name = _name(raw_name, "trends")
-        path = f"trends.{name}"
-        if not isinstance(block, dict):
-            raise TypeError(f"de_config.yaml: '{path}' must be a mapping of type and parameters")
-        kind = str(require(block, "type", f"{path}.type")).strip().lower()
-        function = getattr(trend_module, f"{BIAS_PREFIX}{kind}", None)
-        if function is None:
-            raise ValueError(f"de_config.yaml: '{path}.type' names '{kind}', but de_module/trend.py has no function {BIAS_PREFIX}{kind}")
-        params = _bind_params(function, {key: value for key, value in block.items() if key != "type"}, path)
-        trends[name] = TrendFactor(function, params, _module_warmup(function, path, warmup, params))
-    return trends
 
 
 def _validity_seconds(block: dict[str, Any], path: str, trigger_length: pd.Timedelta) -> int:
@@ -565,174 +429,327 @@ def _validity_seconds(block: dict[str, Any], path: str, trigger_length: pd.Timed
     return _int(block, "validity_bars", path, 1) * int(trigger_length.total_seconds())
 
 
-def _profile_blocks(block: dict[str, Any], path: str) -> list[tuple[str, str, dict[str, Any]]]:
-    """Các profile của một chiến lược, mỗi cái là (tên profile, đường dẫn để báo lỗi, khối đã ghép đủ trường). Chiến lược không khai ``profiles:`` có đúng một profile tên ``default`` là chính khối của nó (cách khai cũ).
-    Có ``profiles:`` thì các trường profile khai ở mức chiến lược là giá trị CHUNG, mỗi profile ghi đè từng trường theo ý (hiệu lực khai bằng ``validity_seconds`` hoặc ``validity_bars``: profile khai cách nào thì cách kia
-    của phần chung bị bỏ). ``file`` và ``params`` chỉ khai ở mức chiến lược vì runner chạy một hàm với một bộ tham số cho mọi profile. Khoá lạ bị từ chối để gõ sai tên một trường ghi đè không âm thầm dùng giá trị chung."""
-    raw = require(block, "profiles", f"{path}.profiles")
-    if not isinstance(raw, dict) or not raw:
-        raise TypeError(f"de_config.yaml: '{path}.profiles' must map profile name -> its settings (at least one profile)")
-    shared = {key: value for key, value in block.items() if key not in ("profiles", *_STRATEGY_KEYS)}
-    unknown = sorted(str(key) for key in shared if key not in _PROFILE_KEYS)
+# -- cụm config (clusters): mỗi cụm là MỘT bảng ``trường = giá trị`` phẳng, không lồng, không kế thừa ---------------------------------------------------------
+# Hình dạng của tài liệu config (yaml và JSON trên Redis ở 2a; mỗi cụm một HASH ở 2c)::
+#   global:   {candles, output, warmup, live, trading_hours}   -> GLOBAL:CANDLES, GLOBAL:OUTPUT, GLOBAL:WARMUP, GLOBAL:LIVE, GLOBAL:TRADING_HOURS
+#   triggers: {<TOKEN>_<SYMBOL>_<KHUNG>: {...}}                  -> TRIGGER: chiến lược sinh tín hiệu thô, KÈM tham số của nó cho cặp đó
+#   modules:  {<TOKEN>_<SYMBOL>_<KHUNG>: {...}}                  -> MODULE: yếu tố trend, KÈM tham số của nó cho cặp đó
+#   deploys:  {<TOKEN>_<SYMBOL>_<KHUNG>: {...}}                  -> DEPLOY: chạy MỘT trigger với các module trend nó tham chiếu
+# symbol và khung trigger KHÔNG khai thành trường: chúng nằm ở id cụm, nên không thể lệch id.
+
+_CLUSTER_ID = re.compile(r"[A-Z0-9]+_[A-Z0-9]+_[A-Z0-9]+")
+
+
+def _fields(block: Any, label: str, required: Sequence[str], optional: Sequence[str] = (), prefixes: Sequence[str] = ()) -> dict[str, Any]:
+    """Kiểm MỘT cụm phẳng: là bảng, có đủ trường bắt buộc, không trường lạ (trường bắt đầu bằng ``_`` là của hệ thống, ``prefixes`` là tiền tố trường tuỳ chọn). Lỗi nêu đúng ``label.trường``."""
+    if not isinstance(block, dict):
+        raise TypeError(f"de_config.yaml: cluster '{label}' must be a mapping of field = value")
+    for key in required:
+        require(block, key, f"{label}.{key}")
+    known = {*required, *optional}
+    unknown = sorted(str(key) for key in block if key not in known and not str(key).startswith("_") and not any(str(key).startswith(prefix) for prefix in prefixes))
     if unknown:
-        raise ValueError(f"de_config.yaml: '{path}' has unknown keys: {', '.join(unknown)} (a strategy with profiles has: {', '.join((*_STRATEGY_KEYS, 'profiles', *_PROFILE_KEYS))})")
-    blocks: list[tuple[str, str, dict[str, Any]]] = []
-    for raw_name, profile in raw.items():
-        name = _name(raw_name, f"{path}.profiles")
-        profile_path = f"{path}.profiles.{name}"
-        if not isinstance(profile, dict):
-            raise TypeError(f"de_config.yaml: '{profile_path}' must be a mapping")
-        for key in _STRATEGY_KEYS:
-            if key in profile:
-                raise ValueError(f"de_config.yaml: '{profile_path}.{key}': '{key}' is shared by every profile of the strategy, so declare it once at '{path}.{key}'")
-        unknown = sorted(str(key) for key in profile if key not in _PROFILE_KEYS)
-        if unknown:
-            raise ValueError(f"de_config.yaml: '{profile_path}' has unknown keys: {', '.join(unknown)} (a profile has: {', '.join(_PROFILE_KEYS)})")
-        merged = {**shared, **profile}
-        if any(key in profile for key in _VALIDITY_KEYS):
-            merged = {key: value for key, value in merged.items() if key not in _VALIDITY_KEYS or key in profile}
-        blocks.append((name, profile_path, merged))
-    return blocks
+        raise ValueError(f"de_config.yaml: cluster '{label}' has unknown fields: {', '.join(unknown)} (known: {', '.join(sorted(known))})")
+    return block
 
 
-def _profile(
-    name: str, label: str, block: dict[str, Any], path: str, trends: dict[str, TrendFactor], allowed: tuple[str, ...], operating: tuple[str, ...], warmup: Warmup, order_types: tuple[str, ...]
-) -> Profile:
-    """Đọc và kiểm MỘT profile đã ghép đủ trường (``block``, đường dẫn ``path``): khung trigger, symbol, số nến dời, atr, hiệu lực, hạn chờ nến trend, loại lệnh và các yếu tố trend tham chiếu. ``label`` là tên dùng trong thông báo lỗi
-    (tên chiến lược, kèm tên profile nếu chiến lược có nhiều profile)."""
-    trigger = str(require(block, "trigger", f"{path}.trigger")).strip().upper()
-    trigger_length = timeframe_duration(trigger)
-    if trigger not in allowed:
-        raise ValueError(f"de_config.yaml: '{path}.trigger' is {trigger}, which is not in redis.candles.timeframes ({', '.join(allowed)})")
-    symbols = _symbols(block, path, operating)
-    shift = _int(block, "max_shift_bars", path, 0)
-    if shift >= warmup.snapshot_bars:
-        raise ValueError(f"de_config.yaml: '{path}.max_shift_bars' ({shift}) must be smaller than redis.candles.snapshot_bars ({warmup.snapshot_bars})")
-    atr_period = _int(block, "atr_period", path, 1)
-    with measure_warmup(warmup.need) as atr_measured:  # ATR gắn vào tín hiệu cuối: publisher tính nó trên nến khung trigger
-        atr(_sample_candles(), atr_period)
-    atr_bars = warmup.check(f"{path}.atr_period", atr_measured.bars)
-    order_type = str(require(block, "order_type", f"{path}.order_type")).strip().upper()
-    if order_type not in order_types:
-        raise ValueError(f"de_config.yaml: '{path}.order_type' must be one of redis.output.order_types ({', '.join(order_types)}), got '{order_type}'")
-    references = require(block, "trend", f"{path}.trend")
-    if not isinstance(references, dict) or not references:
-        raise TypeError(f"de_config.yaml: '{path}.trend' must map trend name -> timeframe (at least one)")
-    refs: list[tuple[str, str]] = []
-    for raw_ref, raw_frame in references.items():
-        ref_name, frame = str(raw_ref).strip(), str(raw_frame).strip().upper()
-        if ref_name not in trends:
-            raise ValueError(f"de_config.yaml: '{path}.trend' references '{ref_name}', which is not declared in trends (declared: {', '.join(trends)})")
-        if frame not in allowed:  # mọi khung trong redis.candles.timeframes đã qua timeframe_duration ở parse_plan
-            raise ValueError(f"de_config.yaml: '{path}.trend.{ref_name}' is {frame}, which is not in redis.candles.timeframes ({', '.join(allowed)})")
-        refs.append((ref_name, frame))
-    register(label, ("-",), trigger, trigger_length, [TrendRef(ref_name, frame, timeframe_duration(frame)) for ref_name, frame in refs])  # luật khung: yếu tố >= khung trigger
-    validity = _validity_seconds(block, path, trigger_length)
-    trend_wait = _int(block, "trend_wait_seconds", path, 1)
-    if trend_wait >= validity:
-        raise ValueError(f"de_config.yaml: '{path}.trend_wait_seconds' ({trend_wait}) must be shorter than the signal validity ({validity} s): a wait that long never ends before the signal expires")
-    return Profile(name, trigger, symbols, atr_period, shift, validity, trend_wait, order_type, tuple(refs), atr_bars)
+def _flag(block: dict[str, Any], key: str, label: str) -> bool:
+    value = require(block, key, f"{label}.{key}")
+    if not isinstance(value, bool):
+        raise TypeError(f"de_config.yaml: '{label}.{key}' must be true or false")
+    return value
 
 
-def _strategies(
-    config: dict[str, Any], trends: dict[str, TrendFactor], allowed: tuple[str, ...], operating: tuple[str, ...], warmup: Warmup, order_types: tuple[str, ...], output_names: tuple[str, str, str]
-) -> dict[str, Strategy]:
-    """Đọc ``strategies``: mỗi chiến lược là tên -> {file, params, và một hay nhiều profile}. Mỗi profile (``profiles:``, bắt buộc) khai đủ {trigger, symbols,
-    atr_period, max_shift_bars, validity_seconds hoặc validity_bars, trend_wait_seconds, order_type, trend} hoặc khai (hoặc kế thừa từ phần chung ở mức chiến lược) đủ chừng ấy trường. Mỗi (symbol, khung trigger)
-    chỉ được một profile trong mọi chiến lược, mỗi yếu tố khai ở ``trends`` phải có profile tham chiếu, và tên chiến lược/yếu tố không được trùng nhau (kể cả sau khi bỏ gạch dưới và viết hoa làm tên key)."""
-    raw = require(config, "strategies", "strategies")
-    if not isinstance(raw, dict) or not raw:
-        raise TypeError("de_config.yaml: 'strategies' must map strategy name -> its settings")
-    strategies: dict[str, Strategy] = {}
-    owner: dict[tuple[str, str, str], str] = {}  # (token chiến lược, symbol, khung trigger) -> nhãn profile: ba thứ đó là tên key tín hiệu cuối nên mỗi bộ chỉ một profile
-    for raw_name, block in raw.items():
-        name = _name(raw_name, "strategies")
-        path = f"strategies.{name}"
-        if not isinstance(block, dict):
-            raise TypeError(f"de_config.yaml: '{path}' must be a mapping")
-        file = str(require(block, "file", f"{path}.file")).strip()
-        if not re.fullmatch(r"[a-z0-9_]+", file):
-            raise ValueError(f"de_config.yaml: '{path}.file' must be a file name in de_module/ (lowercase letters, digits, underscores)")
-        try:
-            module = importlib.import_module(f"{STRATEGY_PACKAGE}.{file}")
-        except ModuleNotFoundError as exc:
-            raise ValueError(f"de_config.yaml: '{path}.file' names '{file}', but there is no de_module/{file}.py") from exc
-        detect_function = getattr(module, "detect", None)
-        if detect_function is None:
-            raise ValueError(f"de_config.yaml: de_module/{file}.py has no function detect (named by '{path}.file')")
-        params = _bind_params(detect_function, require(block, "params", f"{path}.params"), f"{path}.params")
-        bars = _module_warmup(detect_function, f"{path}.params", warmup, params)
-        profiles: list[Profile] = []
-        for profile_name, profile_path, merged in _profile_blocks(block, path):
-            label = f"{name}.{profile_name}"
-            profile = _profile(profile_name, label, merged, profile_path, trends, allowed, operating, warmup, order_types)
-            for symbol in profile.symbols:
-                slot = (module_token(name), symbol, profile.trigger)
-                if slot in owner:
-                    raise ValueError(
-                        f"de_config.yaml: profiles '{owner[slot]}' and '{label}' both run {symbol} on {profile.trigger}: each (strategy, symbol, trigger timeframe) needs exactly one profile "
-                        f"(the final signal key {output_names[2]}_{slot[0]}_{symbol}_{profile.trigger} has no profile name)"
-                    )
-                owner[slot] = label
-            profiles.append(profile)
-        strategies[name] = Strategy(detect_function, params, bars, tuple(profiles))
-    tokens: dict[str, str] = {}
-    for name in (*strategies, *trends):
-        if module_token(name) in tokens:
-            raise ValueError(f"de_config.yaml: '{name}' and '{tokens[module_token(name)]}' give the same result name {module_token(name)}: strategy and trend names must stay different")
-        tokens[module_token(name)] = name
-    unused = [name for name in trends if not any(name == ref for each in strategies.values() for profile in each.profiles for ref, _ in profile.trends)]
-    if unused:
-        raise ValueError(f"de_config.yaml: trends declared but referenced by no strategy: {', '.join(unused)}")
-    return strategies
+def _split_id(raw: object, label: str, symbols: tuple[str, ...], timeframes: tuple[str, ...]) -> tuple[str, str, str]:
+    """Id của cụm TRIGGER, MODULE hoặc DEPLOY là ``<TOKEN>_<SYMBOL>_<KHUNG>`` (symbol và khung không có gạch dưới): trả ``(token, symbol, khung)``; symbol phải do nguồn nến nuôi và khung nằm ở ``timeframes``."""
+    cluster_id = str(raw)
+    if not _CLUSTER_ID.fullmatch(cluster_id):
+        raise ValueError(f"de_config.yaml: cluster id '{label}' must look like <NAME>_<SYMBOL>_<TIMEFRAME> in capital letters and digits")
+    token, symbol, frame = cluster_id.rsplit("_", 2)
+    if symbol not in symbols:
+        raise ValueError(f"de_config.yaml: cluster id '{label}': symbol {symbol} is not fed by redis.candles (GLOBAL:CANDLES.symbols: {', '.join(symbols)})")
+    if frame not in timeframes:
+        raise ValueError(f"de_config.yaml: cluster id '{label}': time frame {frame} is not in GLOBAL:CANDLES.timeframes ({', '.join(timeframes)})")
+    return token, symbol, frame
 
 
-def _price_decimals(live: dict[str, Any], operating: tuple[str, ...]) -> dict[str, int]:
-    """Đọc ``live.price_decimals`` (tuỳ chọn): symbol -> số lẻ làm tròn entry/atr của tín hiệu (forex cần 5 hoặc 3; symbol không khai dùng 2). Symbol không thuộc DE hoặc số lẻ ngoài 0..8 thì ValueError,
-    để gõ sai tên symbol không âm thầm làm tròn forex về 2 số lẻ."""
-    raw = require(live, "price_decimals", "live.price_decimals")
-    if not isinstance(raw, dict):
-        raise TypeError("de_config.yaml: 'live.price_decimals' must map symbol -> number of decimals")
+def _source(block: dict[str, Any], servers: dict[str, dict[str, Any]]) -> Source:
+    """Nguồn nến DUY NHẤT (cụm ``GLOBAL:CANDLES``): ``server`` (tên ở ``redis.servers``), ``db``, ``key_prefix`` và ``symbols`` (symbol nguồn nuôi)."""
+    return Source(
+        _endpoint(servers, block["server"], "GLOBAL:CANDLES.server"), _int(block, "db", "GLOBAL:CANDLES", 0), str(block["key_prefix"]), _names(block["symbols"], "GLOBAL:CANDLES.symbols"),
+    )
+
+
+def _warmup(block: Any, snapshot_bars: int, source_max_bars: int) -> Warmup:
+    """Cụm ``GLOBAL:WARMUP``: với MỖI chỉ báo ở ``indicator.WARMUP_NAMES`` hai trường ``<tên>_factor`` và ``<tên>_extra`` (số nguyên >= 0); thiếu hay thừa trường là lỗi (gõ sai tên không bị bỏ qua)."""
+    names = [f"{name}_{part}" for name in WARMUP_NAMES for part in ("factor", "extra")]
+    block = _fields(block, "GLOBAL:WARMUP", names)
+    rules = {name: {"factor": _int(block, f"{name}_factor", "GLOBAL:WARMUP", 0), "extra": _int(block, f"{name}_extra", "GLOBAL:WARMUP", 0)} for name in WARMUP_NAMES}
+    return Warmup(rules, snapshot_bars, source_max_bars)
+
+
+def _output(block: Any, servers: dict[str, dict[str, Any]]) -> dict[str, Any]:
+    """Cụm ``GLOBAL:OUTPUT``: Redis đầu ra và MỘT db cho mọi đầu ra. ``key_trend`` / ``key_raw`` / ``key_final`` là tên (tiền tố) ba loại key (yếu tố trend, tín hiệu thô, tín hiệu cuối cho OE); ``side_BUY`` và ``side_SELL`` là hai số
+    nguyên dương khác nhau (``tradeSide`` của tín hiệu cuối); ``order_types`` chọn trong ``util.SUPPORTED_ORDER_TYPES``; ``default_price_decimals`` là số lẻ của symbol không khai ``price_decimals_<SYMBOL>`` ở ``GLOBAL:LIVE``."""
+    label = "GLOBAL:OUTPUT"
+    cfg = _fields(block, label, ("server", "db", "key_trend", "key_raw", "key_final", "side_BUY", "side_SELL", "order_types", "default_price_decimals", "retention_seconds", "retention_max_entries"))
+    roles = {"key_trend": "trend_result", "key_raw": "strategy_signal", "key_final": "final_signal"}
+    names = {role: str(cfg[role]).strip() for role in roles}
+    for role, name in names.items():
+        if not name or not re.fullmatch(r"[A-Za-z0-9]+(_[A-Za-z0-9]+)*", name):
+            raise ValueError(f"de_config.yaml: '{label}.{role}' must be letters, digits and single underscores (e.g. SIGNAL_NAME), got '{cfg[role]}'")
+    for first, second in ((a, b) for a in roles for b in roles if a != b):
+        if names[first] == names[second] or names[second].startswith(f"{names[first]}_"):
+            raise ValueError(
+                f"de_config.yaml: '{label}.{first}' ({names[first]}) and '{label}.{second}' ({names[second]}) must differ and neither may be the other followed by '_...' "
+                "(they name different keys in the same db and a pattern for one would match the other)"
+            )
+    side_codes: dict[str, int] = {}
+    for side in SIDES:
+        code = cfg[f"side_{side}"]
+        if isinstance(code, bool) or not isinstance(code, int) or code <= 0:
+            raise ValueError(f"de_config.yaml: '{label}.side_{side}' must be a positive integer, got {code!r}")
+        side_codes[side] = code
+    if len(set(side_codes.values())) != len(side_codes):
+        raise ValueError(f"de_config.yaml: '{label}.side_BUY' and 'side_SELL' must be different numbers")
+    types_cfg = cfg["order_types"]
+    if not isinstance(types_cfg, list) or not types_cfg or not all(isinstance(item, str) for item in types_cfg):
+        raise TypeError(f"de_config.yaml: '{label}.order_types' must be a list of order types (at least one)")
+    order_types = tuple(item.strip().upper() for item in types_cfg)
+    unsupported = [item for item in order_types if item not in SUPPORTED_ORDER_TYPES]
+    if unsupported or len(set(order_types)) != len(order_types):
+        raise ValueError(f"de_config.yaml: '{label}.order_types' may list each of {', '.join(SUPPORTED_ORDER_TYPES)} once; got {', '.join(order_types)}")
+    default_decimals = cfg["default_price_decimals"]
+    if isinstance(default_decimals, bool) or not isinstance(default_decimals, int) or not 0 <= default_decimals <= 8:
+        raise ValueError(f"de_config.yaml: '{label}.default_price_decimals' must be an integer between 0 and 8, got {default_decimals!r}")
+    retention = _int(cfg, "retention_seconds", label, 1)
+    if retention > _MAX_SIGNAL_TTL_SECONDS:
+        raise ValueError(f"{label}.retention_seconds ({retention}) exceeds the 7-day maximum a signal may live ({_MAX_SIGNAL_TTL_SECONDS} seconds)")
+    return {
+        **_endpoint(servers, cfg["server"], f"{label}.server"),
+        "db": _int(cfg, "db", label, 0),
+        "strategy_prefix": names["key_raw"],
+        "trend_prefix": names["key_trend"],
+        "signal_prefix": names["key_final"],
+        "side_codes": side_codes,
+        "order_types": order_types,
+        "default_price_decimals": default_decimals,
+        "retention_seconds": retention,
+        "retention_max_entries": _int(cfg, "retention_max_entries", label, 1),
+    }
+
+
+def _price_decimals(block: dict[str, Any], operating: tuple[str, ...]) -> dict[str, int]:
+    """Các trường ``price_decimals_<SYMBOL>`` của ``GLOBAL:LIVE``: số lẻ làm tròn entry/atr của tín hiệu (forex cần 5 hoặc 3; symbol không khai dùng ``default_price_decimals``). Symbol không thuộc DE hoặc số lẻ ngoài 0..8 thì ValueError."""
     decimals: dict[str, int] = {}
-    for raw_symbol, digits in raw.items():
-        symbol = str(raw_symbol).strip().upper()
+    for key, digits in block.items():
+        if not str(key).startswith("price_decimals_"):
+            continue
+        symbol = str(key).removeprefix("price_decimals_").upper()
         if symbol not in operating:
-            raise ValueError(f"de_config.yaml: 'live.price_decimals.{raw_symbol}' is not an operating symbol")
-        if symbol in decimals:
-            raise ValueError(f"de_config.yaml: 'live.price_decimals' lists symbol {symbol} twice")
+            raise ValueError(f"de_config.yaml: 'GLOBAL:LIVE.{key}' is not an operating symbol")
         if isinstance(digits, bool) or not isinstance(digits, int) or not 0 <= digits <= 8:
-            raise ValueError(f"de_config.yaml: 'live.price_decimals.{raw_symbol}' must be an integer between 0 and 8")
+            raise ValueError(f"de_config.yaml: 'GLOBAL:LIVE.{key}' must be an integer between 0 and 8")
         decimals[symbol] = digits
     return decimals
 
 
+def _trading_hours(block: Any, servers: dict[str, dict[str, Any]]) -> TradingHours:
+    """Cụm ``GLOBAL:TRADING_HOURS`` (bắt buộc, đủ bảy trường, Pha 3 sẽ thay): ``server``, ``db``, ``key_prefix`` của nơi OE ghi lịch; ``open_margin_seconds``, ``close_margin_seconds`` (>= 0), ``max_age_seconds`` (>= 1) và ``enforce`` (true/false)."""
+    label = "GLOBAL:TRADING_HOURS"
+    cfg = _fields(block, label, ("server", "db", "key_prefix", "open_margin_seconds", "close_margin_seconds", "max_age_seconds", "enforce"))
+    prefix = str(cfg["key_prefix"]).strip()
+    if not prefix:
+        raise ValueError(f"de_config.yaml: '{label}.key_prefix' must be configured")
+    rule = Rule(
+        open_margin=timedelta(seconds=_int(cfg, "open_margin_seconds", label, 0)), close_margin=timedelta(seconds=_int(cfg, "close_margin_seconds", label, 0)),
+        max_age=timedelta(seconds=_int(cfg, "max_age_seconds", label, 1)), enforce=_flag(cfg, "enforce", label),
+    )
+    return TradingHours({**_endpoint(servers, cfg["server"], f"{label}.server"), "db": _int(cfg, "db", label, 0), "key_prefix": prefix}, rule)
+
+
+@dataclass(frozen=True)
+class _TriggerCluster:
+    name: str
+    detect: Callable[..., pd.DataFrame]
+    params: dict[str, Any]
+    warmup_bars: int
+    symbol: str
+    frame: str
+
+
+@dataclass(frozen=True)
+class _ModuleCluster:
+    name: str
+    factor: TrendFactor
+    symbol: str
+    frame: str
+
+
+def _triggers(raw: Any, symbols: tuple[str, ...], timeframes: tuple[str, ...], warmup: Warmup) -> dict[str, _TriggerCluster]:
+    """Các cụm ``TRIGGER:<TOKEN>_<SYMBOL>_<KHUNG>``: ``type`` là tên chiến lược (chữ thường, số, gạch dưới; ``<TOKEN>`` của id là tên đó bỏ gạch dưới và viết hoa), ``file`` là file chiến lược trong de_module/ có hàm
+    ``detect``, ``rev`` (số >= 1: tăng nó khi mã tính toán đổi để kết quả cũ bị tính lại) và MỌI trường còn lại là tham số của ``detect`` cho cặp này. Tham số được kiểm theo chữ ký hàm và bằng một lần chạy thử trên nến giả."""
+    if not isinstance(raw, dict) or not raw:
+        raise TypeError("de_config.yaml: 'triggers' must map cluster id -> cluster (at least one)")
+    found: dict[str, _TriggerCluster] = {}
+    for raw_id, block in raw.items():
+        label = f"TRIGGER:{raw_id}"
+        token, symbol, frame = _split_id(raw_id, label, symbols, timeframes)
+        cfg = _fields(block, label, ("type", "file", "rev"), prefixes=("",))
+        name = _name(cfg["type"], label)
+        if module_token(name) != token:
+            raise ValueError(f"de_config.yaml: '{label}.type' is '{name}', whose id token is {module_token(name)}, not {token}")
+        _int(cfg, "rev", label, 1)
+        file = str(cfg["file"]).strip()
+        if not re.fullmatch(r"[a-z0-9_]+", file):
+            raise ValueError(f"de_config.yaml: '{label}.file' must be a file name in de_module/ (lowercase letters, digits, underscores)")
+        try:
+            module = importlib.import_module(f"{STRATEGY_PACKAGE}.{file}")
+        except ModuleNotFoundError as exc:
+            raise ValueError(f"de_config.yaml: '{label}.file' names '{file}', but there is no de_module/{file}.py") from exc
+        detect_function = getattr(module, "detect", None)
+        if detect_function is None:
+            raise ValueError(f"de_config.yaml: de_module/{file}.py has no function detect (named by '{label}.file')")
+        params = _bind_params(detect_function, {key: value for key, value in cfg.items() if key not in ("type", "file", "rev") and not str(key).startswith("_")}, label)
+        found[str(raw_id)] = _TriggerCluster(name, detect_function, params, _module_warmup(detect_function, label, warmup, params), symbol, frame)
+    return found
+
+
+def _modules(raw: Any, symbols: tuple[str, ...], timeframes: tuple[str, ...], warmup: Warmup) -> dict[str, _ModuleCluster]:
+    """Các cụm ``MODULE:<TOKEN>_<SYMBOL>_<KHUNG>``: ``name`` là tên yếu tố trend, ``type`` chọn hàm ``bias_<type>`` của de_module/trend.py, ``rev`` (như ở TRIGGER) và MỌI trường còn lại là tham số của hàm đó cho cặp này."""
+    if not isinstance(raw, dict) or not raw:
+        raise TypeError("de_config.yaml: 'modules' must map cluster id -> cluster (at least one)")
+    found: dict[str, _ModuleCluster] = {}
+    for raw_id, block in raw.items():
+        label = f"MODULE:{raw_id}"
+        token, symbol, frame = _split_id(raw_id, label, symbols, timeframes)
+        cfg = _fields(block, label, ("name", "type", "rev"), prefixes=("",))
+        name = _name(cfg["name"], label)
+        if module_token(name) != token:
+            raise ValueError(f"de_config.yaml: '{label}.name' is '{name}', whose id token is {module_token(name)}, not {token}")
+        _int(cfg, "rev", label, 1)
+        kind = str(cfg["type"]).strip().lower()
+        function = getattr(trend_module, f"{BIAS_PREFIX}{kind}", None)
+        if function is None:
+            raise ValueError(f"de_config.yaml: '{label}.type' names '{kind}', but de_module/trend.py has no function {BIAS_PREFIX}{kind}")
+        params = _bind_params(function, {key: value for key, value in cfg.items() if key not in ("name", "type", "rev") and not str(key).startswith("_")}, label)
+        found[str(raw_id)] = _ModuleCluster(name, TrendFactor(function, params, _module_warmup(function, label, warmup, params)), symbol, frame)
+    return found
+
+
+def _deploy(
+    cluster_id: str, block: dict[str, Any], trigger: _TriggerCluster, modules: dict[str, _ModuleCluster], timeframes: tuple[str, ...], warmup: Warmup, order_types: tuple[str, ...],
+) -> Profile:
+    """Kiểm và dựng MỘT lần triển khai (cụm ``DEPLOY``): atr, số nến dời, hiệu lực, hạn chờ nến trend, loại lệnh và các module trend tham chiếu (``trends``: danh sách ``MODULE:<id>``, mỗi yếu tố một khung, cùng symbol với deploy)."""
+    label = f"DEPLOY:{cluster_id}"
+    length = timeframe_duration(trigger.frame)
+    shift = _int(block, "max_shift_bars", label, 0)
+    if shift >= warmup.snapshot_bars:
+        raise ValueError(f"de_config.yaml: '{label}.max_shift_bars' ({shift}) must be smaller than GLOBAL:CANDLES.snapshot_bars ({warmup.snapshot_bars})")
+    atr_period = _int(block, "atr_period", label, 1)
+    with measure_warmup(warmup.need) as atr_measured:  # ATR gắn vào tín hiệu cuối: publisher tính nó trên nến khung trigger
+        atr(_sample_candles(), atr_period)
+    atr_bars = warmup.check(f"{label}.atr_period", atr_measured.bars)
+    order_type = str(require(block, "order_type", f"{label}.order_type")).strip().upper()
+    if order_type not in order_types:
+        raise ValueError(f"de_config.yaml: '{label}.order_type' must be one of GLOBAL:OUTPUT.order_types ({', '.join(order_types)}), got '{order_type}'")
+    references = require(block, "trends", f"{label}.trends")
+    if not isinstance(references, list) or not references or not all(isinstance(item, str) for item in references):
+        raise TypeError(f"de_config.yaml: '{label}.trends' must be a list of MODULE:<id> references (at least one)")
+    refs: list[tuple[str, str]] = []
+    for reference in references:
+        prefix, _, module_id = reference.partition(":")
+        if prefix != "MODULE" or module_id not in modules:
+            raise ValueError(f"de_config.yaml: '{label}.trends' references '{reference}', which is not a declared MODULE cluster (declared: {', '.join(modules)})")
+        module = modules[module_id]
+        if module.symbol != trigger.symbol:
+            raise ValueError(f"de_config.yaml: '{label}.trends' references '{reference}' of symbol {module.symbol}, but the deploy runs {trigger.symbol}")
+        if module.frame not in timeframes:  # đã qua _split_id; giữ để chắc chắn
+            raise ValueError(f"de_config.yaml: '{label}.trends' references '{reference}' with time frame {module.frame}, which is not in GLOBAL:CANDLES.timeframes")
+        if module.name in [name for name, _ in refs]:
+            raise ValueError(f"de_config.yaml: '{label}.trends' references the trend '{module.name}' twice (a deploy uses one time frame per trend)")
+        refs.append((module.name, module.frame))
+    register(f"{trigger.name}.{cluster_id.lower()}", ("-",), trigger.frame, length, [TrendRef(name, frame, timeframe_duration(frame)) for name, frame in refs])  # luật khung: yếu tố >= khung trigger
+    validity = _validity_seconds(block, label, length)
+    trend_wait = _int(block, "trend_wait_seconds", label, 1)
+    if trend_wait >= validity:
+        raise ValueError(f"de_config.yaml: '{label}.trend_wait_seconds' ({trend_wait}) must be shorter than the signal validity ({validity} s): a wait that long never ends before the signal expires")
+    return Profile(cluster_id.lower(), trigger.frame, (trigger.symbol,), atr_period, shift, validity, trend_wait, order_type, tuple(refs), atr_bars, trigger.params, trigger.warmup_bars)
+
+
 def parse_plan(config: dict[str, Any], servers: dict[str, dict[str, Any]]) -> Plan:
-    """Đọc và kiểm TOÀN BỘ config (phần được nạp lên Redis) cùng địa chỉ các Redis. Sai thì KeyError/TypeError/ValueError nêu đúng đường dẫn."""
-    redis_cfg = require(config, "redis", "redis")
-    top = {**_REDIS_DEFAULTS, **redis_cfg}
-    candles_cfg = require(redis_cfg, "candles", "redis.candles")
-    timeframes = _names(require(candles_cfg, "timeframes", "redis.candles.timeframes"), "redis.candles.timeframes")
+    """Đọc và kiểm TOÀN BỘ config (phần được nạp lên Redis: mọi thứ trừ ``redis``) cùng địa chỉ các Redis. Sai thì KeyError/TypeError/ValueError nêu đúng cụm và trường."""
+    known = {"global", "triggers", "modules", "deploys"}
+    unknown = sorted(str(key) for key in config if key not in known)
+    if unknown:
+        raise ValueError(f"de_config.yaml: unknown top-level sections: {', '.join(unknown)} (known: {', '.join(sorted(known))}, and redis for the servers and the store)")
+    glob = require(config, "global", "global")
+    if not isinstance(glob, dict):
+        raise TypeError("de_config.yaml: 'global' must map cluster name -> cluster")
+    extra = sorted(str(key) for key in glob if key not in ("candles", "output", "warmup", "live", "trading_hours"))
+    if extra:
+        raise ValueError(f"de_config.yaml: 'global' has unknown clusters: {', '.join(extra)} (known: candles, output, warmup, live, trading_hours)")
+    candles = _fields(
+        require(glob, "candles", "global.candles"), "GLOBAL:CANDLES", ("server", "db", "key_prefix", "symbols", "timeframes", "snapshot_bars", "process_on_startup"), ("source_max_bars",)
+    )
+    timeframes = _names(candles["timeframes"], "GLOBAL:CANDLES.timeframes")
     for timeframe in timeframes:
         timeframe_duration(timeframe)
-    snapshot_bars = _int(candles_cfg, "snapshot_bars", "redis.candles", 1)
-    source_max_bars = int(candles_cfg.get("source_max_bars", _SOURCE_MAX_BARS))
+    snapshot_bars = _int(candles, "snapshot_bars", "GLOBAL:CANDLES", 1)
+    source_max_bars = int(candles.get("source_max_bars", _SOURCE_MAX_BARS))
     if snapshot_bars > source_max_bars:
-        raise ValueError(f"redis.candles.snapshot_bars ({snapshot_bars}) exceeds the candles a source keeps ({source_max_bars})")
-    warmup = _warmup(config, snapshot_bars, source_max_bars)
-    on_startup = require(candles_cfg, "process_on_startup", "redis.candles.process_on_startup")
-    if not isinstance(on_startup, bool):
-        raise TypeError("redis.candles.process_on_startup must be true or false")
-    source = _source(candles_cfg, servers)
+        raise ValueError(f"GLOBAL:CANDLES.snapshot_bars ({snapshot_bars}) exceeds the candles a source keeps ({source_max_bars})")
+    warmup = _warmup(require(glob, "warmup", "global.warmup"), snapshot_bars, source_max_bars)
+    on_startup = _flag(candles, "process_on_startup", "GLOBAL:CANDLES")
+    source = _source(candles, servers)
     operating = source.symbols
-    output = _output(redis_cfg, servers)
-
-    trends = _trends(config, warmup)
-    strategies = _strategies(config, trends, timeframes, operating, warmup, output["order_types"], (output["strategy_prefix"], output["trend_prefix"], output["signal_prefix"]))
-
-    live = require(config, "live", "live")
-    log_level = str(require(live, "log_level", "live.log_level")).upper()
+    output = _output(require(glob, "output", "global.output"), servers)
+    live = _fields(require(glob, "live", "global.live"), "GLOBAL:LIVE", ("log_level",), tuple(_REDIS_DEFAULTS), ("price_decimals_",))
+    log_level = str(live["log_level"]).upper()
     if log_level not in logging.getLevelNamesMapping():
-        raise ValueError(f"de_config.yaml: 'live.log_level' is not a logging level: {log_level}")
+        raise ValueError(f"de_config.yaml: 'GLOBAL:LIVE.log_level' is not a logging level: {log_level}")
+    top = {**_REDIS_DEFAULTS, **{key: live[key] for key in _REDIS_DEFAULTS if key in live}}
+
+    triggers = _triggers(require(config, "triggers", "triggers"), operating, timeframes, warmup)
+    modules = _modules(require(config, "modules", "modules"), operating, timeframes, warmup)
+    deploys = require(config, "deploys", "deploys")
+    if not isinstance(deploys, dict) or not deploys:
+        raise TypeError("de_config.yaml: 'deploys' must map cluster id -> cluster (at least one)")
+    for cluster_id in deploys:
+        _split_id(cluster_id, f"DEPLOY:{cluster_id}", operating, timeframes)
+    for cluster_id in triggers:
+        if cluster_id not in deploys:
+            raise ValueError(f"de_config.yaml: cluster 'TRIGGER:{cluster_id}' has no DEPLOY:{cluster_id}")
+    profiles: dict[str, list[Profile]] = {}
+    used_modules: set[str] = set()
+    for cluster_id, raw_block in deploys.items():
+        label = f"DEPLOY:{cluster_id}"
+        block = _fields(raw_block, label, ("enabled", "trigger", "trends", "order_type", "atr_period", "max_shift_bars", "trend_wait_seconds"), ("validity_seconds", "validity_bars"))
+        if cluster_id not in triggers:
+            raise ValueError(f"de_config.yaml: cluster '{label}' has no TRIGGER:{cluster_id}")
+        if block["trigger"] != f"TRIGGER:{cluster_id}":
+            raise ValueError(f"de_config.yaml: '{label}.trigger' must be TRIGGER:{cluster_id} (a deploy runs the trigger of its own id), got '{block['trigger']}'")
+        profile = _deploy(cluster_id, block, triggers[cluster_id], modules, timeframes, warmup, output["order_types"])
+        used_modules.update(str(item).partition(":")[2] for item in block["trends"])
+        if _flag(block, "enabled", label):
+            profiles.setdefault(triggers[cluster_id].name, []).append(profile)
+    unused = [cluster_id for cluster_id in modules if cluster_id not in used_modules]
+    if unused:
+        raise ValueError(f"de_config.yaml: MODULE clusters declared but referenced by no DEPLOY: {', '.join(unused)}")
+    strategies: dict[str, Strategy] = {}
+    for cluster_id, trigger in triggers.items():
+        if trigger.name in profiles and trigger.name not in strategies:
+            strategies[trigger.name] = Strategy(trigger.detect, tuple(profiles[trigger.name]))
+    tokens: dict[str, str] = {}
+    for name in (*strategies, *(module.name for module in modules.values())):
+        if module_token(name) in tokens and tokens[module_token(name)] != name:
+            raise ValueError(f"de_config.yaml: '{name}' and '{tokens[module_token(name)]}' give the same result name {module_token(name)}: strategy and trend names must stay different")
+        tokens[module_token(name)] = name
+    for strategy_name in strategies:
+        if strategy_name in {module.name for module in modules.values()}:
+            raise ValueError(f"de_config.yaml: '{strategy_name}' is both a strategy (TRIGGER) and a trend (MODULE) name")
+    wanted = {(name, profile.symbols[0], frame) for each in strategies.values() for profile in each.profiles for name, frame in profile.trends}
+    running = {(module.name, module.symbol, module.frame): module.factor for module in modules.values() if (module.name, module.symbol, module.frame) in wanted}
     return Plan(
         log_level=log_level,
         reconnect_delay=float(top["reconnect_delay_seconds"]),
@@ -747,9 +764,9 @@ def parse_plan(config: dict[str, Any], servers: dict[str, dict[str, Any]]) -> Pl
         source=source,
         output=output,
         strategies=strategies,
-        trends=trends,
+        modules=running,
         price_decimals=_price_decimals(live, operating),
-        trading_hours=_trading_hours(config, servers),
+        trading_hours=_trading_hours(require(glob, "trading_hours", "global.trading_hours"), servers),
     )
 
 
@@ -764,7 +781,9 @@ class ModuleJob:
     kind: str
     function: Callable[..., Any]
     pairs: tuple[Pair, ...]
-    params: dict[str, Any]
+    params: dict[Pair, dict[str, Any]]  # tham số của hàm cho từng cặp (cụm TRIGGER hoặc MODULE của cặp đó)
+    warmups: dict[Pair, int]  # số nến warm-up của từng cặp
+    snapshot_bars: int  # cửa sổ ghi (nến sau warm-up) của mỗi cặp
     lengths: dict[str, pd.Timedelta]
     retention: dict[str, int]
     warmup_bars: int
@@ -806,17 +825,17 @@ def build_module_job(plan: Plan, local: dict[str, Any], module: str) -> ModuleJo
     """Dựng và kiểm việc của một tiến trình runner TRƯỚC khi chạm Redis: ``module`` là tên một chiến lược hoặc một yếu tố trend đã đăng ký; để
     chia việc. Chiến lược chạy ở khung trigger của MỖI profile của nó, cho symbol của profile đó; yếu tố trend chạy ở mọi khung mà các profile tham chiếu nó khai, cho symbol của các profile đó. Chỉ chạy các (symbol, khung) mà nguồn nuôi."""
     if module in plan.strategies:
-        strategy = plan.strategies[module]
-        kind, function, params, warmup_bars = "strategy", strategy.detect, strategy.params, strategy.warmup_bars
-        wanted_pairs = [(symbol, profile.trigger) for profile in strategy.profiles for symbol in profile.symbols]
-    elif module in plan.trends:
-        factor = plan.trends[module]
-        kind, function, params, warmup_bars = "trend", factor.function, factor.params, factor.warmup_bars
-        wanted_pairs = [(symbol, frame) for each in plan.strategies.values() for profile in each.profiles for ref, frame in profile.trends if ref == module for symbol in profile.symbols]
+        kind, function = "strategy", plan.strategies[module].detect
+        found = {Pair(symbol, profile.trigger): (profile.params, profile.warmup_bars) for profile in plan.strategies[module].profiles for symbol in profile.symbols}
+    elif module in plan.trend_names():
+        kind = "trend"
+        found = {Pair(symbol, frame): (factor.params, factor.warmup_bars) for (name, symbol, frame), factor in plan.modules.items() if name == module}
+        function = next(factor.function for (name, _, _), factor in plan.modules.items() if name == module)
     else:
-        raise ValueError(f"module '{module}' is not a registered strategy or trend (registered: {', '.join([*plan.strategies, *plan.trends])})")
+        raise ValueError(f"module '{module}' is not a registered strategy or trend (registered: {', '.join([*plan.strategies, *plan.trend_names()])})")
+    warmup_bars = max(warmup for _, warmup in found.values())
     source = plan.source
-    pairs = tuple(dict.fromkeys(Pair(symbol, frame) for symbol, frame in wanted_pairs))  # config đã buộc mọi symbol thuộc nguồn và mọi yếu tố có profile dùng
+    pairs = tuple(found)  # config đã buộc mọi symbol thuộc nguồn và mọi yếu tố có lần triển khai dùng
     lengths = {pair.timeframe: timeframe_duration(pair.timeframe) for pair in pairs}
     output = plan.output
     return ModuleJob(
@@ -824,7 +843,9 @@ def build_module_job(plan: Plan, local: dict[str, Any], module: str) -> ModuleJo
         kind=kind,
         function=function,
         pairs=pairs,
-        params=params,
+        params={pair: values[0] for pair, values in found.items()},
+        warmups={pair: values[1] for pair, values in found.items()},
+        snapshot_bars=plan.snapshot_bars,
         lengths=lengths,
         retention={timeframe: result_retention_seconds(plan.snapshot_bars, length) for timeframe, length in lengths.items()},
         warmup_bars=warmup_bars,
@@ -897,16 +918,18 @@ def process_module(job: ModuleJob, engine: Any, writer: Any, pair: Pair) -> int:
     frame = engine.snapshot(pair)
     if frame is None:
         return 0
-    if len(frame) <= job.warmup_bars:
-        LOGGER.warning("event=warmup_incomplete module=%s symbol=%s timeframe=%s candles=%d warmup_bars=%d", job.module, pair.symbol, pair.timeframe, len(frame), job.warmup_bars)
+    warmup, params = job.warmups[pair], job.params[pair]
+    frame = frame.tail(job.snapshot_bars + warmup).reset_index(drop=True)  # cửa sổ của chính cặp này (nguồn đọc theo warm-up lớn nhất của runner)
+    if len(frame) <= warmup:
+        LOGGER.warning("event=warmup_incomplete module=%s symbol=%s timeframe=%s candles=%d warmup_bars=%d", job.module, pair.symbol, pair.timeframe, len(frame), warmup)
         return 0
     if job.kind == "strategy":
-        computed = job.function(frame, **job.params)
+        computed = job.function(frame, **params)
         build = signal_rows
     else:
-        computed = frame.assign(trend_bias=job.function(frame, **job.params))
+        computed = frame.assign(trend_bias=job.function(frame, **params))
         build = bias_rows
-    window = computed.iloc[job.warmup_bars :]
+    window = computed.iloc[warmup:]
     return writer.write(
         module=job.module,
         symbol=pair.symbol,

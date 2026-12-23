@@ -142,7 +142,7 @@ class _Factor:
 
 def _read_factor(ctx: chart_data.Context, req: chart_data.ViewRequest, target: chart_data.Target, ref: TrendRef) -> _Factor:
     plan = ctx.plan
-    factor = plan.trends[ref.name]
+    factor = plan.trend(ref.name, req.symbol, ref.timeframe)
     candles = read_candles(target.candles, symbol=req.symbol, timeframe=ref.timeframe, key_prefix=target.source.key_prefix, snapshot_bars=chart_data.READ_BARS)
     results = read_module(target.output, symbol=req.symbol, timeframe=ref.timeframe, module=module_token(ref.name), key_prefix=plan.output["trend_prefix"], snapshot_bars=plan.snapshot_bars)
     closes = candle_closes(candles, ref.length)
@@ -360,7 +360,7 @@ def _replay_check(
         ]
         if absent or extra:
             strategy, trigger, length = target.strategy, loaded.trigger, loaded.length
-            wide = _signal_set(rules.replay_raw(strategy.detect, strategy.params, trigger, candle_closes(trigger, length)), run.start, run.last_bar)  # cả bảng nến: khác cửa sổ runner thì kết quả phụ thuộc cửa sổ (chiến lược có bộ nhớ)
+            wide = _signal_set(rules.replay_raw(strategy.detect, target.profile.params, trigger, candle_closes(trigger, length)), run.start, run.last_bar)  # cả bảng nến: khác cửa sổ runner thì kết quả phụ thuộc cửa sổ (chiến lược có bộ nhớ)
             depends = wide != replayed
             status = rules.WARN if depends else rules.BAD
             text = (
@@ -632,9 +632,9 @@ def build_audit(ctx: chart_data.Context, req: chart_data.ViewRequest, token: str
 
     # tính lại tín hiệu thô và tín hiệu cuối từ nến Core bằng chính hàm của engine
     raw_replay = None
-    if len(trigger) > strategy.warmup_bars:
-        window = trigger.tail(plan.snapshot_bars + strategy.warmup_bars).reset_index(drop=True)
-        raw_replay = rules.replay_raw(strategy.detect, strategy.params, window, candle_closes(trigger, length).tail(len(window)).reset_index(drop=True))
+    if len(trigger) > profile.warmup_bars:
+        window = trigger.tail(plan.snapshot_bars + profile.warmup_bars).reset_index(drop=True)
+        raw_replay = rules.replay_raw(strategy.detect, profile.params, window, candle_closes(trigger, length).tail(len(window)).reset_index(drop=True))
     replays = {f.ref.name: f.replay for f in factors if f.replay is not None}
     replayable = raw_replay is not None and len(replays) == len(factors)
     expected: dict[tuple[pd.Timestamp, str], pd.Series] = {}
@@ -721,7 +721,7 @@ def build_history(ctx: chart_data.Context, *, clock: Clock = time.time) -> dict[
     for name, strategy in plan.strategies.items():
         for profile in strategy.profiles:
             length = configuration.timeframe_duration(profile.trigger)
-            entries += [(f"{name}.{profile.name} {symbol}", profile, length, pair_list_key(plan.output["signal_prefix"], symbol, profile.trigger, module_token(name))) for symbol in profile.symbols]
+            entries += [(f"{name}.{profile.trigger.lower()} {symbol}", profile, length, pair_list_key(plan.output["signal_prefix"], symbol, profile.trigger, module_token(name))) for symbol in profile.symbols]
     pipe = output.pipeline(transaction=False)
     for *_, key in entries:
         pipe.lrange(key, 0, -1)

@@ -24,6 +24,7 @@ File này KHÔNG làm các việc sau:
 
 from __future__ import annotations
 
+import dataclasses
 import logging
 import re
 from collections.abc import Callable, Mapping, Sequence
@@ -105,17 +106,34 @@ def trend_kind(factor: configuration.TrendFactor) -> str:
 
 
 def views(plan: configuration.Plan) -> dict[str, tuple[str, configuration.Strategy, configuration.Profile]]:
-    """Các khung nhìn chọn được: mỗi (chiến lược, profile) một khung nhìn. Khoá là tên chiến lược nếu nó chỉ có một profile (``combo``), ngược lại ``<chiến lược>.<profile>`` (``ma_cross.m20``)."""
+    """Các khung nhìn chọn được: mỗi (chiến lược, khung trigger) một khung nhìn. Khoá là tên chiến lược nếu nó chỉ chạy một khung trigger (``combo``), ngược lại ``<chiến lược>.<khung>`` (``ma_cross.m20``). Profile trả về là lần triển khai đầu
+    của nhóm với ``symbols`` là MỌI symbol của nhóm (để chọn và kiểm symbol); tham số và trend của từng symbol lấy bằng ``Strategy.profile_for`` (xem ``profile_of``)."""
     found: dict[str, tuple[str, configuration.Strategy, configuration.Profile]] = {}
     for name, strategy in plan.strategies.items():
+        groups: dict[str, list[configuration.Profile]] = {}
         for profile in strategy.profiles:
-            found[name if len(strategy.profiles) == 1 else f"{name}.{profile.name}"] = (name, strategy, profile)
+            groups.setdefault(profile.trigger, []).append(profile)
+        for trigger, group in groups.items():
+            merged = dataclasses.replace(group[0], symbols=tuple(symbol for each in group for symbol in each.symbols))
+            found[name if len(groups) == 1 else f"{name}.{trigger.lower()}"] = (name, strategy, merged)
     return found
 
 
+def profile_of(strategy: configuration.Strategy, group: configuration.Profile, symbol: str) -> configuration.Profile:
+    """Lần triển khai của MỘT symbol trong một khung nhìn (tham số, trend, atr... riêng của cặp đó)."""
+    return strategy.profile_for(symbol, group.trigger)
+
+
 def view_label(name: str, strategy: configuration.Strategy, profile: configuration.Profile) -> str:
-    """Tên hiển thị của một khung nhìn: tên chiến lược, kèm tên profile nếu chiến lược có nhiều profile (``MA Cross (m20)``)."""
-    return display_name(name) if len(strategy.profiles) == 1 else f"{display_name(name)} ({profile.name})"
+    """Tên hiển thị của một khung nhìn: tên chiến lược, kèm khung trigger nếu chiến lược chạy nhiều khung (``MA Cross (m20)``)."""
+    return display_name(name) if len({each.trigger for each in strategy.profiles}) == 1 else f"{display_name(name)} ({profile.trigger.lower()})"
+
+
+def _catalog_trend(plan: configuration.Plan, profile: configuration.Profile, name: str, frame: str) -> dict[str, Any]:
+    """Một yếu tố trend của một lần triển khai trong danh mục: tên, khung, loại, tham số và nhãn, lấy từ cụm MODULE của (symbol của lần triển khai, khung)."""
+    factor = plan.trend(name, profile.symbols[0], frame)
+    kind = trend_kind(factor)
+    return {"name": name, "frame": frame, "type": kind, "params": factor.params, "label": trend_label(name, kind, factor.params)}
 
 
 def build_catalog(ctx: Context) -> dict[str, Any]:
@@ -128,7 +146,7 @@ def build_catalog(ctx: Context) -> dict[str, Any]:
             "symbols": list(profile.symbols),
             "orderType": profile.order_type,
             "trends": [
-                {"name": factor, "frame": frame, "type": trend_kind(plan.trends[factor]), "params": plan.trends[factor].params, "label": trend_label(factor, trend_kind(plan.trends[factor]), plan.trends[factor].params)}
+                _catalog_trend(plan, profile, factor, frame)
                 for factor, frame in profile.trends
             ],
         }
@@ -198,7 +216,8 @@ def read_signals(client: redis.Redis, *, key_prefix: str, symbol: str, timeframe
 def fingerprint(ctx: Context, req: ViewRequest) -> str:
     """"Dấu vân tay" của khung nhìn: phiên bản config, số nến hiển thị, mốc nến mới nhất của từng khung, mốc kết quả mới nhất của chiến lược và từng yếu tố, mốc và số tín hiệu cuối. Đổi một trong số đó là khung nhìn đổi."""
     plan = ctx.plan
-    name, _, profile = views(plan)[req.strategy]
+    name, strategy, group = views(plan)[req.strategy]
+    profile = profile_of(strategy, group, req.symbol)
     source = _source_of(plan, req.symbol)
     candles, output = ctx.connect(source.endpoint, source.db), ctx.connect(plan.output, plan.output["db"])
     frames = sorted({profile.trigger, *(frame for _, frame in profile.trends)})
@@ -543,7 +562,7 @@ def _duration_label(seconds: int) -> str:
 
 def _params_label(strategy: configuration.Strategy, profile: configuration.Profile) -> str:
     """Dòng tham số ở đầu trang bằng chữ chuẩn: SMA, MACD Histogram theo tham số chiến lược khai ở config (tham số lạ in nguyên ``tên giá trị``) + các số quyết định (ATR, số nến dời, hiệu lực, hạn chờ nến trend, loại lệnh)."""
-    params, used, parts = strategy.params, set(), []
+    params, used, parts = profile.params, set(), []
     if "fast_ma" in params and "slow_ma" in params:
         parts.append(f"SMA {int(params['fast_ma'])}/{int(params['slow_ma'])}")
         used |= {"fast_ma", "slow_ma"}
@@ -612,7 +631,8 @@ class Target:
 
 def target_of(ctx: Context, req: ViewRequest) -> Target:
     plan = ctx.plan
-    name, strategy, profile = views(plan)[req.strategy]
+    name, strategy, group = views(plan)[req.strategy]
+    profile = profile_of(strategy, group, req.symbol)
     source = _source_of(plan, req.symbol)
     meta: dict[str, Any] = {"configVersion": ctx.version, "strategy": req.strategy, "strategyLabel": view_label(name, strategy, profile), "symbol": req.symbol, "trigger": profile.trigger, "warnings": []}
     return Target(name, strategy, profile, source, ctx.connect(source.endpoint, source.db), ctx.connect(plan.output, plan.output["db"]), meta)
@@ -685,7 +705,7 @@ def build_view(ctx: Context, req: ViewRequest, token: str | None) -> dict[str, A
         return {"changed": True, "token": current, "meta": target.meta, "panes": [], "signals": [], "chains": []}
     profile, meta = target.profile, target.meta
     first = pd.Timestamp(loaded.shown["bartime"].iloc[0])
-    lines, macd_panel = strategy_series(target.strategy.params, loaded.trigger, loaded.trigger["bartime"] >= first)
+    lines, macd_panel = strategy_series(profile.params, loaded.trigger, loaded.trigger["bartime"] >= first)
     markers = [
         {"time": row["time"], "side": row["side"], "kind": row["kind"], "shift": row["shift"]}
         for row in sorted(loaded.raws + loaded.finals, key=lambda row: (row["time"], row["kind"] == "final"))
@@ -705,7 +725,7 @@ def build_view(ctx: Context, req: ViewRequest, token: str | None) -> dict[str, A
         )
     results: dict[str, pd.DataFrame] = {}
     for factor, frame_name in profile.trends:
-        pane, results[factor] = _factor_pane(ctx, plan.trends[factor], factor, frame_name, req, target.source, target.candles, target.output, first, meta["warnings"])
+        pane, results[factor] = _factor_pane(ctx, plan.trend(factor, req.symbol, frame_name), factor, frame_name, req, target.source, target.candles, target.output, first, meta["warnings"])
         panes.append(pane)
     chains = attach_chains(loaded.finals, loaded.raws, loaded.events, trend_table(loaded.trigger, loaded.length, results), list(results), loaded.position, profile.max_shift_bars)
     return {"changed": True, "token": current, "meta": meta, "panes": panes, "signals": table_rows(loaded), "chains": chains}

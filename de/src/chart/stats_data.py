@@ -382,7 +382,7 @@ class _Loader:
         """Hướng của yếu tố trend tính lại từ nến Core bằng ``bias_*`` của engine (``audit_rules.replay_bias``), chỉ các dòng đã ấm (sau số nến warm-up của yếu tố); None nếu chưa đủ nến."""
         cache_key = (symbol, ref.name, ref.timeframe)
         if cache_key not in self._bias:
-            candles, factor = self.candles(symbol, ref.timeframe), self.ctx.plan.trends[ref.name]
+            candles, factor = self.candles(symbol, ref.timeframe), self.ctx.plan.trend(ref.name, symbol, ref.timeframe)
             self._bias[cache_key] = rules.replay_bias(factor.function, factor.params, candles, self.closes(symbol, ref.timeframe)).iloc[factor.warmup_bars :].reset_index(drop=True) if len(candles) > factor.warmup_bars else None
         return self._bias[cache_key]
 
@@ -400,16 +400,16 @@ def _replay(ctx: chart_data.Context, loader: _Loader, strategy: configuration.St
     """Tính lại tín hiệu thô (``detect`` của engine) trên nến Core đã đọc (tối đa ``READ_BARS`` nến). Nến đầu tiên đủ ấm: sau số nến warm-up của chiến lược, và khi nến trend đầu tiên sau warm-up của từng yếu tố đã đóng.
     Chưa đủ nến để ấm chiến lược hoặc một yếu tố thì None."""
     candles = loader.candles(symbol, profile.trigger)
-    if len(candles) <= strategy.warmup_bars:
+    if len(candles) <= profile.warmup_bars:
         return None
     trend_from = pd.Timestamp.min
     for ref in refs:
-        trend_candles, factor = loader.candles(symbol, ref.timeframe), ctx.plan.trends[ref.name]
+        trend_candles, factor = loader.candles(symbol, ref.timeframe), ctx.plan.trend(ref.name, symbol, ref.timeframe)
         if len(trend_candles) <= factor.warmup_bars:
             return None
         trend_from = max(trend_from, pd.Timestamp(loader.closes(symbol, ref.timeframe).iloc[factor.warmup_bars]))
-    coverage = max(pd.Timestamp(candles["bartime"].iloc[strategy.warmup_bars]), trend_from - length)
-    raw = rules.replay_raw(strategy.detect, strategy.params, candles, loader.closes(symbol, profile.trigger))
+    coverage = max(pd.Timestamp(candles["bartime"].iloc[profile.warmup_bars]), trend_from - length)
+    raw = rules.replay_raw(strategy.detect, profile.params, candles, loader.closes(symbol, profile.trigger))
     return _Replay(candles, raw.loc[raw["bartime"] >= coverage].reset_index(drop=True), coverage)
 
 
@@ -768,7 +768,7 @@ def build_stats(ctx: chart_data.Context, *, clock: Clock | None = None, log_dir:
         by_profile[key] = _Counters()
         for symbol in profile.symbols:
             by_symbol.setdefault(symbol, _Counters())
-            cells.append((key, symbol, _read_cell(ctx, loader, key, name, strategy, profile, symbol, start, now, clock)))
+            cells.append((key, symbol, _read_cell(ctx, loader, key, name, strategy, chart_data.profile_of(strategy, profile, symbol), symbol, start, now, clock)))
     everything = [final for _, _, cell in cells for final in cell.finals]  # cả tín hiệu cuối cũ hơn cửa sổ đếm: chúng có thể còn đang giữ vị thế ở OE
     finals = [final for final in everything if final.counted]
 

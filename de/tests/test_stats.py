@@ -81,13 +81,14 @@ class StatsScenario:
                 tmu = (bar + length + pd.Timedelta(seconds=delay)).strftime("%Y-%m-%d %H:%M:%S.%f")[:-3]
                 self.candles.hashes[f"L_CANDLE_US30_{frame}:{stamp_of(bar)}"]["tmu"] = tmu
 
-        self.raw = rules.replay_raw(strategy.detect, strategy.params, self.trigger, self.trigger["bartime"] + TEN)
+        profile = strategy.profile_for("US30", "M10")
+        self.raw = rules.replay_raw(strategy.detect, profile.params, self.trigger, self.trigger["bartime"] + TEN)
         self.trends = {}
         for name in ("macd", "sma20"):
-            factor = self.plan.trends[name]
+            factor = self.plan.trend(name, "US30", "M30")
             self.trends[name] = rules.replay_bias(factor.function, factor.params, self.trend, self.trend["bartime"] + THIRTY).iloc[factor.warmup_bars :].reset_index(drop=True)
         trend_from = max(frame["close_time"].iloc[0] for frame in self.trends.values())
-        self.coverage = max(self.trigger["bartime"].iloc[strategy.warmup_bars], trend_from - TEN)
+        self.coverage = max(self.trigger["bartime"].iloc[profile.warmup_bars], trend_from - TEN)
         self.window_raw = self.raw.loc[self.raw["bartime"] >= self.coverage].reset_index(drop=True)
         self.refs = [TrendRef("macd", "M30", THIRTY), TrendRef("sma20", "M30", THIRTY)]
         self.registration = register("ma_cross", ["US30"], "M10", TEN, self.refs)[0]
