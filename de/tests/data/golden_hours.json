@@ -1,0 +1,526 @@
+{
+ "combo|BTCUSD|2026-11-16 00:00|14": {
+  "hashes": {
+   "L_CHANNEL_COMBO_BTCUSD_M30:2026-11-16 00:00:00": {
+    "atr": "6.72",
+    "bartime": "2026-11-16T00:00:00Z",
+    "clientOrderId": "combo:M30:BTCUSD:20261116T000000Z",
+    "comment": "fast SMA crossed above slow SMA; trend: macd@H1 bar 2026-11-15 23:30 UP",
+    "expirationTimestamp": "1794794400",
+    "orderType": "STOP",
+    "stopPrice": "1095.89",
+    "strategy": "combo",
+    "symbol": "BTCUSD",
+    "timeframe": "M30",
+    "tradeSide": "1",
+    "valid_from": "2026-11-16T00:30:00Z"
+   }
+  },
+  "lists": {
+   "L_CHANNEL_COMBO_BTCUSD_M30": [
+    "2026-11-16 00:00:00"
+   ]
+  },
+  "published": 1,
+  "writes": 2
+ },
+ "combo|BTCUSD|2026-11-16 20:00|14": {
+  "hashes": {
+   "L_CHANNEL_COMBO_BTCUSD_M30:2026-11-16 20:00:00": {
+    "atr": "6.72",
+    "bartime": "2026-11-16T20:00:00Z",
+    "clientOrderId": "combo:M30:BTCUSD:20261116T200000Z",
+    "comment": "fast SMA crossed above slow SMA; trend: macd@H1 bar 2026-11-16 19:30 UP",
+    "expirationTimestamp": "1794866400",
+    "orderType": "STOP",
+    "stopPrice": "1095.89",
+    "strategy": "combo",
+    "symbol": "BTCUSD",
+    "timeframe": "M30",
+    "tradeSide": "1",
+    "valid_from": "2026-11-16T20:30:00Z"
+   }
+  },
+  "lists": {
+   "L_CHANNEL_COMBO_BTCUSD_M30": [
+    "2026-11-16 20:00:00"
+   ]
+  },
+  "published": 1,
+  "writes": 2
+ },
+ "combo|BTCUSD|2026-11-16 20:30|14": {
+  "hashes": {
+   "L_CHANNEL_COMBO_BTCUSD_M30:2026-11-16 20:30:00": {
+    "atr": "6.72",
+    "bartime": "2026-11-16T20:30:00Z",
+    "clientOrderId": "combo:M30:BTCUSD:20261116T203000Z",
+    "comment": "fast SMA crossed above slow SMA; trend: macd@H1 bar 2026-11-16 20:00 UP",
+    "expirationTimestamp": "1794868200",
+    "orderType": "STOP",
+    "stopPrice": "1095.89",
+    "strategy": "combo",
+    "symbol": "BTCUSD",
+    "timeframe": "M30",
+    "tradeSide": "1",
+    "valid_from": "2026-11-16T21:00:00Z"
+   }
+  },
+  "lists": {
+   "L_CHANNEL_COMBO_BTCUSD_M30": [
+    "2026-11-16 20:30:00"
+   ]
+  },
+  "published": 1,
+  "writes": 2
+ },
+ "combo|BTCUSD|2026-11-16 20:30|9000": {
+  "hashes": {},
+  "lists": {},
+  "published": 0,
+  "writes": 0
+ },
+ "combo|BTCUSD|2026-11-16 23:30|14": {
+  "hashes": {
+   "L_CHANNEL_COMBO_BTCUSD_M30:2026-11-16 23:30:00": {
+    "atr": "6.72",
+    "bartime": "2026-11-16T23:30:00Z",
+    "clientOrderId": "combo:M30:BTCUSD:20261116T233000Z",
+    "comment": "fast SMA crossed below slow SMA; trend: macd@H1 bar 2026-11-16 23:00 DOWN",
+    "expirationTimestamp": "1794879000",
+    "orderType": "STOP",
+    "stopPrice": "1089.3",
+    "strategy": "combo",
+    "symbol": "BTCUSD",
+    "timeframe": "M30",
+    "tradeSide": "2",
+    "valid_from": "2026-11-17T00:00:00Z"
+   }
+  },
+  "lists": {
+   "L_CHANNEL_COMBO_BTCUSD_M30": [
+    "2026-11-16 23:30:00"
+   ]
+  },
+  "published": 1,
+  "writes": 2
+ },
+ "combo|US30|2026-11-16 00:00|14": {
+  "hashes": {
+   "L_CHANNEL_COMBO_US30_M30:2026-11-16 00:00:00": {
+    "atr": "6.72",
+    "bartime": "2026-11-16T00:00:00Z",
+    "clientOrderId": "combo:M30:US30:20261116T000000Z",
+    "comment": "fast SMA crossed above slow SMA; trend: macd@H1 bar 2026-11-15 23:30 UP",
+    "expirationTimestamp": "1794794400",
+    "orderType": "STOP",
+    "stopPrice": "1095.89",
+    "strategy": "combo",
+    "symbol": "US30",
+    "timeframe": "M30",
+    "tradeSide": "1",
+    "valid_from": "2026-11-16T00:30:00Z"
+   }
+  },
+  "lists": {
+   "L_CHANNEL_COMBO_US30_M30": [
+    "2026-11-16 00:00:00"
+   ]
+  },
+  "published": 1,
+  "writes": 2
+ },
+ "combo|US30|2026-11-16 20:00|14": {
+  "hashes": {
+   "L_CHANNEL_COMBO_US30_M30:2026-11-16 20:00:00": {
+    "atr": "6.72",
+    "bartime": "2026-11-16T20:00:00Z",
+    "clientOrderId": "combo:M30:US30:20261116T200000Z",
+    "comment": "fast SMA crossed above slow SMA; trend: macd@H1 bar 2026-11-16 19:30 UP",
+    "expirationTimestamp": "1794866400",
+    "orderType": "STOP",
+    "stopPrice": "1095.89",
+    "strategy": "combo",
+    "symbol": "US30",
+    "timeframe": "M30",
+    "tradeSide": "1",
+    "valid_from": "2026-11-16T20:30:00Z"
+   }
+  },
+  "lists": {
+   "L_CHANNEL_COMBO_US30_M30": [
+    "2026-11-16 20:00:00"
+   ]
+  },
+  "published": 1,
+  "writes": 2
+ },
+ "combo|US30|2026-11-16 20:30|14": {
+  "hashes": {
+   "L_CHANNEL_COMBO_US30_M30:2026-11-16 20:30:00": {
+    "atr": "6.72",
+    "bartime": "2026-11-16T20:30:00Z",
+    "clientOrderId": "combo:M30:US30:20261116T203000Z",
+    "comment": "fast SMA crossed above slow SMA; trend: macd@H1 bar 2026-11-16 20:00 UP",
+    "expirationTimestamp": "1794868200",
+    "orderType": "STOP",
+    "stopPrice": "1095.89",
+    "strategy": "combo",
+    "symbol": "US30",
+    "timeframe": "M30",
+    "tradeSide": "1",
+    "valid_from": "2026-11-16T21:00:00Z"
+   }
+  },
+  "lists": {
+   "L_CHANNEL_COMBO_US30_M30": [
+    "2026-11-16 20:30:00"
+   ]
+  },
+  "published": 1,
+  "writes": 2
+ },
+ "combo|US30|2026-11-16 20:30|9000": {
+  "hashes": {},
+  "lists": {},
+  "published": 0,
+  "writes": 0
+ },
+ "combo|US30|2026-11-16 23:30|14": {
+  "hashes": {
+   "L_CHANNEL_COMBO_US30_M30:2026-11-16 23:30:00": {
+    "atr": "6.72",
+    "bartime": "2026-11-16T23:30:00Z",
+    "clientOrderId": "combo:M30:US30:20261116T233000Z",
+    "comment": "fast SMA crossed below slow SMA; trend: macd@H1 bar 2026-11-16 23:00 DOWN",
+    "expirationTimestamp": "1794879000",
+    "orderType": "STOP",
+    "stopPrice": "1089.3",
+    "strategy": "combo",
+    "symbol": "US30",
+    "timeframe": "M30",
+    "tradeSide": "2",
+    "valid_from": "2026-11-17T00:00:00Z"
+   }
+  },
+  "lists": {
+   "L_CHANNEL_COMBO_US30_M30": [
+    "2026-11-16 23:30:00"
+   ]
+  },
+  "published": 1,
+  "writes": 2
+ },
+ "ma_cross|BTCUSD|2026-11-16 00:00|14": {
+  "hashes": {
+   "L_CHANNEL_MACROSS_BTCUSD_M10:2026-11-16 00:00:00": {
+    "atr": "6.72",
+    "bartime": "2026-11-16T00:00:00Z",
+    "clientOrderId": "ma_cross:M10:BTCUSD:20261116T000000Z",
+    "comment": "fast SMA crossed above slow SMA; trend: macd@M30 bar 2026-11-15 23:40 UP, sma20@M30 bar 2026-11-15 23:40 UP",
+    "expirationTimestamp": "1794788400",
+    "orderType": "MARKET",
+    "strategy": "ma_cross",
+    "symbol": "BTCUSD",
+    "timeframe": "M10",
+    "tradeSide": "1",
+    "valid_from": "2026-11-16T00:10:00Z"
+   }
+  },
+  "lists": {
+   "L_CHANNEL_MACROSS_BTCUSD_M10": [
+    "2026-11-16 00:00:00"
+   ]
+  },
+  "published": 1,
+  "writes": 2
+ },
+ "ma_cross|BTCUSD|2026-11-16 12:00|14": {
+  "hashes": {
+   "L_CHANNEL_MACROSS_BTCUSD_M10:2026-11-16 12:00:00": {
+    "atr": "6.72",
+    "bartime": "2026-11-16T12:00:00Z",
+    "clientOrderId": "ma_cross:M10:BTCUSD:20261116T120000Z",
+    "comment": "fast SMA crossed above slow SMA; trend: macd@M30 bar 2026-11-16 11:40 UP, sma20@M30 bar 2026-11-16 11:40 UP",
+    "expirationTimestamp": "1794831600",
+    "orderType": "MARKET",
+    "strategy": "ma_cross",
+    "symbol": "BTCUSD",
+    "timeframe": "M10",
+    "tradeSide": "1",
+    "valid_from": "2026-11-16T12:10:00Z"
+   }
+  },
+  "lists": {
+   "L_CHANNEL_MACROSS_BTCUSD_M10": [
+    "2026-11-16 12:00:00"
+   ]
+  },
+  "published": 1,
+  "writes": 2
+ },
+ "ma_cross|BTCUSD|2026-11-16 12:00|5000": {
+  "hashes": {},
+  "lists": {},
+  "published": 0,
+  "writes": 0
+ },
+ "ma_cross|BTCUSD|2026-11-16 20:40|14": {
+  "hashes": {
+   "L_CHANNEL_MACROSS_BTCUSD_M10:2026-11-16 20:40:00": {
+    "atr": "6.72",
+    "bartime": "2026-11-16T20:40:00Z",
+    "clientOrderId": "ma_cross:M10:BTCUSD:20261116T204000Z",
+    "comment": "fast SMA crossed above slow SMA; trend: macd@M30 bar 2026-11-16 20:20 UP, sma20@M30 bar 2026-11-16 20:20 UP",
+    "expirationTimestamp": "1794862800",
+    "orderType": "MARKET",
+    "strategy": "ma_cross",
+    "symbol": "BTCUSD",
+    "timeframe": "M10",
+    "tradeSide": "1",
+    "valid_from": "2026-11-16T20:50:00Z"
+   }
+  },
+  "lists": {
+   "L_CHANNEL_MACROSS_BTCUSD_M10": [
+    "2026-11-16 20:40:00"
+   ]
+  },
+  "published": 1,
+  "writes": 2
+ },
+ "ma_cross|BTCUSD|2026-11-16 20:50|14": {
+  "hashes": {
+   "L_CHANNEL_MACROSS_BTCUSD_M10:2026-11-16 20:50:00": {
+    "atr": "6.72",
+    "bartime": "2026-11-16T20:50:00Z",
+    "clientOrderId": "ma_cross:M10:BTCUSD:20261116T205000Z",
+    "comment": "fast SMA crossed above slow SMA; trend: macd@M30 bar 2026-11-16 20:30 UP, sma20@M30 bar 2026-11-16 20:30 UP",
+    "expirationTimestamp": "1794863400",
+    "orderType": "MARKET",
+    "strategy": "ma_cross",
+    "symbol": "BTCUSD",
+    "timeframe": "M10",
+    "tradeSide": "1",
+    "valid_from": "2026-11-16T21:00:00Z"
+   }
+  },
+  "lists": {
+   "L_CHANNEL_MACROSS_BTCUSD_M10": [
+    "2026-11-16 20:50:00"
+   ]
+  },
+  "published": 1,
+  "writes": 2
+ },
+ "ma_cross|BTCUSD|2026-11-16 20:50|5000": {
+  "hashes": {},
+  "lists": {},
+  "published": 0,
+  "writes": 0
+ },
+ "ma_cross|BTCUSD|2026-11-16 22:10|14": {
+  "hashes": {
+   "L_CHANNEL_MACROSS_BTCUSD_M10:2026-11-16 22:10:00": {
+    "atr": "6.72",
+    "bartime": "2026-11-16T22:10:00Z",
+    "clientOrderId": "ma_cross:M10:BTCUSD:20261116T221000Z",
+    "comment": "fast SMA crossed above slow SMA; trend: macd@M30 bar 2026-11-16 21:50 UP, sma20@M30 bar 2026-11-16 21:50 UP",
+    "expirationTimestamp": "1794868200",
+    "orderType": "MARKET",
+    "strategy": "ma_cross",
+    "symbol": "BTCUSD",
+    "timeframe": "M10",
+    "tradeSide": "1",
+    "valid_from": "2026-11-16T22:20:00Z"
+   }
+  },
+  "lists": {
+   "L_CHANNEL_MACROSS_BTCUSD_M10": [
+    "2026-11-16 22:10:00"
+   ]
+  },
+  "published": 1,
+  "writes": 2
+ },
+ "ma_cross|BTCUSD|2026-11-16 23:50|14": {
+  "hashes": {
+   "L_CHANNEL_MACROSS_BTCUSD_M10:2026-11-16 23:50:00": {
+    "atr": "6.72",
+    "bartime": "2026-11-16T23:50:00Z",
+    "clientOrderId": "ma_cross:M10:BTCUSD:20261116T235000Z",
+    "comment": "fast SMA crossed below slow SMA; trend: macd@M30 bar 2026-11-16 23:30 DOWN, sma20@M30 bar 2026-11-16 23:30 DOWN",
+    "expirationTimestamp": "1794874200",
+    "orderType": "MARKET",
+    "strategy": "ma_cross",
+    "symbol": "BTCUSD",
+    "timeframe": "M10",
+    "tradeSide": "2",
+    "valid_from": "2026-11-17T00:00:00Z"
+   }
+  },
+  "lists": {
+   "L_CHANNEL_MACROSS_BTCUSD_M10": [
+    "2026-11-16 23:50:00"
+   ]
+  },
+  "published": 1,
+  "writes": 2
+ },
+ "ma_cross|US30|2026-11-16 00:00|14": {
+  "hashes": {
+   "L_CHANNEL_MACROSS_US30_M10:2026-11-16 00:00:00": {
+    "atr": "6.72",
+    "bartime": "2026-11-16T00:00:00Z",
+    "clientOrderId": "ma_cross:M10:US30:20261116T000000Z",
+    "comment": "fast SMA crossed above slow SMA; trend: macd@M30 bar 2026-11-15 23:40 UP, sma20@M30 bar 2026-11-15 23:40 UP",
+    "expirationTimestamp": "1794788400",
+    "orderType": "MARKET",
+    "strategy": "ma_cross",
+    "symbol": "US30",
+    "timeframe": "M10",
+    "tradeSide": "1",
+    "valid_from": "2026-11-16T00:10:00Z"
+   }
+  },
+  "lists": {
+   "L_CHANNEL_MACROSS_US30_M10": [
+    "2026-11-16 00:00:00"
+   ]
+  },
+  "published": 1,
+  "writes": 2
+ },
+ "ma_cross|US30|2026-11-16 12:00|14": {
+  "hashes": {
+   "L_CHANNEL_MACROSS_US30_M10:2026-11-16 12:00:00": {
+    "atr": "6.72",
+    "bartime": "2026-11-16T12:00:00Z",
+    "clientOrderId": "ma_cross:M10:US30:20261116T120000Z",
+    "comment": "fast SMA crossed above slow SMA; trend: macd@M30 bar 2026-11-16 11:40 UP, sma20@M30 bar 2026-11-16 11:40 UP",
+    "expirationTimestamp": "1794831600",
+    "orderType": "MARKET",
+    "strategy": "ma_cross",
+    "symbol": "US30",
+    "timeframe": "M10",
+    "tradeSide": "1",
+    "valid_from": "2026-11-16T12:10:00Z"
+   }
+  },
+  "lists": {
+   "L_CHANNEL_MACROSS_US30_M10": [
+    "2026-11-16 12:00:00"
+   ]
+  },
+  "published": 1,
+  "writes": 2
+ },
+ "ma_cross|US30|2026-11-16 12:00|5000": {
+  "hashes": {},
+  "lists": {},
+  "published": 0,
+  "writes": 0
+ },
+ "ma_cross|US30|2026-11-16 20:40|14": {
+  "hashes": {
+   "L_CHANNEL_MACROSS_US30_M10:2026-11-16 20:40:00": {
+    "atr": "6.72",
+    "bartime": "2026-11-16T20:40:00Z",
+    "clientOrderId": "ma_cross:M10:US30:20261116T204000Z",
+    "comment": "fast SMA crossed above slow SMA; trend: macd@M30 bar 2026-11-16 20:20 UP, sma20@M30 bar 2026-11-16 20:20 UP",
+    "expirationTimestamp": "1794862800",
+    "orderType": "MARKET",
+    "strategy": "ma_cross",
+    "symbol": "US30",
+    "timeframe": "M10",
+    "tradeSide": "1",
+    "valid_from": "2026-11-16T20:50:00Z"
+   }
+  },
+  "lists": {
+   "L_CHANNEL_MACROSS_US30_M10": [
+    "2026-11-16 20:40:00"
+   ]
+  },
+  "published": 1,
+  "writes": 2
+ },
+ "ma_cross|US30|2026-11-16 20:50|14": {
+  "hashes": {
+   "L_CHANNEL_MACROSS_US30_M10:2026-11-16 20:50:00": {
+    "atr": "6.72",
+    "bartime": "2026-11-16T20:50:00Z",
+    "clientOrderId": "ma_cross:M10:US30:20261116T205000Z",
+    "comment": "fast SMA crossed above slow SMA; trend: macd@M30 bar 2026-11-16 20:30 UP, sma20@M30 bar 2026-11-16 20:30 UP",
+    "expirationTimestamp": "1794863400",
+    "orderType": "MARKET",
+    "strategy": "ma_cross",
+    "symbol": "US30",
+    "timeframe": "M10",
+    "tradeSide": "1",
+    "valid_from": "2026-11-16T21:00:00Z"
+   }
+  },
+  "lists": {
+   "L_CHANNEL_MACROSS_US30_M10": [
+    "2026-11-16 20:50:00"
+   ]
+  },
+  "published": 1,
+  "writes": 2
+ },
+ "ma_cross|US30|2026-11-16 20:50|5000": {
+  "hashes": {},
+  "lists": {},
+  "published": 0,
+  "writes": 0
+ },
+ "ma_cross|US30|2026-11-16 22:10|14": {
+  "hashes": {
+   "L_CHANNEL_MACROSS_US30_M10:2026-11-16 22:10:00": {
+    "atr": "6.72",
+    "bartime": "2026-11-16T22:10:00Z",
+    "clientOrderId": "ma_cross:M10:US30:20261116T221000Z",
+    "comment": "fast SMA crossed above slow SMA; trend: macd@M30 bar 2026-11-16 21:50 UP, sma20@M30 bar 2026-11-16 21:50 UP",
+    "expirationTimestamp": "1794868200",
+    "orderType": "MARKET",
+    "strategy": "ma_cross",
+    "symbol": "US30",
+    "timeframe": "M10",
+    "tradeSide": "1",
+    "valid_from": "2026-11-16T22:20:00Z"
+   }
+  },
+  "lists": {
+   "L_CHANNEL_MACROSS_US30_M10": [
+    "2026-11-16 22:10:00"
+   ]
+  },
+  "published": 1,
+  "writes": 2
+ },
+ "ma_cross|US30|2026-11-16 23:50|14": {
+  "hashes": {
+   "L_CHANNEL_MACROSS_US30_M10:2026-11-16 23:50:00": {
+    "atr": "6.72",
+    "bartime": "2026-11-16T23:50:00Z",
+    "clientOrderId": "ma_cross:M10:US30:20261116T235000Z",
+    "comment": "fast SMA crossed below slow SMA; trend: macd@M30 bar 2026-11-16 23:30 DOWN, sma20@M30 bar 2026-11-16 23:30 DOWN",
+    "expirationTimestamp": "1794874200",
+    "orderType": "MARKET",
+    "strategy": "ma_cross",
+    "symbol": "US30",
+    "timeframe": "M10",
+    "tradeSide": "2",
+    "valid_from": "2026-11-17T00:00:00Z"
+   }
+  },
+  "lists": {
+   "L_CHANNEL_MACROSS_US30_M10": [
+    "2026-11-16 23:50:00"
+   ]
+  },
+  "published": 1,
+  "writes": 2
+ }
+}
