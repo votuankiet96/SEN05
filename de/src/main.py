@@ -44,7 +44,7 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
     role.add_argument("--config-list", action="store_true", help="liệt kê các cụm config trên Redis và phiên bản của lần đổi cuối")
     role.add_argument("--config-show", nargs="+", metavar=("CỤM", "FIELD"), help="in các field của một cụm (hoặc một field)")
     role.add_argument("--config-set", nargs="+", metavar=("CỤM", "field=giá_trị"), help="đổi field của một cụm đang có (kiểm trọn kết quả rồi ghi nguyên tử)")
-    role.add_argument("--config-copy", metavar="CỤM", help="chép một cụm TRIGGER, MODULE hoặc DEPLOY sang id mới (kèm --to)")
+    role.add_argument("--config-copy", metavar="CỤM", help="chép một DEPLOY (kèm TRIGGER cùng id và các MODULE nó tham chiếu) hoặc một MODULE sang id mới (kèm --to); không chép TRIGGER riêng được")
     role.add_argument("--config-export", metavar="FILE", help="xuất mọi cụm ra file yaml (không có bí mật)")
     role.add_argument("--purge-stale", action="store_true", help="dọn hàng kết quả module có cfg khác cfg đang chạy (kèm --dry-run để chỉ đếm)")
     parser.add_argument("--replace", action="store_true", help="--load-config: cho phép ghi đè khi Redis đã có cụm")

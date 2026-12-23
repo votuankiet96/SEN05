@@ -815,6 +815,21 @@ def test_serve_doc_config_tu_redis_khong_nap_yaml_va_chay_voi_job_dau_tien_quet_
     assert serve["log"] == ["runner_test"] and not hasattr(configuration, "upload_config")
 
 
+def test_serve_config_doi_thi_vong_lap_nem_reload_va_serve_lay_job_moi_khong_thoat(serve, caplog: pytest.LogCaptureFixture) -> None:
+    """Lỗi 2c phát hiện ở H3: ``_Reload`` không ai bắt nên tiến trình chết khi config đổi. ``forever`` raise ``_Reload`` thì ``_serve`` ghi ``config_reload`` rồi ``take`` lần nữa (job mới), không thoát."""
+    runs: list[object] = []
+
+    def forever(job: object, gate: object, rerun: object) -> None:
+        runs.append(job)
+        if len(runs) < 3:
+            raise configuration._Reload
+        raise SystemExit(0)
+
+    with caplog.at_level(logging.INFO):
+        assert configuration._serve("x", lambda plan, local: object(), forever) == 0
+    assert len(runs) == 3 and len(serve["fetch"]) == 3 and caplog.text.count("event=config_reload lane=x") == 2
+
+
 def test_serve_chua_co_config_tren_redis_thi_ghi_config_error_va_dung(monkeypatch: pytest.MonkeyPatch, serve, caplog: pytest.LogCaptureFixture) -> None:
     def empty(local: dict, client: object = None) -> tuple[int, object]:
         raise RuntimeError("no config on Redis; run `python -m de.src.main --load-config`")

@@ -1555,6 +1555,8 @@ def _serve(name: str, make_job: Callable[[Plan, dict[str, Any]], Any], forever: 
                 set_log_level(plan.log_level)
                 LOGGER.info("event=startup lane=%s config_version=%d log_level=%s rerun=%s", name, version, plan.log_level, "all" if rerun is None else len(rerun))
                 forever(job, gate, rerun)
+            except _Reload:  # ``gate.check`` đã dựng job mới và để sẵn trong ``gate``: vòng sau ``take`` lấy nó và chạy lại đúng phần đã đổi
+                LOGGER.info("event=config_reload lane=%s", name)
             except redis.RedisError as exc:
                 LOGGER.error("event=redis_connection_lost error=%s retry_in_s=%s", exc, _REDIS_DEFAULTS["reconnect_delay_seconds"])
                 time.sleep(_REDIS_DEFAULTS["reconnect_delay_seconds"])

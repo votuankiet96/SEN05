@@ -116,7 +116,7 @@ def test_B7_chep_cum_deploy_doi_theo_id_moi_va_kiem_tra_ket_qua(temp_redis) -> N
     assert Pair("US30", "M30", "MACROSS") in configuration.fetch_plan(local, client=temp_redis)[1].cfgs
 
 
-def test_B7_export_nap_lai_duoc_va_khong_co_bi_mat(temp_redis, tmp_path: Path) -> None:
+def test_B7_export_nap_lai_duoc_va_khong_co_bi_mat(temp_redis, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     local = seeded(temp_redis)
     path = tmp_path / "export.yaml"
     assert configuration.config_export(temp_redis, PREFIX, path)[0].startswith("exported version=1")
@@ -125,9 +125,14 @@ def test_B7_export_nap_lai_duoc_va_khong_co_bi_mat(temp_redis, tmp_path: Path) -
     text = path.read_text(encoding="utf-8")
     assert "redis" not in yaml.safe_load(text) and "password" not in text.lower() and "_changed_at" not in text
     before = configuration.fetch_plan(local, client=temp_redis)[1].cfgs
-    configuration.load_config(path, replace=True, client=temp_redis) if False else None  # load_config lấy servers từ yaml thật: xem test dưới
     assert yaml.safe_load(text) == doc()
     assert configuration.parse_plan(yaml.safe_load(text), SERVERS).cfgs == before
+    monkeypatch.setattr(configuration, "load_bootstrap", lambda: local)  # file xuất không có phần redis: servers lấy từ bootstrap (ở đây là của test, không phải yaml thật)
+    assert configuration.load_config(path, replace=True, client=temp_redis) == 2  # nạp lại THẬT lên Redis
+    version, again = configuration.fetch_plan(local, client=temp_redis)
+    assert version == 2 and again.cfgs == before  # cùng cấu hình thì cùng dấu vân tay
+    stored = rc.read_clusters(temp_redis, PREFIX)[1]
+    assert {label: {key: value for key, value in fields.items() if not key.startswith("_")} for label, fields in stored.items()} == configuration.doc_to_clusters(doc())
 
 
 def _stale_rows(client, plan, cfg: str, count: int) -> None:
