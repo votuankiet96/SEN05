@@ -60,7 +60,7 @@ def test_cong_tac_dai_dien_cua_publisher_khong_con_bo_doc_lich(monkeypatch: pyte
         def close(self) -> None:
             pass
 
-        def check_keyspace_flags(self) -> str:
+        def check_keyspace_flags(self, *, allow_denied: bool = False) -> str:
             return "Kh"
 
         def subscribe(self) -> int:

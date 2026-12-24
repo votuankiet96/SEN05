@@ -1473,7 +1473,7 @@ def _run_module_forever(job: ModuleJob, gate: ConfigGate, rerun: frozenset[Any] 
         engine.ping()
         writer.ping()
         LOGGER.info("event=redis_connected input_db=%s output_db=%s", job.source["db"], job.sink["db"])
-        flags = engine.check_keyspace_flags()
+        flags = engine.check_keyspace_flags(allow_denied=True)  # Redis NẾN (mirror cấm config)
         subscribed = engine.subscribe()
         LOGGER.info("event=subscribed db=%s key_prefix=%s notify_flags=%s patterns=%d pairs=%d", job.source["db"], job.source["key_prefix"], flags, subscribed, len(job.pairs))
         return engine, writer, _watcher_parts(job.store, gate, register_part)
@@ -1504,7 +1504,7 @@ def _run_decision_forever(job: DecisionJob, gate: ConfigGate, rerun: frozenset[A
         trend_engine.ping()
         writer.ping()
         LOGGER.info("event=redis_connected candle_db=%s output_db=%s", job.candle_source["db"], job.sink["db"])
-        candle_flags, output_flags = candle_engine.check_keyspace_flags(), strategy_engine.check_keyspace_flags()
+        candle_flags, output_flags = candle_engine.check_keyspace_flags(allow_denied=True), strategy_engine.check_keyspace_flags()  # chỉ Redis NẾN được phép không kiểm được
         trend_engine.check_keyspace_flags()
         subscribed = candle_engine.subscribe() + strategy_engine.subscribe() + trend_engine.subscribe()
         LOGGER.info("event=subscribed candle_flags=%s output_flags=%s patterns=%d registrations=%d", candle_flags, output_flags, subscribed, len(job.registrations))

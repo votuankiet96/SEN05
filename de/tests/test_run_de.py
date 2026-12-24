@@ -43,7 +43,12 @@ case "$verb" in
   cat) [[ "${STUB_UNITS:-all}" == none ]] && exit 1; exit 0 ;;
   start) for u in "${units[@]}"; do echo active > "$STUB_STATE/unit.$u"; done ;;
   stop) for u in "${units[@]}"; do rm -f "$STUB_STATE/unit.$u"; done ;;
-  enable) for u in "${units[@]}"; do ln -sfn /dev/null "$wants/$u"; [[ " $* " == *" --now "* ]] && echo active > "$STUB_STATE/unit.$u"; done ;;
+  enable) for u in "${units[@]}"; do ln -sfn /dev/null "$wants/$u"; [[ " $* " == *" --now "* ]] && echo active > "$STUB_STATE/unit.$u"
+      if [[ -n "${STUB_LOG:-}" ]]; then  # tiến trình "ghi" log khởi động như thật, thêm dòng STUB_LOG
+        label="${u#de-runner@}"; label="${label%.service}"; [[ "$u" == de-publisher.service ]] && file=de_run_publisher.log || file="de_run_runner_$label.log"
+        { echo "$(date -u '+%F %T'),000 INFO    x[1] a.b:1: event=startup lane=x config_version=1"; echo "$(date -u '+%F %T'),000 $STUB_LOG"; } >> "$DE_LOG_DIR/$file"
+      fi
+    done ;;
   disable) for u in "${units[@]}"; do rm -f "$wants/$u"; [[ " $* " == *" --now "* ]] && rm -f "$STUB_STATE/unit.$u"; done ;;
   is-active) cat "$STUB_STATE/unit.${units[0]}" 2>/dev/null || echo inactive ;;
   list-units) for f in "$STUB_STATE"/unit.*; do [[ -e "$f" ]] || continue; st="$(cat "$f")"; [[ -z "$states" || "$states" == *",$st,"* ]] && echo "${f##*/unit.} loaded $st x x"; done ;;
@@ -200,3 +205,16 @@ def test_C1_stop_xu_ly_ca_unit_dang_tu_bat_lai_loi_hoac_con_enabled(setup: Setup
 def test_C1_stop_khong_co_unit_nao_thi_noi_ro_va_khong_disable(setup: Setup) -> None:
     result = setup.menu("2\ny\n\n0\n")
     assert "No DE process is running or enabled" in result.stdout and setup.disabled() == []
+
+
+KNOWN = "WARNING x[1] redis_connector.check_flags:1: event=notify_flags_unverified reason=config_denied: cannot check"
+
+
+def test_B3_canh_bao_da_biet_khong_lam_start_bao_hong(setup: Setup) -> None:
+    result = setup.menu("1\ny\n\n0\n", STUB_LOG=KNOWN)
+    assert "RESULT: OK" in result.stdout, result.stdout
+
+
+def test_B3_canh_bao_khac_van_bi_tinh_la_loi(setup: Setup) -> None:
+    result = setup.menu("1\ny\n\n0\n", STUB_LOG="WARNING x[1] a.b:1: event=something_else")
+    assert "RESULT: OK" not in result.stdout and "1 warning/error line(s)" in result.stdout

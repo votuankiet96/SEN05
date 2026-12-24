@@ -404,9 +404,10 @@ class DataEngine:
 
     # -- nghe keyspace -----------------------------------------------------------------------------------------------------------------------------------
 
-    def check_keyspace_flags(self) -> str:
-        """Redis phải bật đúng lớp 'K' + 'h' của notify-keyspace-events (redis_connector kiểm): thiếu thì RuntimeError rõ ràng ngay. Trả về chuỗi cờ hiện tại."""
-        return self._events().check_flags()
+    def check_keyspace_flags(self, *, allow_denied: bool = False) -> str:
+        """Redis phải bật đúng lớp 'K' + 'h' của notify-keyspace-events (redis_connector kiểm): thiếu thì RuntimeError rõ ràng ngay. Trả về chuỗi cờ hiện tại.
+        ``allow_denied=True`` chỉ dùng cho Redis nến (xem ``RedisConnector.check_flags``)."""
+        return self._events().check_flags(allow_denied=allow_denied)
 
     def _patterns(self) -> list[str]:
         """Mẫu keyspace cần nghe. Nến: mỗi cặp một mẫu (Redis lọc sẵn). Module: chỉ MỖI module một mẫu -- Redis so mỗi lần ghi với từng mẫu đã đăng ký, quá nhiều mẫu làm chậm chính Redis;

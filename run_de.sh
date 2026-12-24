@@ -343,7 +343,7 @@ verify_labels() {  # $1 = UTC time when the action started; the rest = the label
     unit="$(unit_of_label "$label")"
     restarts="$(systemctl --user show "$unit" -p NRestarts --value 2>/dev/null)"
     version="$(proc_version "$label")"
-    warn="$(log_since "$since" "$(log_of_label "$label")" | grep -c -E "^[^ ]+ [^ ]+ +(WARNING|ERROR|CRITICAL) ")"
+    warn="$(log_since "$since" "$(log_of_label "$label")" | grep -v "event=notify_flags_unverified " | grep -c -E "^[^ ]+ [^ ]+ +(WARNING|ERROR|CRITICAL) ")"
     ready="OK"
     if ! unit_active "$unit"; then ready="NOT RUNNING"; problems=$((problems + 1))
     elif ! log_since "$since" "$(log_of_label "$label")" | grep -q "event=startup"; then ready="has not rebuilt its work yet"; problems=$((problems + 1))

@@ -24,9 +24,7 @@ import pytest
 import redis
 
 
-@pytest.fixture
-def temp_redis(tmp_path):
-    """Một redis-server TẠM: cổng tự chọn, chỉ 127.0.0.1, không lưu đĩa (``--appendonly no``). Test tắt đúng tiến trình đã mở. ``temp_redis.restart(appendonly=True)`` cho test khởi động lại."""
+def _temp_server(tmp_path):
     binary = shutil.which("redis-server")
     if binary is None:
         pytest.skip("redis-server is not installed")
@@ -66,3 +64,19 @@ def temp_redis(tmp_path):
     finally:
         client.close()
         stop()
+
+
+@pytest.fixture
+def temp_redis(tmp_path):
+    """Một redis-server TẠM: cổng tự chọn, chỉ 127.0.0.1, không lưu đĩa (``--appendonly no``). Test tắt đúng tiến trình đã mở. ``temp_redis.restart(appendonly=True)`` cho test khởi động lại."""
+    yield from _temp_server(tmp_path)
+
+
+@pytest.fixture
+def mirror_redis(tmp_path):
+    """redis-server TẠM THỨ HAI, giả mirror AEN: user ``default`` bị cấm ``CONFIG GET`` (NOPERM) nhưng đọc, ghi và nghe keyspace bình thường."""
+    directory = tmp_path / "mirror"
+    directory.mkdir()
+    for server in _temp_server(directory):
+        server.execute_command("ACL", "SETUSER", "default", "-config|get")
+        yield server

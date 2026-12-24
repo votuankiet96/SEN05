@@ -83,9 +83,17 @@ class KeyspaceListener(Link):
     def subscribed(self) -> bool:
         return self._pubsub is not None
 
-    def check_flags(self) -> str:
-        """Redis phải bật đúng lớp 'K' + 'h' của notify-keyspace-events: thiếu thì raise RuntimeError rõ ràng ngay (không âm thầm chạy mà không bao giờ nhận event nào)."""
-        flags = str(self.client.config_get("notify-keyspace-events").get("notify-keyspace-events", ""))
+    def check_flags(self, *, allow_denied: bool = False) -> str:
+        """Redis phải bật đúng lớp 'K' + 'h' của notify-keyspace-events: thiếu thì raise RuntimeError rõ ràng ngay (không âm thầm chạy mà không bao giờ nhận event nào).
+        ``allow_denied`` (CHỈ cho Redis nến, là mirror của AEN cấm ``config``): Redis trả NOPERM thì không kiểm được cờ, ghi WARNING ``event=notify_flags_unverified`` rồi chạy tiếp, trả "unverified".
+        Đọc được mà thiếu cờ, hay lỗi khác, vẫn raise như cũ."""
+        try:
+            flags = str(self.client.config_get("notify-keyspace-events").get("notify-keyspace-events", ""))
+        except redis.exceptions.NoPermissionError:
+            if not allow_denied:
+                raise
+            LOGGER.warning("event=notify_flags_unverified reason=config_denied: cannot check notify-keyspace-events of the candle Redis; if K and h are off no candle event will arrive")
+            return "unverified"
         missing = [c for c in ("K", "h") if c not in flags]
         if missing:
             raise RuntimeError(

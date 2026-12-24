@@ -309,7 +309,7 @@ giữ trạng thái nào: trạng thái nằm ở Redis (nến của Core, `L_DE
   (`_DECISION_WAIT_SECONDS`) nên hết cửa sổ được thấy đúng lúc. Runner không dùng móc này.
 - Cần `notify-keyspace-events` có lớp `K` + `h` trên Redis nguồn, Redis đầu ra và
   Redis cất config. Thiếu thì `RuntimeError` nêu đúng lệnh `CONFIG SET` ngay lúc
-  khởi động.
+  khởi động. Ngoại lệ (RISK-DE-026): Redis NẾN (mirror của AEN) cấm `CONFIG GET` nên không kiểm được cờ: DE ghi `WARNING event=notify_flags_unverified` rồi chạy tiếp; đọc được mà thiếu cờ thì vẫn lỗi; Redis đầu ra và config giữ kiểm chặt. Nếu cờ trên mirror thật sự bị tắt thì DE không nhận event nào và chỉ có cảnh báo này: sau khi bật phải thấy hàng module của nến đóng sau lúc Start. Menu không tính riêng cảnh báo này là lỗi.
 - Mất Redis (`redis.RedisError`): ghi `event=redis_connection_lost`, đợi rồi nối lại
   (`redis_connector.keep_connected`). Lỗi của riêng một việc được cô lập
   (`event=process_failed`), không làm chết tiến trình.
@@ -798,7 +798,6 @@ Sau đó dùng mục 1 (Start DE). Sửa file trong `de/deploy/` thì phải ch�
 Hệ quả của việc bỏ các mục khác: (a) bỏ một chiến lược hoặc yếu tố trend khỏi config thì launcher KHÔNG còn đề nghị dừng runner của nó: phải tự dừng và tắt (`disable --now`) TRƯỚC khi nạp config; (b) thêm
 chiến lược/yếu tố MỚI thì sau `--load-config` dùng mục 1 (Start DE) để bật runner còn thiếu; (c) log nằm ở `de/logs/de_run_*.log`, log của chart ở journal (`journalctl --user -u de-chart`).
 Bash không chạy đoạn Python nào riêng: phiên bản config cho dòng trạng thái và bước kiểm sau lấy từ `--status`. Test tự động: `de/tests/test_run_de.py` (`systemctl` giả, Redis tạm); chưa chạy với unit thật.
-giả với `HOME` tạm (không chạm DE thật) và bằng màn hình chỉ đọc trên hệ thống thật.
 
 Hiện trạng kiểm 2026-11-25: DE chạy **5 tiến trình** (4 module `ma_cross`, `combo`,
 `macd`, `sma20` = 4 runner + 1 publisher; từ 2026-11-26 15:26 UTC tên unit là `de-runner@<module>` và `de-publisher`). Dashboard cũ `de-trade-chart` đã tắt và DES đã dừng, gỡ
@@ -908,6 +907,7 @@ Ba trang của `de/src/chart/`, mở bằng mục 4 của `run_de.sh`. Đổi m�
 | `test_trading_window.py` | Giờ giao dịch (Pha 3): biên cửa sổ (20:59:59, 21:00:00, 00:00:00, 23:50), BTCUSD miễn, bảy trường cũ bị từ chối, trường nóng, runner bỏ qua khi đổi cụm, chặn bật nhầm (`--yes`), quét file git-tracked, D1(a) |
 | `test_config_template.py` | Mẫu `de_config.example.yaml`: được git theo dõi, khối redis chỉ có chỗ trống, không mật khẩu, bản điền giá trị TEST nạp được và cho cùng `cfg`; chỉ file yaml này được theo dõi |
 | `test_run_de.py` | `--list-processes`/`--status` (chỉ đọc, mã thoát 3 và 4), `load_servers` từ chối host trống/cổng 0, menu `run_de.sh` với `systemctl` giả: Start nạp một lần rồi bật publisher cuối, không nạp lại, từ chối yaml dạng cũ, báo rõ khi chưa có unit, Stop chạy được khi Redis trống, không có `--replace` |
+| `test_notify_flags.py` | RISK-DE-026: Redis nến cấm `CONFIG GET` (hai redis-server tạm): ba tiến trình thật chạy, cảnh báo một lần mỗi engine nến, ra tín hiệu cuối; Redis đầu ra/config giữ kiểm chặt; đọc được mà thiếu cờ vẫn lỗi |
 | `test_golden_hours.py` | Golden công tắc TẮT: đầu ra `process_decision` giống từng byte bản ec52eca (`data/golden_hours.json`), kể cả khi cửa sổ đổi |
 | `test_e2e_hours.py` | A10: ba tiến trình thật (hai runner, publisher) trên Redis tạm; công tắc TẮT phát cả tín hiệu ngoài cửa sổ; BẬT (chỉ trong test, cần `--yes`) chặn tín hiệu ngoài cửa sổ, vẫn phát trong cửa sổ; TẮT lại phát tiếp; mỗi lần đổi cụm runner ghi `config_reload_skipped`, hàng và `cfg` không đổi |
 | `test_epoch_rule.py` | `merge_closed_reference`, `reference_state` (`PRESENT`, `DUE`, `NONE`) |
