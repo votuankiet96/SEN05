@@ -13,11 +13,18 @@ from pathlib import Path
 import pandas as pd
 import pytest
 import yaml
-from engine_support import SERVERS, STORE, local_config, parse_legacy, shared_config
+from engine_support import (
+    SERVERS,
+    STORE,
+    local_config,
+    parse_legacy,
+    shared_config,
+    to_clusters,
+)
 from test_config_store import PREFIX, doc, gate_for, local_for, put, set_field
 from test_lane import NOW, _decision
 
-from de.src import configuration, main, migrate_config
+from de.src import configuration, main
 from de.src.decision_engine import TrendWaits
 from de.src.util import SignalWriter
 
@@ -223,7 +230,7 @@ def _file_with(tmp_path: Path, *, enabled: bool) -> Path:
     legacy = shared_config(trading_hours={"enabled": enabled, "start": "00:00", "end": "21:00", "exempt_symbols": ["BTCUSD"]})
     legacy["redis"] = {**legacy["redis"], "servers": {name: dict(block) for name, block in SERVERS.items()}, "store": dict(STORE)}
     path = tmp_path / "config.yaml"
-    path.write_text(yaml.safe_dump(migrate_config.migrate(legacy)[0], sort_keys=False), encoding="utf-8")
+    path.write_text(yaml.safe_dump({"redis": {"servers": legacy["redis"]["servers"], "store": legacy["redis"]["store"]}, **to_clusters(legacy)}, sort_keys=False), encoding="utf-8")
     return path
 
 
@@ -249,28 +256,6 @@ def test_A8_main_nhan_yes_cho_load_config_va_tu_choi_o_lenh_khac() -> None:
         main.main(["--publisher", "--yes"])
     with pytest.raises(SystemExit):
         main.main(["--config-list", "--yes"])
-
-
-def test_A8_migrate_luon_ghi_false_va_canh_bao_khi_enforce_true(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    legacy = shared_config(trading_hours={"server": "de", "db": 3, "key_prefix": "L_SCHEDULE", "open_margin_seconds": 3600, "close_margin_seconds": 3600, "max_age_seconds": 604800, "enforce": True})
-    legacy["redis"] = {**legacy["redis"], "servers": {name: dict(block) for name, block in SERVERS.items()}, "store": dict(STORE)}
-    source, target = tmp_path / "old.yaml", tmp_path / "new.yaml"
-    source.write_text(yaml.safe_dump(legacy, sort_keys=False), encoding="utf-8")
-    assert migrate_config.main([str(source), str(target)]) == 0
-    written = yaml.safe_load(target.read_text(encoding="utf-8"))
-    assert written["global"]["trading_hours"] == {"enabled": False, "start": "00:00", "end": "21:00", "exempt_symbols": ["BTCUSD"]}
-    assert "enforce: true" in capsys.readouterr().err
-    source.write_text(yaml.safe_dump({**legacy, "trading_hours": {**legacy["trading_hours"], "enforce": False}}, sort_keys=False), encoding="utf-8")
-    assert migrate_config.main([str(source), str(tmp_path / "again.yaml")]) == 0 and "enforce" not in capsys.readouterr().err
-
-
-def test_A8_migrate_viet_lai_ca_dang_cum_cua_pha_2_chi_o_trading_hours(tmp_path: Path) -> None:
-    export = migrate_config.migrate({**shared_config(), "redis": {**shared_config()["redis"], "servers": SERVERS, "store": STORE}})[0]
-    export["global"]["trading_hours"] = {"server": "de", "db": 3, "key_prefix": "L_SCHEDULE", "open_margin_seconds": 1, "close_margin_seconds": 1, "max_age_seconds": 1, "enforce": True}
-    migrated, warnings = migrate_config.migrate(export)
-    assert migrated["global"]["trading_hours"] == migrate_config.DEFAULT_HOURS and len(warnings) == 1
-    assert {key: value for key, value in migrated.items() if key != "global"} == {key: value for key, value in export.items() if key != "global"}
-    assert {key: value for key, value in migrated["global"].items() if key != "trading_hours"} == {key: value for key, value in export["global"].items() if key != "trading_hours"}
 
 
 def _tracked(*roots: str) -> list[Path]:

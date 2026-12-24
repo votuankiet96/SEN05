@@ -691,7 +691,7 @@ def _trading_hours(block: Any) -> TradingHours:
     if isinstance(block, dict):
         old = [name for name in OLD_HOUR_FIELDS if name in block]
         if old:
-            raise ValueError(f"de_config.yaml: '{label}' has the old field(s) {', '.join(old)}: the OE schedule is no longer read; use enabled, start, end, exempt_symbols (python -m de.src.migrate_config rewrites the cluster)")
+            raise ValueError(f"de_config.yaml: '{label}' has the old field(s) {', '.join(old)}: the OE schedule is no longer read; use enabled, start, end, exempt_symbols (rewrite GLOBAL:TRADING_HOURS with these four fields)")
     cfg = _fields(block, label, ("enabled", "start", "end", "exempt_symbols"))
     start, end = _clock(cfg, "start", label), _clock(cfg, "end", label)
     if end <= start:

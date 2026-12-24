@@ -5,17 +5,15 @@ Chạy trên ``redis-server`` TẠM của ``temp_redis``; không chạm Redis c�
 
 from __future__ import annotations
 
-import copy
-import stat
 from pathlib import Path
 
 import pandas as pd
 import pytest
 import yaml
-from engine_support import SERVERS, STORE, shared_config, with_combo
+from engine_support import SERVERS
 from test_config_store import PREFIX, doc, local_for, put
 
-from de.src import configuration, main, migrate_config
+from de.src import configuration, main
 from de.src import redis_connector as rc
 from de.src.data_engine import Pair
 from de.src.util import ModuleWriter, bias_rows
@@ -178,30 +176,3 @@ def test_B7_tham_so_sai_bi_tu_choi(argv: list[str]) -> None:
         main.parse_args(argv)
 
 
-# -- F4: công cụ chuyển yaml ----------------------------------------------------------------------------------------------------------------------------
-
-
-def test_F4_migrate_cho_ra_yaml_cum_hop_le_giu_redis_va_bo_keep_versions() -> None:
-    legacy = with_combo(shared_config())
-    legacy["redis"] = {**legacy["redis"], "servers": copy.deepcopy(SERVERS), "store": {**STORE, "keep_versions": 5}}
-    migrated, _ = migrate_config.migrate(legacy)
-    assert set(migrated["redis"]["store"]) == {"server", "db", "key_prefix"} and migrated["redis"]["servers"] == legacy["redis"]["servers"]
-    shared = configuration.shared_config(migrated)
-    assert set(shared) == {"global", "triggers", "modules", "deploys"} and set(shared["triggers"]) >= {"MACROSS_US30_M10"}
-    assert configuration.parse_plan(shared, migrated["redis"]["servers"]).strategies.keys() == {"combo", "ma_cross"}
-
-
-def test_F4_cli_ghi_file_quyen_600_khong_in_noi_dung_va_khong_ghi_de(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    legacy = shared_config()
-    legacy["redis"] = {**legacy["redis"], "servers": {name: {**block, "password": "SECRET-PW"} for name, block in SERVERS.items()}, "store": dict(STORE)}
-    source, target = tmp_path / "old.yaml", tmp_path / "new.yaml"
-    source.write_text(yaml.safe_dump(legacy, sort_keys=False), encoding="utf-8")
-    assert migrate_config.main([str(source), str(target)]) == 0
-    assert stat.S_IMODE(target.stat().st_mode) == 0o600 and "SECRET-PW" in target.read_text(encoding="utf-8")
-    assert "SECRET-PW" not in capsys.readouterr().out
-    assert migrate_config.main([str(source), str(target)]) == 1  # không ghi đè
-    bad = copy.deepcopy(legacy)
-    del bad["redis"]["output"]["keys"]
-    source.write_text(yaml.safe_dump(bad, sort_keys=False), encoding="utf-8")
-    assert migrate_config.main([str(source), str(tmp_path / "other.yaml")]) == 1
-    assert not (tmp_path / "other.yaml").exists() and "SECRET-PW" not in capsys.readouterr().err

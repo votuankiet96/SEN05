@@ -13,10 +13,10 @@ from pathlib import Path
 
 import pandas as pd
 import yaml
-from engine_support import STORE, shared_config
+from engine_support import STORE, shared_config, to_clusters
 from test_e2e_loops import Harness, crafted_candles, rows_of, wait_for, write_bars
 
-from de.src import configuration, migrate_config
+from de.src import configuration
 
 SYMBOLS = ("US30", "DE40", "UK100", "JP225")
 STAMP = "%Y-%m-%d %H:%M:%S"
@@ -31,7 +31,7 @@ def documents(port: int) -> dict:
     legacy["strategies"]["ma_cross"].update(trend={"macd": "M30"}, validity_seconds=3600)
     legacy["trends"].pop("sma20")
     legacy["redis"].update(servers={"tmp": {"host": "127.0.0.1", "port": port, "password": ""}}, store={**STORE, "server": "tmp"})
-    return {"redis": {"servers": legacy["redis"]["servers"], "store": legacy["redis"]["store"]}, **migrate_config.to_clusters(legacy)}
+    return {"redis": {"servers": legacy["redis"]["servers"], "store": legacy["redis"]["store"]}, **to_clusters(legacy)}
 
 
 def outside_window(close: pd.Timestamp, shift: int = 0) -> tuple[str, str]:

@@ -20,7 +20,7 @@ import pandas as pd
 import pytest
 import redis
 import yaml
-from engine_support import STORE, make_bars, shared_config
+from engine_support import STORE, make_bars, shared_config, to_clusters
 
 from de.src import configuration
 from de.src.de_module import mac_strategy, trend
@@ -100,9 +100,8 @@ def e2e_documents(port: int) -> dict:
     legacy["strategies"]["ma_cross"].update(trend={"macd": "M30"}, validity_seconds=3600)
     legacy["trends"].pop("sma20")
     legacy["redis"].update(servers={"tmp": {"host": "127.0.0.1", "port": port, "password": ""}}, store={**STORE, "server": "tmp"})
-    from de.src import migrate_config
 
-    return {"redis": {"servers": legacy["redis"]["servers"], "store": legacy["redis"]["store"]}, **migrate_config.to_clusters(legacy)}
+    return {"redis": {"servers": legacy["redis"]["servers"], "store": legacy["redis"]["store"]}, **to_clusters(legacy)}
 
 
 def crafted_candles(now: pd.Timestamp) -> dict:
