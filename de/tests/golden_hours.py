@@ -1,6 +1,6 @@
 """Kịch bản tất định cho golden "giờ giao dịch tắt" (TASK-DE-20261223-003, bước 0): chạy ``configuration.process_decision`` cho ma_cross (M10) và combo (M30)
 trên BTCUSD và US30, tín hiệu đóng nến ở trong và ngoài [00:00, 21:00) UTC, kể cả mốc 20:50, 21:00, 00:00 và một tín hiệu quá hạn. ``now`` cố định theo từng ca, ``changed_at=None``.
-Kết quả mỗi ca = số tín hiệu ghi, các LIST, các HASH và số lệnh ghi vào db đầu ra; KHÔNG gồm dòng log. Golden sinh ở ec52eca (có HourGate giả); từ 3a-1 không còn HourGate nên kịch bản chạy không có cổng nào."""
+Kết quả mỗi ca = số tín hiệu ghi, các LIST, các HASH và số lệnh ghi vào db đầu ra; KHÔNG gồm dòng log. Golden sinh ở ec52eca với cổng giờ cũ và một bộ đọc lịch giả; từ 3a-1 không còn cổng nào nên kịch bản chạy chỉ với cụm cấu hình."""
 
 from __future__ import annotations
 

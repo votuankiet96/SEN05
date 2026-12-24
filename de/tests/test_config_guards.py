@@ -788,7 +788,7 @@ def test_trading_hours_mac_dinh_tat_va_vao_viec_cua_publisher() -> None:
     hours = result.trading_hours
     assert (hours.enabled, hours.start, hours.end, hours.exempt) == (False, time(0, 0), time(21, 0), ("BTCUSD",))
     job = configuration.build_decision_job(result, configuration._bootstrap({"redis": {"servers": SERVERS, "store": STORE}}))
-    assert job.hours is hours and not hasattr(job, "schedule_source") and not hasattr(job, "hour_rule")
+    assert job.hours is hours and not [name for name in vars(job) if "schedule" in name or "rule" in name]
 
 
 def test_order_type_cua_lan_trien_khai_phai_nam_trong_order_types_cua_output() -> None:

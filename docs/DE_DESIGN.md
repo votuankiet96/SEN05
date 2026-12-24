@@ -159,7 +159,6 @@ de/
                            Giữ sổ chờ các cặp
                            nến mà event tới trước LIST của Core (`due_pairs`, `retry_in`,
                            `LIST_RETRY_DELAYS`, `LIST_WAIT_LIMIT_SECONDS`: mục 4.2). Đọc
-                           lịch giao dịch OE ghi (`ScheduleReader`, `read_schedule`: mục 4.6).
     redis_connector.py     Cửa DUY NHẤT nối và ghi Redis: make_client, Link,
                            KeyspaceListener, keep_connected, write_list_hash(_many),
                            (không còn bản có sổ ghi nhận: bỏ ở TASK-DE-20261223-001),
@@ -179,9 +178,6 @@ de/
                            last_break và alternating (bộ lọc xen kẽ của Combo); công
                            thức warm-up từng chỉ báo (@warmup, measure_warmup).
                            Không import gì trong src/.
-    trading_hour.py        Quy chuẩn giờ giao dịch (mục 4.6): đọc hiểu bản ghi lịch OE ghi,
-                           đóng/mở (đúng luật của OE) và phán một lúc vào lệnh có nằm trong
-                           cửa sổ cho phép không. Thuần: không Redis, không log.
     log.py                 Logging tập trung: MỘT RotatingFileHandler mỗi tiến trình.
     de_config.example.yaml Bản MẪU của de_config.yaml: không bí mật, đẩy lên GitHub được (mục 7.1).
     de_module/
@@ -274,7 +270,6 @@ mỗi tiến trình có MỘT kết nối đọc và các kết nối nghe riên
 | runner `combo` | Core: 16 mẫu (8 symbol x M30, M45) | như trên | `L_DE_COMBO_*` |
 | runner `macd`, `sma20` | Core: 64 mẫu mỗi runner (8 symbol x 8 khung: `macd` M10, M15, M20, M30, M45, H1, H2, H3; `sma20` M15, M20, M30, M45, H1, H2, H3, H4) | như trên | `L_MODULE_TREND_MACD_*`, `L_MODULE_TREND_SMA20_*` |
 | publisher | Core: 64 mẫu nến khung trigger (8 symbol x M5, M10, M15, M20, M30, M45, H1, H2); Redis `de` db0: MỘT mẫu mỗi module `__keyspace@0__:L_DE_{MODULE}_*:*` (2 chiến lược) và `__keyspace@0__:L_MODULE_TREND_{MODULE}_*:*` (2 yếu tố) | nến khung trigger, kết quả chiến lược và kết quả các yếu tố trend của ô vừa đổi | `L_DE_*` + PUBLISH `L_CHANNEL_*` ở Redis `de` db0 |
-| publisher (không nghe) | Redis `de` db3: HGETALL `L_SCHEDULE_{SYMBOL}` đúng lúc phán một tín hiệu cuối (mục 4.6) | lịch giao dịch OE ghi | không ghi |
 | mọi tiến trình | Redis `de` db0: `__keyspace@0__:L_CONFIG:*` (1 mẫu) | phiên bản config mới | không ghi (nạp config bằng `--load-config`) |
 
 Điều cần nhớ: (1) publisher KHÔNG nghe nến của yếu tố trend ở Core; nó biết một nến trend
@@ -560,21 +555,17 @@ mốc (mốc cũ hơn đầu cửa sổ bị bỏ, xoá luôn HASH); mỗi HASH 
 trước khi mốc rời cửa sổ 500 nến khi cửa sổ vắt qua cuối tuần (khoảng 90 giờ), runner ghi lại dòng và đẩy mốc vào LIST lần hai. HASH đã ghi trước
 đó giữ hạn cũ (Lua chỉ đặt hạn lúc ghi lần đầu).
 
-### 4.6 Quy chuẩn giờ giao dịch (`trading_hour.py`, 2026-12-03)
+### 4.6 Giờ giao dịch (`GLOBAL:TRADING_HOURS`, Pha 3, 2026-12-24)
 
-Chủ hệ chốt: chỉ phát tín hiệu cuối khi lúc vào lệnh nằm SAU lúc thị trường mở ít nhất một giờ và TRƯỚC lúc đóng ít nhất một giờ. Lịch là của chính sàn OE đặt lệnh: OE hỏi cTrader rồi ghi ra Redis (mục 5);
-DE không nối sàn. MetaTrader (mtapi) không có lịch nên không tính.
+Một chuẩn cố định thay cho lịch OE: cửa sổ UTC `[start, end)` (mặc định `00:00` đến `21:00`) tính theo giờ ĐÓNG của nến phát (`valid_from`, mở + độ dài khung), không theo đồng hồ máy nên NTP không quyết định kết quả. Đóng đúng `end` là NGOÀI, đóng đúng `start` là TRONG; không vắt qua nửa đêm; không lịch cuối tuần hay ngày lễ.
 
-- **Lúc vào lệnh** = giờ ĐÓNG của nến PHÁT (`valid_from`), kể cả tín hiệu bị dời.
-- **Đóng/mở** theo đúng luật OE đang dùng để bỏ tín hiệu (`closed_reason`): `trading_mode`, lịch tuần `[đầu, cuối)` giây kể từ Chủ nhật 00:00 theo `time_zone`, ngày lễ (múi giờ riêng, lặp năm hay một ngày, trọn ngày hay
-  một đoạn). Cửa sổ cho phép: thị trường mở LIÊN TỤC trên `[vào lệnh - open_margin, vào lệnh + close_margin)`, nên nghỉ giữa ngày, cuối tuần, lễ đóng sớm đều tính; hai đoạn mở chạm nhau qua nửa đêm hay qua tuần là một.
-  Đúng một giờ sau khi mở, đúng một giờ trước khi đóng thì được.
-- **Chặt nhất:** mỗi tài khoản cTrader một lịch; một tài khoản chặn là chặn. Không tính tài khoản có bản ghi hỏng, `trading_mode` khác `ENABLED`, không khai múi giờ, hoặc ghi cũ hơn `max_age_seconds`.
-- **Không biết** (không còn lịch nào dùng được, hoặc đọc lỗi): phát như thường, cảnh báo một lần mỗi symbol. Lịch không bao giờ làm mất tín hiệu vì lỗi.
-- **`enforce`**: `false` (đang chạy): vẫn phát, ghi `trading_hour_outside` cho tín hiệu ngoài cửa sổ. `true`: không ghi tín hiệu đó (bỏ hẳn, không hoãn, không dời); tín hiệu thô và quyết định của `decision_engine`
-  không đổi. Đổi bằng `--load-config`, không restart.
-- **Cổng** (`configuration.HourGate`): đứng giữa `TrendWaits.decide` và `SignalWriter.publish`; mỗi tín hiệu còn hạn được phán MỘT lần (sổ chỉ ở bộ nhớ, sống qua lần nối lại Redis; restart hoặc nạp config thì
-  phán lại). Một lần HGETALL cho mỗi tín hiệu được phán; không nghe, không quét.
+- **Một hàm duy nhất** `configuration.inside_window(hours, symbol, close_time)` (thuần): True khi công tắc tắt, symbol nằm trong `exempt_symbols`, hoặc giờ trong ngày của `close_time` thuộc cửa sổ. Publisher, Thống kê, Audit và test cùng gọi nó; có test chặn bản sao thứ hai.
+- **Bốn trường, tất cả nóng** (không trường nào là kết nối hay tên key): `enabled` (công tắc, mặc định và hiện GIỮ `false`), `start`, `end` (chuỗi `"HH:MM"` có dấu nháy; `end` sau `start`), `exempt_symbols` (danh sách tên viết hoa không trùng, mặc định `["BTCUSD"]`, không đối chiếu với symbol nguồn nến nuôi: tên không được nuôi vô hại và dòng log khởi động liệt kê chúng ở `exempt_not_fed`). Bảy trường cũ của Pha 1 và 2 bị loader từ chối kèm câu "the OE schedule is no longer read; use enabled, start, end, exempt_symbols"; `python -m de.src.migrate_config` viết lại cụm này (cả yaml lồng cũ lẫn tài liệu cụm của `--config-export`) với giá trị mặc định và LUÔN `enabled: false`.
+- **Công tắc TẮT** (đang chạy): publisher phát mọi tín hiệu; đầu ra giống từng byte bản trước (golden `golden_hours.json`). **BẬT**: tín hiệu thường mà nến phát đóng ngoài cửa sổ và symbol không được miễn thì KHÔNG ghi (bỏ hẳn, không hoãn, không dời), log `event=signal_blocked_trading_hour`. Tín hiệu đã quá hạn không bị tính là bị chặn (`SignalWriter` xử lý như cũ). FLAT (đóng vị thế ngoài giờ) là 3b, chưa làm.
+- **Chặn bật nhầm:** `--config-set GLOBAL:TRADING_HOURS enabled=true` và `--load-config` một file bật công tắc (khoá `enabled` đặt thành bật) khi Redis đang tắt hoặc chưa có đều bị từ chối nếu thiếu `--yes`; thông báo nói bật nghĩa là gì. `--yes` đủ (đây là chốt chặn thao tác nhầm, không phải ranh giới: quyền quyết là việc D3 của Owner). Mỗi lần publisher khởi động ghi `event=trading_hours enabled=… start=… end=… exempt=… exempt_not_fed=…`.
+- **Đổi nóng:** đổi cụm này không đổi `cfg` của hàng nào nên mọi runner ghi `config_reload_skipped` và không tính lại gì; chỉ publisher dựng job mới. Cụm nằm trong tập phụ thuộc D1(a) của mọi ô: sau một lần đổi chỉ phát tín hiệu của nến đóng tại hoặc sau lúc đổi (không phát lại tín hiệu đã quyết theo luật cũ; tắt công tắc cũng không phát lại tín hiệu đã bị chặn).
+- **Thống kê và Audit:** vẫn đếm tín hiệu cuối đóng TRONG và NGOÀI cửa sổ, kể cả khi công tắc tắt (khi đó chỉ ghi nhận); hạng mục "Outside the trading hours" của thống kê chỉ tính khi công tắc bật. DE không còn đọc lịch OE, nên Thống kê không còn trạng thái OE `closed` ("thị trường đóng ở broker"): **lệnh vắng lúc sàn đóng nay hiện là `missing`**.
+- **Giới hạn đã biết:** cửa sổ cố định không phủ nghỉ giữa phiên (nến bị cắt, RISK-DE-016), đóng sớm và ngày lễ; phiên HK50 và JP225 khác 00:00-21:00 UTC (chưa kiểm [U]); OE vẫn tự từ chối khi sàn đóng (PA-OE xác nhận). Điều kiện trước khi BẬT ở TASK-DE-20261223-003 mục 7.
 
 ## 5. Hợp đồng Redis
 
@@ -629,10 +620,7 @@ thì từ chối lúc nạp config); LIST `L_CHANNEL_*` giữ tối đa `retenti
 **Keyspace event không lưu gì (at-most-once)**: OE phải vừa nghe vừa tự quét lại `L_CHANNEL_*` định kỳ và khi nối lại để không bỏ sót; `expirationTimestamp` chặn việc đặt lệnh quá hạn. DE sinh ra các event `hset` (ghi mốc), `expire`, `del` (cắt mốc cũ), `expired` (hết hạn): OE chỉ lọc `hset`. Phụ thuộc: Redis `de` bật `notify-keyspace-events` có lớp `K` và `h` (`Kh`). Event `hset` có thể được phát lại khi Redis có AOF khởi động lại (đã thấy ở og18, trên de8 mới là suy luận); chống trùng là việc của OE (`clientOrderId`).
 Đổi tên key đầu ra hoặc mã chiều lệnh ở config thì **restart mọi tiến trình DE cùng lúc** cho tới khi một task sau quyết cách khác (key đã ghi dưới tên cũ nằm lại tới khi hết hạn lưu; OE phải chuyển sang tên mới cùng lúc).
 
-**Lịch giao dịch (đầu vào, do OE ghi, DE chỉ đọc; từ 2026-12-03):** Redis `de` db3, HASH `L_SCHEDULE_{SYMBOL}` (SYMBOL là tên phía DE), mỗi tài khoản cTrader một field (tên account như trong khoá sổ lệnh), giá trị là một
-chuỗi JSON: `schema` (1), `broker_symbol`, `trading_mode`, `time_zone`, `schedule` (`[[startSecond, endSecond], ...]` giây kể từ Chủ nhật 00:00), `holidays` (`name`, `time_zone`, `date_days` kể từ 1/1/1970, `recurring`,
-`start_second`, `end_second`; null = trọn ngày), `updated_at` (`YYYY-MM-DD HH:MM:SS` UTC). Không TTL, không PUBLISH. OE ghi lúc mở phiên, khi sàn báo symbol đổi và trước mỗi tín hiệu (việc phía OE, ngoài repo).
-Vị trí khai ở config `trading_hours`.
+**Lịch giao dịch OE ghi:** DE KHÔNG còn đọc (Pha 3, 2026-12-24); phía OE tự quyết có giữ ghi hay không (ghi chú gửi OE ở TASK-DE-20261223-003).
 
 ## 6. DES — đã chuyển khỏi repo (2026-11-25)
 
@@ -731,14 +719,11 @@ strategies:                      # tên -> file trong de_module/ có hàm detect
   # profiles: là BẮT BUỘC (cách khai cũ không có profiles: đã bỏ 2026-11-26).
   # combo (cùng cách khai): max_shift_bars: 0, validity_bars: 3, trend_wait_seconds: 30, order_type: STOP,
   # profiles m30 {trigger: M30, trend: {macd: H1}} và m45 {trigger: M45, trend: {macd: H2}}.
-trading_hours:                   # quy chuẩn giờ giao dịch (mục 4.6); bắt buộc, đủ bảy khoá
-  server: de                     # nơi OE ghi lịch
-  db: 3
-  key_prefix: L_SCHEDULE
-  open_margin_seconds: 3600
-  close_margin_seconds: 3600
-  max_age_seconds: 604800        # bản ghi lịch cũ hơn thế thì không dùng
-  enforce: false                 # false: chỉ ghi log, vẫn phát
+trading_hours:                   # giờ giao dịch (mục 4.6); bắt buộc, đủ bốn khoá, TẤT CẢ nóng
+  enabled: false                 # công tắc: false = phát mọi tín hiệu (hiện giữ false); bật cần --yes
+  start: "00:00"                 # UTC, tính ở giờ ĐÓNG nến; phải có dấu nháy
+  end: "21:00"                   # UTC, loại trừ; sau start
+  exempt_symbols: [BTCUSD]       # không bao giờ bị chặn
 live:
   log_level: INFO
   price_decimals: {}             # symbol không khai = 2 số lẻ; thêm forex thì PHẢI khai 5 hoặc 3
@@ -757,7 +742,7 @@ chung), `profiles` rỗng hoặc một profile không phải mapping; tên trùn
 dưới; module cần `snapshot_bars` + warm-up > 1200; cụm `warmup` thiếu hoặc thừa chỉ báo, hoặc
 một chỉ báo không khai đúng `factor` + `extra`; `max_shift_bars >= snapshot_bars`; thiếu `profiles:`;
 `retention_seconds > 604800`; `price_decimals` cho symbol không thuộc DE hoặc ngoài 0..8;
-`redis.output.keys` thiếu, thừa, trùng nhau hoặc cái này là cái kia cộng `_...`; khoá cũ `strategy_prefix`/`trend_prefix`/`signal_prefix`/`channel_prefix` (bị từ chối, có chỗ thay thế); `side_codes` không đúng hai chiều BUY và SELL, số không nguyên dương hoặc trùng; `order_types` ngoài MARKET, STOP; `default_price_decimals` ngoài 0..8; thiếu `trading_hours` hoặc một trong bảy khoá của nó, `server` không khai, `db < 0`, `key_prefix` rỗng, biên âm, `max_age_seconds < 1`, `enforce` không phải true/false.
+`redis.output.keys` thiếu, thừa, trùng nhau hoặc cái này là cái kia cộng `_...`; khoá cũ `strategy_prefix`/`trend_prefix`/`signal_prefix`/`channel_prefix` (bị từ chối, có chỗ thay thế); `side_codes` không đúng hai chiều BUY và SELL, số không nguyên dương hoặc trùng; `order_types` ngoài MARKET, STOP; `default_price_decimals` ngoài 0..8; thiếu `trading_hours` hoặc một trong bốn khoá của nó, bảy khoá cũ của Pha 1-2 (từ chối kèm chỉ dẫn thay thế), `enabled` không phải true/false, `start` hoặc `end` không phải chuỗi `"HH:MM"` có dấu nháy, `end` không sau `start`, `exempt_symbols` không phải danh sách tên viết hoa không trùng.
 
 ### 7.3 Cài đặt
 
@@ -910,7 +895,8 @@ Ba trang của `de/src/chart/`, mở bằng mục 4 của `run_de.sh`. Đổi m�
 | `test_config_guards.py` | `parse_plan` (kể cả `profiles:` kế thừa/ghi đè/từ chối, khoá bắt buộc `trend_wait_seconds` và quan hệ với hiệu lực), nạp/đọc config có phiên bản, dựng việc từng tiến trình (mỗi profile một nhóm cặp) |
 | `test_core_engine.py` | `indicator` (ATR seed SMA khớp TradingView), MA Cross, Combo |
 | `test_trend_methods.py` | `bias_macd`, `bias_sma`, `bias_break` |
-| `test_trading_hour.py` | Quy chuẩn giờ: đóng/mở trùng từng điểm với bản chép luật của OE (qua đổi giờ mùa đông, lễ), phán có biên trùng phép xét từng phút, đúng một giờ ở mỗi mép, đoạn nghỉ ngắn lệch giờ tròn, 24/7, chặt nhất giữa tài khoản, lịch hỏng/cũ/khoá/không múi giờ, không còn lịch thì không biết; cổng publisher và phép F/Thống kê được khoá ở `test_lane.py`, `test_audit.py`, `test_stats.py`; đột biến 25/25 bị bắt |
+| `test_trading_window.py` | Giờ giao dịch (Pha 3): biên cửa sổ (20:59:59, 21:00:00, 00:00:00, 23:50), BTCUSD miễn, bảy trường cũ bị từ chối, trường nóng, runner bỏ qua khi đổi cụm, chặn bật nhầm (`--yes`), `migrate_config`, quét file git-tracked, D1(a) |
+| `test_golden_hours.py` | Golden công tắc TẮT: đầu ra `process_decision` giống từng byte bản ec52eca (`data/golden_hours.json`), kể cả khi cửa sổ đổi |
 | `test_epoch_rule.py` | `merge_closed_reference`, `reference_state` (`PRESENT`, `DUE`, `NONE`) |
 | `test_signal_publisher.py` | `decision_engine` (đăng ký, dời, hủy, `evaluate`, sổ cửa sổ chờ `TrendWaits` với đồng hồ giả: chờ tối đa một cửa sổ, quyết sớm khi mọi yếu tố `PRESENT`, bỏ khi điểm epoch thiếu nến, nến về sau, hẹn giờ; `Claim`, `Decision.claims` và `confirm_epoch` đối chiếu với Core: mọi trạng thái x `closing` có/không/thiếu, giờ đóng, nhìn trước) và `util` (tên key, nội dung, hạn, ghi db) |
 | `test_epoch_exhaustive.py` | Luật epoch và cửa sổ chờ so với một MÔ HÌNH LUẬT số nguyên độc lập (không dùng pandas): `reference_state` + `merge_closed_reference` trên mọi tập nến trend đã về (không giả định lưới đều), `evaluate` trên miền thu nhỏ nhiều tín hiệu mỗi lần gọi (kể cả nến chưa hết cửa sổ, quyết sớm khi mọi yếu tố `PRESENT`, và tín hiệu thô bị bỏ), cộng mẫu ngẫu nhiên hạt 2311; quyết sớm luôn là tập con của quyết sau cửa sổ và không bỏ tín hiệu nào; kiểm cả `claims` (một claim cho mỗi nến đã quyết x yếu tố, trạng thái và nến trend đã dùng đúng mô hình, hạt 2611); khoảng 30 giây |
@@ -984,9 +970,7 @@ trên. Không phải sửa file nào khác.
 - Lớp đối chiếu epoch với Core (mục 4.3) chỉ phủ nến CẦN QUYẾT (có tín hiệu thô) và phụ thuộc hai trường Core ghi: `closingtime` mới có từ 2026-11-26 04:10 UTC và chưa từng được ghi qua một tuần đặt lại nhịp nến
   (CN 23:00, T2 22:00 UTC), nên chưa biết nó ghi gì ở các mốc đó (đo lại ngày 29/11 và 30/11); `closing` vắng ở khoảng 0,8% nến M5 (chủ yếu giờ nghỉ) và nói có khung mà không có nến ở giờ nghỉ. Sổ "đã đối chiếu" chỉ ở bộ nhớ:
   restart thì một nến còn trong cửa sổ xét lại có thể được đối chiếu và ghi log lần nữa (không ảnh hưởng tín hiệu).
-- Quy chuẩn giờ giao dịch (mục 4.6) phụ thuộc phía OE ghi `L_SCHEDULE_*`: chưa ghi thì mọi symbol là "không biết" và tín hiệu ra như cũ. OE chỉ ghi lúc mở phiên, khi sàn báo symbol đổi và trước mỗi tín hiệu: symbol không có
-  tín hiệu quá `max_age_seconds` kể từ lần mở phiên sẽ thành "không biết". Lịch chặt nhất nên một sàn khai lệch chặn cho tất cả. Lệnh chờ Combo còn hiệu lực 90-135 phút có thể khớp trong giờ cuối, DE không kiểm được.
-  Audit và Thống kê chấm quá khứ bằng lịch hiện tại (sàn bỏ ngày lễ đã qua khỏi lịch thì chấm lệch).
+- Giờ giao dịch (mục 4.6) là một cửa sổ UTC cố định: không phủ nghỉ giữa phiên, đóng sớm, ngày lễ, và lệch với phiên của một số symbol (HK50, JP225 chưa kiểm). Công tắc đang TẮT; bật cần FLAT (3b) và điều kiện ở TASK-DE-20261223-003 mục 7. Audit và Thống kê chấm quá khứ bằng cửa sổ hiện tại.
 - Dự phòng event tới trước LIST (mục 4.2) chỉ phủ trường hợp CÓ event: lúc link replication tới Core đứt rồi đồng bộ đầy đủ (29/11 10:38-10:50 UTC, 12 phút, 59 MB) không có event nào cho các nến trong bản đồng bộ, nên DE vẫn chỉ xử lý ở event kế
   tiếp. Tín hiệu đã mất trước 2026-12-02 (GER40 M10 30/11 08:10, US30 M5 30/11 23:30, JP225 M5 01/12 15:40) không lấy lại được. Chưa bắt trực tiếp lần nào khe hở lớn hơn 0,6 ms, nên nguyên nhân khe hở (Core tạm dừng giữa hai lệnh hay luồng replication bị cắt đoạn)
   là giả thuyết; dòng `candle_list_lagged` sẽ cho số đo thật.

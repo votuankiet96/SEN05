@@ -1,5 +1,5 @@
 """Golden "giờ giao dịch tắt" (TASK-DE-20261223-003): đầu ra của ``process_decision`` không đổi khi công tắc tắt (A1).
-Golden sinh MỘT lần ở ec52eca (HourGate cũ, ``enforce=false``) và nằm ở ``de/tests/data/golden_hours.json``; từ bước 0 nó không được đổi byte nào (điều kiện S1 của PA).
+Golden sinh MỘT lần ở ec52eca (cổng giờ cũ ở ``enforce=false``) và nằm ở ``de/tests/data/golden_hours.json``; từ bước 0 nó không được đổi byte nào (điều kiện S1 của PA).
 Bản mới KHÔNG có bộ đọc lịch; công tắc ``enabled=false`` phải cho đúng golden, kể cả khi cửa sổ và danh sách miễn đổi (công tắc tắt thì chúng vô nghĩa)."""
 
 from __future__ import annotations
@@ -47,7 +47,7 @@ def test_kich_ban_du_manh_bat_cong_tac_thi_khac_golden() -> None:
 
 
 def test_cong_tac_dai_dien_cua_publisher_khong_con_bo_doc_lich(monkeypatch: pytest.MonkeyPatch) -> None:
-    """E5 sau 3a: publisher nối Redis mà KHÔNG có ScheduleReader, nên Redis lịch chết không còn làm nó dừng; dòng ``event=trading_hours`` ghi trạng thái công tắc."""
+    """E5 sau 3a: publisher nối Redis mà KHÔNG có bộ đọc lịch nào, nên Redis lịch chết không còn làm nó dừng; dòng ``event=trading_hours`` ghi trạng thái công tắc."""
     steps: list[str] = []
 
     class _Part:
@@ -71,7 +71,7 @@ def test_cong_tac_dai_dien_cua_publisher_khong_con_bo_doc_lich(monkeypatch: pyte
     monkeypatch.setattr(configuration, "_watcher_parts", lambda *_a, **_k: None)
     monkeypatch.setattr(configuration, "run_decision_lane", lambda *_a, **_k: steps.append("lane_started"))
     monkeypatch.setattr(configuration, "keep_connected", lambda connect, run, retry_delay_seconds: run(connect(lambda part: part)))
-    assert not hasattr(configuration, "ScheduleReader") and not hasattr(configuration, "HourGate")
+    assert not [name for name in dir(configuration) if name.endswith(("Reader", "Gate")) and name != "ConfigGate"]  # không còn bộ đọc lịch hay cổng giờ
     job = configuration.build_decision_job(parse_legacy(shared_config(), SERVERS), local_config())
     configuration._run_decision_forever(job, None, None)
     assert steps[-1] == "lane_started" and steps.count("ping") == 4  # candle, strategy, trend, writer; không có ping thứ năm của lịch

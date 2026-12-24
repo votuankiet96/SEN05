@@ -354,3 +354,38 @@ def test_A9_doi_cum_that_tren_redis_dua_moc_changed_at_vao_job_cua_publisher_ma_
     assert publisher.check() is True
     _, plan, job, _ = publisher.take()
     assert job.changed_at[LABEL] > first and plan.cfgs == cfgs
+
+
+# -- A5, A6. Một hàm duy nhất, không còn tham chiếu tới lịch OE ----------------------------------------------------------------------------------
+
+_SCHEDULE_WORDS = re.compile(r"trading_hour\.py|trading_hour import|HourGate|ScheduleReader|read_schedule|read_calendars|schedule_source|hour_rule|L_SCHEDULE|Calendars|open_margin|close_margin|max_age_seconds")
+
+
+def _history_cut(path: Path, text: str) -> str:
+    """DE_DESIGN.md: Phụ lục A là lịch sử nên được giữ nguyên văn (A6); phần còn lại của tài liệu phải sạch."""
+    if path.name != "DE_DESIGN.md":
+        return text
+    start, end = text.index("## Phụ lục A."), text.index("## Phụ lục B.")
+    return text[:start] + text[end:]
+
+
+def test_A6_khong_con_tham_chieu_toi_lich_oe_ngoai_dung_mot_dong_tu_choi_truong_cu() -> None:
+    top = Path(__file__).resolve().parents[2]
+    assert not (top / "de/src/trading_hour.py").exists() and not (top / "de/tests/test_trading_hour.py").exists()
+    hits = []
+    for path in _tracked("de", "docs"):
+        if path.name == Path(__file__).name or path.suffix not in {".py", ".yaml", ".yml", ".json", ".md", ".html", ".sh"}:
+            continue  # file này chứa mẫu tìm kiếm và các ca từ chối của chính nó
+        for number, line in enumerate(_history_cut(path, path.read_text(encoding="utf-8", errors="replace")).splitlines(), 1):
+            if _SCHEDULE_WORDS.search(line):
+                hits.append((str(path.relative_to(top)), line.strip()))
+    assert len(hits) == 1 and hits[0][0] == "de/src/configuration.py" and hits[0][1].startswith("OLD_HOUR_FIELDS = ("), hits  # bảy tên trường cũ để TỪ CHỐI chúng, một danh sách duy nhất
+
+
+def test_A5_chi_mot_cho_so_sanh_cua_so_gio_la_inside_window() -> None:
+    comparing = re.compile(r"hours\.(start|end)\s*[<>]|[<>]=?\s*hours\.(start|end)")
+    found = []
+    for path in _tracked("de/src"):
+        if path.suffix == ".py":
+            found += [f"{path.name}:{number}" for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1) if comparing.search(line)]
+    assert [name.split(":")[0] for name in found] == ["configuration.py"] and len(found) == 1, found
