@@ -84,8 +84,6 @@ def test_B7_truong_lanh_bi_tu_choi_ke_ca_co_yes(temp_redis, yes: bool) -> None:
         configuration.config_set(temp_redis, local, "GLOBAL:OUTPUT", ["key_raw=L_X"], yes=yes)
     with pytest.raises(configuration.ConfigRefused, match=r"GLOBAL:CANDLES\.symbols"):
         configuration.config_set(temp_redis, local, "GLOBAL:CANDLES", ["symbols=[\"US30\"]"], yes=yes)
-    with pytest.raises(configuration.ConfigRefused, match=r"GLOBAL:TRADING_HOURS\.key_prefix"):
-        configuration.config_set(temp_redis, local, "GLOBAL:TRADING_HOURS", ["key_prefix=L_OTHER"], yes=yes)
     assert snapshot_of(temp_redis) == before
 
 
@@ -186,7 +184,7 @@ def test_B7_tham_so_sai_bi_tu_choi(argv: list[str]) -> None:
 def test_F4_migrate_cho_ra_yaml_cum_hop_le_giu_redis_va_bo_keep_versions() -> None:
     legacy = with_combo(shared_config())
     legacy["redis"] = {**legacy["redis"], "servers": copy.deepcopy(SERVERS), "store": {**STORE, "keep_versions": 5}}
-    migrated = migrate_config.migrate(legacy)
+    migrated, _ = migrate_config.migrate(legacy)
     assert set(migrated["redis"]["store"]) == {"server", "db", "key_prefix"} and migrated["redis"]["servers"] == legacy["redis"]["servers"]
     shared = configuration.shared_config(migrated)
     assert set(shared) == {"global", "triggers", "modules", "deploys"} and set(shared["triggers"]) >= {"MACROSS_US30_M10"}

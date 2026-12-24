@@ -199,7 +199,7 @@ def shared_config(**changes: object) -> dict:
             },
         },
         "live": {"log_level": "INFO", "price_decimals": {}},
-        "trading_hours": {"server": "de", "db": 3, "key_prefix": "L_SCHEDULE", "open_margin_seconds": 3600, "close_margin_seconds": 3600, "max_age_seconds": 604800, "enforce": False},
+        "trading_hours": {"enabled": False, "start": "00:00", "end": "21:00", "exempt_symbols": ["BTCUSD"]},
     }
     config.update(copy.deepcopy(changes))
     return config

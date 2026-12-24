@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import copy
 import json
-from datetime import timedelta
+from datetime import time
 from pathlib import Path
 
 import pandas as pd
@@ -145,7 +145,7 @@ def _summary(result) -> dict:
         "process_on_startup": result.process_on_startup, "warmup_rules": result.warmup.rules,
         "source": {**result.source.endpoint, "db": result.source.db, "key_prefix": result.source.key_prefix, "symbols": list(result.source.symbols)},
         "output": {key: (list(value) if isinstance(value, tuple) else value) for key, value in result.output.items()}, "price_decimals": result.price_decimals,
-        "trading_hours": {"source": hours.source, "open_margin": hours.rule.open_margin.total_seconds(), "close_margin": hours.rule.close_margin.total_seconds(), "max_age": hours.rule.max_age.total_seconds(), "enforce": hours.rule.enforce},
+        "trading_hours": {"enabled": hours.enabled, "start": hours.start.strftime("%H:%M"), "end": hours.end.strftime("%H:%M"), "exempt": list(hours.exempt)},
         "triggers": triggers, "modules": modules,
     }
 
@@ -166,6 +166,14 @@ def test_B1_cum_cho_cung_nghia_voi_plan_cu_tren_bon_cau_hinh(name: str) -> None:
     assert got == golden
 
 
+@pytest.mark.parametrize("name", ["base", "combo", "break20", "profiles"])
+def test_S1_cfg_cua_moi_cap_giong_het_ec52eca_vi_trading_hours_khong_nam_trong_cfg(name: str) -> None:
+    """``golden_cfgs.json`` sinh bằng mã ec52eca (TASK-DE-20261223-003, 3a-1): dấu vân tay ``cfg`` của từng cặp trong bốn cấu hình phải không đổi khi thay cụm GLOBAL:TRADING_HOURS."""
+    golden = json.loads((Path(__file__).parent / "data" / "golden_cfgs.json").read_text(encoding="utf-8"))[name]
+    plan = parse_legacy(_golden_configs()[name], SERVERS)
+    assert {f"{pair.symbol}|{pair.timeframe}|{pair.module}": value for pair, value in plan.cfgs.items()} == golden and golden
+
+
 # =============================================================================
 # 2. Từ chối config sai, nêu đúng CỤM và TRƯỜNG.
 # =============================================================================
@@ -174,7 +182,7 @@ _REQUIRED = {
     "GLOBAL:CANDLES": (("global", "candles"), ("server", "db", "key_prefix", "symbols", "timeframes", "snapshot_bars", "process_on_startup")),
     "GLOBAL:OUTPUT": (("global", "output"), ("server", "db", "key_trend", "key_raw", "key_final", "side_BUY", "side_SELL", "order_types", "default_price_decimals", "retention_seconds", "retention_max_entries")),
     "GLOBAL:LIVE": (("global", "live"), ("log_level",)),
-    "GLOBAL:TRADING_HOURS": (("global", "trading_hours"), ("server", "db", "key_prefix", "open_margin_seconds", "close_margin_seconds", "max_age_seconds", "enforce")),
+    "GLOBAL:TRADING_HOURS": (("global", "trading_hours"), ("enabled", "start", "end", "exempt_symbols")),
     "GLOBAL:WARMUP": (("global", "warmup"), ("sma_factor", "sma_extra", "last_break_factor", "alternating_extra")),
     f"TRIGGER:{MA_US}": (("triggers", MA_US), ("type", "file", "rev", "fast_ma", "slow_ma", "macd_fast", "macd_slow", "macd_signal")),
     f"MODULE:{MACD_US}": (("modules", MACD_US), ("name", "type", "rev", "fast", "slow", "signal")),
@@ -257,13 +265,18 @@ def test_thieu_cum_global_thi_keyerror(cluster: str) -> None:
         (("global", "output", "server"), "khong-co", r"GLOBAL:OUTPUT\.server.*not declared"),
         (("global", "output", "strategy_prefix"), "L_X", r"GLOBAL:OUTPUT' has unknown fields: strategy_prefix"),  # tên cũ không được ánh xạ ngầm
         # GLOBAL:TRADING_HOURS
-        (("global", "trading_hours", "server"), "khong-co", r"GLOBAL:TRADING_HOURS\.server.*not declared"),
-        (("global", "trading_hours", "db"), -1, r"GLOBAL:TRADING_HOURS\.db.*integer >= 0"),
-        (("global", "trading_hours", "key_prefix"), " ", r"GLOBAL:TRADING_HOURS\.key_prefix.*must be configured"),
-        (("global", "trading_hours", "open_margin_seconds"), -1, r"open_margin_seconds.*integer >= 0"),
-        (("global", "trading_hours", "close_margin_seconds"), 1.5, r"close_margin_seconds.*integer >= 0"),
-        (("global", "trading_hours", "max_age_seconds"), 0, r"max_age_seconds.*integer >= 1"),
-        (("global", "trading_hours", "enforce"), "yes", r"GLOBAL:TRADING_HOURS\.enforce.*true or false"),
+        (("global", "trading_hours", "enabled"), "yes", r"GLOBAL:TRADING_HOURS\.enabled.*true or false"),
+        (("global", "trading_hours", "start"), "25:00", r"GLOBAL:TRADING_HOURS\.start.*quoted UTC time"),
+        (("global", "trading_hours", "start"), 1260, r"GLOBAL:TRADING_HOURS\.start.*quoted UTC time"),  # yaml không đặt dấu nháy đọc 21:00 thành số
+        (("global", "trading_hours", "end"), "9:00", r"GLOBAL:TRADING_HOURS\.end.*quoted UTC time"),
+        (("global", "trading_hours", "end"), "00:00", r"end.*must be after.*start"),
+        (("global", "trading_hours", "exempt_symbols"), "BTCUSD", r"exempt_symbols.*list of unique upper-case"),
+        (("global", "trading_hours", "exempt_symbols"), ["btcusd"], r"exempt_symbols.*list of unique upper-case"),
+        (("global", "trading_hours", "exempt_symbols"), ["BTCUSD", "BTCUSD"], r"exempt_symbols.*list of unique upper-case"),
+        (("global", "trading_hours", "exempt_symbols"), [1], r"exempt_symbols.*list of unique upper-case"),
+        (("global", "trading_hours", "server"), "de", r"has the old field\(s\) server.*OE schedule is no longer read; use enabled, start, end, exempt_symbols"),
+        (("global", "trading_hours", "enforce"), False, r"has the old field\(s\) enforce.*use enabled, start, end, exempt_symbols"),
+        (("global", "trading_hours", "extra"), 1, r"GLOBAL:TRADING_HOURS' has unknown fields: extra"),
         (("global", "trading_hours"), "bat", r"cluster 'GLOBAL:TRADING_HOURS' must be a mapping"),
         # TRIGGER
         (("triggers", MA_US, "fast_ma"), 34, "fast_ma.*smaller than.*slow_ma"),
@@ -770,13 +783,12 @@ def test_trend_wait_seconds_so_voi_hieu_luc_cua_chinh_lan_trien_khai_do_ke_ca_kh
         parse_legacy(config, SERVERS)
 
 
-def test_trading_hours_dung_thi_thanh_nguon_lich_va_quy_chuan_cua_publisher() -> None:
+def test_trading_hours_mac_dinh_tat_va_vao_viec_cua_publisher() -> None:
     result = parse_legacy(shared_config(), SERVERS)
-    assert result.trading_hours.source == {"host": "127.0.0.1", "port": 6380, "password": "mat-khau-de", "db": 3, "key_prefix": "L_SCHEDULE"}
-    rule = result.trading_hours.rule
-    assert (rule.open_margin, rule.close_margin, rule.max_age, rule.enforce) == (timedelta(hours=1), timedelta(hours=1), timedelta(days=7), False)
+    hours = result.trading_hours
+    assert (hours.enabled, hours.start, hours.end, hours.exempt) == (False, time(0, 0), time(21, 0), ("BTCUSD",))
     job = configuration.build_decision_job(result, configuration._bootstrap({"redis": {"servers": SERVERS, "store": STORE}}))
-    assert job.hour_rule is rule and job.schedule_source["db"] == 3 and job.schedule_source["key_prefix"] == "L_SCHEDULE" and "socket_timeout" in job.schedule_source
+    assert job.hours is hours and not hasattr(job, "schedule_source") and not hasattr(job, "hour_rule")
 
 
 def test_order_type_cua_lan_trien_khai_phai_nam_trong_order_types_cua_output() -> None:

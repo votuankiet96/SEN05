@@ -535,7 +535,7 @@ REDIS_WRITE_OR_LISTEN_NAMES = {
     "set", "setex", "hset", "hmset", "hdel", "rpush", "lpush", "ltrim", "lset", "lrem", "incr", "expire", "expireat", "delete", "unlink", "eval", "evalsha", "publish", "xadd",
     "flushdb", "flushall", "config_set", "psubscribe", "subscribe", "pubsub", "get_message",
 }  # fmt: skip  (không có "rename": chart_data gọi ``DataFrame.rename`` của pandas để đổi tên cột, trùng tên lệnh RENAME của Redis)
-ALLOWED_ENGINE_IMPORTS = {"de.src.chart", "de.src.configuration", "de.src.data_engine", "de.src.decision_engine", "de.src.indicator", "de.src.redis_connector", "de.src.trading_hour", "de.src.util"}
+ALLOWED_ENGINE_IMPORTS = {"de.src.chart", "de.src.configuration", "de.src.data_engine", "de.src.decision_engine", "de.src.indicator", "de.src.redis_connector", "de.src.util"}
 
 
 @pytest.mark.parametrize("name", ["chart_data", "chart_server", "audit_data", "audit_rules"])

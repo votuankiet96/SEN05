@@ -304,7 +304,7 @@ def test_cum_sai_thi_ghi_config_error_giu_job_dang_chay_va_chi_thu_lai_khi_co_ph
 # =============================================================================
 
 
-@pytest.mark.parametrize(("label", "field", "value"), [("GLOBAL:OUTPUT", "side_BUY", 3), ("GLOBAL:OUTPUT", "key_raw", "L_DEX"), ("GLOBAL:CANDLES", "key_prefix", "L_OTHER"), ("GLOBAL:TRADING_HOURS", "key_prefix", "L_OTHER_SCHEDULE"), ("GLOBAL:TRADING_HOURS", "db", 5)])
+@pytest.mark.parametrize(("label", "field", "value"), [("GLOBAL:OUTPUT", "side_BUY", 3), ("GLOBAL:OUTPUT", "key_raw", "L_DEX"), ("GLOBAL:CANDLES", "key_prefix", "L_OTHER")])
 def test_K3_tien_trinh_dang_chay_thay_truong_lanh_doi_thi_dung_voi_config_error_neu_ten_truong(temp_redis, label: str, field: str, value: object, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture) -> None:
     from de.src import log
 

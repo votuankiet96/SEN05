@@ -12,8 +12,6 @@ Core ghi thêm hai trường trên mỗi nến: ``closing`` (các khung đóng c
 ``DataEngine.candle_close`` đọc cả hai trên ĐÚNG những nến cần đối chiếu epoch với Core, không qua bảng nến. (2026-12-05) ``closingtime`` còn vào bảng nến thành cột ``closingtime`` (NaT nếu Core không ghi hoặc không đọc được),
 vì nến cuối ngày bị CẮT ngắn lúc nghỉ phiên (vd nến H2 mở 21:00 đóng 22:00 chứ không phải 23:00) nên giờ mở cộng độ dài khung không phải lúc nào cũng là giờ đóng thật; ``closing_times`` cho giờ đóng thật của từng nến.
 
-Và (2026-12-03) đọc LỊCH GIAO DỊCH do OE ghi (``read_schedule`` / ``ScheduleReader``): một HASH ``{key_prefix}_{SYMBOL}``, mỗi tài khoản một field chứa một chuỗi JSON (trading_hour.py hiểu nội dung). Chỉ HGETALL đúng lúc cần quyết
-một tín hiệu cuối; không nghe, không bộ đệm.
 
 Không biết chiến lược hay đầu ra nào: nhận mọi tham số (host, db, tiền tố, số mốc, danh sách cặp) từ configuration.py, không tự đọc config.
 
@@ -301,34 +299,6 @@ def read_candle_close(client: redis.Redis, *, symbol: str, timeframe: str, key_p
     for stamp in wanted:
         pipe.hmget(candle_key(list_key, stamp), *_CLOSE_FIELDS)
     return {stamp: CandleClose(_parse_closing(values[0]), _parse_closingtime(values[1])) for stamp, values in zip(wanted, pipe.execute(), strict=True)}
-
-
-def read_schedule(client: redis.Redis, *, key_prefix: str, symbol: str) -> dict[str, str]:
-    """Lịch giao dịch OE ghi cho một symbol: HASH ``{key_prefix}_{SYMBOL}``, mỗi tài khoản một field chứa một chuỗi JSON. Chưa có thì ``{}``."""
-    return dict(client.hgetall(f"{key_prefix}_{symbol.upper()}"))
-
-
-class ScheduleReader:
-    """Một kết nối chỉ-đọc tới nơi OE ghi lịch giao dịch. ``client`` cho test thay bằng bản giả; không truyền thì redis_connector tự nối."""
-
-    def __init__(
-        self, *, host: str, port: int, password: str, db: int, key_prefix: str, socket_timeout: float = 5.0, connect_timeout: float = 5.0, healthcheck_interval: int = 30,
-        client: redis.Redis | None = None,
-    ) -> None:  # fmt: skip
-        self._link = Link(
-            host=host, port=int(port), password=password, db=int(db), socket_timeout=float(socket_timeout), connect_timeout=float(connect_timeout), healthcheck_interval=int(healthcheck_interval), client=client,
-        )  # fmt: skip
-        self._prefix = key_prefix
-
-    def ping(self) -> None:
-        self._link.ping()
-
-    def close(self) -> None:
-        self._link.close()
-
-    def read(self, symbol: str) -> dict[str, str]:
-        """``read_schedule`` của ``symbol`` trên kết nối này."""
-        return read_schedule(self._link.client, key_prefix=self._prefix, symbol=symbol)
 
 
 class _Entry:

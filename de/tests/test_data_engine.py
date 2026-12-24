@@ -29,14 +29,12 @@ from de.src.data_engine import (
     CandleClose,
     DataEngine,
     Pair,
-    ScheduleReader,
     closing_times,
     pair_list_key,
     parse_pair_key,
     read_candle_close,
     read_candles,
     read_module,
-    read_schedule,
 )
 from de.src.util import ModuleWriter, bias_rows, signal_rows
 
@@ -817,26 +815,3 @@ def test_engine_ket_qua_module_khong_co_so_cho_list() -> None:
     engine.poll_events(0.0)
     engine.snapshot(BTC_TREND)
     assert engine.retry_in() is None and engine.due_pairs() == []
-
-
-# =============================================================================
-# 9. Lịch giao dịch do OE ghi.
-# =============================================================================
-
-
-def test_schedule_reader_doc_hash_cua_tung_symbol_va_chua_co_thi_rong() -> None:
-    client = RecordingRedis(emulate=True)
-    client.hashes["L_SCHEDULE_US30"] = {"MC1": "{a}", "MC2": "{b}"}
-    reader = ScheduleReader(host="127.0.0.1", port=6380, password="", db=3, key_prefix="L_SCHEDULE", client=client)
-    assert reader.read("us30") == {"MC1": "{a}", "MC2": "{b}"} == read_schedule(client, key_prefix="L_SCHEDULE", symbol="US30")
-    assert reader.read("HK50") == {}
-
-
-def test_schedule_reader_tu_noi_qua_redis_connector_dung_tham_so(monkeypatch: pytest.MonkeyPatch) -> None:
-    made: list[dict] = []
-    monkeypatch.setattr(redis_connector, "make_client", lambda **kwargs: made.append(kwargs) or RecordingRedis(emulate=True))
-    reader = ScheduleReader(host="h", port="6380", password="p", db="3", key_prefix="L_SCHEDULE", socket_timeout=2, connect_timeout=3, healthcheck_interval=4)
-    reader.ping()
-    reader.close()
-    assert made == [{"host": "h", "port": 6380, "password": "p", "db": 3, "socket_timeout": 2.0, "connect_timeout": 3.0, "healthcheck_interval": 4}]
-

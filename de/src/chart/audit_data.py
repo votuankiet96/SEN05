@@ -22,8 +22,8 @@ giữ tham số nào (số giây chờ, khung, chu kỳ đều từ config đang
 from __future__ import annotations
 
 import time
-from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from typing import Any
 
@@ -39,18 +39,8 @@ from de.src.data_engine import (
     pair_list_key,
     read_candles,
     read_module,
-    read_schedule,
 )
 from de.src.decision_engine import TrendRef
-from de.src.trading_hour import (
-    ALLOWED,
-    OUTSIDE,
-    UNKNOWN,
-    Calendars,
-    Rule,
-    Verdict,
-    read_calendars,
-)
 from de.src.util import module_token
 
 AUDIT_REFRESH_SECONDS = 30  # dấu vân tay đổi theo từng khoảng này, để trang tự tính lại cả khi Redis không đổi gì (runner chết cũng phải thấy)
@@ -84,7 +74,7 @@ def read_candle_meta(client: redis.Redis, *, key_prefix: str, symbol: str, frame
 
 
 def utc_moment(value: float) -> datetime:
-    """Unix giây thành ``datetime`` UTC có múi giờ (khuôn trading_hour dùng)."""
+    """Unix giây thành ``datetime`` UTC có múi giờ ."""
     return datetime.fromtimestamp(value, tz=timezone.utc)
 
 
@@ -93,12 +83,12 @@ def entry_time(bar: str | pd.Timestamp, length: pd.Timedelta) -> datetime:
     return utc_moment(rules.epoch_seconds(pd.Timestamp(bar) + length))
 
 
-def symbol_calendars(ctx: chart_data.Context, symbol: str, now: float) -> Calendars:
-    """Lịch giao dịch OE ghi cho ``symbol``, chỉ các lịch dùng được lúc ``now`` (trading_hour.read_calendars). Chỉ đọc Redis."""
-    settings = ctx.plan.trading_hours
-    client = ctx.connect(settings.source, settings.source["db"])
-    records = read_schedule(client, key_prefix=settings.source["key_prefix"], symbol=symbol)
-    return read_calendars(records, now=utc_moment(now), max_age=settings.rule.max_age)
+ALLOWED, OUTSIDE = "allowed", "outside"
+
+
+def window_state(hours: configuration.TradingHours, symbol: str, close_time: datetime) -> str:
+    """Giờ ĐÓNG nến phát nằm trong hay ngoài cửa sổ giao dịch, KHÔNG phụ thuộc công tắc (số đếm vẫn hiện khi công tắc tắt, chỉ để ghi nhận). Chỉ gọi ``configuration.inside_window``; symbol được miễn luôn là trong."""
+    return ALLOWED if configuration.inside_window(replace(hours, enabled=True), symbol, close_time) else OUTSIDE
 
 
 def _result_totals(snapshot_bars: int, length: pd.Timedelta) -> tuple[float, float]:
@@ -555,56 +545,41 @@ def _decisions(
 # -- F. giờ giao dịch --------------------------------------------------------------------------------------------------------------------------
 
 
-_WINDOW_WORD = {ALLOWED: "inside", OUTSIDE: "OUTSIDE", UNKNOWN: "not judged"}
+_WINDOW_WORD = {ALLOWED: "inside", OUTSIDE: "OUTSIDE"}
 
 
-def _trading_hours(run: _Run, symbol: str, finals: list[dict[str, Any]], verdicts: Mapping[str, Verdict], calendars: Calendars, rule: Rule) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-    """Mỗi tín hiệu cuối đã phát có vào lệnh trong giờ cho phép không, theo lịch OE đang ghi (``verdicts`` theo mốc nến phát). Quy chuẩn tắt: ngoài giờ chỉ là thông tin (sẽ bị chặn khi bật). Bật: tín hiệu ngoài giờ
-    mà vẫn được phát thì cần xem (phát trước khi bật, hoặc lịch đã đổi). Không có lịch dùng được thì không phán."""
+def _trading_hours(run: _Run, symbol: str, finals: list[dict[str, Any]], hours: configuration.TradingHours) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """Mỗi tín hiệu cuối đã phát có đóng nến trong cửa sổ giờ giao dịch ``[start, end)`` (UTC) không. Công tắc tắt: ngoài cửa sổ chỉ là thông tin (sẽ bị chặn khi bật). Bật: tín hiệu ngoài cửa sổ mà vẫn được phát thì cần xem (phát trước khi bật, hoặc cửa sổ đã đổi)."""
     rows = sorted(finals, key=lambda row: row["time"], reverse=True)
-    outside = [row for row in rows if verdicts[row["bar"]].state == OUTSIDE]
-    inside = sum(1 for row in rows if verdicts[row["bar"]].state == ALLOWED)
-    unknown = len(rows) - inside - len(outside)
-    level = rules.WARN if rule.enforce else rules.INFO
+    states = {row["bar"]: window_state(hours, symbol, entry_time(row["bar"], run.length)) for row in rows}
+    outside = [row for row in rows if states[row["bar"]] == OUTSIDE]
+    inside = len(rows) - len(outside)
+    level = rules.WARN if hours.enabled else rules.INFO
     exceptions: list[dict[str, Any]] = []
-    if outside and rule.enforce:
+    if outside and hours.enabled:
         exceptions += [
-            _exception("F", level, f"{run.where} · {_hm(row['bar'])} {row['side']}", "Published although the entry time is outside the trading hours. It was published before the rule was switched on, or the calendar changed.")
+            _exception("F", level, f"{run.where} · {_hm(row['bar'])} {row['side']}", "Published although its candle closed outside the trading hours. It was published before the rule was switched on, or the window changed.")
             for row in outside[:LIST_MAX]
         ]
     elif outside:
         listed = _listed([f"{_hm(row['bar'])} {row['side']}" for row in outside])
-        exceptions.append(_exception("F", level, run.where, f"{len(outside)} published signal(s) were outside the trading hours: {listed}. The rule is off, so they were only noted."))
+        exceptions.append(_exception("F", level, run.where, f"{len(outside)} published signal(s) closed outside the trading hours: {listed}. The rule is off, so they were only noted."))
     if not rows:
         status, text = rules.NA, "No final signal in this range"
-    elif not inside and not outside:
-        status, text = rules.NA, f"No usable calendar from OE for {symbol} yet, so nothing is judged"
     else:
         status = level if outside else rules.OK
-        text = f"{inside} of {inside + len(outside)} published signals were inside the trading hours"
+        text = f"{inside} of {len(rows)} published signals closed inside the trading hours"
         if outside:
-            text += f". {len(outside)} outside" + (" although the rule is on" if rule.enforce else " (the rule is off: only noted)")
-        if unknown:
-            text += f". {unknown} not judged"
-    open_s, close_s = int(rule.open_margin.total_seconds()), int(rule.close_margin.total_seconds())
+            text += f". {len(outside)} outside" + (" although the rule is on" if hours.enabled else " (the rule is off: only noted)")
+    window = f"{hours.start:%H:%M} to {hours.end:%H:%M} UTC"
     steps = [
-        "Read the calendars that OE wrote for this symbol, one for each cTrader account.",
         "For each final signal, took the close of its trigger candle. That is the earliest moment OE can enter.",
-        f"Asked every calendar: is the market open from {open_s} s before that moment until {close_s} s after it? One account saying no is enough.",
-        f"Did not use calendars older than {int(rule.max_age.total_seconds() // 3600)} hours, or accounts where the symbol is switched off.",
+        f"Asked: does that moment fall inside {window} (the end is outside)? " + ("This symbol is exempt, so it is always inside." if symbol.upper() in hours.exempt else "One rule for every symbol that is not exempt."),
+        f"The rule is {'ON' if hours.enabled else 'OFF'}: " + ("signals outside are dropped." if hours.enabled else "signals outside are published and only noted here."),
     ]
-    examples = [
-        [f"{_hm(row['bar'])} {row['side']}", entry_time(row["bar"], run.length).strftime("%m-%d %H:%M"), verdicts[row["bar"]].judged, _WINDOW_WORD[verdicts[row["bar"]].state], "; ".join(verdicts[row["bar"]].blocking) or "-"]
-        for row in rows[:EVIDENCE_ROWS]
-    ]
-    used = [[calendar.account, str(calendar.zone), len(calendar.schedule), len(calendar.holidays), calendar.updated_at.strftime("%m-%d %H:%M")] for calendar in calendars.usable]
-    skipped = [list(entry.split(":", 1)) for entry in calendars.ignored]
-    tables = [
-        _table("Examples: the latest signals", ["Final signal", "Entry (UTC)", "Accounts asked", "Result", "Blocked by"], examples),
-        _table("Calendars used", ["Account", "Time zone", "Open periods per week", "Holidays", "Updated (UTC)"], used),
-        _table("Calendars not used", ["Account", "Why"], skipped),
-    ]
-    return _chip("F", status, text, _proof(steps, tables, "The calendars are the ones OE holds now. A past signal is judged with today's calendar.")), exceptions
+    examples = [[f"{_hm(row['bar'])} {row['side']}", entry_time(row["bar"], run.length).strftime("%m-%d %H:%M"), _WINDOW_WORD[states[row["bar"]]]] for row in rows[:EVIDENCE_ROWS]]
+    tables = [_table("Examples: the latest signals", ["Final signal", "Close (UTC)", "Result"], examples)]
+    return _chip("F", status, text, _proof(steps, tables, "The window is the one in the config now. A past signal is judged with today's window.")), exceptions
 
 
 def build_audit(ctx: chart_data.Context, req: chart_data.ViewRequest, token: str | None, *, clock: Clock = time.time) -> dict[str, Any]:
@@ -676,12 +651,10 @@ def build_audit(ctx: chart_data.Context, req: chart_data.ViewRequest, token: str
     exceptions += found
     cards, found = _cards(run, finals)
     exceptions += found
-    rule = plan.trading_hours.rule
-    calendars = symbol_calendars(ctx, req.symbol, run.now)
-    chip_c, found = _decisions(run, expected, cards, finals, replayable, lambda bar: rule.enforce and calendars.judge(entry_time(bar, length), rule).state == OUTSIDE)
+    hours = plan.trading_hours
+    chip_c, found = _decisions(run, expected, cards, finals, replayable, lambda bar: not configuration.inside_window(hours, req.symbol, entry_time(bar, length)))
     exceptions += found
-    verdicts = {row["bar"]: calendars.judge(entry_time(row["bar"], length), rule) for row in finals}
-    chip_f, found_f = _trading_hours(run, req.symbol, finals, verdicts, calendars, rule)
+    chip_f, found_f = _trading_hours(run, req.symbol, finals, hours)
 
     wrong = sum(1 for card in cards for check in card["factors"] if check["status"] == rules.BAD)
     explained = sum(1 for card in cards for check in card["factors"] if check["status"] == rules.WARN)

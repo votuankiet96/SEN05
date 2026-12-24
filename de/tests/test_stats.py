@@ -10,8 +10,8 @@ Giá trị mong đợi được tính ĐỘC LẬP ở test (từ danh sách tí
 from __future__ import annotations
 
 import ast
+import datetime
 import fnmatch
-import json
 import re
 import time
 from collections import Counter
@@ -147,16 +147,27 @@ class StatsScenario:
         self.output.lists[FINAL_KEY].remove(stamp)
         del self.output.hashes[f"{FINAL_KEY}:{stamp}"]
 
-    def set_calendar(self, schedule: list, account: str = "ACC1") -> None:
-        """Lịch giao dịch GIẢ mà OE ghi cho US30 (cùng db3 với sổ lệnh)."""
-        updated = pd.Timestamp(self.now - 60, unit="s", tz="UTC").strftime("%Y-%m-%d %H:%M:%S")
-        record = {"schema": 1, "broker_symbol": "US30", "trading_mode": "ENABLED", "time_zone": "UTC", "schedule": schedule, "holidays": [], "updated_at": updated}
-        self.ledger.hashes.setdefault("L_SCHEDULE_US30", {})[account] = json.dumps(record)
-
-    def enforce(self) -> None:
+    def set_hours(self, *, enabled: bool = False, start: str | None = None, end: str | None = None, exempt: tuple[str, ...] | None = None) -> None:
+        """Đổi ``GLOBAL:TRADING_HOURS`` của plan (không đụng Redis giả): cùng một ``inside_window`` phán cả live lẫn thống kê."""
         settings = self.plan.trading_hours
-        plan_on = replace(self.plan, trading_hours=replace(settings, rule=replace(settings.rule, enforce=True)))
-        self.context = chart_data.Context(7, plan_on, self.context.connect)
+        changes: dict = {"enabled": enabled}
+        if start is not None:
+            changes["start"] = datetime.time.fromisoformat(start)
+        if end is not None:
+            changes["end"] = datetime.time.fromisoformat(end)
+        if exempt is not None:
+            changes["exempt"] = exempt
+        self.plan = replace(self.plan, trading_hours=replace(settings, **changes))
+        self.context = chart_data.Context(7, self.plan, self.context.connect)
+
+    def window_without_any_close(self) -> tuple[str, str]:
+        """Một cửa sổ một phút mà KHÔNG nến phát nào của ``fires`` đóng trong đó: mọi tín hiệu cuối ở NGOÀI cửa sổ đó."""
+        closes = {(fire["bartime"] + TEN).time() for fire in self.fires}
+        for minute in range(1, 1439):
+            start, end = datetime.time(minute // 60, minute % 60), datetime.time((minute + 1) // 60, (minute + 1) % 60)
+            if not any(start <= close < end for close in closes):
+                return start.strftime("%H:%M"), end.strftime("%H:%M")
+        raise AssertionError("no free minute")
 
     def stats(self, now: float | None = None) -> dict:
         return stats_data.build_stats(self.context, clock=lambda: self.now if now is None else now, log_dir=self.log_dir)
@@ -411,7 +422,7 @@ def test_an_order_row_reads_the_earliest_leg_time_and_every_status() -> None:
 def test_each_published_signal_is_looked_up_in_the_oe_ledger(scn: StatsScenario) -> None:
     out = scn.stats()
     n = len(scn.fires)
-    assert out["total"]["oe"] == {"onTime": n - 2, "late": 1, "expired": 0, "early": 0, "missing": 1, "closed": 0, "held": 0, "waiting": 0, "notFollowed": 0}
+    assert out["total"]["oe"] == {"onTime": n - 2, "late": 1, "expired": 0, "early": 0, "missing": 1, "held": 0, "waiting": 0, "notFollowed": 0}
     assert out["oe"]["accounts"] == 2 and out["oe"]["ledgerAccounts"] == 2 and out["oe"]["notFollowed"] == []
     assert out["oe"]["firstDelay"]["n"] == n - 1 and out["oe"]["slowestDelay"]["max"] == pytest.approx(25.0, abs=0.05)
     assert out["oe"]["statuses"] == {"CLOSED": 2 * n}   # n dòng lệnh (hai ở fires[0], một ở mỗi tín hiệu còn lại trừ fires[2]), mỗi dòng hai chân đã đóng
@@ -766,43 +777,37 @@ def test_a_missing_order_names_the_accounts_that_could_skip_and_the_ones_that_sh
     assert "1 of 2 account(s) still held a SELL position, so they could skip." in item["why"] and "1 of 2 account(s) held no position, so OE should have opened one." in item["why"]
 
 
-# -- giờ giao dịch (lịch OE ghi) ------------------------------------------------------------------------------------------------------------------
-
-CLOSED_ALL_WEEK, OPEN_ALL_WEEK = [[0, 1]], [[0, 7 * 86400]]
+# -- giờ giao dịch (cửa sổ UTC cố định, Pha 3) -------------------------------------------------------------------------------------------------
 
 
-def test_without_a_calendar_nothing_is_judged(scn: StatsScenario) -> None:
+def test_the_counts_inside_and_outside_are_shown_while_the_switch_is_off(scn: StatsScenario) -> None:
     out = scn.stats()
     hours = out["hours"]
-    assert (hours["enforce"], hours["openMarginSeconds"], hours["closeMarginSeconds"]) == (False, 3600, 3600)
-    assert hours["unknown"] == out["total"]["published"] and hours["inside"] == hours["outside"] == 0
-    assert [(row["symbol"], row["accounts"]) for row in hours["symbols"]] == [("BTCUSD", 0), ("US30", 0)]
-    assert {row["window"] for row in out["rows"] if row["finalBar"]} == {"unknown"} and out["total"]["oe"]["closed"] == 0 and out["total"]["oe"]["missing"] == 1
+    assert (hours["enabled"], hours["start"], hours["end"]) == (False, "00:00", "21:00")
+    assert hours["inside"] + hours["outside"] == out["total"]["published"] and {row["window"] for row in out["rows"] if row["finalBar"]} <= {"allowed", "outside"}
+    assert [(row["symbol"], row["exempt"]) for row in hours["symbols"]] == [("BTCUSD", True), ("US30", False)]
+    assert out["total"]["oe"]["missing"] == 1 and "closed" not in out["total"]["oe"] and "closed" not in out["oeText"]  # không còn lịch OE nên không còn trạng thái "thị trường đóng"
 
 
-def test_a_signal_without_order_while_every_calendar_says_closed_is_not_a_failure(scn: StatsScenario) -> None:
-    scn.set_calendar(CLOSED_ALL_WEEK)
+def test_every_signal_closing_outside_the_window_is_counted_outside(scn: StatsScenario) -> None:
+    start, end = scn.window_without_any_close()
+    scn.set_hours(start=start, end=end)
     out = scn.stats()
-    assert out["total"]["oe"]["closed"] == 1 and out["total"]["oe"]["missing"] == 0 and not [item for item in out["attention"] if item["level"] == "bad"]
-    assert out["oeText"]["closed"]["title"] == "Market closed at the broker"
-    row = next(row for row in out["rows"] if row["oe"] == "closed")
-    assert row["finalBar"] == stamp_of(scn.fires[2]["bartime"]) and row["window"] == "outside" and row["windowWhy"].startswith("ACC1:closed(")
     us30 = next(item for item in out["hours"]["symbols"] if item["symbol"] == "US30")
-    assert (us30["accounts"], us30["outside"], us30["inside"]) == (1, out["total"]["published"], 0)
+    assert (us30["outside"], us30["inside"]) == (out["total"]["published"], 0) and {row["window"] for row in out["rows"] if row["finalBar"]} == {"outside"}
 
 
-def test_a_missing_order_stays_a_failure_when_only_some_calendars_say_closed(scn: StatsScenario) -> None:
-    scn.set_calendar(CLOSED_ALL_WEEK, "ACC1")
-    scn.set_calendar(OPEN_ALL_WEEK, "ACC2")
+def test_an_exempt_symbol_is_always_inside(scn: StatsScenario) -> None:
+    start, end = scn.window_without_any_close()
+    scn.set_hours(start=start, end=end, exempt=("US30",))
     out = scn.stats()
-    assert out["total"]["oe"]["missing"] == 1 and out["total"]["oe"]["closed"] == 0
-    assert "The calendar of 1 of 2 account(s) says the market was closed then." in missing_item(out)["why"]
+    us30 = next(item for item in out["hours"]["symbols"] if item["symbol"] == "US30")
+    assert (us30["inside"], us30["outside"], us30["exempt"]) == (out["total"]["published"], 0, True)
 
 
-def test_signals_inside_the_hours_are_counted_as_inside(scn: StatsScenario) -> None:
-    scn.set_calendar(OPEN_ALL_WEEK)
+def test_a_missing_order_stays_a_failure_and_names_no_calendar(scn: StatsScenario) -> None:
     out = scn.stats()
-    assert out["hours"]["inside"] == out["total"]["published"] and out["hours"]["outside"] == 0 and out["total"]["oe"]["missing"] == 1
+    assert out["total"]["oe"]["missing"] == 1 and "calendar" not in missing_item(out)["why"]
 
 
 def test_a_raw_signal_blocked_by_the_rule_is_named_so_only_while_the_rule_is_on(scn: StatsScenario) -> None:
@@ -810,14 +815,14 @@ def test_a_raw_signal_blocked_by_the_rule_is_named_so_only_while_the_rule_is_on(
     scn.remove_final(fire)
     for account in scn.accounts:
         scn.remove_order(fire, account)
-    scn.set_calendar(CLOSED_ALL_WEEK)
+    start, end = scn.window_without_any_close()
+    scn.set_hours(start=start, end=end)
     off = scn.stats()["total"]["reasons"]
     assert off["unexplained"] == 1 and off["tradingHour"] == 0
-    scn.enforce()
+    scn.set_hours(enabled=True, start=start, end=end)
     out = scn.stats()
-    assert out["total"]["reasons"]["tradingHour"] == 1 and out["total"]["reasons"]["unexplained"] == 0 and out["hours"]["enforce"] is True
+    assert out["total"]["reasons"]["tradingHour"] == 1 and out["total"]["reasons"]["unexplained"] == 0 and out["hours"]["enabled"] is True
     assert out["reasonText"]["tradingHour"]["title"] == "Outside the trading hours" and not [item for item in out["attention"] if "no late trend candle explains it" in item["text"]]
-
 
 
 def test_a_candle_cut_short_at_the_session_break_is_the_epoch_candle_of_a_trigger_closing_at_the_cut() -> None:

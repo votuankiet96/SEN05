@@ -1,6 +1,6 @@
 """Kịch bản tất định cho golden "giờ giao dịch tắt" (TASK-DE-20261223-003, bước 0): chạy ``configuration.process_decision`` cho ma_cross (M10) và combo (M30)
 trên BTCUSD và US30, tín hiệu đóng nến ở trong và ngoài [00:00, 21:00) UTC, kể cả mốc 20:50, 21:00, 00:00 và một tín hiệu quá hạn. ``now`` cố định theo từng ca, ``changed_at=None``.
-Kết quả mỗi ca = số tín hiệu ghi, các LIST, các HASH và số lệnh ghi vào db đầu ra; KHÔNG gồm dòng log. ``hours`` chỉ để bản ec52eca dựng HourGate giả; bản mới gọi không có ``hours``."""
+Kết quả mỗi ca = số tín hiệu ghi, các LIST, các HASH và số lệnh ghi vào db đầu ra; KHÔNG gồm dòng log. Golden sinh ở ec52eca (có HourGate giả); từ 3a-1 không còn HourGate nên kịch bản chạy không có cổng nào."""
 
 from __future__ import annotations
 
@@ -54,8 +54,11 @@ def _trend(close: pd.Timestamp, frame: pd.Timedelta, side: int) -> pd.DataFrame:
     return pd.DataFrame({"bartime": opens, "close_time": opens + frame, "trend_bias": [float(side)] * 2})
 
 
-def _run_case(strategy: str, symbol: str, opened: str, after: int, hours=None) -> dict:
-    plan = parse_legacy(with_combo(shared_config()), configuration_servers())
+def _run_case(strategy: str, symbol: str, opened: str, after: int, trading_hours: dict | None = None) -> dict:
+    config = with_combo(shared_config())
+    if trading_hours is not None:
+        config["trading_hours"] = trading_hours
+    plan = parse_legacy(config, configuration_servers())
     job = configuration.build_decision_job(plan, local_config())
     registration = next(r for r in job.registrations if r.symbol == symbol and r.strategy == strategy)
     frame = FRAME[strategy]
@@ -72,10 +75,9 @@ def _run_case(strategy: str, symbol: str, opened: str, after: int, hours=None) -
     now = (close + pd.Timedelta(seconds=after)).tz_localize("UTC")
     clock = FakeClock()
     waits = TrendWaits(clock)
-    kwargs = {} if hours is None else {"hours": hours}
-    published = configuration.process_decision(job, strategies, trends, candles, writer, registration, now, waits, changed_at=None, **kwargs)
+    published = configuration.process_decision(job, strategies, trends, candles, writer, registration, now, waits, changed_at=None)
     clock.now += 3600.0
-    published += configuration.process_decision(job, strategies, trends, candles, writer, registration, now, waits, changed_at=None, **kwargs)
+    published += configuration.process_decision(job, strategies, trends, candles, writer, registration, now, waits, changed_at=None)
     return {"published": published, "lists": client.lists, "hashes": client.hashes, "writes": len(client.calls)}
 
 
@@ -85,11 +87,10 @@ def configuration_servers() -> dict:
     return SERVERS
 
 
-def run_scenario(hours_factory=None) -> dict:
-    """Toàn bộ kịch bản. ``hours_factory(symbol)`` trả về HourGate cho từng ca (None: không truyền ``hours``). Trả về dict khoá ``strategy|symbol|mở|giây`` đã sắp xếp, nối được JSON."""
+def run_scenario(trading_hours: dict | None = None) -> dict:
+    """Toàn bộ kịch bản với khối ``trading_hours`` của config (None: mặc định, công tắc TẮT). Trả về dict khoá ``strategy|symbol|mở|giây`` đã sắp xếp, nối được JSON."""
     out = {}
     for strategy, opened, after in CASES:
         for symbol in SYMBOLS:
-            hours = None if hours_factory is None else hours_factory(symbol)
-            out[f"{strategy}|{symbol}|{opened}|{after}"] = _run_case(strategy, symbol, opened, after, hours)
+            out[f"{strategy}|{symbol}|{opened}|{after}"] = _run_case(strategy, symbol, opened, after, trading_hours)
     return json.loads(json.dumps(out, sort_keys=True))

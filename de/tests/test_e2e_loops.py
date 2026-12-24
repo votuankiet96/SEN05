@@ -36,7 +36,7 @@ configuration.load_bootstrap = lambda path=None: configuration._bootstrap(config
 from de.src import main
 raise SystemExit(main.main(sys.argv[1:]))
 """
-CANDLE_DB, OUTPUT_DB, SCHEDULE_DB = 1, 2, 3
+CANDLE_DB, OUTPUT_DB = 1, 2
 MA_PARAMS = {"fast_ma": 13, "slow_ma": 34, "macd_fast": 5, "macd_slow": 25, "macd_signal": 5}
 TRIGGER = "TRIGGER:MACROSS_US30_M10"
 STAMP = "%Y-%m-%d %H:%M:%S"
@@ -58,7 +58,7 @@ class Harness:
         self.logs = tmp_path / "logs"
         self.yaml = tmp_path / "bootstrap.yaml"
         self.procs: dict[str, subprocess.Popen] = {}
-        self.db = {number: redis.Redis(host="127.0.0.1", port=server.port, db=number, decode_responses=True) for number in (0, CANDLE_DB, OUTPUT_DB, SCHEDULE_DB)}
+        self.db = {number: redis.Redis(host="127.0.0.1", port=server.port, db=number, decode_responses=True) for number in (0, CANDLE_DB, OUTPUT_DB)}
 
     def env(self) -> dict[str, str]:
         return {**os.environ, "DE_TEST_LOG_DIR": str(self.logs), "DE_TEST_YAML": str(self.yaml), "PYTHONPATH": str(ROOT)}
@@ -99,7 +99,6 @@ def e2e_documents(port: int) -> dict:
     legacy["redis"]["reconnect_delay_seconds"] = 1
     legacy["strategies"]["ma_cross"].update(trend={"macd": "M30"}, validity_seconds=3600)
     legacy["trends"].pop("sma20")
-    legacy["trading_hours"].update(server="tmp", db=SCHEDULE_DB)
     legacy["redis"].update(servers={"tmp": {"host": "127.0.0.1", "port": port, "password": ""}}, store={**STORE, "server": "tmp"})
     from de.src import migrate_config
 

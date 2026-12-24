@@ -18,8 +18,8 @@ Mô tả:
          * runner, mỗi tên chiến lược hoặc yếu tố một tiến trình: nến của nguồn -> chạy hàm đã đăng ký (``detect`` của file chiến lược, hoặc hàm ``bias_<type>``) -> kết quả vào db0 (``process_module``);
          * publisher, MỘT tiến trình: kết quả chiến lược và các yếu tố ở db0 + nến khung trigger -> luật epoch, dời, hủy, hạn chờ nến trend (decision_engine.TrendWaits) -> tín hiệu cuối vào db0 và báo kênh (``process_decision``).
        Các tiến trình chỉ trao đổi qua Redis; chết hay restart tiến trình này không kéo theo tiến trình kia.
-    4. QUY CHUẨN GIỜ GIAO DỊCH (``trading_hours``, 2026-12-03): trước khi ghi một tín hiệu cuối, publisher hỏi lịch OE ghi cho symbol (trading_hour.py) và áp biên mở/đóng cửa (``HourGate``): ``enforce`` bật thì bỏ tín hiệu ngoài cửa
-       sổ, tắt thì chỉ ghi log. Không có lịch thì tín hiệu vẫn ra như thường.
+    4. GIỜ GIAO DỊCH (``GLOBAL:TRADING_HOURS``, Pha 3): một công tắc ``enabled`` (mặc định và hiện giữ false) và cửa sổ UTC ``[start, end)`` tính theo giờ ĐÓNG nến phát; ngoài cửa sổ (công tắc bật, symbol không nằm trong ``exempt_symbols``) tín hiệu bị bỏ.
+       MỘT hàm ``inside_window`` phán; DE không còn đọc lịch OE.
 
 Không giữ logic tín hiệu hay quyết định nào: chỉ diễn giải config, nối các file lại với nhau và chạy vòng lặp.
 """
@@ -37,7 +37,7 @@ import sys
 import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
+from datetime import time as clock_time
 from pathlib import Path
 from typing import Any
 
@@ -51,7 +51,6 @@ from de.src.data_engine import (
     CandleClose,
     DataEngine,
     Pair,
-    ScheduleReader,
     pair_list_key,
 )
 from de.src.de_module import trend as trend_module
@@ -79,8 +78,6 @@ from de.src.redis_connector import (
     read_clusters,
     read_version,
 )
-from de.src.trading_hour import OUTSIDE, Rule, read_calendars
-from de.src.trading_hour import UNKNOWN as HOURS_UNKNOWN
 from de.src.util import (
     SIDES,
     SUPPORTED_ORDER_TYPES,
@@ -220,7 +217,6 @@ _SECTION_OF_LABEL = {"TRIGGER": "triggers", "MODULE": "modules", "DEPLOY": "depl
 COLD_FIELDS: dict[str, tuple[str, ...]] = {
     "GLOBAL:OUTPUT": ("server", "db", "key_trend", "key_raw", "key_final", "side_BUY", "side_SELL"),
     "GLOBAL:CANDLES": ("server", "db", "key_prefix", "symbols", "timeframes"),
-    "GLOBAL:TRADING_HOURS": ("server", "db", "key_prefix"),  # nơi OE ghi lịch giao dịch (PA H1)
 }  # trường LẠNH (DE_DESIGN mục 5): đổi chúng cần dừng TẤT CẢ tiến trình; ``--config-set`` từ chối, tiến trình đang chạy mà thấy chúng đổi thì dừng với ``config_error``
 _INT_TEXT = re.compile(r"-?\d+")
 _FLOAT_TEXT = re.compile(r"-?\d+\.\d+")
@@ -292,7 +288,7 @@ def _store_client(store: dict[str, Any]) -> redis.Redis:
     return make_client(host=store["host"], port=store["port"], password=store["password"], db=store["db"])
 
 
-def load_config(path: Path = CONFIG_PATH, *, replace: bool = False, client: redis.Redis | None = None) -> int:
+def load_config(path: Path = CONFIG_PATH, *, replace: bool = False, yes: bool = False, client: redis.Redis | None = None) -> int:
     """``main --load-config``: nạp các cụm của MỘT file (de_config.yaml hoặc file ``--config-export``) lên Redis, sau khi kiểm đầy đủ (``parse_plan``): sai thì raise và không có gì lên Redis. Redis đã có cụm thì cần ``replace``
     (xoá cụm cũ rồi ghi cụm mới); không thì RuntimeError. Server Redis lấy từ phần ``redis`` của chính file, nếu không có thì từ de_config.yaml. CHANGED liệt kê đúng các cụm đã nạp. Trả về số phiên bản."""
     file_config = load_yaml(path)
@@ -304,10 +300,26 @@ def load_config(path: Path = CONFIG_PATH, *, replace: bool = False, client: redi
     try:
         if not replace and read_version(connection, store["key_prefix"]) is not None:
             raise RuntimeError("Redis already holds config clusters: --load-config needs --replace to overwrite them")
+        if _hours_enabled(document) and not yes and not _hours_enabled_on_redis(connection, store["key_prefix"]):
+            raise ConfigRefused(f"the file sets {_HOURS_LABEL} enabled=true while Redis has it off or unset: {_HOURS_ON_TEXT}; nothing loaded; repeat with --yes if that is intended")
         return edit_clusters(connection, store["key_prefix"], doc_to_clusters(document), replace=True)
     finally:
         if client is None:
             connection.close()
+
+
+_HOURS_LABEL = "GLOBAL:TRADING_HOURS"
+_HOURS_ON_TEXT = "turning it on drops every signal whose bar closes outside [start, end) UTC, for symbols not in exempt_symbols, and publishes nothing in its place (FLAT is not built); it is the Owner's D3 act (TASK-DE-20261223-003 section 7)"
+
+
+def _hours_enabled(document: dict[str, Any]) -> bool:
+    block = document.get("global", {}).get("trading_hours", {})
+    return isinstance(block, dict) and block.get("enabled") is True
+
+
+def _hours_enabled_on_redis(client: redis.Redis, prefix: str) -> bool:
+    snapshot = read_clusters(client, prefix)
+    return snapshot is not None and snapshot[1].get(_HOURS_LABEL, {}).get("enabled") == "true"
 
 
 def fetch_plan(local: dict[str, Any], *, client: redis.Redis | None = None) -> tuple[int, Plan]:
@@ -422,7 +434,7 @@ class Plan:
     price_decimals: dict[str, int]
     trading_hours: TradingHours
     cold: dict[str, str] = field(default_factory=dict)  # giá trị các trường lạnh (``COLD_FIELDS``): tiến trình đang chạy so với ảnh chụp mới, khác thì dừng (K3)
-    changed_at: dict[str, pd.Timestamp] = field(default_factory=dict)  # ``_changed_at`` (giờ Redis) của từng cụm: id cụm TRIGGER/DEPLOY/MODULE, và GLOBAL:WARMUP, GLOBAL:CANDLES
+    changed_at: dict[str, pd.Timestamp] = field(default_factory=dict)  # ``_changed_at`` (giờ Redis) của từng cụm: id cụm TRIGGER/DEPLOY/MODULE, và GLOBAL:WARMUP, GLOBAL:CANDLES, GLOBAL:TRADING_HOURS
     cfgs: dict[Pair, str] = field(default_factory=dict)  # dấu vân tay ``cfg`` của từng cụm đang chạy: Pair(symbol, khung, TOKEN) -> 16 hex (``fingerprint``); runner ghi nó vào hàng, mọi bộ đọc lọc theo nó
 
     def trend(self, name: str, symbol: str, frame: str) -> TrendFactor:
@@ -440,10 +452,20 @@ class Plan:
 
 @dataclass(frozen=True)
 class TradingHours:
-    """``trading_hours`` đã kiểm: ``source`` là nơi OE ghi lịch giao dịch (host, port, password, db, key_prefix) và ``rule`` là quy chuẩn áp (trading_hour.Rule)."""
+    """``GLOBAL:TRADING_HOURS`` đã kiểm (Pha 3): công tắc ``enabled`` (mặc định và hiện giữ ``False``), cửa sổ UTC ``[start, end)`` và các symbol ``exempt`` (không bao giờ bị chặn). Không có nơi nào lạnh: mọi trường nóng."""
 
-    source: dict[str, Any]
-    rule: Rule
+    enabled: bool
+    start: clock_time
+    end: clock_time
+    exempt: tuple[str, ...]
+
+
+def inside_window(hours: TradingHours, symbol: str, close_time: Any) -> bool:
+    """HÀM DUY NHẤT phán giờ giao dịch (publisher, thống kê, audit và test cùng gọi nó): True khi công tắc tắt, symbol được miễn, hoặc giờ trong ngày (UTC) của ``close_time`` (giờ ĐÓNG nến phát = ``valid_from``) nằm trong ``[start, end)``. Giờ đúng bằng ``end`` là NGOÀI, đúng bằng ``start`` là TRONG."""
+    if not hours.enabled or symbol.upper() in hours.exempt:
+        return True
+    moment = as_utc(close_time).time()
+    return hours.start <= moment < hours.end
 
 
 def _name(raw: object, path: str) -> str:
@@ -649,18 +671,33 @@ def _price_decimals(block: dict[str, Any], operating: tuple[str, ...]) -> dict[s
     return decimals
 
 
-def _trading_hours(block: Any, servers: dict[str, dict[str, Any]]) -> TradingHours:
-    """Cụm ``GLOBAL:TRADING_HOURS`` (bắt buộc, đủ bảy trường, Pha 3 sẽ thay): ``server``, ``db``, ``key_prefix`` của nơi OE ghi lịch; ``open_margin_seconds``, ``close_margin_seconds`` (>= 0), ``max_age_seconds`` (>= 1) và ``enforce`` (true/false)."""
+OLD_HOUR_FIELDS = ("server", "db", "key_prefix", "open_margin_seconds", "close_margin_seconds", "max_age_seconds", "enforce")
+_CLOCK_TEXT = re.compile(r"([01]\d|2[0-3]):([0-5]\d)")
+
+
+def _clock(cfg: dict[str, Any], key: str, label: str) -> clock_time:
+    value = require(cfg, key, f"{label}.{key}")
+    match = _CLOCK_TEXT.fullmatch(value) if isinstance(value, str) else None
+    if match is None:
+        raise ValueError(f"de_config.yaml: '{label}.{key}' must be a quoted UTC time \"HH:MM\" (00:00 to 23:59), got {value!r}")
+    return clock_time(int(match.group(1)), int(match.group(2)))
+
+
+def _trading_hours(block: Any) -> TradingHours:
+    """Cụm ``GLOBAL:TRADING_HOURS`` (bắt buộc, đủ bốn trường): ``enabled`` (true/false), ``start`` và ``end`` (giờ UTC ``"HH:MM"``, ``end`` sau ``start``, không vắt qua nửa đêm), ``exempt_symbols`` (danh sách tên viết hoa, không trùng; KHÔNG đối chiếu với symbol nguồn nến nuôi). Bảy trường cũ (Pha 1-2) bị từ chối kèm chỉ dẫn."""
     label = "GLOBAL:TRADING_HOURS"
-    cfg = _fields(block, label, ("server", "db", "key_prefix", "open_margin_seconds", "close_margin_seconds", "max_age_seconds", "enforce"))
-    prefix = str(cfg["key_prefix"]).strip()
-    if not prefix:
-        raise ValueError(f"de_config.yaml: '{label}.key_prefix' must be configured")
-    rule = Rule(
-        open_margin=timedelta(seconds=_int(cfg, "open_margin_seconds", label, 0)), close_margin=timedelta(seconds=_int(cfg, "close_margin_seconds", label, 0)),
-        max_age=timedelta(seconds=_int(cfg, "max_age_seconds", label, 1)), enforce=_flag(cfg, "enforce", label),
-    )
-    return TradingHours({**_endpoint(servers, cfg["server"], f"{label}.server"), "db": _int(cfg, "db", label, 0), "key_prefix": prefix}, rule)
+    if isinstance(block, dict):
+        old = [name for name in OLD_HOUR_FIELDS if name in block]
+        if old:
+            raise ValueError(f"de_config.yaml: '{label}' has the old field(s) {', '.join(old)}: the OE schedule is no longer read; use enabled, start, end, exempt_symbols (python -m de.src.migrate_config rewrites the cluster)")
+    cfg = _fields(block, label, ("enabled", "start", "end", "exempt_symbols"))
+    start, end = _clock(cfg, "start", label), _clock(cfg, "end", label)
+    if end <= start:
+        raise ValueError(f"de_config.yaml: '{label}.end' ({cfg['end']}) must be after '{label}.start' ({cfg['start']}); a window past midnight is not supported")
+    exempt = cfg["exempt_symbols"]
+    if not isinstance(exempt, list) or any(not isinstance(item, str) or not re.fullmatch(r"[A-Z0-9]+", item) for item in exempt) or len(set(exempt)) != len(exempt):
+        raise ValueError(f"de_config.yaml: '{label}.exempt_symbols' must be a list of unique upper-case symbol names (it may be empty)")
+    return TradingHours(_flag(cfg, "enabled", label), start, end, tuple(exempt))
 
 
 @dataclass(frozen=True)
@@ -775,7 +812,7 @@ def _deploy(
 
 
 def _changed_at(config: dict[str, Any]) -> dict[str, pd.Timestamp]:
-    """``_changed_at`` của các cụm có trường này (cụm ghi bởi script sửa, giờ Redis ``TIME``): id cụm (TRIGGER và DEPLOY cùng id thì lấy mốc muộn hơn), cùng ``GLOBAL:WARMUP`` và ``GLOBAL:CANDLES`` (nằm trong dấu vân tay)."""
+    """``_changed_at`` của các cụm có trường này (cụm ghi bởi script sửa, giờ Redis ``TIME``): id cụm (TRIGGER và DEPLOY cùng id thì lấy mốc muộn hơn), cùng ``GLOBAL:WARMUP``, ``GLOBAL:CANDLES`` (nằm trong dấu vân tay) và ``GLOBAL:TRADING_HOURS`` (không nằm trong dấu vân tay nhưng đổi luật phát)."""
     found: dict[str, pd.Timestamp] = {}
 
     def note(key: str, block: Any) -> None:
@@ -783,7 +820,7 @@ def _changed_at(config: dict[str, Any]) -> dict[str, pd.Timestamp]:
             stamp = pd.Timestamp(float(block["_changed_at"]), unit="s", tz="UTC")
             found[key] = max(found[key], stamp) if key in found else stamp
 
-    for name in ("warmup", "candles"):
+    for name in ("warmup", "candles", "trading_hours"):
         note(f"GLOBAL:{name.upper()}", config.get("global", {}).get(name))
     for section in ("triggers", "modules", "deploys"):
         for cluster_id, block in (config.get(section) or {}).items():
@@ -893,7 +930,7 @@ def parse_plan(config: dict[str, Any], servers: dict[str, dict[str, Any]]) -> Pl
         strategies=strategies,
         modules=running,
         price_decimals=_price_decimals(live, operating),
-        trading_hours=_trading_hours(require(glob, "trading_hours", "global.trading_hours"), servers),
+        trading_hours=_trading_hours(require(glob, "trading_hours", "global.trading_hours")),
         cfgs=cfgs,
         cold=cold_values(config),
         changed_at=_changed_at(config),
@@ -943,8 +980,7 @@ class DecisionJob:
     trend_pairs: tuple[Pair, ...]
     sink: dict[str, Any]
     store: dict[str, Any]
-    schedule_source: dict[str, Any]
-    hour_rule: Rule
+    hours: TradingHours
     changed_at: dict[str, pd.Timestamp]  # ``_changed_at`` của các cụm mà các ô phụ thuộc (quy tắc D1(a))
 
 
@@ -1037,8 +1073,7 @@ def build_decision_job(plan: Plan, local: dict[str, Any]) -> DecisionJob:
             "key_prefix": output["signal_prefix"], "price_decimals": plan.price_decimals, "default_price_decimals": output["default_price_decimals"], **plan.timeouts,
         },
         store=local["store"],
-        schedule_source={**plan.trading_hours.source, **plan.timeouts},
-        hour_rule=plan.trading_hours.rule,
+        hours=plan.trading_hours,
         changed_at={key: stamp for key, stamp in plan.changed_at.items() if key in {name for registration in book for name in cluster_ids(registration)}},
     )
 
@@ -1128,74 +1163,11 @@ def _confirm_epoch(registration: Registration, claims: Sequence[Claim], candle_e
         )
 
 
-_HOUR_BOOK_LIMIT = 5000  # số phán quyết giờ giao dịch giữ trong bộ nhớ trước khi bỏ các phán quyết cũ hơn hai ngày
-
-
-def _utc_datetime(value: Any) -> datetime:
-    return datetime.fromtimestamp(as_utc(value).timestamp(), tz=timezone.utc)
-
-
-class HourGate:
-    """Cổng giờ giao dịch của publisher. Mỗi tín hiệu cuối còn hạn được phán MỘT lần theo lịch OE ghi (trading_hour.py), tại giờ ĐÓNG nến phát (lúc vào lệnh sớm nhất). ``rule.enforce`` bật: ngoài cửa sổ thì không ghi tín hiệu (bỏ hẳn,
-    không hoãn; tín hiệu thô và quyết định của engine không đổi), ``event=signal_blocked_trading_hour``; tắt: vẫn ghi, ``event=trading_hour_outside``. Không biết (chưa có lịch dùng được, hoặc đọc lỗi): ghi như thường và cảnh báo
-    ``event=trading_hour_unknown`` một lần mỗi symbol; khi symbol có lịch thì ghi ``event=trading_hour_calendar`` một lần. Sổ phán quyết chỉ ở bộ nhớ, sống qua lần nối lại Redis; ``reader`` là bộ đọc lịch của lần nối hiện tại."""
-
-    def __init__(self, rule: Rule) -> None:
-        self.rule = rule
-        self.reader: Any = None
-        self._verdicts: dict[tuple[str, str, str, pd.Timestamp], str] = {}
-        self._known: dict[str, bool] = {}  # symbol -> đã báo là có lịch (True) hay không biết (False)
-
-    def holds(self, registration: Registration, row: pd.Series, validity_seconds: int, now: pd.Timestamp) -> bool:
-        """True khi tín hiệu ở dòng ``row`` KHÔNG được ghi. Tín hiệu đã quá hạn thì không phán (SignalWriter xử lý như cũ)."""
-        opened = pd.Timestamp(row["bartime"])
-        entry, expires = signal_window(registration.trigger_length, opened, validity_seconds)
-        if as_utc(now) >= expires:
-            return False
-        key = (registration.strategy, registration.symbol, registration.trigger_tf, opened)
-        state = self._verdicts.get(key)
-        if state is None:
-            if len(self._verdicts) >= _HOUR_BOOK_LIMIT:
-                self._verdicts = {kept: value for kept, value in self._verdicts.items() if kept[3] >= opened - pd.Timedelta(days=2)}
-            state = self._verdicts[key] = self._judge(registration, opened, entry, now)
-        return self.rule.enforce and state == OUTSIDE
-
-    def _judge(self, registration: Registration, opened: pd.Timestamp, entry: pd.Timestamp, now: pd.Timestamp) -> str:
-        symbol = registration.symbol
-        try:
-            calendars = read_calendars(self.reader.read(symbol), now=_utc_datetime(now), max_age=self.rule.max_age)
-            verdict = calendars.judge(_utc_datetime(entry), self.rule)
-        except Exception as exc:  # noqa: BLE001 -- lịch không bao giờ được làm mất tín hiệu hay làm chết publisher
-            self._announce(symbol, False, f"read_failed:{type(exc).__name__}", ())
-            return HOURS_UNKNOWN
-        if verdict.state == HOURS_UNKNOWN:
-            self._announce(symbol, False, "no_usable_calendar" if verdict.ignored else "no_calendar", verdict.ignored)
-            return HOURS_UNKNOWN
-        self._announce(symbol, True, str(verdict.judged), verdict.ignored)
-        if verdict.state == OUTSIDE:
-            LOGGER.info(
-                "event=%s strategy=%s symbol=%s timeframe=%s bartime=%s entry=%s judged=%d blocking=%s",
-                "signal_blocked_trading_hour" if self.rule.enforce else "trading_hour_outside", registration.strategy, symbol, registration.trigger_tf, opened.strftime(STAMP_FORMAT),
-                _utc_datetime(entry).strftime(STAMP_FORMAT), verdict.judged, ";".join(verdict.blocking).replace(" ", "_"),
-            )
-        return verdict.state
-
-    def _announce(self, symbol: str, known: bool, detail: str, ignored: tuple[str, ...]) -> None:
-        if self._known.get(symbol) == known:
-            return
-        self._known[symbol] = known
-        skipped = ";".join(ignored).replace(" ", "_") or "-"
-        if known:
-            LOGGER.info("event=trading_hour_calendar symbol=%s accounts=%s ignored=%s enforce=%s", symbol, detail, skipped, self.rule.enforce)
-        else:
-            LOGGER.warning("event=trading_hour_unknown symbol=%s reason=%s ignored=%s enforce=%s", symbol, detail, skipped, self.rule.enforce)
-
-
 def cluster_ids(registration: Registration) -> tuple[str, ...]:
     """Id các cụm mà một ô quyết định phụ thuộc: cụm TRIGGER/DEPLOY của chiến lược (cùng một id), cụm MODULE của từng yếu tố tham chiếu, dạng ``<TOKEN>_<SYMBOL>_<KHUNG>`` (id trần, không có loại TRIGGER/DEPLOY/MODULE: TRIGGER và DEPLOY cùng id gộp làm một, lấy mốc muộn hơn). Khác với khoá của CHANGED, vốn có loại (``TRIGGER:<id>``)."""
     ids = [f"{module_token(registration.strategy)}_{registration.symbol}_{registration.trigger_tf}"]
     ids += [f"{module_token(ref.name)}_{registration.symbol}_{ref.timeframe}" for ref in registration.refs]
-    return (*ids, "GLOBAL:WARMUP", "GLOBAL:CANDLES")  # hai cụm GLOBAL nằm trong dấu vân tay nên cũng cắt mốc
+    return (*ids, "GLOBAL:WARMUP", "GLOBAL:CANDLES", "GLOBAL:TRADING_HOURS")  # WARMUP và CANDLES nằm trong dấu vân tay; TRADING_HOURS thì không (không tính lại hàng nào) nhưng đổi luật nên cũng cắt mốc (D1(a))
 
 
 def changed_since(registration: Registration, changed_at: Mapping[str, pd.Timestamp] | None) -> pd.Timestamp | None:
@@ -1207,7 +1179,7 @@ def changed_since(registration: Registration, changed_at: Mapping[str, pd.Timest
 
 
 def process_decision(
-    job: DecisionJob, strategy_engine: Any, trend_engine: Any, candle_engine: Any, writer: Any, registration: Registration, now: pd.Timestamp, waits: TrendWaits, *, hours: HourGate | None = None,
+    job: DecisionJob, strategy_engine: Any, trend_engine: Any, candle_engine: Any, writer: Any, registration: Registration, now: pd.Timestamp, waits: TrendWaits, *,
     changed_at: Mapping[str, pd.Timestamp] | None = None,
 ) -> int:
     """Một ô quyết định cần đánh giá lại (kết quả chiến lược, một yếu tố trend hoặc nến khung trigger của nó vừa đổi): đọc kết quả chiến lược, nến khung trigger và kết quả của từng yếu tố tham chiếu, để
@@ -1243,7 +1215,13 @@ def process_decision(
         if since is not None and signal_window(registration.trigger_length, pd.Timestamp(row["bartime"]), profile.validity_seconds)[0] < since:
             LOGGER.info("event=signal_skipped reason=before_change strategy=%s symbol=%s timeframe=%s bartime=%s changed_at=%s", registration.strategy, registration.symbol, registration.trigger_tf, pd.Timestamp(row["bartime"]).strftime(STAMP_FORMAT), since.strftime(STAMP_FORMAT))
             continue
-        if hours is not None and hours.holds(registration, row, profile.validity_seconds, now):
+        opened = pd.Timestamp(row["bartime"])
+        entry, expires = signal_window(registration.trigger_length, opened, profile.validity_seconds)
+        if as_utc(now) < expires and not inside_window(job.hours, registration.symbol, entry):
+            LOGGER.info(
+                "event=signal_blocked_trading_hour strategy=%s symbol=%s timeframe=%s bartime=%s close=%s window=%s-%s",
+                registration.strategy, registration.symbol, registration.trigger_tf, opened.strftime(STAMP_FORMAT), as_utc(entry).strftime(STAMP_FORMAT), job.hours.start.strftime("%H:%M"), job.hours.end.strftime("%H:%M"),
+            )
             continue
         outcome = writer.publish(
             strategy=registration.strategy, timeframe=registration.trigger_tf, symbol=registration.symbol, row=row,
@@ -1461,7 +1439,6 @@ def run_decision_lane(
     watcher: Any,
     *,
     waits: TrendWaits,
-    hours: HourGate | None = None,
     only: frozenset[Registration] | None = None,
     now: Callable[[], pd.Timestamp] = lambda: pd.Timestamp.now(tz="UTC"),
     clock: Callable[[], float] = time.monotonic,
@@ -1474,7 +1451,7 @@ def run_decision_lane(
         engines=[strategy_engine, trend_engine, candle_engine],
         keys=job.registrations if only is None else tuple(item for item in job.registrations if item in only),
         route=lambda pair: job.routes.get(pair, ()),
-        step=lambda registration: _guarded(lambda: process_decision(job, strategy_engine, trend_engine, candle_engine, writer, registration, now(), waits, hours=hours, changed_at=job.changed_at), registration),
+        step=lambda registration: _guarded(lambda: process_decision(job, strategy_engine, trend_engine, candle_engine, writer, registration, now(), waits, changed_at=job.changed_at), registration),
         changed=lambda: bool(watcher.poll(0.0)),
         process_on_startup=job.process_on_startup or only is not None,
         wait_seconds=_DECISION_WAIT_SECONDS,
@@ -1505,29 +1482,33 @@ def _run_module_forever(job: ModuleJob, gate: ConfigGate, rerun: frozenset[Any] 
 def _run_decision_forever(job: DecisionJob, gate: ConfigGate, rerun: frozenset[Any] | None) -> None:
     """Như ``_run_module_forever`` cho publisher: nối nến của nguồn, kết quả chiến lược, kết quả các yếu tố trend (hai bộ đọc, hai tiền tố) và đầu ra ở db0 của DE, nghe các cặp của mọi ô, chạy vòng lặp mãi mãi.
     Redis đầu ra phải bật lớp 'K' + 'h' của notify-keyspace-events (thiếu thì ``check_keyspace_flags`` báo RuntimeError rõ ràng ngay lúc khởi động). Sổ cửa sổ chờ nến trend ``waits`` được tạo MỘT lần ở đây (đồng hồ thật ``time.monotonic``) nên sống qua các lần
-    nối lại Redis (mất khi tiến trình khởi động lại hoặc nạp lại config). Cổng giờ giao dịch ``hours`` cũng được tạo một lần; mỗi lần nối nó nhận bộ đọc lịch mới."""
+    nối lại Redis (mất khi tiến trình khởi động lại hoặc nạp lại config). Giờ giao dịch là ``job.hours`` (không có kết nối nào riêng); dòng ``event=trading_hours`` ghi trạng thái công tắc ngay khi khởi động."""
     waits = TrendWaits(time.monotonic)
-    hours = HourGate(job.hour_rule)
+    hours = job.hours
+    plan = getattr(gate, "plan", None)
+    fed = set(plan.source.symbols) if plan is not None else set()
+    LOGGER.info(
+        "event=trading_hours enabled=%s start=%s end=%s exempt=%s exempt_not_fed=%s", str(hours.enabled).lower(), hours.start.strftime("%H:%M"), hours.end.strftime("%H:%M"), ",".join(hours.exempt) or "-",
+        ",".join(name for name in hours.exempt if fed and name not in fed) or "-",
+    )
 
     def connect(register_part: Callable[[Any], Any]) -> tuple[Any, Any, Any, Any, Any]:
         candle_engine = register_part(DataEngine(**job.candle_source, pairs=job.candle_pairs))
         strategy_engine = register_part(DataEngine(**job.strategy_source, pairs=job.strategy_pairs))
         trend_engine = register_part(DataEngine(**job.trend_source, pairs=job.trend_pairs))
         writer = register_part(SignalWriter(**job.sink))
-        hours.reader = register_part(ScheduleReader(**job.schedule_source))
         candle_engine.ping()
         strategy_engine.ping()
         trend_engine.ping()
         writer.ping()
-        hours.reader.ping()
-        LOGGER.info("event=redis_connected candle_db=%s output_db=%s schedule_db=%s", job.candle_source["db"], job.sink["db"], job.schedule_source["db"])
+        LOGGER.info("event=redis_connected candle_db=%s output_db=%s", job.candle_source["db"], job.sink["db"])
         candle_flags, output_flags = candle_engine.check_keyspace_flags(), strategy_engine.check_keyspace_flags()
         trend_engine.check_keyspace_flags()
         subscribed = candle_engine.subscribe() + strategy_engine.subscribe() + trend_engine.subscribe()
         LOGGER.info("event=subscribed candle_flags=%s output_flags=%s patterns=%d registrations=%d", candle_flags, output_flags, subscribed, len(job.registrations))
         return strategy_engine, trend_engine, candle_engine, writer, _watcher_parts(job.store, gate, register_part)
 
-    keep_connected(connect, lambda parts: run_decision_lane(job, *parts, waits=waits, hours=hours, only=rerun), retry_delay_seconds=job.reconnect_delay_seconds)
+    keep_connected(connect, lambda parts: run_decision_lane(job, *parts, waits=waits, only=rerun), retry_delay_seconds=job.reconnect_delay_seconds)
 
 
 # -- lối vào của main.py --------------------------------------------------------------------------------------------------------------------------------
@@ -1581,14 +1562,14 @@ def run_publisher() -> int:
     return _serve(_lane_name("publisher"), build_decision_job, _run_decision_forever)
 
 
-def run_load_config(path: Path = CONFIG_PATH, *, replace: bool = False) -> int:
+def run_load_config(path: Path = CONFIG_PATH, *, replace: bool = False, yes: bool = False) -> int:
     """Nạp các cụm của MỘT file (de_config.yaml hoặc file ``--config-export``) lên Redis rồi thoát (gọi từ ``main --load-config``). Redis đã có cụm thì cần ``replace``. Các tiến trình đang chạy thấy thông báo đổi và áp dụng phần liên quan.
     Mã thoát 0 khi xong, 1 khi cấu hình sai."""
     from de.src.log import configure_logging
 
     configure_logging("INFO", "load_config")
     try:
-        version = load_config(path, replace=replace)
+        version = load_config(path, replace=replace, yes=yes)
     except (KeyError, TypeError, ValueError, RuntimeError, OSError, redis.RedisError) as exc:
         LOGGER.critical("event=config_error error=%s", exc)
         return 1
@@ -1677,6 +1658,8 @@ def config_set(client: redis.Redis, local: dict[str, Any], label: str, assignmen
     edited = {key: {**fields, **changes} if key == label else dict(fields) for key, fields in clusters.items()}
     old_plan, new_plan = _plan_of(clusters, local["servers"]), _plan_of(edited, local["servers"])
     pairs = _changed_pairs(old_plan, new_plan)
+    if label == _HOURS_LABEL and changes.get("enabled") == "true" and clusters[label].get("enabled") != "true" and not yes:
+        raise ConfigRefused(f"{_HOURS_LABEL}.enabled=true: {_HOURS_ON_TEXT}; nothing written; repeat with --yes if that is intended")
     wide = sorted(name for name in changes if _is_wide(label, name))
     if wide and not yes:
         raise ConfigRefused(
@@ -1684,7 +1667,10 @@ def config_set(client: redis.Redis, local: dict[str, Any], label: str, assignmen
             "nothing written; repeat with --yes if that is intended"
         )
     version = edit_clusters(client, prefix, {label: changes})
-    return [f"version={version} {label} " + " ".join(f"{name}={value}" for name, value in changes.items()), f"pairs with a new cfg: {pairs} of {len(new_plan.cfgs)}"]
+    lines = [f"version={version} {label} " + " ".join(f"{name}={value}" for name, value in changes.items()), f"pairs with a new cfg: {pairs} of {len(new_plan.cfgs)}"]
+    if label == _HOURS_LABEL and "enabled" not in changes and edited[label].get("enabled") == "true":
+        lines.append(f"warning: {_HOURS_LABEL} is ON: the new window applies to the next bars that close")
+    return lines
 
 
 def config_copy(client: redis.Redis, local: dict[str, Any], source: str, target: str) -> list[str]:

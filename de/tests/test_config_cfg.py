@@ -331,7 +331,7 @@ def test_D1a_nen_dong_tai_hoac_sau_changed_at_thi_phat() -> None:
 
 def test_D1a_lay_mốc_muon_nhat_trong_cac_cum_ma_o_phu_thuoc_va_bo_qua_cum_khac() -> None:
     _, registration, _ = _combo_scenario()
-    assert configuration.cluster_ids(registration) == ("COMBO_BTCUSD_M30", "MACD_BTCUSD_H1", "GLOBAL:WARMUP", "GLOBAL:CANDLES")
+    assert configuration.cluster_ids(registration) == ("COMBO_BTCUSD_M30", "MACD_BTCUSD_H1", "GLOBAL:WARMUP", "GLOBAL:CANDLES", "GLOBAL:TRADING_HOURS")
     late, early = T("2026-11-16 10:40:00", tz="UTC"), T("2026-11-16 09:00:00", tz="UTC")
     assert configuration.changed_since(registration, {"COMBO_BTCUSD_M30": early, "MACD_BTCUSD_H1": late, "SMA20_BTCUSD_M30": T("2030-01-01", tz="UTC")}) == late  # yếu tố trend đổi cũng chặn
     assert configuration.changed_since(registration, {"SMA20_BTCUSD_M30": late}) is None and configuration.changed_since(registration, None) is None

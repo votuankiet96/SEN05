@@ -10,7 +10,7 @@ nến trend sau 7 s; runner ghi kết quả 0,05 s sau Core; DE ghi tín hiệu 
 
 from __future__ import annotations
 
-import json
+import datetime
 import re
 from dataclasses import replace
 
@@ -89,19 +89,31 @@ class AuditScenario:
         put_rows(self.output, FINAL_KEY, rows)
         self.delayed = next(stamp_of(f["bartime"]) for f in self.fires if "fired +" in f["signal_reason"])
         self.same_bar = next(stamp_of(f["bartime"]) for f in self.fires if "fired +" not in f["signal_reason"])
-        self.schedules = FakeStore()
-        self.set_calendar([[0, 7 * 86400]])   # lịch GIẢ mở cả tuần: mọi tín hiệu trong giờ
-        self.stores = {("127.0.0.1", 6379, 0): self.candles, ("127.0.0.1", 6380, 0): self.output, ("127.0.0.1", 6380, 3): self.schedules}
+        self.stores = {("127.0.0.1", 6379, 0): self.candles, ("127.0.0.1", 6380, 0): self.output}
         self.context = chart_data.Context(7, self.plan, lambda endpoint, db: self.stores[(endpoint["host"], int(endpoint["port"]), db)])
+        self.set_hours(start="00:00", end="23:59")   # cửa sổ rộng: mọi tín hiệu của kịch bản đóng trong giờ (các test F tự đổi)
 
-    def set_calendar(self, schedule: list, account: str = "MC1", updated: str = "2026-01-02 09:00:00") -> None:
-        record = {"schema": 1, "broker_symbol": "US30", "trading_mode": "ENABLED", "time_zone": "UTC", "schedule": schedule, "holidays": [], "updated_at": updated}
-        self.schedules.hashes.setdefault("L_SCHEDULE_US30", {})[account] = json.dumps(record)
-
-    def enforce(self) -> None:
+    def set_hours(self, *, enabled: bool = False, start: str | None = None, end: str | None = None, exempt: tuple[str, ...] | None = None) -> None:
+        """Đổi ``GLOBAL:TRADING_HOURS`` của plan (cùng một ``inside_window`` phán cả live lẫn audit)."""
         settings = self.plan.trading_hours
-        plan_on = replace(self.plan, trading_hours=replace(settings, rule=replace(settings.rule, enforce=True)))
-        self.context = chart_data.Context(7, plan_on, self.context.connect)
+        changes: dict = {"enabled": enabled}
+        if start is not None:
+            changes["start"] = datetime.time.fromisoformat(start)
+        if end is not None:
+            changes["end"] = datetime.time.fromisoformat(end)
+        if exempt is not None:
+            changes["exempt"] = exempt
+        self.plan = replace(self.plan, trading_hours=replace(settings, **changes))
+        self.context = chart_data.Context(7, self.plan, self.context.connect)
+
+    def window_without_any_close(self) -> tuple[str, str]:
+        """Một cửa sổ một phút mà KHÔNG nến phát nào của ``fires`` đóng trong đó."""
+        closes = {(fire["bartime"] + TEN).time() for fire in self.fires}
+        for minute in range(1, 1439):
+            start, end = datetime.time(minute // 60, minute % 60), datetime.time((minute + 1) // 60, (minute + 1) % 60)
+            if not any(start <= close < end for close in closes):
+                return start.strftime("%H:%M"), end.strftime("%H:%M")
+        raise AssertionError("no free minute")
 
     def set_written(self, key: str, stamp: str, total_seconds: float, written: float) -> None:
         """Dựng hạn lưu còn lại để bộ kiểm suy ra đúng giờ ghi ``written`` (Unix giây) lúc ``NOW``."""
@@ -645,7 +657,7 @@ def test_the_token_changes_with_the_data_and_with_the_clock(scn: AuditScenario) 
 def test_the_audit_only_reads_redis(scn: AuditScenario) -> None:
     scn.audit()
     audit_data.build_history(scn.context, clock=lambda: NOW)
-    assert set(scn.candles.commands + scn.output.commands + scn.schedules.commands) <= READ_COMMANDS and "hgetall" in scn.schedules.commands and "pttl" in scn.output.commands and "hmget" in scn.candles.commands
+    assert set(scn.candles.commands + scn.output.commands) <= READ_COMMANDS and "pttl" in scn.output.commands and "hmget" in scn.candles.commands
 
 
 def test_the_history_gives_every_published_signal_and_the_seconds_after_the_bar_closed(scn: AuditScenario) -> None:
@@ -673,20 +685,28 @@ def test_the_history_tells_which_signals_were_allowed_to_be_decided_at_once(scn:
 
 
 def test_F_signals_outside_the_trading_hours_are_only_noted_while_the_rule_is_off(scn: AuditScenario) -> None:
-    scn.set_calendar([[0, 1]])   # lịch GIẢ coi như đóng cả tuần
+    start, end = scn.window_without_any_close()
+    scn.set_hours(start=start, end=end)   # cửa sổ mà không tín hiệu nào đóng trong đó
     out = scn.audit()
     assert status(out)["F"] == rules.INFO and status(out)["C"] == rules.OK
     chip = {c["key"]: c for c in out["verdict"]}["F"]
-    assert chip["text"] == "0 of 2 published signals were inside the trading hours. 2 outside (the rule is off: only noted)"
+    assert chip["text"] == "0 of 2 published signals closed inside the trading hours. 2 outside (the rule is off: only noted)"
     noted = found(out, "F", rules.INFO)
-    assert len(noted) == 1 and noted[0]["text"].startswith("2 published signal(s) were outside the trading hours: ")
+    assert len(noted) == 1 and noted[0]["text"].startswith("2 published signal(s) closed outside the trading hours: ")
     rows = chip["proof"]["tables"][0]["rows"]
-    assert len(rows) == 2 and all(row[2:4] == ["1", "OUTSIDE"] and row[4].startswith("MC1:closed(") for row in rows)
+    assert len(rows) == 2 and all(row[2] == "OUTSIDE" for row in rows)
+
+
+def test_F_inside_the_window_every_signal_is_ok(scn: AuditScenario) -> None:
+    scn.set_hours(start="00:00", end="23:59")
+    out = scn.audit()
+    chip = {c["key"]: c for c in out["verdict"]}["F"]
+    assert chip["status"] == rules.OK and chip["text"] == "2 of 2 published signals closed inside the trading hours" and not found(out, "F", rules.INFO)
 
 
 def test_F_with_the_rule_on_a_published_signal_outside_the_hours_is_a_look(scn: AuditScenario) -> None:
-    scn.set_calendar([[0, 1]])
-    scn.enforce()
+    start, end = scn.window_without_any_close()
+    scn.set_hours(enabled=True, start=start, end=end)
     out = scn.audit()
     assert status(out)["F"] == rules.WARN and len(found(out, "F", rules.WARN)) == 2
     assert {c["key"]: c for c in out["verdict"]}["F"]["text"].endswith("2 outside although the rule is on")
@@ -694,27 +714,17 @@ def test_F_with_the_rule_on_a_published_signal_outside_the_hours_is_a_look(scn: 
 
 def test_F_with_the_rule_on_a_blocked_signal_that_was_not_published_is_not_a_failure(scn: AuditScenario) -> None:
     scn.remove(FINAL_KEY, scn.same_bar)
-    scn.set_calendar([[0, 1]])
-    assert status(scn.audit())["C"] == rules.BAD   # quy chuẩn tắt: thiếu tín hiệu là lỗi, dù lịch nói đang đóng
-    scn.enforce()
+    start, end = scn.window_without_any_close()
+    scn.set_hours(start=start, end=end)
+    assert status(scn.audit())["C"] == rules.BAD   # công tắc tắt: thiếu tín hiệu là lỗi, dù nến đóng ngoài cửa sổ
+    scn.set_hours(enabled=True, start=start, end=end)
     out = scn.audit()
     assert status(out)["C"] == rules.OK and "1 outside the trading hours" in {c["key"]: c for c in out["verdict"]}["C"]["text"] and not found(out, "C", rules.BAD)
 
 
-def test_F_without_a_usable_calendar_judges_nothing(scn: AuditScenario) -> None:
-    scn.schedules.hashes.clear()
+def test_F_an_exempt_symbol_is_always_inside_and_never_blocked(scn: AuditScenario) -> None:
+    scn.remove(FINAL_KEY, scn.same_bar)
+    start, end = scn.window_without_any_close()
+    scn.set_hours(enabled=True, start=start, end=end, exempt=("US30",))
     out = scn.audit()
-    chip = {c["key"]: c for c in out["verdict"]}["F"]
-    assert chip["status"] == rules.NA and chip["text"] == "No usable calendar from OE for US30 yet, so nothing is judged" and not [e for e in out["exceptions"] if e["check"] == "F"]
-    scn.set_calendar([[0, 7 * 86400]], updated="2025-12-01 00:00:00")
-    stale = {c["key"]: c for c in scn.audit()["verdict"]}["F"]
-    assert stale["status"] == rules.NA and [row[1] for table in stale["proof"]["tables"] if table["title"] == "Calendars not used" for row in table["rows"]] == ["stale"]
-
-
-def test_F_one_account_that_says_no_is_enough(scn: AuditScenario) -> None:
-    scn.set_calendar([[0, 1]], account="MC2")
-    out = scn.audit()
-    assert status(out)["F"] == rules.INFO
-    rows = {c["key"]: c for c in out["verdict"]}["F"]["proof"]["tables"][0]["rows"]
-    assert all(row[2] == "2" and row[4].startswith("MC2:") for row in rows)
-
+    assert status(out)["F"] == rules.OK and status(out)["C"] == rules.BAD  # miễn: không bị chặn nên tín hiệu thiếu vẫn là lỗi

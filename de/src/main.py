@@ -48,7 +48,7 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
     role.add_argument("--config-export", metavar="FILE", help="xuất mọi cụm ra file yaml (không có bí mật)")
     role.add_argument("--purge-stale", action="store_true", help="dọn hàng kết quả module có cfg khác cfg đang chạy (kèm --dry-run để chỉ đếm)")
     parser.add_argument("--replace", action="store_true", help="--load-config: cho phép ghi đè khi Redis đã có cụm")
-    parser.add_argument("--yes", action="store_true", help="--config-set: xác nhận sửa RỘNG (warmup, snapshot_bars) làm tính lại mọi cặp bị ảnh hưởng")
+    parser.add_argument("--yes", action="store_true", help="xác nhận: --config-set sửa RỘNG (warmup, snapshot_bars) hoặc bật GLOBAL:TRADING_HOURS enabled=true; --load-config file có enabled=true khi Redis đang tắt")
     parser.add_argument("--to", default="", metavar="CỤM_MỚI", help="--config-copy: nhãn của cụm mới")
     parser.add_argument("--dry-run", action="store_true", help="--purge-stale: chỉ đếm, không xoá")
     parser.add_argument("--lane", type=_lane_text, default="", help="runner: tên module (vd ma_cross, macd)")
@@ -60,8 +60,8 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
         parser.error("--lane is for --runner only")
     if args.replace and args.load_config is None:
         parser.error("--replace is for --load-config only")
-    if args.yes and not args.config_set:
-        parser.error("--yes is for --config-set only")
+    if args.yes and not args.config_set and args.load_config is None:
+        parser.error("--yes is for --config-set and --load-config only")
     if args.dry_run and not args.purge_stale:
         parser.error("--dry-run is for --purge-stale only")
     if bool(args.to) != bool(args.config_copy):
@@ -79,7 +79,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     from de.src import configuration
 
     if args.load_config is not None:
-        return configuration.run_load_config(Path(args.load_config) if args.load_config else configuration.CONFIG_PATH, replace=args.replace)
+        return configuration.run_load_config(Path(args.load_config) if args.load_config else configuration.CONFIG_PATH, replace=args.replace, yes=args.yes)
     if args.config_list:
         return configuration.run_config_command("list", ())
     if args.config_show:
