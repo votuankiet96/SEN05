@@ -39,7 +39,7 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
         description="DE: candles -> module results in Redis db0 (--runner), module results -> final signals in Redis db0 (--publisher), de_config.yaml -> Redis (--load-config).",
     )
     role = parser.add_mutually_exclusive_group(required=True)
-    role.add_argument("--runner", action="store_true", help="chạy MỘT chiến lược hoặc MỘT yếu tố trend (khoá ở strategies: hoặc trends: của config) và ghi kết quả vào db0 của DE")
+    role.add_argument("--runner", action="store_true", help="chạy MỘT chiến lược hoặc MỘT yếu tố trend (tên trong config trên Redis, xem --list-processes) và ghi kết quả vào db0 của DE")
     role.add_argument("--publisher", action="store_true", help="đọc kết quả module và nến, ra tín hiệu cuối vào db0 của DE và báo kênh")
     role.add_argument("--load-config", nargs="?", const="", default=None, metavar="FILE", help="nạp các cụm của de_config.yaml (mặc định) hoặc của FILE (yaml hoặc --config-export) lên Redis rồi thoát")
     role.add_argument("--list-processes", action="store_true", help="in tên các runner (mỗi dòng một module) theo config trên Redis, chỉ đọc (cho run_de.sh); mã thoát 3 nếu Redis chưa có config, 4 nếu không đọc được")

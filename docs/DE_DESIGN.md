@@ -776,18 +776,28 @@ và trang Chart mà mục 4 mở.
 
 | Mục | Làm gì |
 |---|---|
-| 1 Start DE | cảnh báo `process_on_startup` (quét lại và có thể phát ngay tín hiệu còn hiệu lực), từ chối nếu còn tiến trình BẢN CŨ, cài lại 2 unit mẫu, hỏi `y/N`, bật runner trước rồi publisher, kiểm sau |
-| 2 Stop DE | hỏi `y/N`, nói rõ OE không nhận tín hiệu mới khi DE tắt, dừng và tắt tự khởi động (publisher trước rồi runner) |
+| 1 Start DE | theo thứ tự: (1) unit DE phải ĐÃ cài, chưa cài thì báo rõ, không bật gì, không đụng Redis; (2) từ chối nếu còn tiến trình BẢN CŨ; (3) hỏi `y/N` kèm cảnh báo `process_on_startup` (quét lại và có thể phát ngay tín hiệu còn hiệu lực); (4) Redis chưa có config thì `--load-config de/src/de_config.yaml` MỘT lần (loader từ chối thì dừng, không bật gì), đã có thì không nạp, không bao giờ `--replace`; (5) bật runner trước rồi publisher, kiểm sau |
+| 2 Stop DE | không dựa vào Redis: xử lý mọi unit DE đang chạy, đang tự bật lại (`activating`), đã lỗi (`failed`) hoặc còn enabled; hỏi `y/N`, nói rõ OE không nhận tín hiệu mới khi DE tắt, `disable --now` publisher trước rồi runner |
 | 3 Restart DE | luôn là CẢ DE: dừng publisher trước rồi runner; bật runner, chờ 5 giây, bật publisher; chờ ra khỏi 45 giây đầu của mỗi mốc 10 phút (`DE_SAFE_WAIT=off` để bỏ chờ); kiểm sau: chạy, đã dựng việc lại, đúng bản config, không cảnh báo/lỗi |
 | 4 Open Chart & Audit | bật trình xem `python -m de.src.chart.chart_server` (unit tạm `de-chart` bằng `systemd-run`, không có file unit, mất khi đăng xuất, chỉ ĐỌC Redis, mặc định 127.0.0.1:8518) nếu chưa chạy, rồi mở Chrome (profile riêng, đúng màn hình xrdp) vào trang chart; ba trang Chart, Audit và Thống kê có liên kết sang nhau; cổng bị chương trình khác chiếm thì báo và dừng (`DE_CHART_PORT` để đổi) |
 | 5 Stop Chart & Audit | chỉ hiện khi chart đang chạy; dừng unit `de-chart` |
 
-Danh sách tiến trình suy từ config thật và **đọc lại mỗi lần chọn mục** (`de_modules` đọc
-`strategies:`, `trends:`): mỗi module một runner và một publisher, nên sửa config rồi dùng ngay.
-Biến môi trường: `DE_LAUNCH_MODE=current` (không mở cửa sổ mới), `DE_SAFE_WAIT=off`, `DE_VERIFY_WAIT=<giây>`, `DE_CHART_PORT=<cổng>`.
+Danh sách runner lấy từ config **trên Redis** (`--list-processes`) và **đọc lại mỗi lần chọn mục**: mỗi module một runner, thêm một publisher.
+Biến môi trường: `DE_LAUNCH_MODE=current` (không mở cửa sổ mới), `DE_SAFE_WAIT=off`, `DE_VERIFY_WAIT=<giây>`, `DE_START_WAIT=<giây>`, `DE_CHART_PORT=<cổng>`.
+
+**Cài unit (thuộc triển khai D3, menu KHÔNG làm, chỉ làm khi Owner duyệt):** đường dẫn trong hai file unit là `~/Desktop/decision_engine`, rồi chạy ở gốc repo:
+
+```bash
+install -D -m 0644 de/deploy/de-runner@.service ~/.config/systemd/user/de-runner@.service
+install -D -m 0644 de/deploy/de-publisher.service ~/.config/systemd/user/de-publisher.service
+systemctl --user daemon-reload
+```
+
+Sau đó dùng mục 1 (Start DE). Sửa file trong `de/deploy/` thì phải chép lại và `daemon-reload`.
+
 Hệ quả của việc bỏ các mục khác: (a) bỏ một chiến lược hoặc yếu tố trend khỏi config thì launcher KHÔNG còn đề nghị dừng runner của nó: phải tự dừng và tắt (`disable --now`) TRƯỚC khi nạp config; (b) thêm
 chiến lược/yếu tố MỚI thì sau `--load-config` dùng mục 1 (Start DE) để bật runner còn thiếu; (c) log nằm ở `de/logs/de_run_*.log`, log của chart ở journal (`journalctl --user -u de-chart`).
-Chỉ còn một đoạn Python chạy trong bash (`config_version`, chỉ ĐỌC) lấy số phiên bản config cho dòng trạng thái và bước kiểm sau. Launcher không có test tự động: đã kiểm bằng `systemctl`, `systemd-run` và Chrome
+Bash không chạy đoạn Python nào riêng: phiên bản config cho dòng trạng thái và bước kiểm sau lấy từ `--status`. Test tự động: `de/tests/test_run_de.py` (`systemctl` giả, Redis tạm); chưa chạy với unit thật.
 giả với `HOME` tạm (không chạm DE thật) và bằng màn hình chỉ đọc trên hệ thống thật.
 
 Hiện trạng kiểm 2026-11-25: DE chạy **5 tiến trình** (4 module `ma_cross`, `combo`,

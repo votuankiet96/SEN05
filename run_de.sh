@@ -21,9 +21,6 @@ export PYTHONDONTWRITEBYTECODE=1
 APP_TITLE="DE Launcher"
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PY_CMD="${DE_PY:-./.venv/bin/python}"
-UNIT_SRC_DIR="$APP_DIR/de/deploy"
-UNIT_DEST_DIR="$HOME/.config/systemd/user"
-RUNNER_TEMPLATE="de-runner@.service"
 PUBLISHER_UNIT="de-publisher.service"
 CONFIG_FILE="${DE_CONFIG_FILE:-de/src/de_config.yaml}"
 LOG_DIR="${DE_LOG_DIR:-$APP_DIR/de/logs}"
@@ -456,15 +453,28 @@ de_start() {
   verify_labels "$since" "${labels_array[@]}"
 }
 
+# Every DE unit Stop must handle, publisher first: active, restarting (activating), failed, or still enabled (it would come back at login). From systemd only, NOT from Redis: Stop must work when Redis is down or empty.
+stoppable_units() {
+  local listed link
+  listed="$(systemctl --user list-units 'de-runner@*' "$PUBLISHER_UNIT" --all --state=active,reloading,activating,deactivating,failed --no-legend --plain)" || return 1
+  {
+    awk '{print ($1 == "●" || $1 == "*") ? $2 : $1}' <<<"$listed"
+    for link in "$HOME"/.config/systemd/user/*.wants/de-runner@*.service "$HOME"/.config/systemd/user/*.wants/"$PUBLISHER_UNIT"; do
+      [[ -e "$link" || -L "$link" ]] && basename "$link"
+    done
+  } | sed '/^$/d' | LC_ALL=C sort -u | awk -v publisher="$PUBLISHER_UNIT" '$0 == publisher {first = $0; next} {rest[++n] = $0} END {if (first) print first; for (i = 1; i <= n; i++) print rest[i]}'
+}
+
 de_stop() {
-  local unit units=()
-  # Stop works from the units that are active now, NOT from Redis: it must work when Redis is down or empty.
-  mapfile -t units < <(systemctl --user list-units 'de-runner@*' 'de-publisher.service' --state=active --no-legend --plain 2>/dev/null | awk '{print $1}' | sort -r)
-  if [[ ${#units[@]} -eq 0 ]]; then echo "No DE process is running."; return 0; fi
+  local unit listed units=()
+  if ! listed="$(stoppable_units)"; then
+    echo "systemctl --user cannot list the units: nothing was stopped."; return 1
+  fi
+  [[ -n "$listed" ]] && mapfile -t units <<<"$listed"
+  if [[ ${#units[@]} -eq 0 ]]; then echo "No DE process is running or enabled."; return 0; fi
   echo "Stopping DE: stops and DISABLES auto-start (it will not come back at login). While it is off OE receives NO new signals; signals that are waiting may expire."
-  confirm "Stop all of DE (${#units[@]} process(es))?" || { echo "Cancelled."; return 0; }
-  for unit in "${units[@]}"; do [[ "$unit" == de-publisher.service ]] && systemctl --user disable --now "$unit" 2>&1; done
-  for unit in "${units[@]}"; do [[ "$unit" == de-publisher.service ]] || systemctl --user disable --now "$unit" 2>&1; done
+  confirm "Stop all of DE (${#units[@]} unit(s): running, restarting, failed or enabled)?" || { echo "Cancelled."; return 0; }
+  for unit in "${units[@]}"; do systemctl --user disable --now "$unit" 2>&1; done
   echo "DE is stopped."
 }
 

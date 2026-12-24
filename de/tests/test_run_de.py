@@ -31,15 +31,22 @@ raise SystemExit(main.main(sys.argv[1:]))
 ' "$@"
 '''
 SYSTEMCTL = r'''#!/usr/bin/env bash
-# systemctl GIẢ: ghi lệnh, nhớ unit "đang chạy" bằng file; STUB_UNITS=none thì `cat` báo không có unit
+# systemctl GIẢ: ghi lệnh; trạng thái của unit là nội dung file $STUB_STATE/unit.<tên>, "enabled" là symlink trong default.target.wants; list-units TÔN TRỌNG --state; STUB_UNITS=none thì `cat` báo không có unit
 echo "$*" >> "$STUB_STATE/calls.log"
 shift  # --user
-case "$1" in
+wants="$HOME/.config/systemd/user/default.target.wants"
+mkdir -p "$wants"
+verb="$1"; shift
+states=""; units=()
+for a in "$@"; do case "$a" in --state=*) states=",${a#--state=}," ;; --*|-*) ;; *) units+=("$a") ;; esac; done
+case "$verb" in
   cat) [[ "${STUB_UNITS:-all}" == none ]] && exit 1; exit 0 ;;
-  enable|start) for u in "${@:2}"; do [[ "$u" == --* ]] || touch "$STUB_STATE/active.$u"; done ;;
-  disable|stop) for u in "${@:2}"; do [[ "$u" == --* ]] || rm -f "$STUB_STATE/active.$u"; done ;;
-  is-active) [[ -f "$STUB_STATE/active.$2" ]] && echo active || echo inactive ;;
-  list-units) for f in "$STUB_STATE"/active.*; do [[ -e "$f" ]] && echo "${f##*/active.} loaded active running x"; done ;;
+  start) for u in "${units[@]}"; do echo active > "$STUB_STATE/unit.$u"; done ;;
+  stop) for u in "${units[@]}"; do rm -f "$STUB_STATE/unit.$u"; done ;;
+  enable) for u in "${units[@]}"; do ln -sfn /dev/null "$wants/$u"; [[ " $* " == *" --now "* ]] && echo active > "$STUB_STATE/unit.$u"; done ;;
+  disable) for u in "${units[@]}"; do rm -f "$wants/$u"; [[ " $* " == *" --now "* ]] && rm -f "$STUB_STATE/unit.$u"; done ;;
+  is-active) cat "$STUB_STATE/unit.${units[0]}" 2>/dev/null || echo inactive ;;
+  list-units) for f in "$STUB_STATE"/unit.*; do [[ -e "$f" ]] || continue; st="$(cat "$f")"; [[ -z "$states" || "$states" == *",$st,"* ]] && echo "${f##*/unit.} loaded $st x x"; done ;;
   show) echo 0 ;;
 esac
 exit 0
@@ -57,6 +64,9 @@ class Setup:
         (self.bin / "py").write_text(PY_WRAPPER, encoding="utf-8")
         for name in ("systemctl", "py"):
             (self.bin / name).chmod(0o755)
+        self.home = tmp / "home"
+        self.wants = self.home / ".config" / "systemd" / "user" / "default.target.wants"
+        self.wants.mkdir(parents=True)
         self.logs = tmp / "logs"
         self.logs.mkdir()
         self.yaml = tmp / "de_config.yaml"
@@ -67,7 +77,7 @@ class Setup:
         self.document = document
 
     def env(self, **extra: str) -> dict[str, str]:
-        return {**os.environ, "PATH": f"{self.bin}:{os.environ['PATH']}", "STUB_STATE": str(self.state), "DE_PY": str(self.bin / "py"), "DE_TEST_PYTHON": sys.executable, "DE_TEST_YAML": str(self.yaml),
+        return {**os.environ, "HOME": str(self.home), "PATH": f"{self.bin}:{os.environ['PATH']}", "STUB_STATE": str(self.state), "DE_PY": str(self.bin / "py"), "DE_TEST_PYTHON": sys.executable, "DE_TEST_YAML": str(self.yaml),
                 "DE_CONFIG_FILE": str(self.yaml), "DE_LOG_DIR": str(self.logs), "DE_LAUNCH_MODE": "current", "DE_SAFE_WAIT": "off", "DE_VERIFY_WAIT": "1", "DE_START_WAIT": "0", "PYTHONPATH": str(ROOT), **extra}
 
     def menu(self, keys: str, **extra: str) -> subprocess.CompletedProcess:
@@ -75,6 +85,15 @@ class Setup:
 
     def main(self, *args: str, **extra: str) -> subprocess.CompletedProcess:
         return subprocess.run([str(self.bin / "py"), "-m", "de.src.main", *args], capture_output=True, text=True, env=self.env(**extra), cwd=ROOT, timeout=120, check=False)
+
+    def unit(self, name: str, state: str = "", *, enabled: bool = False) -> None:
+        if state:
+            (self.state / f"unit.{name}").write_text(state + "\n", encoding="utf-8")
+        if enabled:
+            (self.wants / name).symlink_to("/dev/null")
+
+    def disabled(self) -> list[str]:
+        return [line.split()[-1] for line in self.calls() if " disable " in f" {line} "]
 
     def calls(self) -> list[str]:
         path = self.state / "calls.log"
@@ -158,9 +177,26 @@ def test_A4_menu_khong_bao_gio_co_lenh_replace_va_khong_bao_gio_cai_unit() -> No
 
 
 def test_A4_stop_chay_duoc_khi_redis_trong(setup: Setup, temp_redis) -> None:
-    for unit in ("de-publisher.service", "de-runner@macd.service"):
-        (setup.state / f"active.{unit}").touch()
+    setup.unit("de-runner@macd.service", "active", enabled=True)
+    setup.unit("de-publisher.service", "active", enabled=True)
     result = setup.menu("2\ny\n\n0\n")
     assert result.returncode == 0 and "DE is stopped" in result.stdout
-    disabled = [line.split()[-1] for line in setup.calls() if " disable " in f" {line} "]
-    assert disabled == ["de-publisher.service", "de-runner@macd.service"]  # publisher trước
+    assert setup.disabled() == ["de-publisher.service", "de-runner@macd.service"]  # publisher trước
+    assert temp_redis.dbsize() == 0
+
+
+def test_C1_stop_xu_ly_ca_unit_dang_tu_bat_lai_loi_hoac_con_enabled(setup: Setup) -> None:
+    setup.unit("de-runner@combo.service", "activating", enabled=True)  # auto-restart
+    setup.unit("de-runner@ma_cross.service", "failed", enabled=True)
+    setup.unit("de-runner@macd.service", "failed")  # lỗi, không enabled
+    setup.unit("de-runner@sma20.service", enabled=True)  # không chạy nhưng còn enabled: sẽ chạy lại khi đăng nhập
+    setup.unit("de-publisher.service", "activating")
+    result = setup.menu("2\ny\n\n0\n")
+    assert result.returncode == 0 and "DE is stopped" in result.stdout, result.stdout
+    assert setup.disabled() == ["de-publisher.service", "de-runner@combo.service", "de-runner@ma_cross.service", "de-runner@macd.service", "de-runner@sma20.service"]
+    assert list(setup.wants.iterdir()) == []
+
+
+def test_C1_stop_khong_co_unit_nao_thi_noi_ro_va_khong_disable(setup: Setup) -> None:
+    result = setup.menu("2\ny\n\n0\n")
+    assert "No DE process is running or enabled" in result.stdout and setup.disabled() == []
