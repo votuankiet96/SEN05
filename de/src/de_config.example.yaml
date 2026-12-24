@@ -1,0 +1,2424 @@
+# DE config template, CLUSTER form (Phase 2/3a). No secrets: the `redis.servers` block holds blanks to fill in on the host.
+# Copy to de/src/de_config.yaml (git-ignored), fill host/port/password of each server, then use the Start item of run_de.sh.
+# The trigger, module and deploy values were copied once from the og18 DE config (Owner-attested, 2026-12-24).
+# redis.output keys, side_codes, order_types and default_price_decimals are PHASE 1 values (not og18's: og18 used the old prefixes L_MODSTR/L_MODTRE).
+# global.trading_hours is the Phase 3a default: enabled false (the switch is turned on only by the Owner, D3).
+redis:
+  servers:
+    aen:
+      host: ''
+      port: 0
+      password: ''
+    de:
+      host: ''
+      port: 0
+      password: ''
+  store:
+    server: de
+    db: 0
+    key_prefix: L_CONFIG
+global:
+  candles:
+    server: aen
+    db: 0
+    key_prefix: L_CANDLE
+    symbols:
+    - US30
+    - US500
+    - US100
+    - GER40
+    - HK50
+    - JP225
+    - XAUUSD
+    - BTCUSD
+    timeframes:
+    - M5
+    - M10
+    - M15
+    - M20
+    - M30
+    - M45
+    - H1
+    - H2
+    - H3
+    - H4
+    snapshot_bars: 500
+    process_on_startup: true
+  output:
+    server: de
+    db: 0
+    order_types:
+    - MARKET
+    - STOP
+    default_price_decimals: 2
+    retention_seconds: 604800
+    retention_max_entries: 500
+    key_trend: L_MODULE_TREND
+    key_raw: L_DE
+    key_final: L_CHANNEL
+    side_BUY: 1
+    side_SELL: 2
+  warmup:
+    sma_factor: 1
+    sma_extra: 0
+    ema_factor: 5
+    ema_extra: 0
+    atr_factor: 20
+    atr_extra: 0
+    macd_hist_factor: 5
+    macd_hist_extra: 0
+    prior_high_factor: 1
+    prior_high_extra: 1
+    prior_low_factor: 1
+    prior_low_extra: 1
+    last_break_factor: 0
+    last_break_extra: 150
+    alternating_factor: 0
+    alternating_extra: 150
+  live:
+    log_level: INFO
+  trading_hours:
+    enabled: false
+    start: 00:00
+    end: '21:00'
+    exempt_symbols:
+    - BTCUSD
+triggers:
+  MACROSS_US30_M5:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_US500_M5:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_US100_M5:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_GER40_M5:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_HK50_M5:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_JP225_M5:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_XAUUSD_M5:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_BTCUSD_M5:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_US30_M10:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_US500_M10:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_US100_M10:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_GER40_M10:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_HK50_M10:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_JP225_M10:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_XAUUSD_M10:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_BTCUSD_M10:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_US30_M15:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_US500_M15:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_US100_M15:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_GER40_M15:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_HK50_M15:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_JP225_M15:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_XAUUSD_M15:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_BTCUSD_M15:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_US30_M20:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_US500_M20:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_US100_M20:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_GER40_M20:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_HK50_M20:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_JP225_M20:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_XAUUSD_M20:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_BTCUSD_M20:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_US30_M30:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_US500_M30:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_US100_M30:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_GER40_M30:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_HK50_M30:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_JP225_M30:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_XAUUSD_M30:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_BTCUSD_M30:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_US30_M45:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_US500_M45:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_US100_M45:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_GER40_M45:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_HK50_M45:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_JP225_M45:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_XAUUSD_M45:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_BTCUSD_M45:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_US30_H1:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_US500_H1:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_US100_H1:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_GER40_H1:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_HK50_H1:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_JP225_H1:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_XAUUSD_H1:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_BTCUSD_H1:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_US30_H2:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_US500_H2:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_US100_H2:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_GER40_H2:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_HK50_H2:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_JP225_H2:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_XAUUSD_H2:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  MACROSS_BTCUSD_H2:
+    type: ma_cross
+    file: mac_strategy
+    rev: 1
+    fast_ma: 13
+    slow_ma: 34
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  COMBO_US30_M30:
+    type: combo
+    file: combo_strategy
+    rev: 1
+    ma_period: 20
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  COMBO_US500_M30:
+    type: combo
+    file: combo_strategy
+    rev: 1
+    ma_period: 20
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  COMBO_US100_M30:
+    type: combo
+    file: combo_strategy
+    rev: 1
+    ma_period: 20
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  COMBO_GER40_M30:
+    type: combo
+    file: combo_strategy
+    rev: 1
+    ma_period: 20
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  COMBO_HK50_M30:
+    type: combo
+    file: combo_strategy
+    rev: 1
+    ma_period: 20
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  COMBO_JP225_M30:
+    type: combo
+    file: combo_strategy
+    rev: 1
+    ma_period: 20
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  COMBO_XAUUSD_M30:
+    type: combo
+    file: combo_strategy
+    rev: 1
+    ma_period: 20
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  COMBO_BTCUSD_M30:
+    type: combo
+    file: combo_strategy
+    rev: 1
+    ma_period: 20
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  COMBO_US30_M45:
+    type: combo
+    file: combo_strategy
+    rev: 1
+    ma_period: 20
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  COMBO_US500_M45:
+    type: combo
+    file: combo_strategy
+    rev: 1
+    ma_period: 20
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  COMBO_US100_M45:
+    type: combo
+    file: combo_strategy
+    rev: 1
+    ma_period: 20
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  COMBO_GER40_M45:
+    type: combo
+    file: combo_strategy
+    rev: 1
+    ma_period: 20
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  COMBO_HK50_M45:
+    type: combo
+    file: combo_strategy
+    rev: 1
+    ma_period: 20
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  COMBO_JP225_M45:
+    type: combo
+    file: combo_strategy
+    rev: 1
+    ma_period: 20
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  COMBO_XAUUSD_M45:
+    type: combo
+    file: combo_strategy
+    rev: 1
+    ma_period: 20
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+  COMBO_BTCUSD_M45:
+    type: combo
+    file: combo_strategy
+    rev: 1
+    ma_period: 20
+    macd_fast: 5
+    macd_slow: 25
+    macd_signal: 5
+modules:
+  MACD_US30_M10:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_US30_M15:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_US500_M10:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_US500_M15:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_US100_M10:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_US100_M15:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_GER40_M10:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_GER40_M15:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_HK50_M10:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_HK50_M15:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_JP225_M10:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_JP225_M15:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_XAUUSD_M10:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_XAUUSD_M15:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_BTCUSD_M10:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_BTCUSD_M15:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_US30_M15:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_US30_M20:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_US500_M15:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_US500_M20:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_US100_M15:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_US100_M20:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_GER40_M15:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_GER40_M20:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_HK50_M15:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_HK50_M20:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_JP225_M15:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_JP225_M20:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_XAUUSD_M15:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_XAUUSD_M20:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_BTCUSD_M15:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_BTCUSD_M20:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_US30_M20:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_US30_M30:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_US500_M20:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_US500_M30:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_US100_M20:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_US100_M30:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_GER40_M20:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_GER40_M30:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_HK50_M20:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_HK50_M30:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_JP225_M20:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_JP225_M30:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_XAUUSD_M20:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_XAUUSD_M30:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_BTCUSD_M20:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_BTCUSD_M30:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_US30_M30:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_US30_M45:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_US500_M30:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_US500_M45:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_US100_M30:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_US100_M45:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_GER40_M30:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_GER40_M45:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_HK50_M30:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_HK50_M45:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_JP225_M30:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_JP225_M45:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_XAUUSD_M30:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_XAUUSD_M45:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_BTCUSD_M30:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_BTCUSD_M45:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_US30_M45:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_US30_H1:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_US500_M45:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_US500_H1:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_US100_M45:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_US100_H1:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_GER40_M45:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_GER40_H1:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_HK50_M45:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_HK50_H1:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_JP225_M45:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_JP225_H1:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_XAUUSD_M45:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_XAUUSD_H1:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_BTCUSD_M45:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_BTCUSD_H1:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_US30_H1:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_US30_H2:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_US500_H1:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_US500_H2:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_US100_H1:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_US100_H2:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_GER40_H1:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_GER40_H2:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_HK50_H1:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_HK50_H2:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_JP225_H1:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_JP225_H2:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_XAUUSD_H1:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_XAUUSD_H2:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_BTCUSD_H1:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_BTCUSD_H2:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_US30_H2:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_US30_H3:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_US500_H2:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_US500_H3:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_US100_H2:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_US100_H3:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_GER40_H2:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_GER40_H3:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_HK50_H2:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_HK50_H3:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_JP225_H2:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_JP225_H3:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_XAUUSD_H2:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_XAUUSD_H3:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_BTCUSD_H2:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_BTCUSD_H3:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_US30_H3:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_US30_H4:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_US500_H3:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_US500_H4:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_US100_H3:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_US100_H4:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_GER40_H3:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_GER40_H4:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_HK50_H3:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_HK50_H4:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_JP225_H3:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_JP225_H4:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_XAUUSD_H3:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_XAUUSD_H4:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+  MACD_BTCUSD_H3:
+    name: macd
+    type: macd
+    rev: 1
+    fast: 5
+    slow: 25
+    signal: 5
+  SMA20_BTCUSD_H4:
+    name: sma20
+    type: sma
+    rev: 1
+    period: 20
+deploys:
+  MACROSS_US30_M5:
+    enabled: true
+    trigger: TRIGGER:MACROSS_US30_M5
+    trends:
+    - MODULE:MACD_US30_M10
+    - MODULE:SMA20_US30_M15
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_US500_M5:
+    enabled: true
+    trigger: TRIGGER:MACROSS_US500_M5
+    trends:
+    - MODULE:MACD_US500_M10
+    - MODULE:SMA20_US500_M15
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_US100_M5:
+    enabled: true
+    trigger: TRIGGER:MACROSS_US100_M5
+    trends:
+    - MODULE:MACD_US100_M10
+    - MODULE:SMA20_US100_M15
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_GER40_M5:
+    enabled: true
+    trigger: TRIGGER:MACROSS_GER40_M5
+    trends:
+    - MODULE:MACD_GER40_M10
+    - MODULE:SMA20_GER40_M15
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_HK50_M5:
+    enabled: true
+    trigger: TRIGGER:MACROSS_HK50_M5
+    trends:
+    - MODULE:MACD_HK50_M10
+    - MODULE:SMA20_HK50_M15
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_JP225_M5:
+    enabled: true
+    trigger: TRIGGER:MACROSS_JP225_M5
+    trends:
+    - MODULE:MACD_JP225_M10
+    - MODULE:SMA20_JP225_M15
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_XAUUSD_M5:
+    enabled: true
+    trigger: TRIGGER:MACROSS_XAUUSD_M5
+    trends:
+    - MODULE:MACD_XAUUSD_M10
+    - MODULE:SMA20_XAUUSD_M15
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_BTCUSD_M5:
+    enabled: true
+    trigger: TRIGGER:MACROSS_BTCUSD_M5
+    trends:
+    - MODULE:MACD_BTCUSD_M10
+    - MODULE:SMA20_BTCUSD_M15
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_US30_M10:
+    enabled: true
+    trigger: TRIGGER:MACROSS_US30_M10
+    trends:
+    - MODULE:MACD_US30_M15
+    - MODULE:SMA20_US30_M20
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_US500_M10:
+    enabled: true
+    trigger: TRIGGER:MACROSS_US500_M10
+    trends:
+    - MODULE:MACD_US500_M15
+    - MODULE:SMA20_US500_M20
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_US100_M10:
+    enabled: true
+    trigger: TRIGGER:MACROSS_US100_M10
+    trends:
+    - MODULE:MACD_US100_M15
+    - MODULE:SMA20_US100_M20
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_GER40_M10:
+    enabled: true
+    trigger: TRIGGER:MACROSS_GER40_M10
+    trends:
+    - MODULE:MACD_GER40_M15
+    - MODULE:SMA20_GER40_M20
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_HK50_M10:
+    enabled: true
+    trigger: TRIGGER:MACROSS_HK50_M10
+    trends:
+    - MODULE:MACD_HK50_M15
+    - MODULE:SMA20_HK50_M20
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_JP225_M10:
+    enabled: true
+    trigger: TRIGGER:MACROSS_JP225_M10
+    trends:
+    - MODULE:MACD_JP225_M15
+    - MODULE:SMA20_JP225_M20
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_XAUUSD_M10:
+    enabled: true
+    trigger: TRIGGER:MACROSS_XAUUSD_M10
+    trends:
+    - MODULE:MACD_XAUUSD_M15
+    - MODULE:SMA20_XAUUSD_M20
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_BTCUSD_M10:
+    enabled: true
+    trigger: TRIGGER:MACROSS_BTCUSD_M10
+    trends:
+    - MODULE:MACD_BTCUSD_M15
+    - MODULE:SMA20_BTCUSD_M20
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_US30_M15:
+    enabled: true
+    trigger: TRIGGER:MACROSS_US30_M15
+    trends:
+    - MODULE:MACD_US30_M20
+    - MODULE:SMA20_US30_M30
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_US500_M15:
+    enabled: true
+    trigger: TRIGGER:MACROSS_US500_M15
+    trends:
+    - MODULE:MACD_US500_M20
+    - MODULE:SMA20_US500_M30
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_US100_M15:
+    enabled: true
+    trigger: TRIGGER:MACROSS_US100_M15
+    trends:
+    - MODULE:MACD_US100_M20
+    - MODULE:SMA20_US100_M30
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_GER40_M15:
+    enabled: true
+    trigger: TRIGGER:MACROSS_GER40_M15
+    trends:
+    - MODULE:MACD_GER40_M20
+    - MODULE:SMA20_GER40_M30
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_HK50_M15:
+    enabled: true
+    trigger: TRIGGER:MACROSS_HK50_M15
+    trends:
+    - MODULE:MACD_HK50_M20
+    - MODULE:SMA20_HK50_M30
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_JP225_M15:
+    enabled: true
+    trigger: TRIGGER:MACROSS_JP225_M15
+    trends:
+    - MODULE:MACD_JP225_M20
+    - MODULE:SMA20_JP225_M30
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_XAUUSD_M15:
+    enabled: true
+    trigger: TRIGGER:MACROSS_XAUUSD_M15
+    trends:
+    - MODULE:MACD_XAUUSD_M20
+    - MODULE:SMA20_XAUUSD_M30
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_BTCUSD_M15:
+    enabled: true
+    trigger: TRIGGER:MACROSS_BTCUSD_M15
+    trends:
+    - MODULE:MACD_BTCUSD_M20
+    - MODULE:SMA20_BTCUSD_M30
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_US30_M20:
+    enabled: true
+    trigger: TRIGGER:MACROSS_US30_M20
+    trends:
+    - MODULE:MACD_US30_M30
+    - MODULE:SMA20_US30_M45
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_US500_M20:
+    enabled: true
+    trigger: TRIGGER:MACROSS_US500_M20
+    trends:
+    - MODULE:MACD_US500_M30
+    - MODULE:SMA20_US500_M45
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_US100_M20:
+    enabled: true
+    trigger: TRIGGER:MACROSS_US100_M20
+    trends:
+    - MODULE:MACD_US100_M30
+    - MODULE:SMA20_US100_M45
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_GER40_M20:
+    enabled: true
+    trigger: TRIGGER:MACROSS_GER40_M20
+    trends:
+    - MODULE:MACD_GER40_M30
+    - MODULE:SMA20_GER40_M45
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_HK50_M20:
+    enabled: true
+    trigger: TRIGGER:MACROSS_HK50_M20
+    trends:
+    - MODULE:MACD_HK50_M30
+    - MODULE:SMA20_HK50_M45
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_JP225_M20:
+    enabled: true
+    trigger: TRIGGER:MACROSS_JP225_M20
+    trends:
+    - MODULE:MACD_JP225_M30
+    - MODULE:SMA20_JP225_M45
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_XAUUSD_M20:
+    enabled: true
+    trigger: TRIGGER:MACROSS_XAUUSD_M20
+    trends:
+    - MODULE:MACD_XAUUSD_M30
+    - MODULE:SMA20_XAUUSD_M45
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_BTCUSD_M20:
+    enabled: true
+    trigger: TRIGGER:MACROSS_BTCUSD_M20
+    trends:
+    - MODULE:MACD_BTCUSD_M30
+    - MODULE:SMA20_BTCUSD_M45
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_US30_M30:
+    enabled: true
+    trigger: TRIGGER:MACROSS_US30_M30
+    trends:
+    - MODULE:MACD_US30_M45
+    - MODULE:SMA20_US30_H1
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_US500_M30:
+    enabled: true
+    trigger: TRIGGER:MACROSS_US500_M30
+    trends:
+    - MODULE:MACD_US500_M45
+    - MODULE:SMA20_US500_H1
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_US100_M30:
+    enabled: true
+    trigger: TRIGGER:MACROSS_US100_M30
+    trends:
+    - MODULE:MACD_US100_M45
+    - MODULE:SMA20_US100_H1
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_GER40_M30:
+    enabled: true
+    trigger: TRIGGER:MACROSS_GER40_M30
+    trends:
+    - MODULE:MACD_GER40_M45
+    - MODULE:SMA20_GER40_H1
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_HK50_M30:
+    enabled: true
+    trigger: TRIGGER:MACROSS_HK50_M30
+    trends:
+    - MODULE:MACD_HK50_M45
+    - MODULE:SMA20_HK50_H1
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_JP225_M30:
+    enabled: true
+    trigger: TRIGGER:MACROSS_JP225_M30
+    trends:
+    - MODULE:MACD_JP225_M45
+    - MODULE:SMA20_JP225_H1
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_XAUUSD_M30:
+    enabled: true
+    trigger: TRIGGER:MACROSS_XAUUSD_M30
+    trends:
+    - MODULE:MACD_XAUUSD_M45
+    - MODULE:SMA20_XAUUSD_H1
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_BTCUSD_M30:
+    enabled: true
+    trigger: TRIGGER:MACROSS_BTCUSD_M30
+    trends:
+    - MODULE:MACD_BTCUSD_M45
+    - MODULE:SMA20_BTCUSD_H1
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_US30_M45:
+    enabled: true
+    trigger: TRIGGER:MACROSS_US30_M45
+    trends:
+    - MODULE:MACD_US30_H1
+    - MODULE:SMA20_US30_H2
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_US500_M45:
+    enabled: true
+    trigger: TRIGGER:MACROSS_US500_M45
+    trends:
+    - MODULE:MACD_US500_H1
+    - MODULE:SMA20_US500_H2
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_US100_M45:
+    enabled: true
+    trigger: TRIGGER:MACROSS_US100_M45
+    trends:
+    - MODULE:MACD_US100_H1
+    - MODULE:SMA20_US100_H2
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_GER40_M45:
+    enabled: true
+    trigger: TRIGGER:MACROSS_GER40_M45
+    trends:
+    - MODULE:MACD_GER40_H1
+    - MODULE:SMA20_GER40_H2
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_HK50_M45:
+    enabled: true
+    trigger: TRIGGER:MACROSS_HK50_M45
+    trends:
+    - MODULE:MACD_HK50_H1
+    - MODULE:SMA20_HK50_H2
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_JP225_M45:
+    enabled: true
+    trigger: TRIGGER:MACROSS_JP225_M45
+    trends:
+    - MODULE:MACD_JP225_H1
+    - MODULE:SMA20_JP225_H2
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_XAUUSD_M45:
+    enabled: true
+    trigger: TRIGGER:MACROSS_XAUUSD_M45
+    trends:
+    - MODULE:MACD_XAUUSD_H1
+    - MODULE:SMA20_XAUUSD_H2
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_BTCUSD_M45:
+    enabled: true
+    trigger: TRIGGER:MACROSS_BTCUSD_M45
+    trends:
+    - MODULE:MACD_BTCUSD_H1
+    - MODULE:SMA20_BTCUSD_H2
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_US30_H1:
+    enabled: true
+    trigger: TRIGGER:MACROSS_US30_H1
+    trends:
+    - MODULE:MACD_US30_H2
+    - MODULE:SMA20_US30_H3
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_US500_H1:
+    enabled: true
+    trigger: TRIGGER:MACROSS_US500_H1
+    trends:
+    - MODULE:MACD_US500_H2
+    - MODULE:SMA20_US500_H3
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_US100_H1:
+    enabled: true
+    trigger: TRIGGER:MACROSS_US100_H1
+    trends:
+    - MODULE:MACD_US100_H2
+    - MODULE:SMA20_US100_H3
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_GER40_H1:
+    enabled: true
+    trigger: TRIGGER:MACROSS_GER40_H1
+    trends:
+    - MODULE:MACD_GER40_H2
+    - MODULE:SMA20_GER40_H3
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_HK50_H1:
+    enabled: true
+    trigger: TRIGGER:MACROSS_HK50_H1
+    trends:
+    - MODULE:MACD_HK50_H2
+    - MODULE:SMA20_HK50_H3
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_JP225_H1:
+    enabled: true
+    trigger: TRIGGER:MACROSS_JP225_H1
+    trends:
+    - MODULE:MACD_JP225_H2
+    - MODULE:SMA20_JP225_H3
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_XAUUSD_H1:
+    enabled: true
+    trigger: TRIGGER:MACROSS_XAUUSD_H1
+    trends:
+    - MODULE:MACD_XAUUSD_H2
+    - MODULE:SMA20_XAUUSD_H3
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_BTCUSD_H1:
+    enabled: true
+    trigger: TRIGGER:MACROSS_BTCUSD_H1
+    trends:
+    - MODULE:MACD_BTCUSD_H2
+    - MODULE:SMA20_BTCUSD_H3
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_US30_H2:
+    enabled: true
+    trigger: TRIGGER:MACROSS_US30_H2
+    trends:
+    - MODULE:MACD_US30_H3
+    - MODULE:SMA20_US30_H4
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_US500_H2:
+    enabled: true
+    trigger: TRIGGER:MACROSS_US500_H2
+    trends:
+    - MODULE:MACD_US500_H3
+    - MODULE:SMA20_US500_H4
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_US100_H2:
+    enabled: true
+    trigger: TRIGGER:MACROSS_US100_H2
+    trends:
+    - MODULE:MACD_US100_H3
+    - MODULE:SMA20_US100_H4
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_GER40_H2:
+    enabled: true
+    trigger: TRIGGER:MACROSS_GER40_H2
+    trends:
+    - MODULE:MACD_GER40_H3
+    - MODULE:SMA20_GER40_H4
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_HK50_H2:
+    enabled: true
+    trigger: TRIGGER:MACROSS_HK50_H2
+    trends:
+    - MODULE:MACD_HK50_H3
+    - MODULE:SMA20_HK50_H4
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_JP225_H2:
+    enabled: true
+    trigger: TRIGGER:MACROSS_JP225_H2
+    trends:
+    - MODULE:MACD_JP225_H3
+    - MODULE:SMA20_JP225_H4
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_XAUUSD_H2:
+    enabled: true
+    trigger: TRIGGER:MACROSS_XAUUSD_H2
+    trends:
+    - MODULE:MACD_XAUUSD_H3
+    - MODULE:SMA20_XAUUSD_H4
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  MACROSS_BTCUSD_H2:
+    enabled: true
+    trigger: TRIGGER:MACROSS_BTCUSD_H2
+    trends:
+    - MODULE:MACD_BTCUSD_H3
+    - MODULE:SMA20_BTCUSD_H4
+    order_type: MARKET
+    atr_period: 5
+    max_shift_bars: 3
+    trend_wait_seconds: 30
+    validity_seconds: 300
+  COMBO_US30_M30:
+    enabled: true
+    trigger: TRIGGER:COMBO_US30_M30
+    trends:
+    - MODULE:MACD_US30_H1
+    order_type: STOP
+    atr_period: 5
+    max_shift_bars: 0
+    trend_wait_seconds: 30
+    validity_bars: 3
+  COMBO_US500_M30:
+    enabled: true
+    trigger: TRIGGER:COMBO_US500_M30
+    trends:
+    - MODULE:MACD_US500_H1
+    order_type: STOP
+    atr_period: 5
+    max_shift_bars: 0
+    trend_wait_seconds: 30
+    validity_bars: 3
+  COMBO_US100_M30:
+    enabled: true
+    trigger: TRIGGER:COMBO_US100_M30
+    trends:
+    - MODULE:MACD_US100_H1
+    order_type: STOP
+    atr_period: 5
+    max_shift_bars: 0
+    trend_wait_seconds: 30
+    validity_bars: 3
+  COMBO_GER40_M30:
+    enabled: true
+    trigger: TRIGGER:COMBO_GER40_M30
+    trends:
+    - MODULE:MACD_GER40_H1
+    order_type: STOP
+    atr_period: 5
+    max_shift_bars: 0
+    trend_wait_seconds: 30
+    validity_bars: 3
+  COMBO_HK50_M30:
+    enabled: true
+    trigger: TRIGGER:COMBO_HK50_M30
+    trends:
+    - MODULE:MACD_HK50_H1
+    order_type: STOP
+    atr_period: 5
+    max_shift_bars: 0
+    trend_wait_seconds: 30
+    validity_bars: 3
+  COMBO_JP225_M30:
+    enabled: true
+    trigger: TRIGGER:COMBO_JP225_M30
+    trends:
+    - MODULE:MACD_JP225_H1
+    order_type: STOP
+    atr_period: 5
+    max_shift_bars: 0
+    trend_wait_seconds: 30
+    validity_bars: 3
+  COMBO_XAUUSD_M30:
+    enabled: true
+    trigger: TRIGGER:COMBO_XAUUSD_M30
+    trends:
+    - MODULE:MACD_XAUUSD_H1
+    order_type: STOP
+    atr_period: 5
+    max_shift_bars: 0
+    trend_wait_seconds: 30
+    validity_bars: 3
+  COMBO_BTCUSD_M30:
+    enabled: true
+    trigger: TRIGGER:COMBO_BTCUSD_M30
+    trends:
+    - MODULE:MACD_BTCUSD_H1
+    order_type: STOP
+    atr_period: 5
+    max_shift_bars: 0
+    trend_wait_seconds: 30
+    validity_bars: 3
+  COMBO_US30_M45:
+    enabled: true
+    trigger: TRIGGER:COMBO_US30_M45
+    trends:
+    - MODULE:MACD_US30_H2
+    order_type: STOP
+    atr_period: 5
+    max_shift_bars: 0
+    trend_wait_seconds: 30
+    validity_bars: 3
+  COMBO_US500_M45:
+    enabled: true
+    trigger: TRIGGER:COMBO_US500_M45
+    trends:
+    - MODULE:MACD_US500_H2
+    order_type: STOP
+    atr_period: 5
+    max_shift_bars: 0
+    trend_wait_seconds: 30
+    validity_bars: 3
+  COMBO_US100_M45:
+    enabled: true
+    trigger: TRIGGER:COMBO_US100_M45
+    trends:
+    - MODULE:MACD_US100_H2
+    order_type: STOP
+    atr_period: 5
+    max_shift_bars: 0
+    trend_wait_seconds: 30
+    validity_bars: 3
+  COMBO_GER40_M45:
+    enabled: true
+    trigger: TRIGGER:COMBO_GER40_M45
+    trends:
+    - MODULE:MACD_GER40_H2
+    order_type: STOP
+    atr_period: 5
+    max_shift_bars: 0
+    trend_wait_seconds: 30
+    validity_bars: 3
+  COMBO_HK50_M45:
+    enabled: true
+    trigger: TRIGGER:COMBO_HK50_M45
+    trends:
+    - MODULE:MACD_HK50_H2
+    order_type: STOP
+    atr_period: 5
+    max_shift_bars: 0
+    trend_wait_seconds: 30
+    validity_bars: 3
+  COMBO_JP225_M45:
+    enabled: true
+    trigger: TRIGGER:COMBO_JP225_M45
+    trends:
+    - MODULE:MACD_JP225_H2
+    order_type: STOP
+    atr_period: 5
+    max_shift_bars: 0
+    trend_wait_seconds: 30
+    validity_bars: 3
+  COMBO_XAUUSD_M45:
+    enabled: true
+    trigger: TRIGGER:COMBO_XAUUSD_M45
+    trends:
+    - MODULE:MACD_XAUUSD_H2
+    order_type: STOP
+    atr_period: 5
+    max_shift_bars: 0
+    trend_wait_seconds: 30
+    validity_bars: 3
+  COMBO_BTCUSD_M45:
+    enabled: true
+    trigger: TRIGGER:COMBO_BTCUSD_M45
+    trends:
+    - MODULE:MACD_BTCUSD_H2
+    order_type: STOP
+    atr_period: 5
+    max_shift_bars: 0
+    trend_wait_seconds: 30
+    validity_bars: 3
