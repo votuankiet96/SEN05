@@ -12,7 +12,6 @@ import time
 from pathlib import Path
 
 import pandas as pd
-import pytest
 import yaml
 from engine_support import STORE, shared_config
 from test_e2e_loops import Harness, crafted_candles, rows_of, wait_for, write_bars
@@ -35,9 +34,9 @@ def documents(port: int) -> dict:
     return {"redis": {"servers": legacy["redis"]["servers"], "store": legacy["redis"]["store"]}, **migrate_config.to_clusters(legacy)}
 
 
-def outside_window(close: pd.Timestamp) -> tuple[str, str]:
-    """Nửa giờ cách giờ đóng ``close`` 12 tiếng: chắc chắn không chứa nó."""
-    hour = (close.hour + 12) % 24
+def outside_window(close: pd.Timestamp, shift: int = 0) -> tuple[str, str]:
+    """Nửa giờ cách giờ đóng ``close`` 12 tiếng (cộng ``shift`` giờ để mỗi pha có cửa sổ KHÁC pha trước, nếu không ``--config-set`` không đổi gì): chắc chắn không chứa nó."""
+    hour = (close.hour + 12 + shift) % 24
     return f"{hour:02d}:00", f"{hour:02d}:30"
 
 
@@ -99,7 +98,7 @@ def test_A10_gio_giao_dich_chay_that_tat_bat_doi_cua_so_tat_lai(temp_redis, tmp_
             assert result.returncode == 0, result.stderr
             seen = wait_for(lambda: f"event=config_changed version={expect_version} " in harness.log("publisher")[marks["publisher"]:], 30, f"publisher applies {what}")
             measures[f"publisher reload after {what} (s, from CLI start)"] = round(time.monotonic() - done_at, 2)
-            measures[f"  of which waiting for the log (s)"] = round(seen, 2)
+            measures["  of which waiting for the log (s)"] = round(seen, 2)
             for name in ("runner_macd", "runner_ma_cross"):
                 wait_for(lambda name=name: f"event=config_reload_skipped version={expect_version}" in harness.log(name)[marks[name]:], 30, f"{name} skips {what}")
                 assert "event=config_changed" not in harness.log(name)[marks[name]:]  # runner không dựng lại gì
@@ -121,7 +120,7 @@ def test_A10_gio_giao_dich_chay_that_tat_bat_doi_cua_so_tat_lai(temp_redis, tmp_
         refused = harness.cli("--config-set", LABEL, "enabled=true")  # ON
         assert refused.returncode != 0 and "repeat with --yes" in refused.stderr + refused.stdout
         assert configuration.fetch_plan(configuration._bootstrap(document), client=harness.db[0])[0] == version
-        start, end = outside_window(closes["DE40"])
+        start, end = outside_window(closes["DE40"], 1)
         change(f"start={start}", f"end={end}", what="window DE40")
         change("enabled=true", "--yes", what="switch ON")  # ON
         feed("DE40")
@@ -136,7 +135,7 @@ def test_A10_gio_giao_dich_chay_that_tat_bat_doi_cua_so_tat_lai(temp_redis, tmp_
         wait_for(lambda: harness.db[2].llen(final_list("UK100")) == 1, 60, "c: UK100 published inside the window with the switch ON")  # ON
 
         # --- d. TẮT lại, cửa sổ ngoài giờ đóng của JP225: phát lại
-        start, end = outside_window(closes["JP225"])
+        start, end = outside_window(closes["JP225"], 2)
         change(f"start={start}", f"end={end}", what="window JP225")
         change("enabled=false", what="switch OFF")
         feed("JP225")
