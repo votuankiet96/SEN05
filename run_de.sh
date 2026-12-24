@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
 
-# DE launcher for Ubuntu/Linux. It does a few things and nothing else:
+# DE launcher for Ubuntu/Linux: a THIN menu over the Python commands (no rule of DE is re-implemented here).
 #   1 Start DE   2 Stop DE   3 Restart DE (always the whole of DE)   4 Open Chart & Audit   5 Stop Chart & Audit
-# Everything else you want to know about DE (is it healthy, are the signals right, what happened) is on the Audit page and the Chart page, which item 4 opens in the browser.
-# DE is 5 systemd user processes (de-runner@<module>, de-publisher). The process list is derived from de/src/de_config.yaml (one runner per name under strategies: and trends:,
-# and one publisher) and is re-read every time an item is chosen, so you can edit the config and use it straight away.
-# Start, Stop and Restart keep their safety rules: Start warns about the catch-up scan and refuses while an OLD-version process runs; Stop says that OE gets no new signals; Restart goes in the
-# right order (publisher stops first and starts last), waits for a quiet moment between two candle closes and checks afterwards that every process runs, on the right config version, with no errors.
-# Restart also loads the current de_config.yaml: every process uploads it to Redis when it starts (a new version only if the content differs). To apply a config change WITHOUT stopping DE:
-#   ./.venv/bin/python -m de.src.main --load-config
+# DE is systemd user processes: one de-runner@<module> per module and de-publisher. The runner list comes from the config ON REDIS (`python -m de.src.main --list-processes`), not from a yaml,
+# and is re-read every time an item is chosen. The config version and the trading-hours switch come from `--status`.
+# Start: (1) the DE units must be installed (installing them is a separate deployment step; without them Start says so, starts nothing and does not touch Redis); (2) if Redis holds NO config,
+# `--load-config de/src/de_config.yaml` loads it ONCE (the yaml is in cluster form: copy de/src/de_config.example.yaml and fill redis.servers); an old-form or blank file is refused by the loader, nothing reaches
+# Redis and nothing starts; (3) if Redis already has a config it is NOT loaded again. This menu NEVER passes --replace: replacing the config is a typed command (stop DE, --load-config FILE --replace, start DE).
+# Changing a field is also typed (`--config-set`, hot, no restart). Stop says that OE gets no new signals; Restart goes in the right order (publisher stops first and starts last), waits for a quiet moment
+# between two candle closes and checks afterwards that every process runs, on the config version of Redis, with no errors.
 # The chart (python -m de.src.chart.chart_server) is NOT a DE process: item 4 starts it as a transient systemd unit "de-chart" (systemd-run: no unit file, gone at logout) and opens the
 # browser. It only reads Redis and runs only while you want it; item 5 stops it. Its log is the journal (journalctl --user -u de-chart).
-# Environment: DE_LAUNCH_MODE=current (do not open new terminal windows, run in the current terminal), DE_SAFE_WAIT=off (restart without waiting for a quiet moment),
-# DE_VERIFY_WAIT=<seconds> (longest wait for the check after a change, default 40), DE_CHART_PORT=<port> (port of the chart, default 8518).
+# Environment: DE_LAUNCH_MODE=current (do not open new terminal windows), DE_SAFE_WAIT=off (restart without waiting for a quiet moment), DE_VERIFY_WAIT=<seconds> (longest wait for the check after a change,
+# default 40), DE_START_WAIT=<seconds> (pause between the runners and the publisher, default 5), DE_CHART_PORT=<port> (port of the chart, default 8518); for tests: DE_PY, DE_CONFIG_FILE, DE_LOG_DIR.
 # Application logs go ONLY to files de/logs/de_run_*.log.
 
 set -u
@@ -20,12 +20,13 @@ export PYTHONDONTWRITEBYTECODE=1
 
 APP_TITLE="DE Launcher"
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PY_CMD="./.venv/bin/python"
+PY_CMD="${DE_PY:-./.venv/bin/python}"
 UNIT_SRC_DIR="$APP_DIR/de/deploy"
 UNIT_DEST_DIR="$HOME/.config/systemd/user"
 RUNNER_TEMPLATE="de-runner@.service"
 PUBLISHER_UNIT="de-publisher.service"
-CONFIG_FILE="de/src/de_config.yaml"
+CONFIG_FILE="${DE_CONFIG_FILE:-de/src/de_config.yaml}"
+LOG_DIR="${DE_LOG_DIR:-$APP_DIR/de/logs}"
 CHART_UNIT_NAME="de-chart"
 CHART_UNIT="${CHART_UNIT_NAME}.service"
 CHART_HOST="127.0.0.1"
@@ -121,25 +122,35 @@ launch_terminal() {
 }
 
 # =============================================================================
-# The process list: derived from de_config.yaml, re-read every time an item is chosen
+# The process list: the runners come from the config ON REDIS (one per module), read again every time an item is chosen
 # =============================================================================
 
-# Names (one per line) of the strategies and trend factors (sections strategies: and trends:): one runner per name.
-de_modules() {
-  "$PY_CMD" -c '
-import yaml
-cfg = yaml.safe_load(open("de/src/de_config.yaml", encoding="utf-8"))
-for section in ("strategies", "trends"):
-    for name in (cfg.get(section) or {}):
-        print(str(name).strip().lower())
-' 2>/dev/null | sed '/^$/d'
+MODULES=()
+LIST_RC=0
+refresh_lists() {
+  local out
+  out="$("$PY_CMD" -m de.src.main --list-processes 2>/dev/null)"; LIST_RC=$?
+  MODULES=()
+  [[ $LIST_RC -eq 0 ]] || return 1
+  mapfile -t MODULES < <(printf '%s\n' "$out" | sed '/^$/d')
+  [[ ${#MODULES[@]} -gt 0 ]]
 }
 
-MODULES=()
-refresh_lists() {
-  mapfile -t MODULES < <(de_modules)
-  if [[ ${#MODULES[@]} -eq 0 ]]; then
-    echo "No strategy or trend found in the strategies: and trends: sections of $CONFIG_FILE." >&2
+explain_list_failure() {
+  if [[ $LIST_RC -eq 3 ]]; then
+    echo "Redis holds no DE config yet (Start loads $CONFIG_FILE once)."
+  elif [[ $LIST_RC -ne 0 ]]; then
+    echo "The config on Redis cannot be read (Redis down, or redis.servers in $CONFIG_FILE not filled in)."
+  else
+    echo "The config on Redis lists no module."
+  fi
+}
+
+# The DE units must be installed before anything is loaded or started: installing them is a separate (deployment) step, this menu never installs them.
+require_units() {
+  if ! systemctl --user cat "$PUBLISHER_UNIT" >/dev/null 2>&1 || ! systemctl --user cat "de-runner@probe.service" >/dev/null 2>&1; then
+    echo "The DE units ($PUBLISHER_UNIT, de-runner@.service) are not installed for this user."
+    echo "Nothing was started and Redis was not touched. Installing the units is a separate step (deployment)."
     return 1
   fi
   return 0
@@ -169,9 +180,9 @@ all_units() {
 # Label -> application log file: runner de_run_runner_<module>.log, publisher de_run_publisher.log.
 log_of_label() {
   if [[ "$1" == publisher ]]; then
-    echo "$APP_DIR/de/logs/de_run_publisher.log"
+    echo "$LOG_DIR/de_run_publisher.log"
   else
-    echo "$APP_DIR/de/logs/de_run_runner_$1.log"
+    echo "$LOG_DIR/de_run_runner_$1.log"
   fi
 }
 
@@ -186,22 +197,9 @@ unit_active() {
   [[ "$(systemctl --user is-active "$1" 2>/dev/null)" == "active" ]]
 }
 
-# The version of the config now on Redis (empty when there is none or Redis does not answer). Python in the venv, READ-ONLY; runs from the repo root so de.src.* can be imported.
+# The version of the config now on Redis (empty when there is none or Redis does not answer): from `--status`, READ-ONLY.
 config_version() {
-  "$PY_CMD" - <<'PYEOF'
-import sys
-
-try:
-    from de.src import configuration
-    from de.src.redis_connector import make_client, read_config
-
-    store = configuration.load_bootstrap()["store"]
-    client = make_client(host=store["host"], port=store["port"], password=store["password"], db=store["db"], socket_timeout=4.0, connect_timeout=4.0)
-    latest = read_config(client, key_prefix=store["key_prefix"])
-    print("" if latest is None else latest[0])
-except Exception:  # noqa: BLE001 -- the launcher only needs "unknown": it must never crash because of Redis
-    sys.exit(1)
-PYEOF
+  "$PY_CMD" -m de.src.main --status 2>/dev/null | sed -nE 's/^config_version=([0-9]+).*/\1/p'
 }
 
 # =============================================================================
@@ -386,7 +384,8 @@ wait_safe_moment() {
 # Restart ALL of DE in the right order: stop the publisher first, then the runners; start the runners first, wait 5 seconds, start the publisher.
 restart_all_de() {
   local since label units=() unit labels_array
-  refresh_lists || return 1
+  require_units || return 1
+  refresh_lists || { explain_list_failure; return 1; }
   echo "Restarting all of DE: stop the publisher and the runners, start the runners, wait 5 seconds, start the publisher (this picks up the latest Python code)."
   echo "For about 10 seconds OE receives no new signals; signals that are still valid are recovered when the publisher starts again, signals already published are not published again."
   confirm "Restart all of DE?" || { echo "Cancelled."; return 0; }
@@ -401,8 +400,8 @@ restart_all_de() {
     [[ "$label" == publisher ]] && continue
     systemctl --user start "$(unit_of_label "$label")" 2>&1
   done
-  echo "Runners started, waiting 5 seconds for the runners to write their first results..."
-  sleep 5
+  echo "Runners started, waiting ${DE_START_WAIT:-5} seconds for the runners to write their first results..."
+  sleep "${DE_START_WAIT:-5}"
   for label in "${labels_array[@]}"; do
     [[ "$label" == publisher ]] && systemctl --user start "$(unit_of_label "$label")" 2>&1
   done
@@ -413,18 +412,13 @@ restart_all_de() {
 # Start and Stop DE
 # =============================================================================
 
-de_sync_units() {
-  # Idempotent: always copy again + daemon-reload so Start never runs a stale unit if de/deploy/*.service was edited after the last install.
-  local unit
-  for unit in "$RUNNER_TEMPLATE" "$PUBLISHER_UNIT"; do
-    install -D -m 0644 "$UNIT_SRC_DIR/$unit" "$UNIT_DEST_DIR/$unit"
-  done
-  systemctl --user daemon-reload
-}
-
 de_start() {
   local label since labels_array
-  refresh_lists || return 1
+  require_units || return 1
+  refresh_lists
+  if [[ $LIST_RC -ne 0 && $LIST_RC -ne 3 ]]; then
+    explain_list_failure; return 1
+  fi
   if [[ -n "$(legacy_active_units)" ]]; then
     echo
     echo "OLD-version processes (not in the current list) are running: $(legacy_active_units | tr '\n' ' ')"
@@ -432,19 +426,30 @@ de_start() {
     return 1
   fi
   echo
-  echo "WARNING: redis.candles.process_on_startup=true in de_config.yaml."
-  echo "Every process re-scans all of its work at once: runners rewrite the module results from the candles;"
+  if [[ $LIST_RC -eq 3 ]]; then
+    echo "Redis holds no DE config: $CONFIG_FILE will be loaded onto it ONCE (never --replace), then DE starts."
+  else
+    echo "Redis already holds a config: it is NOT loaded again."
+  fi
+  echo "WARNING: process_on_startup=true in the config: every process re-scans all of its work at once: runners rewrite the module results from the candles;"
   echo "the publisher may publish AT ONCE every signal that is still valid (including channels that OE is listening to). Signals already published are not published again."
   echo
-  confirm "Start $(all_units | wc -l) DE process(es) (runners first, publisher after; they also start at login)?" || { echo "Cancelled."; return 0; }
+  confirm "Start DE (runners first, publisher after; they also start at login)?" || { echo "Cancelled."; return 0; }
+  if [[ $LIST_RC -eq 3 ]]; then
+    if ! "$PY_CMD" -m de.src.main --load-config "$CONFIG_FILE"; then
+      echo "The load was refused: nothing was written to Redis and nothing was started."
+      echo "Fix $CONFIG_FILE: it must be in CLUSTER form (copy de/src/de_config.example.yaml and fill redis.servers)."
+      return 1
+    fi
+    refresh_lists || { explain_list_failure; return 1; }
+  fi
   since="$(utc_now)"
-  de_sync_units
   mapfile -t labels_array < <(all_labels)
   for label in "${labels_array[@]}"; do
     [[ "$label" == publisher ]] && continue
     systemctl --user enable --now "$(unit_of_label "$label")" 2>&1
   done
-  sleep 5   # so the runners can write their first module results
+  sleep "${DE_START_WAIT:-5}"   # so the runners can write their first module results
   for label in "${labels_array[@]}"; do
     [[ "$label" == publisher ]] && systemctl --user enable --now "$(unit_of_label "$label")" 2>&1
   done
@@ -452,13 +457,14 @@ de_start() {
 }
 
 de_stop() {
-  local unit
-  refresh_lists || return 1
+  local unit units=()
+  # Stop works from the units that are active now, NOT from Redis: it must work when Redis is down or empty.
+  mapfile -t units < <(systemctl --user list-units 'de-runner@*' 'de-publisher.service' --state=active --no-legend --plain 2>/dev/null | awk '{print $1}' | sort -r)
+  if [[ ${#units[@]} -eq 0 ]]; then echo "No DE process is running."; return 0; fi
   echo "Stopping DE: stops and DISABLES auto-start (it will not come back at login). While it is off OE receives NO new signals; signals that are waiting may expire."
-  confirm "Stop all of DE?" || { echo "Cancelled."; return 0; }
-  while IFS= read -r unit; do   # reverse of the start order: publisher first, runners after
-    systemctl --user disable --now "$unit" 2>&1
-  done < <(all_units | tac)
+  confirm "Stop all of DE (${#units[@]} process(es))?" || { echo "Cancelled."; return 0; }
+  for unit in "${units[@]}"; do [[ "$unit" == de-publisher.service ]] && systemctl --user disable --now "$unit" 2>&1; done
+  for unit in "${units[@]}"; do [[ "$unit" == de-publisher.service ]] || systemctl --user disable --now "$unit" 2>&1; done
   echo "DE is stopped."
 }
 
@@ -470,7 +476,7 @@ main_menu() {
   local choice
   while true; do
     clear 2>/dev/null || printf "\033c"
-    refresh_lists || echo "(!) Fix de/src/de_config.yaml first."
+    refresh_lists || { echo -n "(!) "; explain_list_failure; }
     echo "============================================================"
     echo "$APP_TITLE — Decision Engine ($APP_DIR)"
     echo "Status: $(status_line)"

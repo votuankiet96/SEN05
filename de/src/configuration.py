@@ -169,6 +169,8 @@ def load_servers(redis_cfg: dict[str, Any]) -> dict[str, dict[str, Any]]:
             raise TypeError(f"de_config.yaml: 'redis.servers.{name}' must be a mapping of host, port, password")
         for key in ("host", "port", "password"):
             require(block, key, f"redis.servers.{name}.{key}")
+        if not str(block["host"]).strip() or str(block["port"]).strip() in ("", "0"):
+            raise ValueError(f"de_config.yaml: fill redis.servers.{name} in de_config.yaml (host and port are blank: the template de_config.example.yaml has blanks to fill in)")
     return raw
 
 
@@ -1739,6 +1741,31 @@ def purge_stale_rows(client: redis.Redis, plan: Plan, output: redis.Redis, *, dr
             total += stale
     lines.append(f"{'would delete' if dry_run else 'deleted'} {total} stale rows in {len(lines)} keys")
     return lines
+
+
+def run_inspect(command: str) -> int:
+    """``main --list-processes`` / ``--status`` (chỉ ĐỌC, cho run_de.sh): ``list`` in tên các runner (mỗi dòng một module: chiến lược rồi yếu tố trend); ``status`` in ``config_version=N`` và công tắc giờ giao dịch. Mã thoát: 0 đọc được;
+    3 Redis trả lời nhưng chưa có config (``--load-config`` lần đầu); 4 không đọc được (Redis không trả lời hoặc config sai). Không ghi gì lên Redis, không in địa chỉ hay mật khẩu."""
+    try:
+        local = load_bootstrap()
+        client = _store_client(local["store"])
+        try:
+            snapshot = read_clusters(client, local["store"]["key_prefix"])
+        finally:
+            client.close()
+        if snapshot is None:
+            print("no config on Redis", file=sys.stderr)
+            return 3
+        plan = parse_plan(clusters_to_doc(snapshot[1]), local["servers"])
+    except (redis.RedisError, OSError, ValueError, TypeError, KeyError) as exc:
+        print(f"cannot read the config: {type(exc).__name__}", file=sys.stderr)
+        return 4
+    if command == "list":
+        print("\n".join([*plan.strategies, *plan.trend_names()]))
+    else:
+        hours = plan.trading_hours
+        print(f"config_version={snapshot[0]} trading_hours={'on' if hours.enabled else 'off'} window={hours.start:%H:%M}-{hours.end:%H:%M} modules={len(plan.strategies) + len(plan.trend_names())}")
+    return 0
 
 
 def run_config_command(command: str, arguments: Sequence[str], *, yes: bool = False, target: str = "", dry_run: bool = False) -> int:

@@ -1,10 +1,11 @@
 """Lối vào mỏng của một tiến trình DE: ``python -m de.src.main --runner --lane <module>`` (chạy MỘT chiến lược hoặc MỘT yếu tố trend đã đăng ký ở config trên nến của nguồn, ghi kết quả
-vào db0), ``--publisher`` (đọc kết quả module và nến, ra tín hiệu cuối vào db0 và báo kênh) hoặc ``--load-config [FILE]`` (nạp các cụm của de_config.yaml hoặc một file ``--config-export`` lên Redis rồi thoát), hoặc một lệnh quản trị config: ``--config-list``, ``--config-show CỤM [FIELD]``, ``--config-set CỤM field=giá_trị...
+vào db0), ``--publisher`` (đọc kết quả module và nến, ra tín hiệu cuối vào db0 và báo kênh) hoặc ``--load-config [FILE]`` (nạp các cụm của de_config.yaml hoặc một file ``--config-export`` lên Redis rồi thoát), hoặc ``--list-processes`` / ``--status`` (chỉ đọc), hoặc một lệnh quản trị config: ``--config-list``, ``--config-show CỤM [FIELD]``, ``--config-set CỤM field=giá_trị...
 [--yes]``, ``--config-copy CỤM --to CỤM_MỚI``, ``--config-export FILE``, ``--purge-stale [--dry-run]``.
 
 Chỉ đọc tham số dòng lệnh, bắt SIGTERM rồi giao cho ``configuration.run_runner`` / ``run_publisher`` / ``run_load_config``: mọi điều phối nằm ở configuration.py. Redis là nguồn config: tiến trình khởi động mà
 Redis chưa có config thì ghi ``config_error`` và dừng (không bao giờ tự nạp yaml); nạp lần đầu và nạp lại từ file là ``--load-config`` (cần ``--replace`` khi Redis đã có cụm).
-``--lane`` của runner là tên module (khoá ở ``strategies:`` hoặc ``trends:`` của config, vd ``ma_cross``, ``macd``); publisher và ``--load-config`` không nhận ``--lane``.
+``--lane`` của runner là tên module (một chiến lược hoặc một yếu tố trend của config TRÊN REDIS, xem ``--list-processes``, vd ``ma_cross``, ``macd``); publisher và ``--load-config`` không nhận ``--lane``.
+``--list-processes`` và ``--status`` chỉ đọc Redis (cho run_de.sh).
 """
 
 from __future__ import annotations
@@ -41,6 +42,8 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
     role.add_argument("--runner", action="store_true", help="chạy MỘT chiến lược hoặc MỘT yếu tố trend (khoá ở strategies: hoặc trends: của config) và ghi kết quả vào db0 của DE")
     role.add_argument("--publisher", action="store_true", help="đọc kết quả module và nến, ra tín hiệu cuối vào db0 của DE và báo kênh")
     role.add_argument("--load-config", nargs="?", const="", default=None, metavar="FILE", help="nạp các cụm của de_config.yaml (mặc định) hoặc của FILE (yaml hoặc --config-export) lên Redis rồi thoát")
+    role.add_argument("--list-processes", action="store_true", help="in tên các runner (mỗi dòng một module) theo config trên Redis, chỉ đọc (cho run_de.sh); mã thoát 3 nếu Redis chưa có config, 4 nếu không đọc được")
+    role.add_argument("--status", action="store_true", help="in phiên bản config trên Redis và công tắc giờ giao dịch, chỉ đọc (cho run_de.sh); cùng mã thoát như --list-processes")
     role.add_argument("--config-list", action="store_true", help="liệt kê các cụm config trên Redis và phiên bản của lần đổi cuối")
     role.add_argument("--config-show", nargs="+", metavar=("CỤM", "FIELD"), help="in các field của một cụm (hoặc một field)")
     role.add_argument("--config-set", nargs="+", metavar=("CỤM", "field=giá_trị"), help="đổi field của một cụm đang có (kiểm trọn kết quả rồi ghi nguyên tử)")
@@ -80,6 +83,10 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.load_config is not None:
         return configuration.run_load_config(Path(args.load_config) if args.load_config else configuration.CONFIG_PATH, replace=args.replace, yes=args.yes)
+    if args.list_processes:
+        return configuration.run_inspect("list")
+    if args.status:
+        return configuration.run_inspect("status")
     if args.config_list:
         return configuration.run_config_command("list", ())
     if args.config_show:

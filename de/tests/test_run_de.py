@@ -1,0 +1,166 @@
+"""A3, A4 (TASK-DE-20261224-001): ``--list-processes`` / ``--status`` và menu mỏng ``run_de.sh``, trên Redis TẠM, với ``systemctl`` GIẢ (script ghi lại mọi lệnh) và python mồi trỏ ``load_bootstrap`` vào yaml tạm.
+Không unit thật, không ``de/src/de_config.yaml``, không Redis của de8."""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+import yaml
+from engine_support import shared_config
+
+from de.src import configuration
+
+ROOT = Path(__file__).resolve().parents[2]
+TEMPLATE = ROOT / "de" / "src" / "de_config.example.yaml"
+PY_WRAPPER = r'''#!/usr/bin/env bash
+# python mồi: `-m de.src.main ARGS` chạy main với load_bootstrap trỏ vào yaml tạm và thư mục log tạm
+shift 2
+exec "$DE_TEST_PYTHON" -c '
+import os, sys
+from pathlib import Path
+from de.src import configuration, log
+log.LOG_DIR = Path(os.environ["DE_LOG_DIR"])
+yaml_path = Path(os.environ["DE_TEST_YAML"])
+configuration.load_bootstrap = lambda path=None: configuration._bootstrap(configuration.load_yaml(yaml_path))
+from de.src import main
+raise SystemExit(main.main(sys.argv[1:]))
+' "$@"
+'''
+SYSTEMCTL = r'''#!/usr/bin/env bash
+# systemctl GIẢ: ghi lệnh, nhớ unit "đang chạy" bằng file; STUB_UNITS=none thì `cat` báo không có unit
+echo "$*" >> "$STUB_STATE/calls.log"
+shift  # --user
+case "$1" in
+  cat) [[ "${STUB_UNITS:-all}" == none ]] && exit 1; exit 0 ;;
+  enable|start) for u in "${@:2}"; do [[ "$u" == --* ]] || touch "$STUB_STATE/active.$u"; done ;;
+  disable|stop) for u in "${@:2}"; do [[ "$u" == --* ]] || rm -f "$STUB_STATE/active.$u"; done ;;
+  is-active) [[ -f "$STUB_STATE/active.$2" ]] && echo active || echo inactive ;;
+  list-units) for f in "$STUB_STATE"/active.*; do [[ -e "$f" ]] && echo "${f##*/active.} loaded active running x"; done ;;
+  show) echo 0 ;;
+esac
+exit 0
+'''
+
+
+class Setup:
+    def __init__(self, tmp: Path, port: int) -> None:
+        self.tmp, self.port = tmp, port
+        self.state = tmp / "state"
+        self.state.mkdir()
+        self.bin = tmp / "bin"
+        self.bin.mkdir()
+        (self.bin / "systemctl").write_text(SYSTEMCTL, encoding="utf-8")
+        (self.bin / "py").write_text(PY_WRAPPER, encoding="utf-8")
+        for name in ("systemctl", "py"):
+            (self.bin / name).chmod(0o755)
+        self.logs = tmp / "logs"
+        self.logs.mkdir()
+        self.yaml = tmp / "de_config.yaml"
+        document = yaml.safe_load(TEMPLATE.read_text(encoding="utf-8"))
+        for server in document["redis"]["servers"].values():
+            server.update(host="127.0.0.1", port=port, password="")  # valores của TEST
+        self.yaml.write_text(yaml.safe_dump(document, sort_keys=False), encoding="utf-8")
+        self.document = document
+
+    def env(self, **extra: str) -> dict[str, str]:
+        return {**os.environ, "PATH": f"{self.bin}:{os.environ['PATH']}", "STUB_STATE": str(self.state), "DE_PY": str(self.bin / "py"), "DE_TEST_PYTHON": sys.executable, "DE_TEST_YAML": str(self.yaml),
+                "DE_CONFIG_FILE": str(self.yaml), "DE_LOG_DIR": str(self.logs), "DE_LAUNCH_MODE": "current", "DE_SAFE_WAIT": "off", "DE_VERIFY_WAIT": "1", "DE_START_WAIT": "0", "PYTHONPATH": str(ROOT), **extra}
+
+    def menu(self, keys: str, **extra: str) -> subprocess.CompletedProcess:
+        return subprocess.run(["bash", str(ROOT / "run_de.sh")], input=keys, capture_output=True, text=True, env=self.env(**extra), cwd=ROOT, timeout=180, check=False)
+
+    def main(self, *args: str, **extra: str) -> subprocess.CompletedProcess:
+        return subprocess.run([str(self.bin / "py"), "-m", "de.src.main", *args], capture_output=True, text=True, env=self.env(**extra), cwd=ROOT, timeout=120, check=False)
+
+    def calls(self) -> list[str]:
+        path = self.state / "calls.log"
+        return path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+
+    def started(self) -> list[str]:
+        return [line for line in self.calls() if " enable " in f" {line} " or line.startswith("start ")]
+
+
+@pytest.fixture
+def setup(tmp_path: Path, temp_redis) -> Setup:
+    return Setup(tmp_path, temp_redis.port)
+
+
+def test_A3_list_processes_va_status_chi_doc(setup: Setup, temp_redis) -> None:
+    empty = setup.main("--list-processes")
+    assert empty.returncode == 3 and empty.stdout == "" and "no config" in empty.stderr
+    assert setup.main("--status").returncode == 3
+    assert configuration.load_config(setup.yaml, client=temp_redis) == 1
+    before = temp_redis.dbsize()
+    listed = setup.main("--list-processes")
+    assert listed.returncode == 0 and listed.stdout.split() == ["combo", "ma_cross", "macd", "sma20"]
+    status = setup.main("--status")
+    assert status.returncode == 0 and status.stdout.startswith("config_version=1 trading_hours=off window=00:00-21:00 modules=4")
+    assert temp_redis.dbsize() == before and temp_redis.hget("L_CONFIG:CHANGED", "_version") == "1"  # không ghi gì
+    broken = yaml.safe_load(setup.yaml.read_text(encoding="utf-8"))
+    for server in broken["redis"]["servers"].values():
+        server["port"] = 1  # không ai nghe
+    setup.yaml.write_text(yaml.safe_dump(broken), encoding="utf-8")
+    down = setup.main("--list-processes")
+    assert down.returncode == 4 and "cannot read the config" in down.stderr and "127.0.0.1" not in down.stderr + down.stdout
+
+
+def test_A3_load_servers_tu_choi_host_trong_hoac_port_0() -> None:
+    for host, port in (("", 6379), ("127.0.0.1", 0), ("  ", 1)):
+        with pytest.raises(ValueError, match=r"fill redis\.servers\.aen in de_config\.yaml"):
+            configuration.load_servers({"servers": {"aen": {"host": host, "port": port, "password": ""}}})
+    assert configuration.load_servers({"servers": {"aen": {"host": "h", "port": 1, "password": ""}}})
+
+
+def test_A4_start_tren_redis_trong_nap_roi_bat_publisher_cuoi(setup: Setup, temp_redis) -> None:
+    result = setup.menu("1\ny\n\n0\n")
+    assert result.returncode == 0, result.stderr
+    assert temp_redis.hget("L_CONFIG:CHANGED", "_version") == "1"  # đã nạp MỘT lần
+    started = [line.split()[-1] for line in setup.started()]
+    assert started == ["de-runner@combo.service", "de-runner@ma_cross.service", "de-runner@macd.service", "de-runner@sma20.service", "de-publisher.service"]  # runner trước, publisher sau cùng
+    assert "replace" not in " ".join(setup.calls())
+
+
+def test_A4_start_tren_redis_da_co_config_khong_nap_lai(setup: Setup, temp_redis) -> None:
+    assert configuration.load_config(setup.yaml, client=temp_redis) == 1
+    result = setup.menu("1\ny\n\n0\n", DE_CONFIG_FILE=str(setup.tmp / "khong_co.yaml"))  # nếu nó thử nạp thì file này làm lỗi
+    assert result.returncode == 0 and "NOT loaded again" in result.stdout
+    assert temp_redis.hget("L_CONFIG:CHANGED", "_version") == "1" and len(setup.started()) == 5
+
+
+def test_A4_R1_yaml_dang_cu_bi_tu_choi_khong_co_gi_len_redis_khong_tien_trinh_nao(setup: Setup, temp_redis) -> None:
+    legacy = shared_config()  # dạng LỒNG cũ
+    legacy["redis"]["servers"] = {"aen": {"host": "127.0.0.1", "port": setup.port, "password": ""}}
+    legacy["redis"]["store"] = {"server": "aen", "db": 0, "key_prefix": "L_CONFIG"}
+    old_file = setup.tmp / "old_form.yaml"
+    old_file.write_text(yaml.safe_dump(legacy), encoding="utf-8")
+    result = setup.menu("1\ny\n\n0\n", DE_CONFIG_FILE=str(old_file))
+    assert "The load was refused" in result.stdout and "CLUSTER form" in result.stdout
+    assert temp_redis.dbsize() == 0 and setup.started() == []
+
+
+def test_A4_R2_chua_cai_unit_thi_bao_ro_khong_bat_gi_khong_dung_redis(setup: Setup, temp_redis) -> None:
+    result = setup.menu("1\ny\n\n0\n", STUB_UNITS="none")
+    assert "units" in result.stdout and "not installed" in result.stdout and "Redis was not touched" in result.stdout
+    assert temp_redis.dbsize() == 0 and setup.started() == []  # chưa nạp (kiểm unit TRƯỚC khi nạp)
+    assert not any(" enable " in f" {line} " or " start " in f" {line} " for line in setup.calls())
+
+
+def test_A4_menu_khong_bao_gio_co_lenh_replace_va_khong_bao_gio_cai_unit() -> None:
+    text = (ROOT / "run_de.sh").read_text(encoding="utf-8")
+    for line in text.splitlines():
+        if "--replace" in line:
+            assert line.lstrip().startswith(("#", "echo")), line
+    assert "install -D" not in text and "daemon-reload" not in text and "de_config.yaml\", encoding" not in text and "strategies" not in text.replace("strategy", "")
+
+
+def test_A4_stop_chay_duoc_khi_redis_trong(setup: Setup, temp_redis) -> None:
+    for unit in ("de-publisher.service", "de-runner@macd.service"):
+        (setup.state / f"active.{unit}").touch()
+    result = setup.menu("2\ny\n\n0\n")
+    assert result.returncode == 0 and "DE is stopped" in result.stdout
+    disabled = [line.split()[-1] for line in setup.calls() if " disable " in f" {line} "]
+    assert disabled == ["de-publisher.service", "de-runner@macd.service"]  # publisher trước
