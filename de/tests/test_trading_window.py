@@ -309,7 +309,7 @@ def test_A8_khong_file_nao_duoc_git_theo_doi_dat_enabled_true_cho_cum_nay() -> N
     """Chỉ quét file ĐƯỢC GIT THEO DÕI dưới de/ và docs/, không bao giờ mở file bị bỏ qua (nhất là de/src/de_config.yaml, file host có bí mật). Chỗ bật có chủ ý (``# ON``) nằm ở các file test."""
     offenders = []
     for path in _tracked("de", "docs"):
-        if path.suffix in {".py", ".yaml", ".yml", ".json", ".md", ".html"}:
+        if path.name != Path(__file__).name and path.suffix in {".py", ".yaml", ".yml", ".json", ".md", ".html"}:  # chính file này chứa các dòng mẫu của bộ quét (T1)
             offenders += [f"{path.name}:{number}" for number in _enables_trading_hours(path.read_text(encoding="utf-8", errors="replace"))]
     assert offenders == []
 
