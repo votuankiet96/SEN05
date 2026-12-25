@@ -10,12 +10,11 @@ from pathlib import Path
 
 import pytest
 import yaml
-from engine_support import shared_config
+from engine_support import sample_document, shared_config
 
 from de.src import configuration
 
 ROOT = Path(__file__).resolve().parents[2]
-TEMPLATE = ROOT / "de" / "src" / "de_config.example.yaml"
 PY_WRAPPER = r'''#!/usr/bin/env bash
 # python mồi: `-m de.src.main ARGS` chạy main với load_bootstrap trỏ vào yaml tạm và thư mục log tạm
 shift 2
@@ -75,7 +74,7 @@ class Setup:
         self.logs = tmp / "logs"
         self.logs.mkdir()
         self.yaml = tmp / "de_config.yaml"
-        document = yaml.safe_load(TEMPLATE.read_text(encoding="utf-8"))
+        document = sample_document()
         for server in document["redis"]["servers"].values():
             server.update(host="127.0.0.1", port=port, password="")  # valores của TEST
         self.yaml.write_text(yaml.safe_dump(document, sort_keys=False), encoding="utf-8")
@@ -268,3 +267,10 @@ def test_A6_log_co_byte_NUL_khong_lam_menu_bao_hong_gia(setup: Setup) -> None:
     (setup.logs / "de_run_publisher.log").write_bytes(b"\x00" * 600)
     result = setup.menu("1\ny\n\n0\n", STUB_LOG=KNOWN)
     assert "RESULT: OK" in result.stdout, result.stdout
+
+
+@pytest.mark.parametrize("keys", ["1\nn\n\n0\n", "3\n\n0\n"])
+def test_K4_redis_trong_menu_noi_ro_va_chi_cach_khoi_phuc(setup: Setup, temp_redis, keys: str) -> None:
+    result = setup.menu(keys)
+    assert "publish NOTHING" in result.stdout and "BEFORE Start" in result.stdout and "--load-config <that file>" in result.stdout, result.stdout
+    assert temp_redis.dbsize() == 0 and not setup.started()  # chỉ thêm chữ: trả lời N thì không nạp, không bật

@@ -33,7 +33,6 @@ from de.src.de_module import combo_strategy, mac_strategy, trend
 
 BASE = "http://127.0.0.1:8519"
 SECTIONS = ("triggers", "modules", "deploys")
-EXAMPLE = Path(__file__).resolve().parents[1] / "src" / "de_config.example.yaml"
 MA = "DEPLOY:MACROSS_US30_M10"
 
 
@@ -94,10 +93,11 @@ def test_P2_P4_danh_sach_chon_dung_bang_ma_va_GLOBAL_CANDLES(empty) -> None:
     assert set(found["trend_types"]) == {name.removeprefix("bias_") for name in vars(trend) if name.startswith("bias_")} == {"macd", "sma", "break"}
     assert found["trend_types"]["break"] == [{"name": "lookback", "default": None}]  # không khai thì để trống
     assert found["trend_types"]["sma"] == [{"name": "period", "default": 20}]
-    example = yaml.safe_load(EXAMPLE.read_text(encoding="utf-8"))
-    for module, cluster_id in ((mac_strategy, "MACROSS_US30_M5"), (combo_strategy, "COMBO_US30_M30")):
-        assert module.DEPLOY_DEFAULTS == {key: value for key, value in example["deploys"][cluster_id].items() if key not in ("enabled", "trigger", "trends")}
-        assert module.DEFAULTS == {key: value for key, value in example["triggers"][cluster_id].items() if key not in ("type", "file", "rev")}
+    # Giá trị của hai ô MACROSS_US30_M5 và COMBO_US30_M30 trong mẫu 80 chiến lược đã xoá (TASK-DE-20261225-004); viết thẳng, không lấy từ mã.
+    assert mac_strategy.DEFAULTS == {"fast_ma": 13, "slow_ma": 34, "macd_fast": 5, "macd_slow": 25, "macd_signal": 5}
+    assert mac_strategy.DEPLOY_DEFAULTS == {"order_type": "MARKET", "atr_period": 5, "max_shift_bars": 3, "trend_wait_seconds": 30, "validity_seconds": 300}
+    assert combo_strategy.DEFAULTS == {"ma_period": 20, "macd_fast": 5, "macd_slow": 25, "macd_signal": 5}
+    assert combo_strategy.DEPLOY_DEFAULTS == {"order_type": "STOP", "atr_period": 5, "max_shift_bars": 0, "trend_wait_seconds": 30, "validity_bars": 3}
     refused = page.post("/api/preview", add_request(trends=[{"type": "break", "timeframe": "M30", "params": {"lookback": ""}}]))
     assert refused.status_code == 400 and "lookback" in refused.get_json()["error"]
 

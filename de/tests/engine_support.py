@@ -8,12 +8,16 @@ Module này là helper (không có test): pytest chèn thư mục tests vào sys
 from __future__ import annotations
 
 import copy
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import yaml
 
 from de.src.data_engine import CandleClose
 from de.src.util import module_token
+
+MINIMAL_SAMPLE = Path(__file__).resolve().parents[1] / "src" / "de_config.minimal.example.yaml"
 
 STAMP_FORMAT = "%Y-%m-%d %H:%M:%S"
 PREFIX = "L_CANDLE"
@@ -231,6 +235,13 @@ def local_config() -> dict:
     from de.src import configuration
 
     return configuration._bootstrap({"redis": {"servers": SERVERS, "store": STORE}})
+
+
+def sample_document() -> dict:
+    """Tài liệu cụm đầy đủ cho test cần một file config: mẫu tối thiểu được git theo dõi (``redis`` để trống, người gọi điền) cộng ``ma_cross`` và ``combo`` của test, tức bốn runner ``combo``, ``ma_cross``, ``macd``, ``sma20``."""
+    document = yaml.safe_load(MINIMAL_SAMPLE.read_text(encoding="utf-8"))
+    strategies = to_clusters(with_combo(shared_config()))
+    return {**document, **{section: strategies[section] for section in ("triggers", "modules", "deploys")}}
 
 
 def to_clusters(legacy: dict) -> dict:

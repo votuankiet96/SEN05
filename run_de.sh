@@ -5,7 +5,7 @@
 # DE is systemd user processes: one de-runner@<module> per module and de-publisher. The runner list comes from the config ON REDIS (`python -m de.src.main --list-processes`), not from a yaml,
 # and is re-read every time an item is chosen. The config version and the trading-hours switch come from `--status`.
 # Start: (1) the DE units must be installed (installing them is a separate deployment step; without them Start says so, starts nothing and does not touch Redis); (2) if Redis holds NO config,
-# `--load-config de/src/de_config.yaml` loads it ONCE (the yaml is in cluster form: copy de/src/de_config.example.yaml and fill redis.servers); an old-form or blank file is refused by the loader, nothing reaches
+# `--load-config de/src/de_config.yaml` loads it ONCE (the yaml is in cluster form: copy de/src/de_config.minimal.example.yaml and fill redis.servers; that sample has NO strategy: add them afterwards on the configuration page or with --config-add); an old-form or blank file is refused by the loader, nothing reaches
 # Redis and nothing starts; (3) if Redis already has a config it is NOT loaded again. This menu NEVER passes --replace: replacing the config is a typed command (stop DE, --load-config FILE --replace, start DE).
 # Changing a field is also typed (`--config-set`, hot, no restart). Stop says that OE gets no new signals; Restart goes in the right order (publisher stops first and starts last), waits for a quiet moment
 # between two candle closes and checks afterwards that every process runs, on the config version of Redis, with no errors.
@@ -136,6 +136,8 @@ refresh_lists() {
 explain_list_failure() {
   if [[ $LIST_RC -eq 3 ]]; then
     echo "Redis holds no DE config yet (Start loads $CONFIG_FILE once)."
+    echo "If that file has no strategy, DE would run and publish NOTHING. To restore: BEFORE Start, load your newest --config-export file:"
+    echo "  ./.venv/bin/python -m de.src.main --load-config <that file>"
   elif [[ $LIST_RC -ne 0 ]]; then
     echo "The config on Redis cannot be read (Redis down, or redis.servers in $CONFIG_FILE not filled in)."
   fi
@@ -477,6 +479,8 @@ de_start() {
   echo
   if [[ $LIST_RC -eq 3 ]]; then
     echo "Redis holds no DE config: $CONFIG_FILE will be loaded onto it ONCE (never --replace), then DE starts."
+    echo "If that file has no strategy, DE will run and publish NOTHING. To restore what you had, answer N and, BEFORE Start, load your newest --config-export file:"
+    echo "  ./.venv/bin/python -m de.src.main --load-config <that file>"
   else
     echo "Redis already holds a config: it is NOT loaded again."
   fi
@@ -487,7 +491,9 @@ de_start() {
   if [[ $LIST_RC -eq 3 ]]; then
     if ! "$PY_CMD" -m de.src.main --load-config "$CONFIG_FILE"; then
       echo "The load was refused: nothing was written to Redis and nothing was started."
-      echo "Fix $CONFIG_FILE: it must be in CLUSTER form (copy de/src/de_config.example.yaml and fill redis.servers)."
+      echo "$CONFIG_FILE must be in CLUSTER form."
+      echo "  New host (no file yet): copy de/src/de_config.minimal.example.yaml to it, fill redis.servers, add each strategy afterwards (configuration page or --config-add)."
+      echo "  You already have the file: edit it; do NOT copy the sample over it, that would erase your connection passwords."
       return 1
     fi
     refresh_lists || { explain_list_failure; return 1; }

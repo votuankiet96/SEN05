@@ -171,7 +171,7 @@ def load_servers(redis_cfg: dict[str, Any]) -> dict[str, dict[str, Any]]:
         for key in ("host", "port", "password"):
             require(block, key, f"redis.servers.{name}.{key}")
         if not str(block["host"]).strip() or str(block["port"]).strip() in ("", "0"):
-            raise ValueError(f"de_config.yaml: fill redis.servers.{name} in de_config.yaml (host and port are blank: the template de_config.example.yaml has blanks to fill in)")
+            raise ValueError(f"de_config.yaml: fill redis.servers.{name} in de_config.yaml (host and port are blank: the template de_config.minimal.example.yaml has blanks to fill in)")
     return raw
 
 

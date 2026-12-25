@@ -10,8 +10,8 @@ __pycache__/
 venv/
 
 # Config THẬT chứa secret (mật khẩu SQL/Redis, webhook Discord thật) --
-# KHÔNG bao giờ commit. Bản mẫu không secret: de/de_config.
-# example.yaml và strategy_lab/sl_config.example.yaml (đã push, copy đổi
+# KHÔNG bao giờ commit. Bản mẫu không secret: de/src/de_config.
+# minimal.example.yaml và strategy_lab/sl_config.example.yaml (đã push, copy đổi
 # tên bỏ .example rồi điền giá trị thật để chạy).
 /config.yaml
 de_config.yaml
