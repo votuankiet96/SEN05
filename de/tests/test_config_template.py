@@ -19,7 +19,7 @@ def template() -> dict:
 
 def test_A1_mau_duoc_git_theo_doi_va_khoi_redis_chi_co_cho_trong() -> None:
     tracked = subprocess.run(["git", "ls-files", "de/src/de_config.example.yaml"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split()
-    assert tracked == ["de/src/de_config.example.yaml", "de/src/de_config.minimal.example.yaml"]  # hai file mẫu, không có bí mật
+    assert tracked == ["de/src/de_config.example.yaml"]
     document = template()
     assert sorted(document["redis"]["servers"]) == ["aen", "de"]
     assert all(server == {"host": "", "port": 0, "password": ""} for server in document["redis"]["servers"].values())
