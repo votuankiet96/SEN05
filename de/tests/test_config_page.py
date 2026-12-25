@@ -3,7 +3,11 @@
 from __future__ import annotations
 
 import re
+import socket
 import subprocess
+import threading
+import time
+import urllib.request
 from pathlib import Path
 
 import pandas as pd
@@ -330,3 +334,70 @@ def test_menu_6_7_chi_bat_tat_trang_cau_hinh_khong_cham_DE(temp_redis, tmp_path:
     assert "--unit=de-config " in started and "-m de.src.admin.config_server --port 8519" in started and "--host" not in started
     wait_for(lambda: (setup.state / "browser.log").exists() and "http://127.0.0.1:8519/" in (setup.state / "browser.log").read_text(encoding="utf-8"), 10, "browser")
     assert not [line for line in setup.calls() if ("de-runner" in line or "de-publisher" in line) and any(f" {verb} " in line for verb in ("start", "stop", "enable", "disable", "restart"))]
+
+
+def test_R1_trang_noi_ro_trend_dung_chung_va_nap_lai_bang_replace(empty) -> None:
+    _, page = empty
+    text = page.get("/").get_data(as_text=True)
+    assert "Two strategies cannot hold different parameters of one trend on the same symbol and time frame" in text
+    assert "makes every cell skip signals of bars that closed before the load" in text and "--replace" in text
+    assert '$("replaceWarning").textContent' in text  # câu báo sau khi ghi, cạnh tên bản xuất, lặp lại cảnh báo
+    assert "runner not running: press Start in run_de.sh" in text
+
+
+@pytest.fixture
+def served(temp_redis, tmp_path: Path):
+    """Máy chủ thật của trang (đúng hàm ``main`` dùng) trên cổng loopback trống."""
+    put(temp_redis, {"global": doc()["global"]})
+    with socket.socket() as free:
+        free.bind(("127.0.0.1", 0))
+        port = free.getsockname()[1]
+    app = config_server.create_app(local_for(temp_redis), port=port, state_of=lambda _: changes.RUNNING, history_dir=tmp_path / "history")
+    server = config_server.serve(app, "127.0.0.1", port)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield port
+    server.shutdown()
+    server.server_close()
+
+
+def test_R2_ket_noi_nam_im_khong_chan_trang(served: int) -> None:
+    with socket.create_connection(("127.0.0.1", served)):
+        time.sleep(0.3)
+        assert b"ok" in urllib.request.urlopen(f"http://127.0.0.1:{served}/health", timeout=4).read()
+
+
+def test_R2_ket_noi_nam_im_bi_dong_sau_han_cho(monkeypatch: pytest.MonkeyPatch, served: int) -> None:
+    assert config_server._Handler.timeout == config_server.READ_TIMEOUT
+    monkeypatch.setattr(config_server._Handler, "timeout", 1)
+    with socket.create_connection(("127.0.0.1", served), timeout=10) as idle:
+        assert idle.recv(1) == b""  # máy chủ đóng
+
+
+def test_R2_ghi_van_tung_lan_mot(empty, monkeypatch: pytest.MonkeyPatch) -> None:
+    client, page = empty
+    first, second = page.preview(**add_request()), page.preview(**add_request("BTCUSD"))
+    real, inside, most = configuration.apply_change_set, [], []
+
+    def slow(*args, **kwargs):
+        inside.append(1)
+        most.append(len(inside))
+        time.sleep(0.5)
+        try:
+            return real(*args, **kwargs)
+        finally:
+            inside.pop()
+
+    monkeypatch.setattr(configuration, "apply_change_set", slow)
+    app = page.client.application
+    codes: list[int] = []
+
+    def confirm(shown: dict) -> None:
+        sent = {"Origin": BASE, "X-DE-Token": page.token}
+        codes.append(app.test_client().post("/api/apply", base_url=BASE, json={"preview_id": shown["preview_id"]}, headers=sent).status_code)
+
+    threads = [threading.Thread(target=confirm, args=(shown,)) for shown in (first, second)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(30)
+    assert sorted(codes) == [200, 409] and most == [1] and rc.read_version(client, PREFIX) == 2  # lần sau thấy phiên bản đã đổi

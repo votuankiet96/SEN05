@@ -16,6 +16,7 @@ import logging
 import re
 import secrets
 import subprocess
+import threading
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
@@ -23,6 +24,7 @@ from typing import Any
 
 import redis
 from flask import Flask, Response, request
+from werkzeug.serving import BaseWSGIServer, WSGIRequestHandler, make_server
 
 from de.src import configuration
 from de.src.admin import changes
@@ -33,6 +35,7 @@ DEFAULT_PORT = 8519
 HISTORY_DIR = Path(__file__).resolve().parents[2] / "config_history"
 _HERE = Path(__file__).resolve().parent
 _PREVIEWS_KEPT = 20
+READ_TIMEOUT = 10  # giây: kết nối không gửi gì bị đóng
 LOGGER = logging.getLogger(__name__)
 
 
@@ -64,6 +67,7 @@ class Page:
         self.client = make_client(host=store["host"], port=store["port"], password=store["password"], db=store["db"])
         self.pending: dict[str, tuple[int, changes.Change]] = {}
         self.undo: tuple[int, changes.Change] | None = None
+        self.lock = threading.Lock()  # mỗi kết nối một luồng; pending và undo dùng chung nên xem trước và ghi chạy từng cái một
 
     def snapshot(self) -> tuple[int, dict[str, dict[str, str]]]:
         found = read_clusters(self.client, self.prefix)
@@ -75,6 +79,7 @@ class Page:
         version, clusters = self.snapshot()
         deploys = []
         runners: dict[str, str] = {}
+        undo = self.undo  # một lần đọc: luồng ghi có thể đổi nó
         for label in sorted(label for label in clusters if label.startswith("DEPLOY:")):
             deploy = _decoded(clusters[label])
             trigger = _decoded(clusters[f"TRIGGER:{label.partition(':')[2]}"])
@@ -83,7 +88,7 @@ class Page:
                 runners.setdefault(name, self.state_of(name))
             _, symbol, frame = label.partition(":")[2].split("_")
             deploys.append({"label": label, "symbol": symbol, "timeframe": frame, "trigger": trigger, "deploy": deploy, "trends": modules})
-        return {"version": version, "choices": changes.choices(clusters), "deploys": deploys, "runners": runners, "undo": self.undo is not None and self.undo[0] == version}
+        return {"version": version, "choices": changes.choices(clusters), "deploys": deploys, "runners": runners, "undo": undo is not None and undo[0] == version}
 
     def _offer(self, version: int, clusters: dict[str, dict[str, str]], change: changes.Change) -> dict[str, Any]:
         shown = changes.preview(clusters, self.local["servers"], change, self.state_of)
@@ -94,6 +99,10 @@ class Page:
         return {"preview_id": token, "version": version, **shown}
 
     def preview(self, body: dict[str, Any]) -> dict[str, Any]:
+        with self.lock:
+            return self._preview(body)
+
+    def _preview(self, body: dict[str, Any]) -> dict[str, Any]:
         version, clusters = self.snapshot()
         if body.get("action") == "undo":
             if self.undo is None:
@@ -105,6 +114,10 @@ class Page:
 
     def apply(self, body: dict[str, Any]) -> dict[str, Any]:
         """Ghi ĐÚNG bản đã xem trước, trên phiên bản mà nó được dựng."""
+        with self.lock:
+            return self._apply(body)
+
+    def _apply(self, body: dict[str, Any]) -> dict[str, Any]:
         offered = self.pending.pop(str(body.get("preview_id")), None)
         if offered is None:
             raise configuration.ConfigRefused("that preview is gone: preview again")
@@ -193,6 +206,15 @@ def create_app(local: dict[str, Any] | None = None, *, port: int = DEFAULT_PORT,
     return app
 
 
+class _Handler(WSGIRequestHandler):
+    timeout = READ_TIMEOUT
+
+
+def serve(app: Flask, host: str, port: int) -> BaseWSGIServer:
+    """Mỗi kết nối một luồng, có hạn chờ đọc: một kết nối nằm im không chặn được trang."""
+    return make_server(host, port, app, threaded=True, request_handler=_Handler)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="DE configuration page (loopback only).")
     parser.add_argument("--host", default=LOOPBACK[0])
@@ -202,7 +224,7 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("this page has no login: it listens on 127.0.0.1, localhost or ::1 only")
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     print(f"de config page: http://{args.host}:{args.port}  (Ctrl+C to stop)")
-    create_app(port=args.port).run(host=args.host, port=args.port, debug=False, use_reloader=False, threaded=False)
+    serve(create_app(port=args.port), args.host, args.port).serve_forever()
     return 0
 
 

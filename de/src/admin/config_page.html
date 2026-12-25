@@ -8,6 +8,7 @@
 </style></head><body>
 <h2>DE configuration</h2>
 <p><a href="http://127.0.0.1:8518/">Chart &amp; Audit</a> &middot; config version <b id="version">-</b> &middot; Every change is previewed first. Undo is kept only while this page process runs.</p>
+<p id="replaceWarning">Loading an exported file with <code>--load-config FILE --replace</code> makes every cell skip signals of bars that closed before the load.</p>
 <div id="message"></div>
 <div id="preview"></div>
 <button id="undo" disabled>Undo last change</button>
@@ -15,6 +16,7 @@
 <fieldset><legend id="formTitle">Add</legend>
  <div><label>strategy <select id="strategy"></select></label><label>symbol <select id="symbol"></select></label><label>time frame <select id="timeframe"></select></label></div>
  <div id="params"></div>
+ <p id="sharedTrend">Two strategies cannot hold different parameters of one trend on the same symbol and time frame: they share it, and the preview lists every strategy run affected.</p>
  <div id="trends"></div><button id="addTrend">+ trend</button>
  <div id="deploy"></div>
  <button id="save">Preview</button> <button id="cancel">Clear form</button>
@@ -92,7 +94,7 @@ async function apply(id) {
   try {
     const done = await call("api/apply", {preview_id: id});
     $("preview").replaceChildren();
-    message(["Written: config version " + done.version + ". Previous config exported as " + done.export + ".", ...done.notes]);
+    message(["Written: config version " + done.version + ". Previous config exported as " + done.export + ". " + $("replaceWarning").textContent, ...done.notes]);
   } catch (e) { $("preview").replaceChildren(); message(e.message, "error"); }
   await load(false);
 }
@@ -108,7 +110,7 @@ async function load(clear) {
       el("td", Object.entries(d.trigger).filter(e => !skip.has(e[0])).map(e => e.join("=")).join(" ")),
       el("td", d.trends.map(t => t.name + " " + t.timeframe).join(", ")),
       el("td", d.deploy.order_type),
-      el("td", names.map(n => n + ": " + state.runners[n]).join(", ")));
+      el("td", names.map(n => n + ": " + (state.runners[n] === "not running" ? "runner not running: press Start in run_de.sh" : state.runners[n])).join(", ")));
     actions.append(button("edit", () => fillForm(d)),
       button(d.deploy.enabled ? "turn off" : "turn on", () => preview({action: d.deploy.enabled ? "disable" : "enable", deploy_label: d.label})),
       button("remove", () => preview({action: "remove", deploy_label: d.label})));
