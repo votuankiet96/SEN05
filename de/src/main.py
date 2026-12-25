@@ -48,6 +48,8 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
     role.add_argument("--config-show", nargs="+", metavar=("CỤM", "FIELD"), help="in các field của một cụm (hoặc một field)")
     role.add_argument("--config-set", nargs="+", metavar=("CỤM", "field=giá_trị"), help="đổi field của một cụm đang có (kiểm trọn kết quả rồi ghi nguyên tử)")
     role.add_argument("--config-copy", metavar="CỤM", help="chép một DEPLOY (kèm TRIGGER cùng id và các MODULE nó tham chiếu) hoặc một MODULE sang id mới (kèm --to); không chép TRIGGER riêng được")
+    role.add_argument("--config-add", metavar="FILE", help="thêm các cụm MỚI (triggers, modules, deploys) của một file yaml")
+    role.add_argument("--config-remove", nargs="+", metavar="CỤM", help="xoá DEPLOY:<id> (kèm TRIGGER cùng id và MODULE không còn ai dùng)")
     role.add_argument("--config-export", metavar="FILE", help="xuất mọi cụm ra file yaml (không có bí mật)")
     role.add_argument("--purge-stale", action="store_true", help="dọn hàng kết quả module có cfg khác cfg đang chạy (kèm --dry-run để chỉ đếm)")
     parser.add_argument("--replace", action="store_true", help="--load-config: cho phép ghi đè khi Redis đã có cụm")
@@ -95,6 +97,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return configuration.run_config_command("set", args.config_set, yes=args.yes)
     if args.config_copy:
         return configuration.run_config_command("copy", (args.config_copy,), target=args.to)
+    if args.config_add:
+        return configuration.run_config_command("add", (args.config_add,))
+    if args.config_remove:
+        return configuration.run_config_command("remove", args.config_remove)
     if args.config_export:
         return configuration.run_config_command("export", (args.config_export,))
     if args.purge_stale:

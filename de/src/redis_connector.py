@@ -296,7 +296,11 @@ _EDIT_CLUSTERS_SCRIPT = """
 local edits = cjson.decode(ARGV[4])
 local t = redis.call('TIME')
 local now = string.format('%d.%06d', tonumber(t[1]), tonumber(t[2]))
-local version = tonumber(redis.call('HGET', KEYS[1], '_version') or '0') + 1
+local current = tonumber(redis.call('HGET', KEYS[1], '_version') or '0')
+if ARGV[5] ~= '' and current ~= tonumber(ARGV[5]) then
+  return -1
+end
+local version = current + 1
 local replace = ARGV[2] == '1'
 local pairs_out = {}
 if replace then
@@ -311,8 +315,21 @@ if replace then
     end
   end
 end
+for _, label in ipairs(cjson.decode(ARGV[6])) do
+  redis.call('DEL', ARGV[1] .. ':' .. label)
+  redis.call('HDEL', KEYS[1], label)
+  redis.call('LPUSH', KEYS[2], table.concat({version, now, label, '-', 'removed', '-'}, '|'))
+end
 for label, fields in pairs(edits) do
   local key = ARGV[1] .. ':' .. label
+  if ARGV[7] == '1' then
+    for _, field in ipairs(redis.call('HKEYS', key)) do
+      if fields[field] == nil and string.sub(field, 1, 1) ~= '_' then
+        redis.call('LPUSH', KEYS[2], table.concat({version, now, label, field, redis.call('HGET', key, field), '-'}, '|'))
+        redis.call('HDEL', key, field)
+      end
+    end
+  end
   for field, value in pairs(fields) do
     local before = redis.call('HGET', key, field)
     if before ~= value then
@@ -353,7 +370,13 @@ def read_clusters(client: redis.Redis, prefix: str) -> tuple[int, dict[str, dict
     return int(listed.get(CHANGED_FIELD_VERSION, 0)), clusters
 
 
-def edit_clusters(client: redis.Redis, prefix: str, edits: dict[str, dict[str, str]], *, replace: bool = False) -> int:
+class StaleConfig(RuntimeError):
+    """Config đã sang phiên bản khác với phiên bản mà thay đổi được dựng trên đó."""
+
+
+def edit_clusters(
+    client: redis.Redis, prefix: str, edits: dict[str, dict[str, str]], *, replace: bool = False, remove: Sequence[str] = (), expected_version: int | None = None, whole: bool = False
+) -> int:
     """Ghi các field của một hay nhiều cụm trong MỘT lệnh nguyên tử (xem ``_EDIT_CLUSTERS_SCRIPT``): ``_changed_at`` từ Redis ``TIME``, LOG, và một HSET lên CHANGED. ``replace`` xoá mọi cụm không có trong ``edits``
     và mọi field cũ của cụm có trong ``edits``. Trả về số phiên bản mới. Giá trị phải là chuỗi (``configuration.encode_value``)."""
     import json
@@ -361,4 +384,12 @@ def edit_clusters(client: redis.Redis, prefix: str, edits: dict[str, dict[str, s
     for label, fields in edits.items():
         if not fields or not all(isinstance(value, str) for value in fields.values()):
             raise ValueError(f"cluster '{label}': every field value must be text")
-    return int(client.eval(_EDIT_CLUSTERS_SCRIPT, 2, changed_key(prefix), f"{prefix}:LOG", prefix, "1" if replace else "0", str(CONFIG_LOG_LIMIT), json.dumps(edits, ensure_ascii=False)))
+    version = int(
+        client.eval(
+            _EDIT_CLUSTERS_SCRIPT, 2, changed_key(prefix), f"{prefix}:LOG", prefix, "1" if replace else "0", str(CONFIG_LOG_LIMIT), json.dumps(edits, ensure_ascii=False),
+            "" if expected_version is None else str(expected_version), json.dumps(list(remove)), "1" if whole else "0",
+        )
+    )
+    if version < 0:
+        raise StaleConfig(f"the config changed since version {expected_version} was read")
+    return version

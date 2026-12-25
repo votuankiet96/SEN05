@@ -218,3 +218,53 @@ def test_B3_canh_bao_da_biet_khong_lam_start_bao_hong(setup: Setup) -> None:
 def test_B3_canh_bao_khac_van_bi_tinh_la_loi(setup: Setup) -> None:
     result = setup.menu("1\ny\n\n0\n", STUB_LOG="WARNING x[1] a.b:1: event=something_else")
     assert "RESULT: OK" not in result.stdout and "1 warning/error line(s)" in result.stdout
+
+
+def _combo_labels(temp_redis) -> list[str]:
+    return sorted(key.removeprefix("L_CONFIG:") for key in temp_redis.keys("L_CONFIG:DEPLOY:COMBO_*"))
+
+
+def _running(setup: Setup) -> None:
+    for name in ("de-runner@combo.service", "de-runner@ma_cross.service", "de-publisher.service"):
+        setup.unit(name, "active", enabled=True)
+
+
+def test_A6_chien_luoc_bi_tat_giu_runner_bat_lai_van_co(setup: Setup, temp_redis) -> None:
+    assert configuration.load_config(setup.yaml, client=temp_redis) == 1
+    local = configuration._bootstrap(setup.document)
+    for label in _combo_labels(temp_redis):
+        configuration.config_set(temp_redis, local, label, ["enabled=false"])
+    _running(setup)
+    result = setup.menu("1\ny\n\n0\n")
+    assert "de-runner@combo.service" not in setup.disabled() and "de-runner@combo.service" in " ".join(setup.started()), result.stdout
+
+
+@pytest.mark.parametrize("keys", ["1\ny\n\n0\n", "3\ny\n\n0\n"])
+def test_A6_chien_luoc_bi_xoa_thi_runner_cua_no_bi_dung_va_tat(setup: Setup, temp_redis, keys: str) -> None:
+    assert configuration.load_config(setup.yaml, client=temp_redis) == 1
+    configuration.config_remove(temp_redis, configuration._bootstrap(setup.document), _combo_labels(temp_redis))
+    _running(setup)
+    result = setup.menu(keys)
+    assert setup.disabled() == ["de-runner@combo.service"], result.stdout
+    assert "no longer in the config" in result.stdout and "OLD-version" not in result.stdout
+    assert not (setup.state / "unit.de-runner@combo.service").exists() and (setup.state / "unit.de-publisher.service").exists()
+    assert (setup.wants / "de-runner@sma20.service").is_symlink()  # runner mới được bật lại cùng máy
+
+
+@pytest.mark.parametrize("keys", ["1\ny\n\n0\n", "3\ny\n\n0\n"])
+def test_A6_config_khong_co_chien_luoc_chi_bat_publisher(setup: Setup, temp_redis, keys: str) -> None:
+    setup.yaml.write_text(yaml.safe_dump({key: value for key, value in setup.document.items() if key not in ("triggers", "modules", "deploys")}, sort_keys=False), encoding="utf-8")
+    result = setup.menu(keys)
+    if keys.startswith("3"):
+        assert configuration.load_config(setup.yaml, client=temp_redis) == 1
+        result = setup.menu(keys)
+    assert (setup.state / "unit.de-publisher.service").exists(), result.stdout
+    assert [path.name for path in setup.state.glob("unit.*")] == ["unit.de-publisher.service"]
+
+
+def test_A6_log_co_byte_NUL_khong_lam_menu_bao_hong_gia(setup: Setup) -> None:
+    for name in ("combo", "ma_cross", "macd", "sma20"):
+        (setup.logs / f"de_run_runner_{name}.log").write_bytes(b"\x00" * 600)
+    (setup.logs / "de_run_publisher.log").write_bytes(b"\x00" * 600)
+    result = setup.menu("1\ny\n\n0\n", STUB_LOG=KNOWN)
+    assert "RESULT: OK" in result.stdout, result.stdout

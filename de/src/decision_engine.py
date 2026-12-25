@@ -339,7 +339,7 @@ class _Window(NamedTuple):
 
 class TrendWaits:
     """Sổ cửa sổ chờ nến trend của một publisher (mục 4 của docstring file). Với từng ô (chiến lược, symbol, khung trigger) sổ nhớ: nến trigger nào đang chờ và từ lúc nào (``_seen``), tín hiệu thô nào đã bị bỏ (``_skipped``)
-    và nến trend nào cần canh vì nến trigger đã được quyết bằng nến cũ hơn (``_watch``) và nến nào đã ghi ``Claim`` (``_claimed``). Chỉ nằm trong bộ nhớ: tiến trình khởi động lại (hoặc nạp lại config) thì sổ mất, cửa sổ đếm lại và một tín hiệu thô đã bị bỏ có thể
+    và nến trend nào cần canh vì nến trigger đã được quyết bằng nến cũ hơn (``_watch``) và nến nào đã ghi ``Claim`` (``_claimed``). Chỉ nằm trong bộ nhớ: tiến trình khởi động lại (hoặc ô đổi config) thì sổ của nó mất, cửa sổ đếm lại và một tín hiệu thô đã bị bỏ có thể
     được xét lại nếu còn hiệu lực. ``clock`` là đồng hồ THẬT đơn điệu tính bằng giây (``time.monotonic``) do người gọi đưa vào, đọc MỘT lần mỗi lần ``decide``; sổ không dùng giờ nến, giờ máy hay giờ ảo của publisher."""
 
     def __init__(self, clock: Callable[[], float]) -> None:
@@ -393,6 +393,14 @@ class TrendWaits:
         claimed.update(claim.bartime for claim in result.claims)
         self._forget(cell, candles)
         return Decision(result.fires, dropped, late, result.claims)
+
+    def keep(self, cells: Collection[Cell]) -> None:
+        """Chỉ giữ sổ của ``cells``; mọi ô khác bắt đầu lại như mới."""
+        for book in (self._seen, self._skipped, self._watch, self._watched, self._claimed):
+            for cell in [cell for cell in book if cell not in cells]:
+                del book[cell]
+        for key in [key for key in self._deadlines if key[0] not in cells]:
+            del self._deadlines[key]
 
     def due_cells(self) -> list[Cell]:
         """Các ô có nến vừa hết cửa sổ chờ kể từ lần hỏi trước (mỗi hẹn giờ chỉ báo một lần): vòng lặp đánh giá lại các ô này vì không có sự kiện nào đánh thức ô đúng lúc hết cửa sổ. Đọc đồng hồ MỘT lần."""

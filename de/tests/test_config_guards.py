@@ -493,9 +493,9 @@ def test_runner_chay_tham_so_rieng_cua_tung_cap_va_cua_so_theo_warmup_cua_cap_do
     assert written["BTCUSD"][0] == bars["bartime"].iloc[800 - 500].strftime("%Y-%m-%d %H:%M:%S")  # BTCUSD: cửa sổ ghi vẫn 500 nến, warm-up 300
 
 
-def test_build_module_job_tu_choi_viec_khong_hop_le() -> None:
-    with pytest.raises(ValueError, match="not a registered strategy or trend"):
-        configuration.build_module_job(plan(), local_config(), "combo")
+def test_build_module_job_cua_module_khong_co_trong_config_la_viec_nam_cho() -> None:
+    job = configuration.build_module_job(plan(), local_config(), "combo")  # TASK-DE-20261225-001: đã xoá hay chưa thêm thì nằm chờ, không lỗi
+    assert isinstance(job, configuration.IdleJob) and job.reason == "not_in_config"
 
 
 def test_build_decision_job_dang_ky_o_tham_chieu_moi_yeu_to_va_dinh_tuyen_cac_su_kien_ve_o() -> None:

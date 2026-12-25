@@ -140,7 +140,10 @@ def test_A10_gio_giao_dich_chay_that_tat_bat_doi_cua_so_tat_lai(temp_redis, tmp_
         change("enabled=false", what="switch OFF")
         feed("JP225")
         wait_for(lambda: harness.db[2].llen(final_list("JP225")) == 1, 60, "d: JP225 published after the switch is OFF again although its close is outside the window")
-        assert harness.db[2].llen(final_list("DE40")) == 0 and all(harness.alive(name) for name in ("macd", "ma", "pub"))
+        # DE40 bị chặn lúc BẬT. Nến giả của test đóng ở TƯƠNG LAI (sau lần đổi), nên quy tắc D1(a) không chặn nó và lượt quét sau đổi config phát nó khi công tắc đã TẮT. Với nến thật (đóng TRƯỚC lần đổi) D1(a) vẫn chặn:
+        # test_hot_changes.py::test_tin_hieu_bi_chan_boi_gio_giao_dich_khong_song_lai_khi_nen_dong_truoc_lan_doi.
+        wait_for(lambda: harness.db[2].llen(final_list("DE40")) == 1, 60, "d: DE40 (future-stamped close) published by the scan after the switch is OFF")
+        assert all(harness.alive(name) for name in ("macd", "ma", "pub"))
         assert "event=config_error" not in harness.log("publisher") and "Traceback" not in "".join(harness.log(name) for name in ("publisher", "runner_macd", "runner_ma_cross"))
     finally:
         harness.stop_all()

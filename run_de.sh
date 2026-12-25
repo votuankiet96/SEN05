@@ -130,7 +130,7 @@ refresh_lists() {
   MODULES=()
   [[ $LIST_RC -eq 0 ]] || return 1
   mapfile -t MODULES < <(printf '%s\n' "$out" | sed '/^$/d')
-  [[ ${#MODULES[@]} -gt 0 ]]
+  return 0   # an empty list is valid: no strategy yet, only the publisher runs
 }
 
 explain_list_failure() {
@@ -138,8 +138,6 @@ explain_list_failure() {
     echo "Redis holds no DE config yet (Start loads $CONFIG_FILE once)."
   elif [[ $LIST_RC -ne 0 ]]; then
     echo "The config on Redis cannot be read (Redis down, or redis.servers in $CONFIG_FILE not filled in)."
-  else
-    echo "The config on Redis lists no module."
   fi
 }
 
@@ -183,11 +181,25 @@ log_of_label() {
   fi
 }
 
-# Every DE process that is running but is NOT in the current list: old-version processes (de-signal@*, de-trend@*...) write to the same db and use the same channel names
-# as the new version, so they must not run at the same time.
+# Old-version processes (de-signal@*, de-trend@*, de-publisher@*) write to the same db and use the same channel names as this version, so they must not run at the same time.
 legacy_active_units() {
-  systemctl --user list-units 'de-signal@*' 'de-trend@*' 'de-publisher.service' 'de-runner@*' 'de-publisher@*' --state=active --no-legend --plain 2>/dev/null \
-    | awk '{print $1}' | grep -vxFf <(all_units)
+  systemctl --user list-units 'de-signal@*' 'de-trend@*' 'de-publisher@*' --state=active --no-legend --plain 2>/dev/null \
+    | awk '{print $1}' | grep -E '^de-(signal|trend|publisher)@'
+}
+
+# Runners (active, failed or enabled) whose module no DEPLOY of the config references any more: the strategy was REMOVED. A turned-off one is still listed and keeps its (idle) runner.
+removed_runner_units() {
+  [[ $LIST_RC -eq 0 ]] || return 0   # without a readable list nothing is judged removed
+  stoppable_units | grep '^de-runner@' | grep -vxFf <(all_units)
+}
+
+drop_removed_runners() {
+  local unit
+  while IFS= read -r unit; do
+    [[ -n "$unit" ]] || continue
+    echo "$unit: its module is no longer in the config; stopping and disabling it."
+    systemctl --user disable --now "$unit" 2>&1
+  done < <(removed_runner_units)
 }
 
 unit_active() {
@@ -214,12 +226,12 @@ log_chain() {
 # The log lines at or after $1 ("YYYY-MM-DD HH:MM:SS", UTC) of the log with base path $2 (traceback lines without a time stamp are skipped).
 log_since() {
   local cut="$1" base="$2"
-  log_chain "$base" | xargs -r cat | awk -v cut="$cut" '/^[0-9][0-9][0-9][0-9]-/ && (($1" "$2) >= cut)'
+  log_chain "$base" | xargs -r cat | tr -d '\000' | awk -v cut="$cut" '/^[0-9][0-9][0-9][0-9]-/ && (($1" "$2) >= cut)'
 }
 
 # The config version a process last rebuilt its work with (the last event=startup ... config_version=N line), empty if none yet.
 proc_version() {
-  log_chain "$(log_of_label "$1")" | xargs -r cat | grep "event=startup" | tail -1 | sed -nE 's/.*config_version=([0-9]+).*/\1/p'
+  log_chain "$(log_of_label "$1")" | xargs -r cat | tr -d '\000' | grep -a "event=startup" | tail -1 | sed -nE 's/.*config_version=([0-9]+).*/\1/p'
 }
 
 utc_now() {
@@ -333,7 +345,7 @@ verify_labels() {  # $1 = UTC time when the action started; the rest = the label
     all=1
     for label in "${labels[@]}"; do
       unit="$(unit_of_label "$label")"
-      if ! unit_active "$unit" || ! log_since "$since" "$(log_of_label "$label")" | grep -q "event=startup"; then all=0; break; fi
+      if ! unit_active "$unit" || ! log_since "$since" "$(log_of_label "$label")" | grep -a -q "event=startup"; then all=0; break; fi
     done
     [[ "$all" -eq 1 ]] && break
     sleep 2
@@ -343,10 +355,10 @@ verify_labels() {  # $1 = UTC time when the action started; the rest = the label
     unit="$(unit_of_label "$label")"
     restarts="$(systemctl --user show "$unit" -p NRestarts --value 2>/dev/null)"
     version="$(proc_version "$label")"
-    warn="$(log_since "$since" "$(log_of_label "$label")" | grep -v "event=notify_flags_unverified " | grep -c -E "^[^ ]+ [^ ]+ +(WARNING|ERROR|CRITICAL) ")"
+    warn="$(log_since "$since" "$(log_of_label "$label")" | grep -a -v "event=notify_flags_unverified " | grep -a -c -E "^[^ ]+ [^ ]+ +(WARNING|ERROR|CRITICAL) ")"
     ready="OK"
     if ! unit_active "$unit"; then ready="NOT RUNNING"; problems=$((problems + 1))
-    elif ! log_since "$since" "$(log_of_label "$label")" | grep -q "event=startup"; then ready="has not rebuilt its work yet"; problems=$((problems + 1))
+    elif ! log_since "$since" "$(log_of_label "$label")" | grep -a -q "event=startup"; then ready="has not rebuilt its work yet"; problems=$((problems + 1))
     elif [[ -n "$expected" && "$version" != "$expected" ]]; then ready="uses config v${version:-?}, the latest is v$expected"; problems=$((problems + 1))
     elif [[ "${warn:-0}" -gt 0 ]]; then ready="${warn} warning/error line(s) in the log"; problems=$((problems + 1))
     elif [[ "${restarts:-0}" != "0" ]]; then ready="restarted by itself ${restarts} time(s)"; problems=$((problems + 1))
@@ -388,6 +400,7 @@ restart_all_de() {
   confirm "Restart all of DE?" || { echo "Cancelled."; return 0; }
   wait_safe_moment
   since="$(utc_now)"
+  drop_removed_runners
   mapfile -t labels_array < <(all_labels)
   mapfile -t units < <(all_units)
   local i
@@ -395,6 +408,8 @@ restart_all_de() {
   echo "Stopped ${#units[@]} process(es)."
   for label in "${labels_array[@]}"; do
     [[ "$label" == publisher ]] && continue
+    # DE set to start at login: a runner added since the last Start must come back too
+    [[ -L "$HOME/.config/systemd/user/default.target.wants/$PUBLISHER_UNIT" ]] && systemctl --user enable "$(unit_of_label "$label")" 2>&1
     systemctl --user start "$(unit_of_label "$label")" 2>&1
   done
   echo "Runners started, waiting ${DE_START_WAIT:-5} seconds for the runners to write their first results..."
@@ -441,7 +456,9 @@ de_start() {
     refresh_lists || { explain_list_failure; return 1; }
   fi
   since="$(utc_now)"
+  drop_removed_runners
   mapfile -t labels_array < <(all_labels)
+  [[ ${#MODULES[@]} -eq 0 ]] && echo "No strategy is configured: only the publisher is started; it publishes nothing until a strategy is added."
   for label in "${labels_array[@]}"; do
     [[ "$label" == publisher ]] && continue
     systemctl --user enable --now "$(unit_of_label "$label")" 2>&1

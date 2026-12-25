@@ -1,0 +1,82 @@
+# DE config, MINIMAL first load: connections and the GLOBAL clusters only, NO strategy. No secrets: fill redis.servers on the host.
+# Copy to de/src/de_config.yaml, load it once (Start in run_de.sh), then add strategies with `python -m de.src.main --config-add FILE`.
+redis:
+  servers:
+    aen:
+      host: ''
+      port: 0
+      password: ''
+    de:
+      host: ''
+      port: 0
+      password: ''
+  store:
+    server: de
+    db: 0
+    key_prefix: L_CONFIG
+global:
+  candles:
+    server: aen
+    db: 0
+    key_prefix: L_CANDLE
+    symbols:
+    - US30
+    - US500
+    - US100
+    - GER40
+    - HK50
+    - JP225
+    - XAUUSD
+    - BTCUSD
+    timeframes:
+    - M5
+    - M10
+    - M15
+    - M20
+    - M30
+    - M45
+    - H1
+    - H2
+    - H3
+    - H4
+    snapshot_bars: 500
+    process_on_startup: true
+  output:
+    server: de
+    db: 0
+    order_types:
+    - MARKET
+    - STOP
+    default_price_decimals: 2
+    retention_seconds: 604800
+    retention_max_entries: 500
+    key_trend: L_MODULE_TREND
+    key_raw: L_DE
+    key_final: L_CHANNEL
+    side_BUY: 1
+    side_SELL: 2
+  warmup:
+    sma_factor: 1
+    sma_extra: 0
+    ema_factor: 5
+    ema_extra: 0
+    atr_factor: 20
+    atr_extra: 0
+    macd_hist_factor: 5
+    macd_hist_extra: 0
+    prior_high_factor: 1
+    prior_high_extra: 1
+    prior_low_factor: 1
+    prior_low_extra: 1
+    last_break_factor: 0
+    last_break_extra: 150
+    alternating_factor: 0
+    alternating_extra: 150
+  live:
+    log_level: INFO
+  trading_hours:
+    enabled: false
+    start: 00:00
+    end: '21:00'
+    exempt_symbols:
+    - BTCUSD

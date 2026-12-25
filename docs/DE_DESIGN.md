@@ -657,6 +657,15 @@ là đồng hồ THẬT, không phải giờ nến hay giờ ảo (mục 4.3 lu�
 
 **Vận hành.** Hàng kết quả module ghi trước Pha 2 không có `cfg`: lần khởi động đầu sau triển khai dọn hết và tính lại từ nến nguồn (thời gian trên dữ liệu thật chưa đo: mục kiểm của D3). Đồng hồ máy Redis là đồng hồ của `_changed_at` (K1): de8 hiện KHÔNG đồng bộ NTP, phải đồng bộ trước khi triển khai. Đổi mã làm đổi kết quả của một module thì phải tăng `rev` của cụm đó (vào dấu vân tay), nếu không hàng cũ vẫn hợp lệ.
 
+**Nạp tối thiểu, thêm và xoá khi đang chạy (TASK-DE-20261225-001).**
+- Config không có `triggers`, `modules`, `deploys` là hợp lệ (cả ba cùng vắng). Mẫu: `de/src/de_config.minimal.example.yaml`.
+- Không có việc là trạng thái hợp lệ: publisher không có gì để phát, hay runner mà module đã tắt hoặc đã xoá, bỏ job cũ, không ghi gì, ghi `event=startup config_version=N` và `event=idle_no_work`, tiếp tục nghe config. Tắt hết mọi deploy thì DE ngừng phát.
+- Mọi lệnh sửa (`--config-add`, `--config-remove`, `--config-set`, `--config-copy`) đi qua MỘT hàm `apply_change_set`: kiểm trọn kết quả, ghi nguyên tử, so phiên bản ngay trong script Lua (đã đổi thì từ chối), chỉ cụm bị chạm đổi `_changed_at`.
+- `--config-add FILE`: chỉ cụm mới; nêu runner cần bật. `--config-remove DEPLOY:<id>...`: xoá DEPLOY, TRIGGER cùng id và MODULE không còn ai dùng. `--load-config` một file không có chiến lược lên config đang có chiến lược cần `--yes`.
+- Sau một lần đổi nóng, tiến trình chỉ dọn hàng của cặp đổi `cfg`, rồi quét MỌI cặp hoặc ô một lượt (việc đang chờ không bị mất). Publisher giữ sổ cửa sổ chờ của ô không đổi, nên tín hiệu đã bỏ vì trend trễ không sống lại. Tín hiệu bị chặn hoặc bỏ do đổi luật vẫn bị D1(a) chặn vì nến của nó đóng trước lần đổi.
+- TẮT khác XOÁ: `--list-processes` nêu mọi module được một DEPLOY tham chiếu, bật hay tắt. Module bị xoá thì Start/Restart của `run_de.sh` dừng và tắt runner của nó.
+- **Lệnh đang mở:** xoá hoặc tắt chiến lược không huỷ tín hiệu cuối đã phát (còn hiệu lực tới khi hết hạn) và DE không gửi tín hiệu đóng; OE xử lý ra sao chưa biết.
+
 File config mẫu: `de/src/de_config.example.yaml` (dạng cụm, 80 trigger, 128 module, 80 deploy, khối `redis` để trống); mục 7.2 dưới đây là dạng LỒNG của Pha 1, chỉ còn là mô tả các trường (không còn công cụ nào đọc dạng này; các test dựng nó rồi đổi sang cụm bằng `to_clusters` trong `de/tests/engine_support.py`).
 
 ### 7.2 Cấu trúc config (dạng lồng của Pha 1: chỉ để mô tả các trường, test đổi sang cụm bằng `to_clusters`; dạng chạy thật là các cụm của 7.1)
