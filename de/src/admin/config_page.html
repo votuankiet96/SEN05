@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>DE configuration</title>
+<style>
+ body{font:14px system-ui,sans-serif;margin:16px;max-width:1100px}
+ table{border-collapse:collapse;margin:8px 0}td,th{border:1px solid #ccc;padding:3px 8px;text-align:left}
+ fieldset{margin:8px 0}label{display:inline-block;margin:2px 10px 2px 0}input{width:6em}
+ .note{background:#fff3cd;padding:6px;margin:4px 0}.error{background:#f8d7da;padding:6px}.off{color:#888}
+</style></head><body>
+<h2>DE configuration</h2>
+<p><a href="http://127.0.0.1:8518/">Chart &amp; Audit</a> &middot; config version <b id="version">-</b> &middot; Every change is previewed first. Undo is kept only while this page process runs.</p>
+<div id="message"></div>
+<div id="preview"></div>
+<button id="undo" disabled>Undo last change</button>
+<table><thead><tr><th>Strategy run</th><th>Parameters</th><th>Trends</th><th>Order</th><th>Runners</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+<fieldset><legend id="formTitle">Add</legend>
+ <div><label>strategy <select id="strategy"></select></label><label>symbol <select id="symbol"></select></label><label>time frame <select id="timeframe"></select></label></div>
+ <div id="params"></div>
+ <div id="trends"></div><button id="addTrend">+ trend</button>
+ <div id="deploy"></div>
+ <button id="save">Preview</button> <button id="cancel">Clear form</button>
+</fieldset>
+<script>
+"use strict";
+const TOKEN = "__TOKEN__";
+const $ = id => document.getElementById(id);
+let state = null, editing = null;
+function el(tag, text, cls) { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; }
+function button(text, fn) { const b = el("button", text); b.onclick = fn; return b; }
+function options(select, values) { select.replaceChildren(...values.map(v => { const o = el("option", v); o.value = v; return o; })); }
+function message(text, cls) { $("message").replaceChildren(...[].concat(text).map(t => el("div", t, cls || "note"))); }
+async function call(path, body) {
+  const response = await fetch(path, body === undefined ? {} : {method: "POST", headers: {"Content-Type": "application/json", "X-DE-Token": TOKEN}, body: JSON.stringify(body)});
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || response.statusText);
+  return data;
+}
+function inputs(box, title, specs, values) {
+  box.replaceChildren(el("span", title + ": "), ...specs.map(spec => {
+    const label = el("label", spec.name + " "), input = el("input");
+    input.dataset.name = spec.name;
+    const value = values && values[spec.name] !== undefined ? values[spec.name] : spec.default;
+    input.value = value === null || value === undefined ? "" : value;
+    label.append(input); return label;
+  }));
+}
+function read(box) { const found = {}; box.querySelectorAll("input").forEach(i => found[i.dataset.name] = i.value); return found; }
+function trendRow(values) {
+  const row = el("div"), type = el("select"), frame = el("select"), params = el("span");
+  options(type, Object.keys(state.choices.trend_types)); options(frame, state.choices.timeframes);
+  if (values) { type.value = values.type; frame.value = values.timeframe; }
+  else type.value = Object.keys(state.choices.trend_types).find(k => state.choices.trend_types[k].every(p => p.default !== null)) || type.value;
+  const fill = v => inputs(params, "parameters", state.choices.trend_types[type.value], v);
+  type.onchange = () => fill(null);
+  fill(values);
+  row.append(el("span", "trend "), type, frame, params, button("remove", () => row.remove()));
+  row.className = "trend";
+  $("trends").append(row);
+}
+function deployInputs(values) {
+  const box = $("deploy"), order = el("select");
+  order.id = "orderType"; options(order, state.choices.order_types); order.value = values.order_type;
+  const numbers = el("span");
+  inputs(numbers, "order settings (one of validity_seconds / validity_bars)", ["atr_period", "max_shift_bars", "trend_wait_seconds", "validity_seconds", "validity_bars"].map(name => ({name, default: values[name]})));
+  numbers.id = "deployNumbers";
+  box.replaceChildren(el("span", "order type "), order, numbers);
+}
+function fillForm(deploy) {
+  editing = deploy ? deploy.label : null;
+  $("formTitle").textContent = deploy ? "Edit " + deploy.label : "Add";
+  for (const id of ["strategy", "symbol", "timeframe"]) $(id).disabled = !!deploy;
+  if (deploy) { $("strategy").value = deploy.trigger.type; $("symbol").value = deploy.symbol; $("timeframe").value = deploy.timeframe; }
+  const spec = state.choices.strategies[$("strategy").value];
+  inputs($("params"), "parameters", spec.params, deploy ? deploy.trigger : null);
+  $("trends").replaceChildren();
+  if (deploy) deploy.trends.forEach(t => trendRow(Object.assign({}, t))); else trendRow(null);
+  deployInputs(deploy ? deploy.deploy : spec.deploy);
+}
+function showPreview(data) {
+  const box = $("preview");
+  box.replaceChildren(el("h3", "Preview: " + data.action + " (version " + data.version + ")"), ...data.notes.map(n => el("div", n, "note")));
+  const table = el("table");
+  data.clusters.forEach(c => (c.fields.length ? c.fields : [["", "", ""]]).forEach(f => {
+    const tr = el("tr");
+    [c.label, c.status, f[0], f[1] === null ? "-" : f[1], f[2] === null ? "-" : f[2]].forEach(v => tr.append(el("td", v)));
+    table.append(tr);
+  }));
+  box.append(table, button("Confirm and write", () => apply(data.preview_id)), button("Cancel", () => box.replaceChildren()));
+  box.scrollIntoView();
+}
+async function preview(body) { try { message([]); showPreview(await call("api/preview", body)); } catch (e) { $("preview").replaceChildren(); message(e.message, "error"); } }
+async function apply(id) {
+  try {
+    const done = await call("api/apply", {preview_id: id});
+    $("preview").replaceChildren();
+    message(["Written: config version " + done.version + ". Previous config exported as " + done.export + ".", ...done.notes]);
+  } catch (e) { $("preview").replaceChildren(); message(e.message, "error"); }
+  await load(false);
+}
+async function load(clear) {
+  try { state = await call("api/state"); } catch (e) { message(e.message, "error"); return; }
+  $("version").textContent = state.version;
+  $("undo").disabled = !state.undo;
+  $("rows").replaceChildren(...state.deploys.map(d => {
+    const tr = el("tr", undefined, d.deploy.enabled ? "" : "off"), actions = el("td");
+    const names = [d.trigger.type, ...d.trends.map(t => t.name)];
+    const skip = new Set(["type", "file", "rev"]);
+    tr.append(el("td", d.label.slice(7) + (d.deploy.enabled ? "" : " (off)")),
+      el("td", Object.entries(d.trigger).filter(e => !skip.has(e[0])).map(e => e.join("=")).join(" ")),
+      el("td", d.trends.map(t => t.name + " " + t.timeframe).join(", ")),
+      el("td", d.deploy.order_type),
+      el("td", names.map(n => n + ": " + state.runners[n]).join(", ")));
+    actions.append(button("edit", () => fillForm(d)),
+      button(d.deploy.enabled ? "turn off" : "turn on", () => preview({action: d.deploy.enabled ? "disable" : "enable", deploy_label: d.label})),
+      button("remove", () => preview({action: "remove", deploy_label: d.label})));
+    tr.append(actions); return tr;
+  }));
+  if (clear) {
+    options($("strategy"), Object.keys(state.choices.strategies)); options($("symbol"), state.choices.symbols); options($("timeframe"), state.choices.timeframes);
+    fillForm(null);
+  }
+}
+$("strategy").onchange = () => fillForm(null);
+$("addTrend").onclick = () => trendRow(null);
+$("cancel").onclick = () => load(true);
+$("undo").onclick = () => preview({action: "undo"});
+$("save").onclick = () => preview({
+  action: editing ? "edit" : "add", deploy_label: editing, strategy: $("strategy").value, symbol: $("symbol").value, timeframe: $("timeframe").value, params: read($("params")),
+  trends: [...document.querySelectorAll("#trends .trend")].map(row => { const s = row.querySelectorAll("select"); return {type: s[0].value, timeframe: s[1].value, params: read(row)}; }),
+  deploy: Object.assign({order_type: $("orderType").value}, read($("deployNumbers"))),
+});
+load(true);
+</script></body></html>

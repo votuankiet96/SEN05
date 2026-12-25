@@ -666,6 +666,12 @@ là đồng hồ THẬT, không phải giờ nến hay giờ ảo (mục 4.3 lu�
 - TẮT khác XOÁ: `--list-processes` nêu mọi module được một DEPLOY tham chiếu, bật hay tắt. Module bị xoá thì Start/Restart của `run_de.sh` dừng và tắt runner của nó.
 - **Lệnh đang mở:** xoá hoặc tắt chiến lược không huỷ tín hiệu cuối đã phát (còn hiệu lực tới khi hết hạn) và DE không gửi tín hiệu đóng; OE xử lý ra sao chưa biết.
 
+**Trang cấu hình (TASK-DE-20261225-002).** `de/src/admin/` (tiến trình riêng, `run_de.sh` mục 6/7, chỉ 127.0.0.1:8519; chart vẫn chỉ đọc).
+- Chỉ cho CHỌN: symbol và khung từ `GLOBAL:CANDLES`; chiến lược là file de_module/ khai `STRATEGY_TYPE`, `DEFAULTS`, `DEPLOY_DEFAULTS`; loại trend là các hàm `bias_*`, mặc định ở `TREND_DEFAULTS`. Tên module trend được suy ra (`macd`, `sma20`, `break20`).
+- Mọi lần ghi: xem trước (cụm đổi, mọi DEPLOY bị ảnh hưởng, runner chưa chạy hoặc không rõ, nến bị bỏ qua theo D1(a), lệnh đang mở), xác nhận, xuất config cũ vào `de/config_history/`, rồi `apply_change_set` đúng phiên bản đã xem.
+- Hoàn tác lần ghi gần nhất bằng thay đổi đảo ngược; chỉ nhớ khi tiến trình trang còn chạy. Không đụng `GLOBAL:*`, địa chỉ Redis, tiến trình DE.
+- Trạng thái runner đọc từ `systemctl --user is-active`. Không có đăng nhập: chỉ loopback, kiểm Host mọi yêu cầu, yêu cầu ghi cần Origin và mã riêng.
+
 File config mẫu: `de/src/de_config.example.yaml` (dạng cụm, 80 trigger, 128 module, 80 deploy, khối `redis` để trống); mục 7.2 dưới đây là dạng LỒNG của Pha 1, chỉ còn là mô tả các trường (không còn công cụ nào đọc dạng này; các test dựng nó rồi đổi sang cụm bằng `to_clusters` trong `de/tests/engine_support.py`).
 
 ### 7.2 Cấu trúc config (dạng lồng của Pha 1: chỉ để mô tả các trường, test đổi sang cụm bằng `to_clusters`; dạng chạy thật là các cụm của 7.1)

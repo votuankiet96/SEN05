@@ -246,6 +246,42 @@ chart_active() {
   unit_active "$CHART_UNIT"
 }
 
+# The configuration page (add, edit, turn off, remove by choosing from lists): a transient unit like the chart, loopback only. It never starts or stops a DE process.
+CONFIG_UNIT="de-config.service"
+CONFIG_URL="http://127.0.0.1:${DE_CONFIG_PORT:-8519}/"
+
+config_page_start() {
+  if unit_active "$CONFIG_UNIT"; then
+    echo "The configuration page is already running: $CONFIG_URL"
+    return 0
+  fi
+  if ss -ltn 2>/dev/null | awk '{print $4}' | grep -q ":${DE_CONFIG_PORT:-8519}\$"; then
+    echo "Port ${DE_CONFIG_PORT:-8519} is already used by another program. Stop it, or use another port: DE_CONFIG_PORT=<port> ./run_de.sh"
+    return 1
+  fi
+  systemctl --user reset-failed "$CONFIG_UNIT" >/dev/null 2>&1
+  if ! systemd-run --user --unit="de-config" --description="DE configuration page" --working-directory="$APP_DIR" \
+      --setenv=PYTHONDONTWRITEBYTECODE=1 "$APP_DIR/.venv/bin/python" -m de.src.admin.config_server --port "${DE_CONFIG_PORT:-8519}" >/dev/null 2>&1; then
+    echo "Cannot start the configuration page (systemd-run failed). See: journalctl --user -u de-config"
+    return 1
+  fi
+  local attempt
+  for attempt in $(seq 1 40); do
+    curl -fsS --max-time 2 "${CONFIG_URL}health" >/dev/null 2>&1 && { echo "The configuration page is running: $CONFIG_URL"; return 0; }
+    sleep 0.25
+  done
+  echo "The configuration page was started but is not answering yet. See: journalctl --user -u de-config -n 30"
+  return 1
+}
+
+config_page_stop() {
+  if unit_active "$CONFIG_UNIT"; then
+    systemctl --user stop "$CONFIG_UNIT" && echo "The configuration page is stopped."
+  else
+    echo "The configuration page is not running."
+  fi
+}
+
 chart_up() {
   curl -fsS --max-time 2 "${CHART_URL}health" >/dev/null 2>&1
 }
@@ -284,7 +320,8 @@ chart_stop() {
 
 # Chrome with its own profile: without --user-data-dir, Chrome hands the URL to a Chrome that is already running on ANOTHER display and nothing appears here.
 # --disable-gpu: the xrdp session has no GPU.
-chart_open_browser() {
+chart_open_browser() {  # $1 = address (default: the chart)
+  local CHART_URL="${1:-$CHART_URL}"
   local browser
   if ! has_desktop; then
     echo "No desktop session found, so no browser was opened. Open it by hand: $CHART_URL"
@@ -293,13 +330,13 @@ chart_open_browser() {
   for browser in google-chrome-stable google-chrome chromium chromium-browser; do
     if command -v "$browser" >/dev/null 2>&1; then
       setsid nohup "$browser" --user-data-dir="$BROWSER_PROFILE" --no-first-run --no-default-browser-check --disable-gpu --new-window "$CHART_URL" >/dev/null 2>&1 &
-      echo "Opened the chart in the browser: $CHART_URL"
+      echo "Opened in the browser: $CHART_URL"
       return 0
     fi
   done
   if command -v xdg-open >/dev/null 2>&1; then
     setsid nohup xdg-open "$CHART_URL" >/dev/null 2>&1 &
-    echo "Opened the chart: $CHART_URL"
+    echo "Opened: $CHART_URL"
     return 0
   fi
   echo "No browser found (Chrome, Chromium, xdg-open). Open it by hand: $CHART_URL"
@@ -514,6 +551,8 @@ main_menu() {
     echo "  3. Restart DE           (use it after a code change)"
     echo "  4. Open Chart & Audit   (starts the viewer if needed, opens the browser)"
     chart_active && echo "  5. Stop Chart & Audit"
+    echo "  6. Open Configuration   (add, edit, turn off, remove by choosing from lists)"
+    unit_active "$CONFIG_UNIT" && echo "  7. Stop Configuration"
     echo
     echo "  0. Exit"
     echo
@@ -526,6 +565,8 @@ main_menu() {
       3) restart_all_de; pause ;;
       4) chart_start && chart_open_browser; pause ;;
       5) chart_stop; pause ;;
+      6) config_page_start && chart_open_browser "$CONFIG_URL"; pause ;;
+      7) config_page_stop; pause ;;
       0) exit 0 ;;
     esac
   done

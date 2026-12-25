@@ -28,6 +28,11 @@ import pandas as pd
 
 from de.src.indicator import alternating, macd_hist, sma
 
+# Khai cho trang cấu hình (không tham gia tính toán): tên loại chiến lược, tham số và phần DEPLOY điền sẵn.
+STRATEGY_TYPE = "combo"
+DEFAULTS = {"ma_period": 20, "macd_fast": 5, "macd_slow": 25, "macd_signal": 5}
+DEPLOY_DEFAULTS = {"order_type": "STOP", "atr_period": 5, "max_shift_bars": 0, "trend_wait_seconds": 30, "validity_bars": 3}
+
 _BUY_REASON = "bullish candle crossing above MA, MACD histogram > 0"
 _SELL_REASON = "bearish candle crossing below MA, MACD histogram < 0"
 

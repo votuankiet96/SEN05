@@ -1705,7 +1705,7 @@ def apply_change_set(
         raise ConfigRefused(f"{exc}; nothing written; read the config again and repeat") from exc
 
 
-_OPEN_POSITION_WARNING = (
+OPEN_POSITION_WARNING = (
     "warning: a final signal already published stays valid until it expires, and DE sends NO closing or opposite signal for a position already open; what OE then does is UNKNOWN"
 )
 
@@ -1731,21 +1731,28 @@ def config_add(client: redis.Redis, local: dict[str, Any], path: Path) -> list[s
     return lines
 
 
+def orphaned_modules(clusters_after: dict[str, dict[str, str]], candidates: Iterable[str]) -> set[str]:
+    """Các MODULE trong ``candidates`` (nhãn ``MODULE:<id>``) mà không DEPLOY nào của ``clusters_after`` còn tham chiếu."""
+    used = {reference for label, fields in clusters_after.items() if label.startswith("DEPLOY:") for reference in decode_value(fields["trends"])}
+    return set(candidates) - used
+
+
+def removal_set(clusters: dict[str, dict[str, str]], deploys: Sequence[str]) -> set[str]:
+    """Mọi cụm bị xoá khi xoá các DEPLOY ``deploys``: chúng, TRIGGER cùng id, và MODULE không còn ai dùng. Lệnh ``--config-remove`` và trang cấu hình dùng chung."""
+    removed = set(deploys) | {f"TRIGGER:{label.partition(':')[2]}" for label in deploys}
+    kept = {label: fields for label, fields in clusters.items() if label not in removed}
+    return removed | orphaned_modules(kept, (reference for label in deploys for reference in decode_value(clusters[label]["trends"])))
+
+
 def config_remove(client: redis.Redis, local: dict[str, Any], labels: Sequence[str]) -> list[str]:
     """``--config-remove DEPLOY:<id> [...]``: xoá DEPLOY, TRIGGER cùng id và mọi MODULE không còn DEPLOY nào tham chiếu, trong một lần ghi."""
     version, clusters = _require_snapshot(client, local["store"]["key_prefix"])
     bad = sorted(label for label in labels if _cluster_kind(label) != "DEPLOY" or label not in clusters)
     if bad:
         raise ConfigRefused(f"not an existing DEPLOY cluster: {', '.join(bad)} (see --config-list)")
-    removed = set(labels) | {f"TRIGGER:{label.partition(':')[2]}" for label in labels}
-
-    def modules_of(deploys: Iterable[str]) -> set[str]:
-        return {reference for label in deploys for reference in decode_value(clusters[label]["trends"])}
-
-    kept = [label for label in clusters if label.startswith("DEPLOY:") and label not in removed]
-    removed |= modules_of(labels) - modules_of(kept)
+    removed = removal_set(clusters, labels)
     new_version = apply_change_set(client, local, version, clusters, remove=sorted(removed))
-    return [f"version={new_version} removed: " + ", ".join(sorted(removed)), _OPEN_POSITION_WARNING]
+    return [f"version={new_version} removed: " + ", ".join(sorted(removed)), OPEN_POSITION_WARNING]
 
 
 def config_set(client: redis.Redis, local: dict[str, Any], label: str, assignments: Sequence[str], *, yes: bool = False) -> list[str]:
@@ -1783,7 +1790,7 @@ def config_set(client: redis.Redis, local: dict[str, Any], label: str, assignmen
     version = apply_change_set(client, local, version, clusters, put={label: edited[label]})
     lines = [f"version={version} {label} " + " ".join(f"{name}={value}" for name, value in changes.items()), f"pairs with a new cfg: {pairs} of {len(new_plan.cfgs)}"]
     if _cluster_kind(label) == "DEPLOY" and changes.get("enabled") == "false":
-        lines.append(_OPEN_POSITION_WARNING)
+        lines.append(OPEN_POSITION_WARNING)
     if label == _HOURS_LABEL and "enabled" not in changes and edited[label].get("enabled") == "true":
         lines.append(f"warning: {_HOURS_LABEL} is ON: the new window applies to the next bars that close")
     return lines

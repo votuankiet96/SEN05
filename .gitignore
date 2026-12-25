@@ -30,3 +30,5 @@ sl_config.yaml
 # Local-only (not part of the DE baseline)
 /graphify-out/
 /catchup.md
+# Exports the configuration page writes before each change (no secrets), kept on the host.
+/de/config_history/

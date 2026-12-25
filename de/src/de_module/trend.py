@@ -11,7 +11,7 @@ Thêm một yếu tố mới = thêm một hàm ``bias_<tên>`` ở đây rồi 
 mặc định) là chỗ khai tham số: config khai thừa hoặc thiếu tham số bị từ chối lúc nạp. Hàm tự raise ValueError với tham số vô lý (vd MACD nhanh >= chậm) để config sai không được nạp.
 
 File này chỉ làm MỘT việc: nhận nến của khung trend rồi trả hướng của từng nến. Không biết chiến lược nào đang dùng nó; không lọc tín hiệu và không ghép với nến vào lệnh (việc của decision_engine.py); không đọc
-config và không giữ tham số mặc định. Công thức chỉ báo ở indicator.py (sma, macd_hist, prior_high, prior_low, last_break: phụ thuộc một chiều).
+config; hàm không có tham số mặc định (TREND_DEFAULTS chỉ để trang cấu hình điền sẵn, việc nạp và tính không đọc nó). Công thức chỉ báo ở indicator.py (sma, macd_hist, prior_high, prior_low, last_break: phụ thuộc một chiều).
 
 Ghi chú: SMA là NaN cho tới khi đủ ``period`` nến nên các nến đó luôn trung tính. MACD Histogram (EMA) không có đoạn NaN nhưng những nến đầu chưa "ấm"; số nến warm-up mỗi chỉ báo cần do chính chỉ báo khai ở indicator.py (``@warmup``), configuration.py đo mức của từng yếu tố lúc nạp config và cấp đủ nến trước khi gọi.
 """
@@ -22,6 +22,9 @@ import numpy as np
 import pandas as pd
 
 from de.src.indicator import last_break, macd_hist, prior_high, prior_low, sma
+
+# Giá trị điền sẵn trên trang cấu hình, theo loại (phần sau ``bias_``). Tham số không khai ở đây (vd ``lookback`` của break) để trống, người dùng phải nhập. Không phải mặc định của hàm: cụm MODULE vẫn khai đủ tham số.
+TREND_DEFAULTS = {"macd": {"fast": 5, "slow": 25, "signal": 5}, "sma": {"period": 20}}
 
 
 def _direction(positive: pd.Series, negative: pd.Series) -> np.ndarray:

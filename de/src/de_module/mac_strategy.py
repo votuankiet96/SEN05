@@ -23,6 +23,11 @@ import pandas as pd
 
 from de.src.indicator import macd_hist, sma
 
+# Khai cho trang cấu hình (không tham gia tính toán): tên loại chiến lược, tham số và phần DEPLOY điền sẵn.
+STRATEGY_TYPE = "ma_cross"
+DEFAULTS = {"fast_ma": 13, "slow_ma": 34, "macd_fast": 5, "macd_slow": 25, "macd_signal": 5}
+DEPLOY_DEFAULTS = {"order_type": "MARKET", "atr_period": 5, "max_shift_bars": 3, "trend_wait_seconds": 30, "validity_seconds": 300}
+
 _BUY_REASON = "fast SMA crossed above slow SMA"
 _SELL_REASON = "fast SMA crossed below slow SMA"
 
