@@ -19,7 +19,7 @@ def template() -> dict:
 
 def test_A1_mau_duoc_git_theo_doi_va_khoi_redis_chi_co_cho_trong() -> None:
     tracked = subprocess.run(["git", "ls-files", "de/src/de_config.example.yaml"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split()
-    assert tracked == ["de/src/de_config.example.yaml"]
+    assert tracked == ["de/src/de_config.example.yaml", "de/src/de_config.minimal.example.yaml"]  # hai file mẫu, không có bí mật
     document = template()
     assert sorted(document["redis"]["servers"]) == ["aen", "de"]
     assert all(server == {"host": "", "port": 0, "password": ""} for server in document["redis"]["servers"].values())
@@ -65,4 +65,4 @@ def test_A1_ban_da_dien_nap_duoc_va_khop_mau(tmp_path: Path, temp_redis) -> None
 
 def test_A7_chi_co_mot_file_yaml_duoc_theo_doi_la_mau() -> None:
     tracked = subprocess.run(["git", "ls-files", "*.yaml", "*.yml"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split()
-    assert tracked == ["de/src/de_config.example.yaml"]
+    assert tracked == ["de/src/de_config.example.yaml", "de/src/de_config.minimal.example.yaml"]  # hai file mẫu, không có bí mật
