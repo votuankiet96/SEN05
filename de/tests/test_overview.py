@@ -8,7 +8,9 @@ from __future__ import annotations
 import ast
 import json
 import logging
+import socket
 import subprocess
+import time
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -288,6 +290,12 @@ def test_a_warmup_pair_without_a_row_is_a_check_not_an_error(world: World) -> No
     assert macd["status"] == "CHECK" and any("warm up" in reason for reason in macd["reasons"])
 
 
+def test_a_warmup_line_does_not_excuse_a_pair_that_already_has_an_old_row(world: World) -> None:
+    world.trend("macd", "US30", "M30", back=1)
+    world.log("macd", "warmup_incomplete module=macd symbol=US30 timeframe=M30 candles=3 warmup_bars=100", at=NOW - 7000, level="WARNING")
+    assert process(world.look(), "macd")["status"] == "ERROR"
+
+
 # -- hướng trend cũ (K1) ------------------------------------------------------------------------------------------------------------------------------
 
 
@@ -372,7 +380,7 @@ def test_a_config_error_stays_until_a_newer_config_is_taken(world: World) -> Non
 
 
 def test_restarts_and_an_old_config_version_are_a_check(world: World) -> None:
-    world.unit("combo", restarts=2)
+    world.unit("combo", restarts=1)  # đúng MỘT lần khởi động lại đã phải thấy
     assert process(world.look(), "combo")["status"] == "CHECK"
     world.store.version = 2
     for name in ("ma_cross", "macd", "sma20"):
@@ -457,6 +465,62 @@ def test_the_answer_is_kept_for_ten_seconds(world: World) -> None:
     assert page.snapshot() is first and world.store.evals == 1
     world.now = NOW + 10
     assert page.snapshot() is not first and world.store.evals == 2
+
+
+def test_a_slow_read_is_kept_for_ten_seconds_from_when_it_finished(world: World) -> None:
+    def slow(names: list[str]) -> dict[str, host_state.Unit]:
+        world.now += 58
+        return world.units
+
+    page = overview_data.Overview(LOCAL, connect=lambda endpoint, db: world.store, units=slow, log_dir=world.log_dir, clock=lambda: world.now)
+    world.now = NOW
+    first = page.snapshot()
+    world.now += 9
+    assert page.snapshot() is first and world.store.evals == 1
+
+
+# -- Redis TREO: nhận kết nối, không trả lời (R1) -----------------------------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def mute_port():
+    """Cổng loopback tạm nghe mà không bao giờ đọc hay trả lời (nhân hệ điều hành vẫn hoàn tất bắt tay TCP)."""
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        listener.listen(64)
+        yield listener.getsockname()[1]
+
+
+def hung_look(world: World, mute_port: int, hung: set[str]) -> tuple[dict[str, Any], float]:
+    """Trang với client THẬT của nó cho các Redis trong ``hung`` (config, candles, output), Redis giả cho phần còn lại; trả (kết quả, số giây)."""
+    store_port, candle_port, output_port = 6380, 6379, 6381
+    servers = {"aen": {**SERVERS["aen"], "port": mute_port if "candles" in hung else candle_port}, "de": {**SERVERS["de"], "port": mute_port if "output" in hung else output_port}}
+    local = {"store": {**LOCAL["store"], "port": mute_port if "config" in hung else store_port}, "servers": servers}
+    page = overview_data.Overview(local, units=lambda names: world.units, log_dir=world.log_dir, clock=lambda: world.now)
+    page._connect = lambda endpoint, db: page._cached_connect(endpoint, db) if endpoint["port"] == mute_port else world.store
+    world.now = NOW
+    started = time.monotonic()
+    answer = page.snapshot()
+    return answer, time.monotonic() - started
+
+
+def test_a_hung_config_redis_is_reported_in_time(world: World, mute_port: int) -> None:
+    answer, seconds = hung_look(world, mute_port, {"config"})
+    assert seconds <= 15 and answer["error"] == "cannot read the config from Redis"
+    assert set(statuses(answer).values()) == {"UNKNOWN"} and answer["processes"]
+
+
+def test_a_hung_candle_redis_keeps_the_processes_and_marks_the_candles_unknown(world: World, mute_port: int) -> None:
+    answer, seconds = hung_look(world, mute_port, {"candles"})
+    assert seconds <= 15 and answer["error"] is None
+    assert statuses(answer)["runner ma_cross"] == "RUNNING" and statuses(answer)["runner macd"] == "UNKNOWN"
+    assert {row["state"] for row in answer["market"]} == {"unknown"} and len(answer["strategies"]) == 4
+
+
+def test_hung_candle_and_result_redis_together_stay_within_fifteen_seconds(world: World, mute_port: int) -> None:
+    answer, seconds = hung_look(world, mute_port, {"candles", "output"})
+    assert seconds + 5 <= 15  # cộng hạn chờ 5 s của systemctl
+    assert {row["signal"] for row in answer["strategies"]} == {"unknown"} and {row["state"] for row in answer["market"]} == {"unknown"}
 
 
 def test_eighty_deploys_stay_within_the_command_budget(tmp_path: Path) -> None:

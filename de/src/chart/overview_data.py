@@ -16,6 +16,8 @@ from typing import Any
 
 import pandas as pd
 import redis
+from redis.backoff import NoBackoff
+from redis.retry import Retry
 
 from de.src import configuration
 from de.src.chart import audit_data, chart_data, host_state
@@ -27,6 +29,7 @@ GRACE_SECONDS = 120  # lớn hơn độ trễ Core ghi nến đã đo (tối đa
 WARNING_WINDOW_SECONDS = 3600
 VERSION_LAG_SECONDS = 60
 CACHE_SECONDS = 10
+REDIS_TIMEOUT_SECONDS = 3  # Redis treo: mỗi lượt đọc bỏ sau chừng này, không thử lại; xấu nhất ba lượt (config hoặc nến, hàng trend, tín hiệu) cộng 5 s của systemctl vẫn dưới 15 s
 QUIET_EVENTS = frozenset({"notify_flags_unverified"})  # lần khởi động nào cũng có (Redis nến cấm CONFIG GET): hiện nhưng không tính
 ERROR, CHECK, UNKNOWN, IDLE, OK, RUNNING = "ERROR", "CHECK", "UNKNOWN", "IDLE (turned off)", "OK", "RUNNING"
 PUBLISHER = "publisher"
@@ -74,7 +77,6 @@ class Overview:
         self.logs = host_state.LogReader(log_dir)
         self._connect = connect or self._cached_connect
         self._clients: dict[tuple[Any, ...], redis.Redis] = {}
-        self._timeouts: dict[str, Any] = {}
         self._plan: tuple[dict[str, Any], configuration.Plan] | None = None  # (tài liệu config đã đọc, Plan của nó)
         self._version_seen: tuple[int, float] | None = None
         self._answer: tuple[float, dict[str, Any]] | None = None
@@ -83,14 +85,17 @@ class Overview:
     def _cached_connect(self, endpoint: dict[str, Any], db: int) -> redis.Redis:
         key = (endpoint["host"], endpoint["port"], db)
         if key not in self._clients:
-            self._clients[key] = make_client(host=endpoint["host"], port=endpoint["port"], password=endpoint["password"], db=db, **self._timeouts)
+            client = make_client(host=endpoint["host"], port=endpoint["port"], password=endpoint["password"], db=db, socket_timeout=REDIS_TIMEOUT_SECONDS, connect_timeout=REDIS_TIMEOUT_SECONDS)
+            client.set_retry(Retry(NoBackoff(), 0))  # mặc định redis-py thử lại 10 lần: một Redis treo giữ cả trang gần một phút
+            self._clients[key] = client
         return self._clients[key]
 
     def snapshot(self) -> dict[str, Any]:
         with self._lock:
             now = self.clock()
             if self._answer is None or not 0 <= now - self._answer[0] < CACHE_SECONDS:
-                self._answer = (now, self._build(now))
+                built = self._build(now)
+                self._answer = (self.clock(), built)  # tuổi tính từ lúc ĐỌC XONG: lần đọc chậm không làm kết quả quá hạn ngay
             return self._answer[1]
 
     # -- đọc ------------------------------------------------------------------------------------------------------------------------------------------
@@ -107,7 +112,6 @@ class Overview:
                 self._plan = (document, configuration.parse_plan(document, self.local["servers"]))
         except (redis.RedisError, KeyError, TypeError, ValueError):
             return None
-        self._timeouts = self._plan[1].timeouts
         return version, clusters, self._plan[1]
 
     def _pipelined(self, endpoint: dict[str, Any], db: int, command: str, calls: list[tuple[Any, ...]]) -> list[Any] | None:
