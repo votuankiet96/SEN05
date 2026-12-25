@@ -41,6 +41,8 @@ ALLOWED_IMPORTS = {
     "chart/audit_rules": {"decision_engine"},
     "chart/audit_data": {"chart", "configuration", "data_engine", "decision_engine", "util"},
     "chart/stats_data": {"chart", "configuration", "data_engine", "decision_engine", "util"},
+    "chart/host_state": set(),
+    "chart/overview_data": {"chart", "configuration", "data_engine", "redis_connector", "util"},
     "chart/chart_server": {"chart", "configuration", "redis_connector"},
     # Trang cấu hình (TASK-DE-20261225-002): tiến trình riêng, chạy khi người dùng mở; danh sách chọn đọc từ de_module, ghi chỉ qua configuration.apply_change_set.
     "admin/catalog": {"de_module"},

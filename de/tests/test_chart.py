@@ -538,14 +538,14 @@ REDIS_WRITE_OR_LISTEN_NAMES = {
 ALLOWED_ENGINE_IMPORTS = {"de.src.chart", "de.src.configuration", "de.src.data_engine", "de.src.decision_engine", "de.src.indicator", "de.src.redis_connector", "de.src.util"}
 
 
-@pytest.mark.parametrize("name", ["chart_data", "chart_server", "audit_data", "audit_rules"])
+@pytest.mark.parametrize("name", ["chart_data", "chart_server", "audit_data", "audit_rules", "overview_data", "host_state"])
 def test_chart_code_never_writes_or_listens_to_redis(name: str) -> None:
     tree = ast.parse((CHART_DIR / f"{name}.py").read_text(encoding="utf-8"))
     called = {node.func.attr for node in ast.walk(tree) if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)}
     assert not called & REDIS_WRITE_OR_LISTEN_NAMES, called & REDIS_WRITE_OR_LISTEN_NAMES
 
 
-@pytest.mark.parametrize("name", ["chart_data", "chart_server", "audit_data", "audit_rules"])
+@pytest.mark.parametrize("name", ["chart_data", "chart_server", "audit_data", "audit_rules", "overview_data", "host_state"])
 def test_chart_code_only_imports_the_read_and_compute_parts_of_the_engine(name: str) -> None:
     tree = ast.parse((CHART_DIR / f"{name}.py").read_text(encoding="utf-8"))
     imported: set[str] = set()

@@ -897,6 +897,13 @@ Ba trang của `de/src/chart/`, mở bằng mục 4 của `run_de.sh`. Đổi m�
   - **Bảng chi tiết** ("Every signal, with timestamps"): mỗi tín hiệu thô một dòng, mới nhất trước, mọi giờ UTC: nến thô, chiều, kết cục, nến phát (kèm số nến dời), giờ DE ghi tới mili giây, epoch từng yếu tố, kết quả OE, giờ lệnh đầu tiên, độ trễ lệnh đầu và tài khoản chậm nhất, số tài khoản, trạng thái các chân; lọc theo chiến lược, symbol, kết cục, epoch và kết quả OE; tối đa 3000 dòng. Số dòng theo từng kết cục bằng đúng các bảng phía trên. **Tô sáng điểm epoch:** dòng nào có nến ở điểm epoch (nến phát nếu đã phát, ngược lại nến thô) được tô tím (đậm hơn nếu mọi yếu tố trend đều ở điểm epoch) và ô giờ nến đó in đậm; bộ lọc Epoch chọn: ở điểm epoch (bất kỳ yếu tố nào), mọi yếu tố, một phần, không ở điểm epoch, không biết. Epoch của nến thô tính cho MỌI dòng (`rawEpoch`), nên cả tín hiệu không được phát cũng lọc được.
   - **"Things to look at" có dòng "Why":** mỗi mục kèm một dòng giải thích vì sao bị xếp FAIL, CHECK hoặc NOTE. Với "đã phát mà OE không có lệnh" (FAIL), dòng đó nêu tín hiệu gần nhất của kênh mà OE đã đặt lệnh (OE vẫn nghe chiến lược), và vị thế các tài khoản đang giao dịch kênh lúc đó (`positions_at`): cùng chiều thì có thể bỏ qua, ngược chiều thì OE phải đóng rồi vào lệnh mới, không có vị thế thì OE phải mở lệnh; kết luận là không tài khoản nào có lệnh.
 
+**Tổng quan `/overview` (TASK-DE-20261225-006).** Trang chỉ đọc trên cùng máy chủ chart: tiến trình, nến mới nhất của từng symbol, mọi lần triển khai (kể cả đang tắt); làm mới 15 s, máy chủ nhớ 10 s. Số liệu: `chart/overview_data.py` (Redis: script đọc config và sáu pipeline đọc); phần phụ thuộc máy (`systemctl --user show`, file log) ở `chart/host_state.py`, chạy kiểu khác thì chỉ thay file này.
+
+- **Trạng thái:** `ERROR` (unit không `active`, `CRITICAL`, `config_error` chưa được thay bằng config mới hơn, runner trend thiếu hàng quá 120 s kể từ lúc Core ghi nến), `CHECK` (khởi động lại, cảnh báo trong 60 phút, phiên bản config lệch quá 60 s, thiếu nến warm-up), `UNKNOWN` (không đọc được, hoặc còn trong 120 s chờ), `IDLE (turned off)`, `OK` (chỉ runner trend: mọi cặp có hàng của nến mới nhất), `RUNNING` (runner chiến lược và publisher: chỉ biết unit đang chạy; tiến trình treo vẫn hiện `RUNNING`).
+- **Sau khi mở trang (hoặc bật lại `de-chart`)** cặp đang trễ hiện `UNKNOWN` trong 120 s đầu rồi mới thành `ERROR`.
+- **Không có lịch thị trường:** nến đứng hiện `no new candle since`, không suy ra đóng cửa. Unit của module đã xoá khỏi config không được liệt kê.
+- **Mọi route của máy chủ chart:** header `Host` phải là `127.0.0.1`, `localhost`, `::1` hoặc đúng `--host`; lỗi trả câu cố định, không kèm nguyên văn ngoại lệ (trừ lời tham số sai).
+
 ## 8. Test và công cụ kiểm
 
 ```bash

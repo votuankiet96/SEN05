@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>de overview</title>
+<style>
+  body { font-family: -apple-system, "Segoe UI", Roboto, sans-serif; margin: 0; background: #0f172a; color: #e2e8f0; font-size: 13px; }
+  #top { display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 10px 16px; border-bottom: 1px solid #1e293b; }
+  a { color: #60a5fa; text-decoration: none; } a:hover { text-decoration: underline; }
+  section { padding: 10px 16px; border-bottom: 1px solid #1e293b; }
+  h2 { margin: 0 0 6px; font-size: 14px; }
+  table { border-collapse: collapse; font-size: 12px; }
+  th { text-align: left; color: #94a3b8; font-weight: 500; padding: 4px 10px; border-bottom: 1px solid #334155; }
+  td { padding: 3px 10px; border-bottom: 1px solid #1e293b; vertical-align: top; }
+  tr.off td { color: #64748b; }
+  .badge { display: inline-block; padding: 1px 8px; border-radius: 10px; font-weight: 700; color: #0f172a; white-space: nowrap; }
+  .ERROR { background: #ef4444; } .CHECK { background: #eab308; } .OK { background: #22c55e; } .RUNNING { background: #60a5fa; }
+  .UNKNOWN, .IDLE { background: #64748b; color: #e2e8f0; }
+  .why, .muted { color: #94a3b8; font-size: 11.5px; }
+  .warn { color: #fbbf24; }
+  #error { display: none; padding: 8px 16px; background: #7f1d1d; color: #fecaca; }
+  body.stale section { opacity: .4; }
+  select { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; border-radius: 4px; }
+</style>
+</head>
+<body>
+<div id="top">
+  <span><b>Overview</b> &middot; <a href="/">Chart</a> &middot; <a href="/audit">Audit</a> &middot; <a href="/stats">Stats</a> &middot; <a href="http://127.0.0.1:8519/">Config</a></span>
+  <span id="state" class="muted">loading...</span>
+</div>
+<div id="error"></div>
+<section><h2 id="summary">Summary</h2><div id="notes" class="warn"></div></section>
+<section>
+  <h2>Processes</h2>
+  <table><thead><tr><th>process</th><th>status</th><th>unit</th><th>since (UTC)</th><th>restarts</th><th>config</th><th>processing</th><th>last warning/error</th></tr></thead><tbody id="processes"></tbody></table>
+  <p class="muted">RUNNING means only that the unit is active: a hung strategy runner or publisher would still show RUNNING. OK is shown for trend runners, which write a row for every candle.</p>
+</section>
+<section>
+  <h2>Market data (newest closed candle, smallest time frame)</h2>
+  <table><thead><tr><th>symbol</th><th>time frame</th><th>newest candle close (UTC)</th><th>state</th></tr></thead><tbody id="market"></tbody></table>
+</section>
+<section>
+  <h2>Strategies</h2>
+  <p><label>symbol <select id="symbol"></select></label> <label>strategy <select id="strategy"></select></label> <label><input type="checkbox" id="flagged"> only rows with unknown or stale data</label></p>
+  <table><thead><tr><th>symbol</th><th>frame</th><th>strategy</th><th>on</th><th>trends now</th><th>last final signal (DE, UTC)</th><th>open</th></tr></thead><tbody id="strategies"></tbody></table>
+  <p class="muted">Signals shown are what DE published. Whether OE placed an order: see <a href="/stats">Stats</a>.</p>
+</section>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const REFRESH_MS = 15000;
+let data = null;
+function el(tag, text, cls) { const e = document.createElement(tag); if (text !== undefined && text !== null) e.textContent = text; if (cls) e.className = cls; return e; }
+function cell(content, cls) { const td = el("td", undefined, cls); td.append(content instanceof Node ? content : document.createTextNode(content === null || content === undefined ? "unknown" : String(content))); return td; }
+function row(cells, cls) { const tr = el("tr", undefined, cls); tr.append(...cells); return tr; }
+function fill(id, rows, empty) { $(id).replaceChildren(...(rows.length ? rows : [row([cell(empty)])])); }
+function options(select, values) {
+  const chosen = select.value;
+  select.replaceChildren(...["all", ...values].map(v => { const o = el("option", v); o.value = v; return o; }));
+  if (values.includes(chosen)) select.value = chosen;
+}
+function processRow(p) {
+  const status = el("div");
+  status.append(el("span", p.status, "badge " + p.status.split(" ")[0]));
+  p.reasons.forEach(r => status.append(el("div", r, "why")));
+  return row([cell(p.name), cell(status), cell(p.state), cell(p.since || "-"), cell(p.restarts), cell(p.config === null ? null : "v" + p.config + (data.version === null ? "" : " (Redis v" + data.version + ")")),
+    cell(p.processing), cell(p.last || "-")]);
+}
+function trendText(t) {
+  if (t.bias === null) return t.name;
+  return t.name + " " + ({up: "▲", down: "▼", flat: "–"}[t.bias] || "?") + (t.stale ? " (stale, row of " + t.stale + ")" : "");
+}
+function strategyRow(s) {
+  const links = el("span");
+  if (s.view) {
+    const query = "?" + new URLSearchParams({strategy: s.view, symbol: s.symbol});
+    const chart = el("a", "chart"), audit = el("a", "audit");
+    chart.href = "/" + query; audit.href = "/audit" + query;
+    links.append(chart, document.createTextNode(" · "), audit);
+  }
+  const trends = el("div");
+  s.trends.forEach(t => trends.append(el("span", trendText(t) + "  ", t.stale || t.bias === "?" ? "warn" : "")));
+  return row([cell(s.symbol), cell(s.frame), cell(s.strategy), cell(s.on ? "on" : "off"), cell(trends), cell(s.signal), cell(links)], s.on ? "" : "off");
+}
+function drawStrategies() {
+  if (!data || data.strategies === null) { fill("strategies", [], "unknown"); return; }
+  const symbol = $("symbol").value, strategy = $("strategy").value, flagged = $("flagged").checked;
+  fill("strategies", data.strategies.filter(s => (symbol === "all" || s.symbol === symbol) && (strategy === "all" || s.strategy === strategy) && (!flagged || s.flag)).map(strategyRow), "no strategy run");
+}
+function draw() {
+  $("state").textContent = "config " + (data.version === null ? "unknown" : "v" + data.version) + " · trading hours " + (data.tradingHours || "unknown") + " · updated " + data.now + " UTC (every 15 s)";
+  $("error").textContent = data.error || "";
+  $("error").style.display = data.error ? "block" : "none";
+  $("summary").textContent = "Summary: " + data.summary.ERROR + " ERROR · " + data.summary.CHECK + " CHECK · " + data.summary.UNKNOWN + " UNKNOWN";
+  $("notes").replaceChildren(...data.notes.map(n => el("div", n)));
+  fill("processes", data.processes.map(processRow), "unknown");
+  fill("market", data.market === null ? [] : data.market.map(m => row([cell(m.symbol), cell(m.frame), cell(m.close), cell(m.state)])), "unknown");
+  if (data.strategies !== null) {
+    options($("symbol"), [...new Set(data.strategies.map(s => s.symbol))].sort());
+    options($("strategy"), [...new Set(data.strategies.map(s => s.strategy))].sort());
+  }
+  drawStrategies();
+}
+async function load() {
+  try {
+    const response = await fetch("/api/overview", {signal: AbortSignal.timeout(30000)});
+    const body = await response.json();
+    if (!response.ok) throw new Error(body.error || response.statusText);
+    data = body;
+    document.body.classList.remove("stale");
+    draw();
+  } catch (e) {
+    document.body.classList.add("stale");
+    $("error").textContent = "Cannot reach the page server; the figures below are from " + (data ? data.now + " UTC" : "no earlier update") + ".";
+    $("error").style.display = "block";
+  }
+}
+let busy = false;
+async function tick() { if (document.hidden || busy) return; busy = true; try { await load(); } finally { busy = false; } }
+for (const id of ["symbol", "strategy", "flagged"]) $(id).onchange = drawStrategies;
+document.addEventListener("visibilitychange", tick);
+setInterval(tick, REFRESH_MS);
+load();
+</script>
+</body>
+</html>
