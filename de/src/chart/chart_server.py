@@ -95,8 +95,8 @@ class Provider:
 
 @lru_cache(maxsize=8)
 def _read_page(name: str) -> str:
-    """Nội dung một trang HTML nằm cạnh file này (``chart_page.html``, ``audit_page.html``, ``stats_page.html``); đọc một lần, nhớ lại."""
-    return (_HERE / name).read_text(encoding="utf-8")
+    """Nội dung một trang HTML nằm cạnh file này (``chart_page.html``, ``audit_page.html``, ``stats_page.html``, ``overview_page.html``), đã chèn khung chung ``frame.css``; đọc một lần, nhớ lại."""
+    return (_HERE / name).read_text(encoding="utf-8").replace("/*de-frame*/", (_HERE / "frame.css").read_text(encoding="utf-8"), 1)
 
 
 @lru_cache(maxsize=1)

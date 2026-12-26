@@ -372,22 +372,24 @@ class Overview:
                         cell["stale"] = _stamp_text(pd.Timestamp(result[0]))
                     flag = flag or cell["bias"] == "?" or cell["stale"] is not None
                 cells.append(cell)
-            signal = "unknown" if signals is None else self._signal(now, plan, *signals[index])
+            signal, last = ("unknown", None) if signals is None else self._signal(now, plan, *signals[index])
             found.append(
-                {"symbol": symbol, "frame": frame, "strategy": name, "on": each["on"], "trends": cells, "signal": signal, "flag": flag or "unknown" in signal, "view": views.get((name, symbol, frame))}
+                {"symbol": symbol, "frame": frame, "strategy": name, "on": each["on"], "trends": cells, "signal": signal, "last": last, "flag": flag or "unknown" in signal, "view": views.get((name, symbol, frame))}
             )
         return found
 
-    def _signal(self, now: float, plan: configuration.Plan, stamp: str | None, row: Mapping[str, str]) -> str:
+    def _signal(self, now: float, plan: configuration.Plan, stamp: str | None, row: Mapping[str, str]) -> tuple[str, dict[str, Any] | None]:
+        """Chữ hiện trên trang và, khi đọc được tín hiệu, ``{side, time, valid}`` với ``time`` là ISO UTC CÓ NĂM để trang xếp thứ tự."""
         if not stamp or not row:
-            return "none kept (last 7 days)"
+            return "none kept (last 7 days)", None
         side = side_name(row.get("tradeSide", ""), plan.output["side_codes"])
         try:
             valid_from = pd.Timestamp(row["valid_from"])
             expires = float(row["expirationTimestamp"])
             moment = valid_from if valid_from.tzinfo else valid_from.tz_localize("UTC")
         except (KeyError, ValueError):
-            return "unknown"
+            return "unknown", None
         if side is None or pd.isna(moment):
-            return "unknown"
-        return f"{side} {_stamp_text(moment.tz_convert('UTC'))} - {'still valid' if expires > now else 'expired'}"
+            return "unknown", None
+        moment, valid = moment.tz_convert("UTC"), expires > now
+        return f"{side} {_stamp_text(moment)} - {'still valid' if valid else 'expired'}", {"side": side, "time": moment.strftime("%Y-%m-%dT%H:%M:%SZ"), "valid": valid}

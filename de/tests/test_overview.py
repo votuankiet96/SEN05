@@ -8,6 +8,7 @@ from __future__ import annotations
 import ast
 import json
 import logging
+import re
 import socket
 import subprocess
 import time
@@ -646,3 +647,57 @@ def test_the_reader_understands_the_lines_that_de_really_writes(tmp_path: Path) 
     records, pids = host_state.LogReader(tmp_path).read("runner_macd")
     assert pids == {4242}
     assert [(item.event, item.level, item.version, item.pair) for item in records] == [("startup", "INFO", 7, None), ("warmup_incomplete", "WARNING", None, ("US30", "M30"))]
+
+
+# -- trang mới (TASK-DE-20261225-007): trường ``last``, khung chung ------------------------------------------------------------------------------------
+
+
+def test_the_last_signal_is_also_given_as_side_time_with_year_and_validity(world: World) -> None:
+    world.signal("ma_cross", "US30", "M10", expires=NOW + 60)
+    world.signal("combo", "BTCUSD", "M30", side="2", expires=NOW - 1)
+    answer = world.look()
+    assert run_of(answer, "ma_cross", "US30", "M10")["last"] == {"side": "BUY", "time": "2026-01-15T11:50:00Z", "valid": True}
+    assert run_of(answer, "combo", "BTCUSD", "M30")["last"] == {"side": "SELL", "time": "2026-01-15T11:50:00Z", "valid": False}
+    assert [row["last"] for row in answer["strategies"] if row["signal"].startswith("none kept")].count(None) == len(answer["strategies"]) - 2
+
+
+def test_the_signal_time_orders_across_a_new_year(world: World) -> None:
+    for symbol, when in (("US30", "2026-12-31T23:50:00Z"), ("BTCUSD", "2027-01-01T00:10:00Z")):
+        key = world.signal("ma_cross", symbol, "M10")
+        world.store.hashes[key]["valid_from"] = when
+    answer = world.look()
+    early, late = (run_of(answer, "ma_cross", symbol, "M10")["last"]["time"] for symbol in ("US30", "BTCUSD"))
+    assert early < late and late.startswith("2027-")
+
+
+def test_a_signal_that_cannot_be_read_has_no_last(world: World) -> None:
+    world.signal("ma_cross", "US30", "M10")
+    world.store.down.add("signal")
+    answer = world.look()
+    assert {(row["signal"], row["last"]) for row in answer["strategies"]} == {("unknown", None)}
+
+
+def test_every_page_gets_the_shared_frame_and_the_same_navigation(world: World) -> None:
+    client = app_of(world).test_client()
+    for path, here in (("/overview", "Overview"), ("/", "Chart"), ("/audit", "Audit"), ("/stats", "Stats")):
+        page = client.get(path).data.decode()
+        assert "/*de-frame*/" not in page and ".de-bar" in page, path
+        assert f'<span class="de-here" aria-current="page">{here}</span>' in page, path
+        assert 'href="http://127.0.0.1:8519/"' in page and page.count('class="de-bar"') == 1, path
+        for other in {"Chart", "Audit", "Stats"} - {here}:
+            assert f'id="nav-{other.lower()}"' in page, path
+        outside = [part for part in page.split('"') if part.startswith(("http://", "https://", "//")) and "127.0.0.1:8519" not in part and "www.w3.org" not in part]
+        assert outside == [], path
+
+
+def test_the_shared_frame_styles_only_its_own_names() -> None:
+    css = (Path(chart_server.__file__).parent / "frame.css").read_text(encoding="utf-8")
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.DOTALL)
+    for selector in (part.strip() for block in re.findall(r"([^{}]+)\{", css) for part in block.split(",")):
+        assert selector == ":root" or selector.startswith(".de-bar"), selector
+    assert all(name.startswith("--de-") for name in re.findall(r"(--[a-z-]+)\s*:", css))
+
+
+def test_the_overview_page_puts_data_in_as_text_only() -> None:
+    page = (Path(chart_server.__file__).parent / "overview_page.html").read_text(encoding="utf-8")
+    assert not any(word in page for word in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval("))

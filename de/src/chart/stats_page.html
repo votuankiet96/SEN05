@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>de stats</title>
+<style id="de-frame">/*de-frame*/</style>
 <style>
   :root { --ok: #22c55e; --info: #60a5fa; --warn: #eab308; --bad: #ef4444; --na: #64748b; --line: #1e293b; --muted: #94a3b8; }
   html, body { margin: 0; padding: 0; min-height: 100%; }
@@ -10,10 +11,6 @@
   #controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
   #controls button { background: #2563eb; color: #fff; border: none; border-radius: 4px; padding: 5px 12px; font-size: 13px; cursor: pointer; }
   #controls button:disabled { background: #334155; cursor: default; }
-  #nav { font-size: 13px; color: var(--muted); }
-  #nav b { color: #e2e8f0; }
-  #nav a { color: #60a5fa; text-decoration: none; }
-  #nav a:hover { text-decoration: underline; }
   #state { font-size: 12px; color: var(--muted); }
   #statusbar { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 6px 16px; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--line); }
   #error { display: none; padding: 8px 16px; background: #7f1d1d; color: #fecaca; font-size: 13px; }
@@ -77,8 +74,8 @@
 </style>
 </head>
 <body>
+<nav class="de-bar"><span class="de-brand">DE</span><a href="/overview">Overview</a><a id="nav-chart" href="/">Chart</a><a id="nav-audit" href="/audit">Audit</a><span class="de-here" aria-current="page">Stats</span><a href="http://127.0.0.1:8519/">Config</a></nav>
 <div id="controls">
-  <span id="nav"><a href="/overview">Overview</a> &middot; <a id="nav-chart" href="/">&larr; Chart</a> &middot; <a id="nav-audit" href="/audit">Audit</a> &middot; <b>Stats</b> &middot; <a href="http://127.0.0.1:8519/">Config</a></span>
   <button id="refresh">Refresh</button>
   <span id="state"></span>
 </div>

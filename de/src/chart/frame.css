@@ -1,0 +1,9 @@
+/* Khung chung của các trang ở 8518: biến màu có tiền tố --de- và thanh điều hướng .de-bar. KHÔNG đặt kiểu cho class nào khác (Audit, Stats có .card, .badge... riêng). */
+:root { --de-bg: #0b1220; --de-surface: #111b2e; --de-raised: #1a2741; --de-line: #22304d; --de-text: #e6edf7; --de-muted: #9fb0cc; --de-link: #8fb8ff; }
+.de-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 8px 16px; background: var(--de-bg); border-bottom: 1px solid var(--de-line); font: 14px/1.4 system-ui, sans-serif; color: var(--de-text); }
+.de-bar .de-brand { margin-right: 12px; font-weight: 700; }
+.de-bar a, .de-bar .de-here { padding: 4px 12px; border-radius: 6px; color: var(--de-muted); text-decoration: none; }
+.de-bar a:hover { color: var(--de-text); background: var(--de-surface); }
+.de-bar a:focus-visible { outline: 2px solid var(--de-link); }
+.de-bar .de-here { color: var(--de-text); background: var(--de-raised); font-weight: 600; }
+.de-bar .de-meta { margin-left: auto; font-size: 12px; color: var(--de-muted); }

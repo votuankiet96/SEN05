@@ -3,121 +3,349 @@
 <head>
 <meta charset="utf-8">
 <title>de overview</title>
+<style id="de-frame">/*de-frame*/</style>
 <style>
-  body { font-family: -apple-system, "Segoe UI", Roboto, sans-serif; margin: 0; background: #0f172a; color: #e2e8f0; font-size: 13px; }
-  #top { display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 10px 16px; border-bottom: 1px solid #1e293b; }
-  a { color: #60a5fa; text-decoration: none; } a:hover { text-decoration: underline; }
-  section { padding: 10px 16px; border-bottom: 1px solid #1e293b; }
-  h2 { margin: 0 0 6px; font-size: 14px; }
-  table { border-collapse: collapse; font-size: 12px; }
-  th { text-align: left; color: #94a3b8; font-weight: 500; padding: 4px 10px; border-bottom: 1px solid #334155; }
-  td { padding: 3px 10px; border-bottom: 1px solid #1e293b; vertical-align: top; }
-  tr.off td { color: #64748b; }
-  .badge { display: inline-block; padding: 1px 8px; border-radius: 10px; font-weight: 700; color: #0f172a; white-space: nowrap; }
-  .ERROR { background: #ef4444; } .CHECK { background: #eab308; } .OK { background: #22c55e; } .RUNNING { background: #60a5fa; }
-  .UNKNOWN, .IDLE { background: #64748b; color: #e2e8f0; }
-  .why, .muted { color: #94a3b8; font-size: 11.5px; }
-  .warn { color: #fbbf24; }
-  #error { display: none; padding: 8px 16px; background: #7f1d1d; color: #fecaca; }
-  body.stale section { opacity: .4; }
-  select { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; border-radius: 4px; }
+  :root { --up: #6fc3ff; --down: #e6a4ee; --warn: #fbbf24; --err: #ff7b72; --ok: #4ade80; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--de-bg); color: var(--de-text); font: 14px/1.4 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+  main { max-width: 1440px; margin: 0 auto; padding: 12px 16px; display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 12px; }
+  .card { background: var(--de-surface); border-radius: 8px; padding: 12px; min-width: 0; }
+  #top { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  #stats { display: flex; flex-direction: column; justify-content: space-around; gap: 8px; }
+  h2 { font-size: 18px; margin: 0; }
+  .s { font-size: 12px; } .muted { color: var(--de-muted); } .big { font-size: 28px; font-weight: 600; line-height: 1.2; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { padding: 3px 8px; text-align: left; vertical-align: middle; }
+  tr + tr > td, thead + tbody tr:first-child > td { border-top: 1px solid var(--de-line); }
+  th { color: var(--de-muted); font-weight: 500; font-size: 12px; }
+  a { color: var(--de-link); }
+  button, select { font: inherit; color: var(--de-text); background: var(--de-raised); border: 1px solid var(--de-line); border-radius: 6px; padding: 4px 12px; cursor: pointer; }
+  button:focus-visible, summary:focus-visible, select:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid var(--de-link); }
+  button.plain { background: none; border-color: transparent; padding: 0 4px; }
+  button.tab { background: none; border-color: transparent; color: var(--de-muted); }
+  button.tab.on { background: var(--de-raised); color: var(--de-text); }
+  .off-button { opacity: .5; cursor: default; }
+  .note { border-left: 3px solid var(--warn); background: var(--de-raised); padding: 4px 8px; font-size: 12px; border-radius: 0 4px 4px 0; margin-top: 4px; }
+  .note.ERROR { border-color: var(--err); }
+  .state { display: inline-block; min-width: 64px; font-size: 12px; font-weight: 600; }
+  .t-OK { color: var(--ok); } .t-RUNNING { color: var(--de-link); } .t-CHECK, .t-UNKNOWN { color: var(--warn); } .t-ERROR { color: var(--err); } .t-IDLE { color: var(--de-muted); }
+  .up { color: var(--up); } .down { color: var(--down); }
+  #procs td:first-child { white-space: nowrap; }
+  #procs tr.more td { border-top: 0; color: var(--de-muted); padding-left: 16px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  summary { cursor: pointer; color: var(--de-link); font-size: 12px; }
+  #grid { table-layout: fixed; }
+  #grid th:first-child { width: 112px; }
+  #grid td { padding: 3px 4px; }
+  .chip { display: flex; align-items: center; gap: 4px; width: 100%; height: 22px; margin: 1px 0; padding: 0 8px; font-size: 12px; border: 1px solid transparent; background: none; white-space: nowrap; overflow: hidden; }
+  .chip:hover { background: var(--de-raised); }
+  .chip .k { min-width: 22px; text-align: left; color: var(--de-muted); }
+  .chip .a { display: inline-block; width: 14px; text-align: center; color: var(--de-muted); }
+  .chip .a.up { color: var(--up); } .chip .a.down { color: var(--down); }
+  .chip.dim .a.up, .chip.dim .a.down { color: var(--de-muted); }
+  .chip.bad { border-color: var(--warn); background: var(--de-raised); }
+  .chip.bad .k, .chip .a.flag, .chip .o { color: var(--warn); font-weight: 700; }
+  .chip.off { border-style: dashed; border-color: var(--de-line); color: var(--de-muted); }
+  .chip.sel { outline: 2px solid var(--de-link); }
+  tr.dim th, tr.dim td:first-child b { color: var(--de-muted); }
+  #drawer { position: fixed; top: 0; right: 0; bottom: 0; z-index: 5; width: 340px; background: var(--de-surface); border-left: 1px solid var(--de-line); box-shadow: -8px 0 24px #0006; display: flex; flex-direction: column; }
+  #drawer[hidden] { display: none; }
+  #drawer .hd { display: flex; gap: 8px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--de-line); }
+  #drawer .hd h2 { flex: 1; }
+  #drawer .bd { flex: 1; overflow: auto; padding: 12px 16px; display: flex; flex-direction: column; gap: 12px; }
+  #drawer .ft { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--de-line); }
+  #latest td { white-space: nowrap; padding: 3px 4px; }
+  #latest button { text-align: left; }
+  body.stale main { opacity: .55; }
 </style>
 </head>
 <body>
-<div id="top">
-  <span><b>Overview</b> &middot; <a href="/">Chart</a> &middot; <a href="/audit">Audit</a> &middot; <a href="/stats">Stats</a> &middot; <a href="http://127.0.0.1:8519/">Config</a></span>
-  <span id="state" class="muted">loading...</span>
-</div>
-<div id="error"></div>
-<section><h2 id="summary">Summary</h2><div id="notes" class="warn"></div></section>
-<section>
-  <h2>Processes</h2>
-  <table><thead><tr><th>process</th><th>status</th><th>unit</th><th>since (UTC)</th><th>restarts</th><th>config</th><th>processing</th><th>last warning/error</th></tr></thead><tbody id="processes"></tbody></table>
-  <p class="muted">RUNNING means only that the unit is active: a hung strategy runner or publisher would still show RUNNING. OK is shown for trend runners, which write a row for every candle.</p>
-</section>
-<section>
-  <h2>Market data (newest closed candle, smallest time frame)</h2>
-  <table><thead><tr><th>symbol</th><th>time frame</th><th>newest candle close (UTC)</th><th>state</th></tr></thead><tbody id="market"></tbody></table>
-</section>
-<section>
-  <h2>Strategies</h2>
-  <p><label>symbol <select id="symbol"></select></label> <label>strategy <select id="strategy"></select></label> <label><input type="checkbox" id="flagged"> only rows with unknown or stale data</label></p>
-  <table><thead><tr><th>symbol</th><th>frame</th><th>strategy</th><th>on</th><th>trends now</th><th>last final signal (DE, UTC)</th><th>open</th></tr></thead><tbody id="strategies"></tbody></table>
-  <p class="muted">Signals shown are what DE published. Whether OE placed an order: see <a href="/stats">Stats</a>.</p>
-</section>
+<nav class="de-bar"><span class="de-brand">DE</span><span class="de-here" aria-current="page">Overview</span><a id="nav-chart" href="/">Chart</a><a id="nav-audit" href="/audit">Audit</a><a id="nav-stats" href="/stats">Stats</a><a href="http://127.0.0.1:8519/">Config</a><span class="de-meta" id="state">loading...</span></nav>
+<main>
+  <div id="top">
+    <div class="card" id="att"><div class="muted s">Needs attention</div><div class="big" id="headline">?</div><div id="items"></div></div>
+    <div class="card" id="procs"><div class="muted s">Processes (click a row for details)</div><table class="s"><tbody id="processes"></tbody></table><div class="muted s">RUNNING means only that the unit is active: a hung strategy runner or publisher would still show RUNNING. OK is shown for trend runners.</div></div>
+  </div>
+  <div class="card" id="stats"></div>
+  <div class="card">
+    <div class="row">
+      <h2>Deployments</h2>
+      <button class="tab on" id="as-grid">Grid</button><button class="tab" id="as-table">Table</button>
+      <details><summary>Legend: MA = ma_cross, CB = combo · arrows show the trend, not an order: <span class="up">▲ blue = up</span>, <span class="down">▼ violet = down</span></summary>
+        <div class="muted s">One line per deployment; cells are never merged. Arrows follow config order (– = flat). Amber “old” = result older than the newest candle, amber “?” = cannot be read, dashed = turned off. A greyed row has no new candle (the text under the symbol says since when).</div></details>
+    </div>
+    <div class="row s" id="filters" hidden>
+      <label>symbol <select id="symbol"></select></label> <label>strategy <select id="strategy"></select></label> <label><input type="checkbox" id="flagged"> only rows with unknown or stale data</label>
+    </div>
+    <div id="deployments"></div>
+    <details id="candles"><summary>Newest closed candle per symbol (smallest time frame)</summary><table class="s"><tbody id="market"></tbody></table></details>
+  </div>
+  <div class="card"><div class="muted s">Latest final signals (DE, UTC). Whether OE placed an order: see <a href="/stats">Stats</a>.</div><div id="latest"></div></div>
+</main>
+<aside id="drawer" hidden aria-labelledby="drawer-title">
+  <div class="hd"><h2 id="drawer-title"></h2><button class="plain" id="close" aria-label="Close">✕</button></div>
+  <div class="bd" id="drawer-body"></div>
+  <div class="ft" id="drawer-foot"></div>
+</aside>
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
 const REFRESH_MS = 15000;
-let data = null;
-function el(tag, text, cls) { const e = document.createElement(tag); if (text !== undefined && text !== null) e.textContent = text; if (cls) e.className = cls; return e; }
-function cell(content, cls) { const td = el("td", undefined, cls); td.append(content instanceof Node ? content : document.createTextNode(content === null || content === undefined ? "unknown" : String(content))); return td; }
-function row(cells, cls) { const tr = el("tr", undefined, cls); tr.append(...cells); return tr; }
-function fill(id, rows, empty) { $(id).replaceChildren(...(rows.length ? rows : [row([cell(empty)])])); }
-function options(select, values) {
-  const chosen = select.value;
-  select.replaceChildren(...["all", ...values].map(v => { const o = el("option", v); o.value = v; return o; }));
-  if (values.includes(chosen)) select.value = chosen;
-}
-function processRow(p) {
-  const status = el("div");
-  status.append(el("span", p.status, "badge " + p.status.split(" ")[0]));
-  p.reasons.forEach(r => status.append(el("div", r, "why")));
-  return row([cell(p.name), cell(status), cell(p.state), cell(p.since || "-"), cell(p.restarts), cell(p.config === null ? null : "v" + p.config + (data.version === null ? "" : " (Redis v" + data.version + ")")),
-    cell(p.processing), cell(p.last || "-")]);
-}
-function trendText(t) {
-  if (t.bias === null) return t.name;
-  return t.name + " " + ({up: "▲", down: "▼", flat: "–"}[t.bias] || "?") + (t.stale ? " (stale, row of " + t.stale + ")" : "");
-}
-function strategyRow(s) {
-  const links = el("span");
-  if (s.view) {
-    const query = "?" + new URLSearchParams({strategy: s.view, symbol: s.symbol});
-    const chart = el("a", "chart"), audit = el("a", "audit");
-    chart.href = "/" + query; audit.href = "/audit" + query;
-    links.append(chart, document.createTextNode(" · "), audit);
+const SHORT = {ma_cross: "MA", combo: "CB"};
+const rank = s => (Object.keys(SHORT).indexOf(s.strategy) + 1) || 99; // cell order = legend order
+const BAD = ["ERROR", "CHECK", "UNKNOWN"];
+let data = null, lost = false, selected = null, view = "grid";
+const expanded = new Set();
+
+function el(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const [key, value] of Object.entries(attrs || {})) {
+    if (value === null || value === undefined || value === false) continue;
+    if (key === "on") e.onclick = value; else if (key === "class") e.className = value; else e.setAttribute(key, value === true ? "" : value);
   }
-  const trends = el("div");
-  s.trends.forEach(t => trends.append(el("span", trendText(t) + "  ", t.stale || t.bias === "?" ? "warn" : "")));
-  return row([cell(s.symbol), cell(s.frame), cell(s.strategy), cell(s.on ? "on" : "off"), cell(trends), cell(s.signal), cell(links)], s.on ? "" : "off");
+  e.append(...kids.flat(Infinity).filter(k => k !== null && k !== undefined && k !== false));
+  return e;
 }
-function drawStrategies() {
-  if (!data || data.strategies === null) { fill("strategies", [], "unknown"); return; }
+const keyOf = s => s.strategy + " " + s.symbol + " " + s.frame;
+const short = s => SHORT[s.strategy] || s.strategy;
+const minutes = frame => ({M: 1, H: 60, D: 1440, W: 10080}[frame[0]] || 1) * Number(frame.slice(1));
+const unique = values => [...new Set(values)];
+const marketOf = symbol => (data.market || []).find(m => m.symbol === symbol);
+const stoppedCandles = m => !!m && m.state.startsWith("no new candle");
+const trendBad = t => t.bias === "?" || t.stale !== null;
+const shortTime = text => text.replace(/:\d\d$/, "");
+
+/* "Cần chú ý": mọi thứ không đọc được hoặc hỏng đều thành một mục; cùng một trạng thái và lý do thì gộp. */
+function attention() {
+  const items = [];
+  const add = (state, what, why, next) => items.push({state, what, why, next});
+  if (data === null) { add("UNKNOWN", "Page server", "cannot be reached", "Check that the chart server is running"); return items; }
+  if (lost) add("UNKNOWN", "Page server", "cannot be reached; the figures below are from " + data.now + " UTC", "Check that the chart server is running");
+  const configDown = data.error !== null;
+  if (configDown) add("UNKNOWN", "Configuration", data.error + "; runners, deployments and candles are not known", "Check that Redis is running and read the chart server log; do not edit config until this clears");
+  const groups = new Map();
+  data.processes.filter(p => BAD.includes(p.status)).forEach(p => {
+    if (configDown && p.reasons.join() === "cannot read the config") return;
+    const why = p.reasons.join("; ") + (p.processing.includes("not current") ? "; " + p.processing : "");
+    const key = p.status + "|" + why;
+    if (!groups.has(key)) groups.set(key, {state: p.status, why, names: []});
+    groups.get(key).names.push(p.name);
+  });
+  const nexts = {ERROR: "Read its log; if the unit is not active, press Start in run_de.sh", CHECK: "Read its log; open Audit for the pairs named", UNKNOWN: "Check what could not be read (systemctl, log, Redis)"};
+  groups.forEach(g => add(g.state, g.names.join(", "), g.why, nexts[g.state]));
+  const market = data.market || [];
+  const unread = market.filter(m => m.state === "unknown").map(m => m.symbol);
+  if (unread.length) add("UNKNOWN", "Candles", "cannot read candles for " + unread.join(", "), "Check the candle Redis");
+  if (market.some(stoppedCandles) && !market.some(m => m.state === "current"))
+    add("CHECK", "Candles", "no symbol has a new candle", "Check the Core feed. DE has no holiday calendar, so it cannot tell a closed market from a broken feed");
+  const strategies = data.strategies || [];
+  const signals = strategies.filter(s => s.signal === "unknown").length;
+  if (signals) add("UNKNOWN", "Signals", "cannot be read for " + signals + " deployment(s)", "Check the result Redis; do not read “no signal” from this page until it clears");
+  const trends = strategies.filter(s => s.on && s.trends.some(trendBad)).length;
+  const covered = data.processes.some(p => BAD.includes(p.status) && data.strategies !== null && strategies.some(s => s.trends.some(t => p.name === "runner " + t.name.split("@")[0])));
+  if (trends && !covered) add("UNKNOWN", "Trend results", "old or unreadable for " + trends + " deployment(s)", "Open Audit for the rows marked old or ?");
+  return items;
+}
+
+function drawAttention() {
+  const items = attention();
+  const worst = items.some(i => i.state === "ERROR") ? "ERROR" : items.length ? "CHECK" : "OK";
+  $("headline").textContent = items.length ? items.length + (items.length > 1 ? " things to look at" : " thing to look at") : "Nothing to do";
+  $("headline").className = "big t-" + worst;
+  const notes = items.map(i => el("div", {class: "note " + i.state}, el("b", {class: "t-" + i.state}, i.state + " · " + i.what), " — " + i.why, el("div", {class: "muted"}, "Next: " + i.next)));
+  $("items").replaceChildren(...(notes.length ? notes : [el("div", {class: "muted s"}, "Processes, candles, trend results and signals were read and show no problem.")]));
+}
+
+function drawProcesses() {
+  const rows = data.processes.flatMap(p => {
+    const open = expanded.has(p.name);
+    const toggle = () => { open ? expanded.delete(p.name) : expanded.add(p.name); draw(); };
+    const main = el("tr", {on: toggle},
+      el("td", {}, el("button", {class: "plain", "data-key": "proc " + p.name, "aria-expanded": String(open)}, (open ? "▾ " : "▸ ") + p.name)),
+      el("td", {}, el("span", {class: "state t-" + p.status.split(" ")[0]}, p.status)),
+      el("td", {class: "muted"}, p.reasons.length ? p.reasons.join("; ") : p.processing));
+    if (!open) return [main];
+    const config = p.config === null ? "unknown" : "v" + p.config + (data.version === null ? "" : " (Redis v" + data.version + ")");
+    const facts = [["unit", p.state], ["since (UTC)", p.since || "-"], ["restarts", p.restarts === null ? "unknown" : p.restarts], ["config", config], ["processing", p.processing], ["last warning/error", p.last || "-"]];
+    return [main, el("tr", {class: "more"}, el("td", {colspan: 3}, facts.map(f => el("div", {}, f[0] + ": " + f[1]))))];
+  });
+  $("processes").replaceChildren(...(rows.length ? rows : [el("tr", {}, el("td", {}, "unknown"))]));
+}
+
+function drawStats() {
+  const stat = (title, value, sub, tone) => el("div", {}, el("div", {class: "muted s"}, title), el("span", {class: "big " + (tone || "")}, value), el("span", {class: "muted s"}, " " + sub));
+  const working = data.processes.filter(p => p.status !== "IDLE (turned off)");
+  const up = working.filter(p => p.status === "OK" || p.status === "RUNNING").length;
+  const idle = data.processes.length - working.length;
+  const known = data.strategies !== null, market = data.market;
+  const unread = (market || []).filter(m => m.state === "unknown").length;
+  $("stats").replaceChildren(
+    stat("Processes", known ? up + "/" + working.length : "?", known ? "OK or RUNNING" + (idle ? ", " + idle + " turned off" : "") : "names come from the config", known && up === working.length ? "" : "t-CHECK"),
+    stat("Candles", market ? market.filter(m => m.state === "current").length + "/" + market.length : "?", market ? "symbols current" + (unread ? ", " + unread + " cannot be read" : "") : "symbols come from the config", !market || unread ? "t-UNKNOWN" : ""),
+    stat("Deployments", known ? data.strategies.filter(s => s.on).length + "/" + data.strategies.length : "?", known ? "turned on" : "config not readable", known ? "" : "t-UNKNOWN"));
+}
+
+function arrow(s, t) {
+  if (!s.on) return el("span", {class: "a"}, "off");
+  const glyph = {up: "▲", down: "▼", flat: "–"}[t.bias] || "?";
+  const tone = t.bias === "?" || t.stale !== null ? "flag" : t.bias === "up" ? "up" : t.bias === "down" ? "down" : "";
+  return el("span", {class: "a " + tone}, glyph);
+}
+function chip(s) {
+  const old = s.on && s.trends.some(t => t.stale !== null);
+  const bad = s.on && (s.trends.some(trendBad) || s.signal === "unknown");
+  const tone = !s.on ? " off" : bad ? " bad" : stoppedCandles(marketOf(s.symbol)) ? " dim" : "";
+  const title = keyOf(s) + (old ? " · one trend result is old" : "") + (s.signal === "unknown" ? " · signal cannot be read" : "");
+  return el("button", {class: "chip" + tone + (selected === keyOf(s) ? " sel" : ""), title, "data-key": "chip " + keyOf(s), on: () => open(keyOf(s))},
+    el("span", {class: "k"}, short(s)), s.on ? s.trends.map(t => arrow(s, t)) : el("span", {}, "off"), old ? el("span", {class: "o"}, "old") : null);
+}
+function gridView() {
+  const frames = unique(data.strategies.map(s => s.frame)).sort((a, b) => minutes(a) - minutes(b));
+  const symbols = data.market ? data.market.map(m => m.symbol) : unique(data.strategies.map(s => s.symbol));
+  const rows = symbols.map(symbol => {
+    const m = marketOf(symbol);
+    const under = stoppedCandles(m) ? el("div", {class: "muted s"}, shortTime(m.state.replace("no new candle", "no candle")))
+      : m && m.state === "unknown" ? el("div", {class: "s t-UNKNOWN"}, "? cannot read candles") : null;
+    return el("tr", {class: stoppedCandles(m) ? "dim" : ""}, el("td", {}, el("b", {}, symbol), under),
+      frames.map(frame => el("td", {}, data.strategies.filter(s => s.symbol === symbol && s.frame === frame).sort((a, b) => rank(a) - rank(b)).map(chip))));
+  });
+  return el("table", {id: "grid"}, el("tbody", {}, el("tr", {}, el("th", {}, ""), frames.map(f => el("th", {}, f))), rows));
+}
+function links(s) {
+  if (!s.view) return [el("span", {class: "muted off-button"}, "chart"), " · ", el("span", {class: "muted off-button"}, "audit")];
+  const query = "?" + new URLSearchParams({strategy: s.view, symbol: s.symbol});
+  return [el("a", {href: "/" + query, "data-key": "chart " + keyOf(s)}, "chart"), " · ", el("a", {href: "/audit" + query, "data-key": "audit " + keyOf(s)}, "audit")];
+}
+function trendWords(s, t) { return t.name + " " + (s.on ? ({up: "▲", down: "▼", flat: "–"}[t.bias] || "?") : "") + (t.stale ? " (stale, row of " + t.stale + ")" : ""); }
+function tableView() {
   const symbol = $("symbol").value, strategy = $("strategy").value, flagged = $("flagged").checked;
-  fill("strategies", data.strategies.filter(s => (symbol === "all" || s.symbol === symbol) && (strategy === "all" || s.strategy === strategy) && (!flagged || s.flag)).map(strategyRow), "no strategy run");
+  const rows = data.strategies.filter(s => (symbol === "all" || s.symbol === symbol) && (strategy === "all" || s.strategy === strategy) && (!flagged || s.flag)).map(s =>
+    el("tr", {}, el("td", {}, s.symbol), el("td", {}, s.frame), el("td", {}, el("button", {class: "plain", "data-key": "row " + keyOf(s), on: () => open(keyOf(s))}, s.strategy)), el("td", {}, s.on ? "on" : "off"),
+      el("td", {}, s.trends.map(t => el("span", {class: s.on && trendBad(t) ? "t-CHECK" : ""}, trendWords(s, t) + "  "))), el("td", {}, s.signal), el("td", {}, links(s))));
+  return el("table", {class: "s"}, el("tbody", {}, el("tr", {}, ["symbol", "frame", "strategy", "on", "trends now", "last final signal (DE, UTC)", "open"].map(h => el("th", {}, h))),
+    rows.length ? rows : el("tr", {}, el("td", {colspan: 7}, "no strategy run"))));
 }
-function draw() {
-  $("state").textContent = "config " + (data.version === null ? "unknown" : "v" + data.version) + " · trading hours " + (data.tradingHours || "unknown") + " · updated " + data.now + " UTC (every 15 s)";
-  $("error").textContent = data.error || "";
-  $("error").style.display = data.error ? "block" : "none";
-  $("summary").textContent = "Summary: " + data.summary.ERROR + " ERROR · " + data.summary.CHECK + " CHECK · " + data.summary.UNKNOWN + " UNKNOWN";
-  $("notes").replaceChildren(...data.notes.map(n => el("div", n)));
-  fill("processes", data.processes.map(processRow), "unknown");
-  fill("market", data.market === null ? [] : data.market.map(m => row([cell(m.symbol), cell(m.frame), cell(m.close), cell(m.state)])), "unknown");
-  if (data.strategies !== null) {
-    options($("symbol"), [...new Set(data.strategies.map(s => s.symbol))].sort());
-    options($("strategy"), [...new Set(data.strategies.map(s => s.strategy))].sort());
+function options(select, values) {
+  const chosen = select.value, wanted = ["all", ...values];
+  if ([...select.options].map(o => o.value).join() === wanted.join()) return;
+  select.replaceChildren(...wanted.map(v => el("option", {value: v}, v)));
+  if (wanted.includes(chosen)) select.value = chosen;
+}
+function drawDeployments() {
+  $("as-grid").classList.toggle("on", view === "grid");
+  $("as-table").classList.toggle("on", view === "table");
+  $("filters").hidden = view !== "table";
+  if (data.strategies === null) { $("deployments").replaceChildren(el("p", {class: "muted"}, "Deployments are unknown: the configuration could not be read. An empty grid would look like “no strategy”.")); return; }
+  options($("symbol"), unique(data.strategies.map(s => s.symbol)).sort());
+  options($("strategy"), unique(data.strategies.map(s => s.strategy)).sort());
+  $("deployments").replaceChildren(view === "grid" ? gridView() : tableView());
+}
+
+function drawCandles() {
+  const rows = (data.market || []).map(m => el("tr", {}, el("td", {}, m.symbol), el("td", {}, m.frame), el("td", {}, m.close || "unknown"), el("td", {class: m.state === "unknown" ? "t-UNKNOWN" : ""}, m.state)));
+  $("market").replaceChildren(el("tr", {}, ["symbol", "time frame", "newest candle close (UTC)", "state"].map(h => el("th", {}, h))), ...(rows.length ? rows : [el("tr", {}, el("td", {colspan: 4}, "unknown"))]));
+}
+
+function drawLatest() {
+  if (data.strategies === null) { $("latest").replaceChildren(el("div", {}, "unknown")); return; }
+  const unread = data.strategies.filter(s => s.signal === "unknown").length;
+  const rows = data.strategies.filter(s => s.last).sort((a, b) => b.last.time.localeCompare(a.last.time)).slice(0, 10).map(s =>
+    el("tr", {}, el("td", {class: s.last.side === "BUY" ? "up" : "down"}, (s.last.side === "BUY" ? "▲ " : "▼ ") + s.last.side),
+      el("td", {}, el("button", {class: "plain", "data-key": "last " + keyOf(s), on: () => open(keyOf(s))}, s.symbol + " " + s.frame + " " + short(s))),
+      el("td", {class: "muted", title: s.last.time}, s.last.time.slice(8, 10) + "/" + s.last.time.slice(5, 7) + " " + s.last.time.slice(11, 16)),
+      el("td", {class: "muted"}, s.last.valid ? "valid" : "expired")));
+  $("latest").replaceChildren(
+    unread ? el("div", {class: "note"}, "unknown: the signals of " + unread + " deployment(s) could not be read") : "",
+    rows.length ? el("table", {class: "s"}, el("tbody", {}, rows)) : el("div", {class: "muted s"}, unread ? "" : "none kept (last 7 days)"));
+}
+
+function facts(s) {
+  const found = [], market = marketOf(s.symbol);
+  if (!s.on) found.push("This deployment is turned off.");
+  if (market && market.state === "unknown") found.push("The candles of " + s.symbol + " cannot be read.");
+  if (stoppedCandles(market)) found.push("No new candle for " + s.symbol + " (" + market.state + "), so nothing new can be decided.");
+  const names = ["runner " + s.strategy, ...s.trends.map(t => "runner " + t.name.split("@")[0]), "publisher"];
+  data.processes.filter(p => s.on && names.includes(p.name) && BAD.includes(p.status)).forEach(p => found.push(p.name + " is " + p.status + ": " + p.reasons.join("; ")));
+  if (s.on) {
+    s.trends.filter(t => t.stale !== null).forEach(t => found.push(t.name + " is old (row of " + t.stale + ")."));
+    s.trends.filter(t => t.bias === "?").forEach(t => found.push(t.name + " cannot be read."));
+    const known = s.trends.filter(t => t.bias !== "?").map(t => t.bias);
+    if (known.includes("flat")) found.push("A trend is flat now; a signal is published only when every trend agrees with it.");
+    else if (unique(known).length > 1) found.push("The trends point in opposite directions now; a signal is published only when every trend agrees with it.");
   }
-  drawStrategies();
+  if (!found.length) found.push("Nothing on this page blocks a signal. The strategy may simply not have produced one.");
+  return found;
 }
+function drawDrawer() {
+  $("drawer").hidden = selected === null;
+  if (selected === null) return;
+  const s = data && data.strategies ? data.strategies.find(each => keyOf(each) === selected) : undefined;
+  $("drawer-title").textContent = selected;
+  if (!s) {
+    $("drawer-body").replaceChildren(el("div", {class: "note"}, data && data.strategies === null ? "The configuration cannot be read, so this deployment is unknown." : "This deployment is no longer in the config."));
+    $("drawer-foot").replaceChildren();
+    return;
+  }
+  $("drawer-title").textContent = s.symbol + " " + s.frame + " · " + s.strategy;
+  const heading = s.signal === "unknown" ? "The signal cannot be read" : s.last ? "State now" : "Why is there no signal?";
+  $("drawer-body").replaceChildren(
+    el("table", {class: "s"}, el("tbody", {}, s.trends.map(t => el("tr", {}, el("td", {}, t.name), el("td", {class: t.bias === "up" && !t.stale ? "up" : t.bias === "down" && !t.stale ? "down" : s.on && trendBad(t) ? "t-CHECK" : ""}, trendWords(s, t).slice(t.name.length + 1) || (s.on ? "" : "off")))))),
+    el("div", {}, "Last final signal: ", el("b", {class: s.last ? (s.last.side === "BUY" ? "up" : "down") : ""}, s.signal)),
+    el("div", {}, el("b", {}, heading), facts(s).map(f => el("div", {class: "note"}, f))),
+    el("div", {class: "muted s"}, "This page does not know the reason for a particular candle. Audit shows it step by step."));
+  $("drawer-foot").replaceChildren(el("span", {}, links(s)), el("a", {href: "http://127.0.0.1:8519/", "data-key": "config"}, "Open Config (not preselected)"));
+}
+
+/* Vẽ lại mà không mất chỗ đang đứng: con trỏ bàn phím theo data-key, chỗ cuộn của trang và của ngăn. */
+function draw() {
+  const active = document.activeElement && document.activeElement.getAttribute("data-key");
+  const y = window.scrollY, inner = $("drawer-body").scrollTop;
+  drawAttention();
+  if (data !== null) {
+    $("state").textContent = "config " + (data.version === null ? "unknown" : "v" + data.version) + " · trading hours " + (data.tradingHours || "unknown") + " · updated " + data.now + " UTC (every 15 s)";
+    drawProcesses(); drawStats(); drawDeployments(); drawCandles(); drawLatest();
+  } else $("state").textContent = "no data yet";
+  drawDrawer();
+  window.scrollTo(window.scrollX, y);
+  $("drawer-body").scrollTop = inner;
+  if (active) { const again = document.querySelector('[data-key="' + CSS.escape(active) + '"]'); if (again && again !== document.activeElement) again.focus({preventScroll: true}); }
+}
+let opener = null;
+function open(key) {
+  const from = document.activeElement && document.activeElement.getAttribute("data-key");
+  opener = from || "chip " + key;
+  selected = key;
+  draw();
+  $("close").focus({preventScroll: true});
+}
+function close() {
+  if (selected === null) return;
+  selected = null;
+  draw();
+  const back = document.querySelector('[data-key="' + CSS.escape(opener) + '"]');
+  if (back) back.focus({preventScroll: true});
+}
+
 async function load() {
   try {
     const response = await fetch("/api/overview", {signal: AbortSignal.timeout(30000)});
     const body = await response.json();
     if (!response.ok) throw new Error(body.error || response.statusText);
-    data = body;
-    document.body.classList.remove("stale");
-    draw();
+    data = body; lost = false;
   } catch (e) {
-    document.body.classList.add("stale");
-    $("error").textContent = "Cannot reach the page server; the figures below are from " + (data ? data.now + " UTC" : "no earlier update") + ".";
-    $("error").style.display = "block";
+    lost = true;
   }
+  document.body.classList.toggle("stale", lost);
+  draw();
 }
 let busy = false;
 async function tick() { if (document.hidden || busy) return; busy = true; try { await load(); } finally { busy = false; } }
-for (const id of ["symbol", "strategy", "flagged"]) $(id).onchange = drawStrategies;
+$("close").onclick = close;
+$("as-grid").onclick = () => { view = "grid"; draw(); };
+$("as-table").onclick = () => { view = "table"; draw(); };
+for (const id of ["symbol", "strategy", "flagged"]) $(id).onchange = () => draw();
+document.addEventListener("keydown", e => { if (e.key === "Escape") close(); });
 document.addEventListener("visibilitychange", tick);
 setInterval(tick, REFRESH_MS);
 load();

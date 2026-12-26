@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>de audit</title>
+<style id="de-frame">/*de-frame*/</style>
 <style>
   :root { --ok: #22c55e; --info: #60a5fa; --warn: #eab308; --bad: #ef4444; --na: #64748b; --line: #1e293b; --muted: #94a3b8; }
   html, body { margin: 0; padding: 0; min-height: 100%; }
@@ -12,10 +13,6 @@
   #controls select, #controls input { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; border-radius: 4px; padding: 4px 6px; font-size: 13px; }
   #controls input[type=number] { width: 70px; }
   #controls button { background: #2563eb; color: #fff; border: none; border-radius: 4px; padding: 5px 12px; font-size: 13px; cursor: pointer; }
-  #nav { font-size: 13px; color: var(--muted); }
-  #nav b { color: #e2e8f0; }
-  #nav a { color: #60a5fa; text-decoration: none; }
-  #nav a:hover { text-decoration: underline; }
   .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--na); }
   .dot.ok { background: var(--ok); }
   .dot.bad { background: var(--bad); }
@@ -80,8 +77,8 @@
 </style>
 </head>
 <body>
+<nav class="de-bar"><span class="de-brand">DE</span><a href="/overview">Overview</a><a id="nav-chart" href="/">Chart</a><span class="de-here" aria-current="page">Audit</span><a id="nav-stats" href="/stats">Stats</a><a href="http://127.0.0.1:8519/">Config</a></nav>
 <div id="controls">
-  <span id="nav"><a href="/overview">Overview</a> &middot; <a id="nav-chart" href="/">&larr; Chart</a> &middot; <b>Audit</b> &middot; <a id="nav-stats" href="/stats">Stats &rarr;</a> &middot; <a href="http://127.0.0.1:8519/">Config</a></span>
   <label>Strategy <select id="strategy"></select></label>
   <label>Symbol <select id="symbol"></select></label>
   <label>Bars <input id="bars" type="number" step="50"></label>
