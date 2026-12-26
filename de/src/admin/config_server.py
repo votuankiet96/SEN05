@@ -186,7 +186,8 @@ def create_app(local: dict[str, Any] | None = None, *, port: int = DEFAULT_PORT,
         return found
 
     def index() -> Response:
-        return Response((_HERE / "config_page.html").read_text(encoding="utf-8").replace("__TOKEN__", token), mimetype="text/html")
+        page_text = (_HERE / "config_page.html").read_text(encoding="utf-8").replace("/*de-frame*/", (_HERE.parent / "chart" / "frame.css").read_text(encoding="utf-8"), 1)
+        return Response(page_text.replace("__TOKEN__", token), mimetype="text/html")
 
     def health() -> Response:
         return _json({"status": "ok", "page": "config"})

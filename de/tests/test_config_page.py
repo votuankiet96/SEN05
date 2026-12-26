@@ -401,3 +401,15 @@ def test_R2_ghi_van_tung_lan_mot(empty, monkeypatch: pytest.MonkeyPatch) -> None
     for thread in threads:
         thread.join(30)
     assert sorted(codes) == [200, 409] and most == [1] and rc.read_version(client, PREFIX) == 2  # lần sau thấy phiên bản đã đổi
+
+
+def test_giao_dien_dung_khung_chung_va_khong_dung_tai_nguyen_ngoai(empty) -> None:
+    """TASK-DE-20261226-001: hành vi trong trình duyệt kiểm bằng script ở evidence; đây chỉ là phần máy chủ và chữ."""
+    _, page = empty
+    text = page.get("/").get_data(as_text=True)
+    frame = (Path(config_server.__file__).parents[1] / "chart" / "frame.css").read_text(encoding="utf-8")
+    assert frame in text and "/*de-frame*/" not in text and "__TOKEN__" not in text
+    assert set(re.findall(r'(?:href|src)="(https?://[^/"]+)', text)) == {"http://127.0.0.1:8518"} and "<script src" not in text and "@import" not in text and "url(" not in text
+    assert "innerHTML" not in text and "insertAdjacentHTML" not in text
+    assert "undo restores it turned off" in text and "it is NOT KNOWN whether this change was written" in text
+    assert "Remove: turn it off first" in text and "The copy will be created ON" in text

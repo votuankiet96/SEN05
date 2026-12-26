@@ -1,134 +1,499 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>DE configuration</title>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>DE configuration</title>
+<style id="de-frame">/*de-frame*/</style>
 <style>
- body{font:14px system-ui,sans-serif;margin:16px;max-width:1100px}
- table{border-collapse:collapse;margin:8px 0}td,th{border:1px solid #ccc;padding:3px 8px;text-align:left}
- fieldset{margin:8px 0}label{display:inline-block;margin:2px 10px 2px 0}input{width:6em}
- .note{background:#fff3cd;padding:6px;margin:4px 0}.error{background:#f8d7da;padding:6px}.off{color:#888}
-</style></head><body>
-<h2>DE configuration</h2>
-<p><a href="http://127.0.0.1:8518/overview">Overview</a> &middot; <a href="http://127.0.0.1:8518/">Chart &amp; Audit</a> &middot; config version <b id="version">-</b> &middot; Every change is previewed first. Undo is kept only while this page process runs.</p>
-<p id="replaceWarning">Loading an exported file with <code>--load-config FILE --replace</code> makes every cell skip signals of bars that closed before the load.</p>
-<div id="message"></div>
-<div id="preview"></div>
-<button id="undo" disabled>Undo last change</button>
-<table><thead><tr><th>Strategy run</th><th>Parameters</th><th>Trends</th><th>Order</th><th>Runners</th><th></th></tr></thead><tbody id="rows"></tbody></table>
-<fieldset><legend id="formTitle">Add</legend>
- <div><label>strategy <select id="strategy"></select></label><label>symbol <select id="symbol"></select></label><label>time frame <select id="timeframe"></select></label></div>
- <div id="params"></div>
- <p id="sharedTrend">Two strategies cannot hold different parameters of one trend on the same symbol and time frame: they share it, and the preview lists every strategy run affected.</p>
- <div id="trends"></div><button id="addTrend">+ trend</button>
- <div id="deploy"></div>
- <button id="save">Preview</button> <button id="cancel">Clear form</button>
-</fieldset>
+  :root { --warn: #fbbf24; --err: #ff7b72; --ok: #4ade80; --drawer: 460px; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--de-bg); color: var(--de-text); font: 14px/1.4 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+  main { max-width: 1440px; margin: 0 auto; padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; }
+  body.editing main { max-width: none; margin: 0; padding-right: calc(var(--drawer) + 16px); }
+  h2 { font-size: 18px; margin: 0; }
+  p { margin: 0; }
+  a { color: var(--de-link); }
+  code { font-size: 12px; }
+  .s { font-size: 12px; } .muted { color: var(--de-muted); }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .card { background: var(--de-surface); border-radius: 8px; padding: 12px; min-width: 0; }
+  button, select, input { font: inherit; color: var(--de-text); background: var(--de-raised); border: 1px solid var(--de-line); border-radius: 6px; padding: 4px 12px; }
+  button { cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible, h2:focus-visible { outline: 2px solid var(--de-link); }
+  button.primary { background: #2563eb; border-color: #2563eb; color: #fff; font-weight: 600; }
+  button.link { background: none; border-color: transparent; color: var(--de-link); padding: 0 8px; }
+  body.editing #add { background: var(--de-raised); border-color: var(--de-line); }
+  .note { border-left: 3px solid var(--warn); background: var(--de-raised); padding: 4px 8px; border-radius: 0 4px 4px 0; margin: 2px 0; overflow-wrap: anywhere; }
+  .note.error { border-color: var(--err); }
+  .note.good { border-color: var(--ok); }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { padding: 4px 8px; text-align: left; vertical-align: middle; }
+  th { color: var(--de-muted); font-weight: 500; font-size: 12px; }
+  tr + tr > td { border-top: 1px solid var(--de-line); }
+  #list thead th { position: sticky; top: 0; z-index: 2; background: var(--de-surface); border-bottom: 1px solid var(--de-line); }
+  #list td.nowrap { white-space: nowrap; }
+  .cluster td { vertical-align: top; }
+  .cluster td:first-child { white-space: nowrap; }
+  .cluster td + td { overflow-wrap: anywhere; }
+  #list tr.group button { font-weight: 600; }
+  #list tr.current > td { background: var(--de-raised); }
+  .on { color: var(--ok); font-weight: 600; } .off { color: var(--de-muted); font-weight: 600; }
+  .changed, .problem { color: var(--warn); }
+  .menu { display: inline-block; position: relative; }
+  .menu > div { position: absolute; right: 0; top: 100%; z-index: 3; background: var(--de-raised); border: 1px solid var(--de-line); border-radius: 6px; padding: 8px; white-space: nowrap; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+  body.old #list { opacity: .55; }
+  #drawer { position: fixed; top: 0; right: 0; bottom: 0; z-index: 5; width: var(--drawer); background: var(--de-surface); border-left: 1px solid var(--de-line); box-shadow: -8px 0 24px #0006; display: flex; flex-direction: column; }
+  #drawer .hd { display: flex; gap: 8px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--de-line); }
+  #drawer .hd h2 { flex: 1; overflow-wrap: anywhere; }
+  #drawer .bd { flex: 1; overflow: auto; padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; }
+  #drawer .bd > * { flex: none; }
+  #drawer .ft { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--de-line); max-height: 40vh; overflow: auto; }
+  .fields { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 4px 8px; align-items: center; font-size: 12px; margin: 2px 0; }
+  .fields label { display: contents; }
+  .fields span { color: var(--de-muted); }
+  .fields input, .fields select { width: 100%; }
+</style>
+</head>
+<body>
+<nav class="de-bar"><span class="de-brand">DE</span><a href="http://127.0.0.1:8518/overview">Overview</a><a href="http://127.0.0.1:8518/">Chart</a><a href="http://127.0.0.1:8518/audit">Audit</a><a href="http://127.0.0.1:8518/stats">Stats</a><span class="de-here" aria-current="page">Config</span><span class="de-meta">config version <b id="version">-</b> &middot; <span id="readAt">loading...</span></span></nav>
+<main>
+  <div class="row">
+    <h2>Configuration</h2>
+    <span class="muted s">Every change is previewed first.</span>
+    <label class="s">symbol <select id="fSymbol"></select></label>
+    <label class="s">strategy <select id="fStrategy"></select></label>
+    <button id="add" class="primary" disabled>+ Add</button>
+    <button id="undo" disabled>Undo last change</button>
+    <button id="reload">Reload</button>
+  </div>
+  <div class="muted s">
+    <p id="undoWarning">Undo keeps ONE write, and only while this page process runs; after “turn off” then “remove”, undo restores it turned off.</p>
+    <p id="replaceWarning">Loading an exported file with <code>--load-config FILE --replace</code> makes every cell skip signals of bars that closed before the load.</p>
+    <p id="sharedTrend">Two strategies cannot hold different parameters of one trend on the same symbol and time frame: they share it. The preview names the affected runs that are ON; the form also names those turned off. A trend with a single parameter given another value is a new module.</p>
+  </div>
+  <div id="message" role="status"></div>
+  <div class="card">
+    <div style="text-align:right"><button class="link" id="expand">Expand all</button></div>
+    <table id="list"><thead><tr><th>frame · strategy</th><th>parameters ≠ default</th><th>trends</th><th>order · valid</th><th>state</th><th>runners</th><th>actions</th></tr></thead><tbody id="rows"></tbody></table>
+    <p id="none" class="muted">Reading the config...</p>
+  </div>
+</main>
+<aside id="drawer" hidden aria-labelledby="drawerTitle">
+  <div class="hd"><h2 id="drawerTitle" tabindex="-1"></h2><button class="link" id="close" aria-label="Close">✕</button></div>
+  <div class="bd">
+    <div id="result"></div>
+    <div id="form" hidden>
+      <div id="formNotes"></div>
+      <div class="fields"><label><span>strategy</span><select id="strategy"></select></label><label><span>symbol</span><select id="symbol"></select></label><label><span>time frame</span><select id="timeframe"></select></label></div>
+      <b class="s">Strategy parameters</b><div class="fields" id="params"></div>
+      <div id="trends"></div><button id="addTrend">+ trend</button>
+      <p><b class="s">Order settings (one of validity_seconds / validity_bars)</b></p>
+      <div class="fields"><label><span>order type</span><select id="orderType"></select></label></div>
+      <div class="fields" id="deployNumbers"></div>
+    </div>
+    <div id="preview" hidden></div>
+  </div>
+  <div class="ft">
+    <div id="busy" class="muted s" role="status"></div>
+    <div id="error" role="alert"></div>
+    <div class="row"><button id="save" class="primary">Preview</button><button id="confirm" class="primary">Confirm and write</button><button id="back">Back to form</button><button id="cancel">Cancel</button></div>
+  </div>
+</aside>
 <script>
 "use strict";
 const TOKEN = "__TOKEN__";
 const $ = id => document.getElementById(id);
-let state = null, editing = null;
+const NUMBERS = ["atr_period", "max_shift_bars", "trend_wait_seconds", "validity_seconds", "validity_bars"];
+const NO_ANSWER = "No answer from the page server: it is NOT KNOWN whether this change was written. Check the version and the rows before doing anything else; nothing is sent again by itself.";
+let state = null, readAt = "";
+let form = null;       // {mode: "add"|"edit"|"clone", label, baseline, version, sourceOn, strategy}
+let offer = null;      // bản xem trước đang chờ xác nhận
+let sequence = 0;      // mỗi việc mới làm câu trả lời Preview cũ mất hiệu lực
+let writing = false, opener = null, current = null, menu = null, open = null;
+
 function el(tag, text, cls) { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; }
-function button(text, fn) { const b = el("button", text); b.onclick = fn; return b; }
-function options(select, values) { select.replaceChildren(...values.map(v => { const o = el("option", v); o.value = v; return o; })); }
-function message(text, cls) { $("message").replaceChildren(...[].concat(text).map(t => el("div", t, cls || "note"))); }
+function button(text, fn, cls, key) { const b = el("button", text, cls); b.type = "button"; b.onclick = fn; if (key) b.dataset.key = key; return b; }
+function options(select, values, labels) { select.replaceChildren(...values.map((v, i) => { const o = el("option", labels ? labels[i] : v); o.value = v; return o; })); }
+function notes(box, texts, cls) { box.replaceChildren(...[].concat(texts).filter(Boolean).map(t => el("div", t, cls ? "note " + cls : "note"))); }
+
+/* Trả về {status, data}; status 0 = không nhận được câu trả lời đọc được. */
 async function call(path, body) {
-  const response = await fetch(path, body === undefined ? {} : {method: "POST", headers: {"Content-Type": "application/json", "X-DE-Token": TOKEN}, body: JSON.stringify(body)});
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.error || response.statusText);
-  return data;
+  try {
+    const response = await fetch(path, body === undefined ? {} : {method: "POST", headers: {"Content-Type": "application/json", "X-DE-Token": TOKEN}, body: JSON.stringify(body)});
+    const data = await response.json();
+    return {status: response.status, data};
+  } catch (e) { return {status: 0, data: {error: "Page server cannot be reached"}}; }
 }
-function inputs(box, title, specs, values) {
-  box.replaceChildren(el("span", title + ": "), ...specs.map(spec => {
-    const label = el("label", spec.name + " "), input = el("input");
-    input.dataset.name = spec.name;
+
+/* ---------- đọc và vẽ bảng ---------- */
+async function load() {
+  const got = await call("api/state");
+  if (got.status === 200) {
+    state = got.data; readAt = new Date().toISOString().slice(11, 19) + " UTC";
+    document.body.classList.remove("old");
+    notes($("message"), []);
+    fillFilters();
+  } else {
+    const why = got.data.error || "cannot read the config";
+    document.body.classList.toggle("old", state !== null);
+    notes($("message"), (state === null ? why + ". Nothing is shown because the config was not read." : why + ". The table below is OLD data, read at " + readAt + ".") + " Press Reload to try again.", "error");
+  }
+  draw();
+}
+
+function fillFilters() {
+  for (const [id, values, all] of [["fSymbol", state.choices.symbols, "all symbols"], ["fStrategy", Object.keys(state.choices.strategies), "all strategies"]]) {
+    const kept = $(id).value;
+    options($(id), ["", ...values], [all, ...values]);
+    $(id).value = values.includes(kept) ? kept : "";
+  }
+  if (open === null) open = new Set(state.deploys.slice(0, 1).map(d => d.symbol));
+}
+
+const minutes = frame => ({M: 1, H: 60, D: 1440, W: 10080}[frame[0]] || 1) * Number(frame.slice(1));
+
+/* "default" chỉ khi MỌI trường bằng mặc định của mã (choices); tham số không có mặc định thì hiện giá trị. */
+function differences(d) {
+  const spec = state.choices.strategies[d.trigger.type];
+  if (!spec) return ["unknown strategy " + d.trigger.type];
+  const found = [];
+  const compare = (prefix, params, values) => params.forEach(p => {
+    if (p.default === null || p.default === undefined || String(values[p.name]) !== String(p.default)) found.push(prefix + p.name + " " + values[p.name]);
+  });
+  compare("", spec.params, d.trigger);
+  d.trends.forEach(t => compare(t.name + "@" + t.timeframe + " ", state.choices.trend_types[t.type] || [], t));
+  for (const name of ["order_type", ...NUMBERS]) {
+    const is = d.deploy[name], usual = spec.deploy[name];
+    if (String(is) !== String(usual)) found.push(is === undefined ? name + " not set" : name + " " + is);
+  }
+  return found;
+}
+
+const needed = d => [...new Set([d.trigger.type, ...d.trends.map(t => t.name)])];
+
+function runnerCell(d) {
+  const groups = new Map();
+  for (const name of needed(d)) {
+    const word = state.runners[name] === "not running" ? "runner not running: press Start in run_de.sh" : state.runners[name] || "unknown";
+    if (!groups.has(word)) groups.set(word, []);
+    groups.get(word).push(name);
+  }
+  const cell = el("td");
+  groups.forEach((names, word) => cell.append(el("div", names.join(", ") + ": " + word, word === "running" ? "muted s" : "problem s")));
+  return cell;
+}
+
+function row(d) {
+  const id = d.label.slice(7), on = d.deploy.enabled, tr = el("tr");
+  if (current === d.label) tr.className = "current";
+  tr.dataset.label = d.label;
+  const diff = differences(d);
+  const validity = d.deploy.validity_seconds !== undefined ? d.deploy.validity_seconds + " s" : d.deploy.validity_bars + " bars";
+  const first = el("td", undefined, "nowrap");
+  first.title = d.label;
+  first.append(d.timeframe + " ", el("span", d.trigger.type, "muted s"));
+  const actions = el("td", undefined, "nowrap"), more = el("span", undefined, "menu");
+  const dots = button("⋯", () => { menu = menu === d.label ? null : d.label; draw(); }, "link", "more " + id);
+  dots.title = "More actions for " + id; dots.setAttribute("aria-expanded", String(menu === d.label));
+  more.append(dots);
+  if (menu === d.label) {
+    const list = el("div");
+    list.append(button("Clone", () => openForm("clone", d, "more " + id), "link", "clone " + id));
+    list.append(on ? el("span", "Remove: turn it off first", "muted s") : button("Remove", () => act({action: "remove", deploy_label: d.label}, "more " + id), "link", "remove " + id));
+    more.append(list);
+  }
+  actions.append(button("Edit", () => openForm("edit", d, "edit " + id), "link", "edit " + id),
+    button(on ? "Turn off" : "Turn on", () => act({action: on ? "disable" : "enable", deploy_label: d.label}, "toggle " + id), "link", "toggle " + id), more);
+  tr.append(first,
+    el("td", diff.length ? diff.join(" · ") : "default", diff.length ? "changed" : "muted"),
+    el("td", d.trends.map(t => t.name + "@" + t.timeframe).join(" · ")),
+    el("td", d.deploy.order_type + " · " + validity, "nowrap"),
+    el("td", on ? "ON" : "OFF", on ? "on nowrap" : "off nowrap"),
+    runnerCell(d), actions);
+  return tr;
+}
+
+const anchorRow = () => current && [...$("rows").children].find(tr => tr.dataset.label === current);
+const anchorTop = () => { const found = anchorRow(); return found ? found.getBoundingClientRect().top : null; };
+/* Giữ hàng đang thao tác ở nguyên chỗ khi ngăn mở hay đóng làm bảng đổi bề rộng. */
+function keepRow(before) { const found = anchorRow(); if (found && before !== null) scrollBy(0, found.getBoundingClientRect().top - before); }
+
+function draw(before = anchorTop()) {
+  const focused = document.activeElement && document.activeElement.dataset.key;
+  $("version").textContent = state ? state.version : "-";
+  $("readAt").textContent = state ? "read " + readAt : "not read";
+  $("add").disabled = !state;
+  $("undo").disabled = !(state && state.undo);
+  const shown = state ? state.deploys.filter(d => (!$("fSymbol").value || d.symbol === $("fSymbol").value) && (!$("fStrategy").value || d.trigger.type === $("fStrategy").value)) : [];
+  const symbols = [...new Set(shown.map(d => d.symbol))];
+  const order = state ? state.choices.symbols : [];
+  symbols.sort((a, b) => order.indexOf(a) - order.indexOf(b) || a.localeCompare(b));
+  $("rows").replaceChildren(...symbols.flatMap(symbol => {
+    const mine = shown.filter(d => d.symbol === symbol).sort((a, b) => minutes(a.timeframe) - minutes(b.timeframe) || a.trigger.type.localeCompare(b.trigger.type));
+    const expanded = open.has(symbol) || $("fSymbol").value === symbol;
+    const off = mine.filter(d => !d.deploy.enabled).length;
+    const bad = [...new Set(mine.flatMap(needed))].filter(n => state.runners[n] !== "running");
+    const head = el("tr", undefined, "group"), cell = el("td");
+    cell.colSpan = 7;
+    const toggle = button((expanded ? "▾ " : "▸ ") + symbol, () => { expanded ? open.delete(symbol) : open.add(symbol); draw(); }, "link", "group " + symbol);
+    toggle.setAttribute("aria-expanded", String(expanded));
+    cell.append(toggle, el("span", "  " + mine.length + " deployments · " + (off ? off + " off" : "all on"), "muted s"));
+    if (bad.length) cell.append(el("span", "  runner not running or unknown: " + bad.join(", "), "problem s"));
+    head.append(cell);
+    return [head, ...(expanded ? mine.map(row) : [])];
+  }));
+  $("none").textContent = !state ? "" : state.deploys.length === 0 ? "No deployment in the config yet." : shown.length === 0 ? "No deployment matches the filter. Choose “all symbols” and “all strategies” to see every row." : "";
+  $("expand").textContent = symbols.length && symbols.every(s => open.has(s)) ? "Collapse all" : "Expand all";
+  keepRow(before);
+  if (focused) focusKey(focused);
+}
+function focusKey(key) { const found = [...document.querySelectorAll("[data-key]")].find(e => e.dataset.key === key); if (found) found.focus({preventScroll: true}); return !!found; }
+
+/* ---------- form ---------- */
+function inputs(box, specs, values) {
+  box.replaceChildren(...specs.map(spec => {
+    const label = el("label"), input = el("input");
+    input.dataset.name = spec.name; input.setAttribute("aria-label", spec.name);
     const value = values && values[spec.name] !== undefined ? values[spec.name] : spec.default;
     input.value = value === null || value === undefined ? "" : value;
-    label.append(input); return label;
+    label.append(el("span", spec.name), input); return label;
   }));
 }
 function read(box) { const found = {}; box.querySelectorAll("input").forEach(i => found[i.dataset.name] = i.value); return found; }
+
 function trendRow(values) {
-  const row = el("div"), type = el("select"), frame = el("select"), params = el("span");
+  const row = el("div", undefined, "trend"), type = el("select"), frame = el("select"), params = el("div", undefined, "fields"), shared = el("div", undefined, "shared");
   options(type, Object.keys(state.choices.trend_types)); options(frame, state.choices.timeframes);
   if (values) { type.value = values.type; frame.value = values.timeframe; }
-  else type.value = Object.keys(state.choices.trend_types).find(k => state.choices.trend_types[k].every(p => p.default !== null)) || type.value;
-  const fill = v => inputs(params, "parameters", state.choices.trend_types[type.value], v);
+  else if ($("trends").children.length) frame.value = $("timeframe").value;
+  if (!values) type.value = Object.keys(state.choices.trend_types).find(k => state.choices.trend_types[k].every(p => p.default !== null)) || type.value;
+  const fill = v => inputs(params, state.choices.trend_types[type.value], v);
   type.onchange = () => fill(null);
   fill(values);
-  row.append(el("span", "trend "), type, frame, params, button("remove", () => row.remove()));
-  row.className = "trend";
+  const head = el("div", undefined, "row"), fields = el("div", undefined, "fields");
+  head.append(el("b", "Trend", "s"), button("remove", () => { row.remove(); edited(); }, "link"));
+  const one = el("label"), two = el("label");
+  one.append(el("span", "type"), type); two.append(el("span", "trend time frame"), frame);
+  fields.append(one, two);
+  row.append(head, fields, params, shared);
   $("trends").append(row);
 }
-function deployInputs(values) {
-  const box = $("deploy"), order = el("select");
-  order.id = "orderType"; options(order, state.choices.order_types); order.value = values.order_type;
-  const numbers = el("span");
-  inputs(numbers, "order settings (one of validity_seconds / validity_bars)", ["atr_period", "max_shift_bars", "trend_wait_seconds", "validity_seconds", "validity_bars"].map(name => ({name, default: values[name]})));
-  numbers.id = "deployNumbers";
-  box.replaceChildren(el("span", "order type "), order, numbers);
+
+/* Đúng các trường và kiểu (chuỗi) mà trang trước gửi. */
+function request() {
+  return {
+    action: form.mode === "edit" ? "edit" : "add", deploy_label: form.mode === "edit" ? form.label : null,
+    strategy: $("strategy").value, symbol: $("symbol").value, timeframe: $("timeframe").value, params: read($("params")),
+    trends: [...document.querySelectorAll("#trends .trend")].map(row => { const s = row.querySelectorAll("select"); return {type: s[0].value, timeframe: s[1].value, params: read(row)}; }),
+    deploy: Object.assign({order_type: $("orderType").value}, read($("deployNumbers"))),
+  };
 }
-function fillForm(deploy) {
-  editing = deploy ? deploy.label : null;
-  $("formTitle").textContent = deploy ? "Edit " + deploy.label : "Add";
-  for (const id of ["strategy", "symbol", "timeframe"]) $(id).disabled = !!deploy;
-  if (deploy) { $("strategy").value = deploy.trigger.type; $("symbol").value = deploy.symbol; $("timeframe").value = deploy.timeframe; }
+const dirty = () => form !== null && JSON.stringify(request()) !== form.baseline;
+const mayDiscard = () => !dirty() || window.confirm("Discard the changes you made in this form?");
+
+function fill(values) {
   const spec = state.choices.strategies[$("strategy").value];
-  inputs($("params"), "parameters", spec.params, deploy ? deploy.trigger : null);
+  inputs($("params"), spec.params, values ? values.trigger : null);
   $("trends").replaceChildren();
-  if (deploy) deploy.trends.forEach(t => trendRow(Object.assign({}, t))); else trendRow(null);
-  deployInputs(deploy ? deploy.deploy : spec.deploy);
+  if (values) values.trends.forEach(t => trendRow(t)); else trendRow(null);
+  const deploy = values ? values.deploy : spec.deploy;
+  options($("orderType"), state.choices.order_types); $("orderType").value = deploy.order_type;
+  inputs($("deployNumbers"), NUMBERS.map(name => ({name, default: deploy[name]})), null);
 }
-function showPreview(data) {
-  const box = $("preview");
-  box.replaceChildren(el("h3", "Preview: " + data.action + " (version " + data.version + ")"), ...data.notes.map(n => el("div", n, "note")));
-  const table = el("table");
-  data.clusters.forEach(c => (c.fields.length ? c.fields : [["", "", ""]]).forEach(f => {
-    const tr = el("tr");
-    [c.label, c.status, f[0], f[1] === null ? "-" : f[1], f[2] === null ? "-" : f[2]].forEach(v => tr.append(el("td", v)));
-    table.append(tr);
-  }));
-  box.append(table, button("Confirm and write", () => apply(data.preview_id)), button("Cancel", () => box.replaceChildren()));
-  box.scrollIntoView();
-}
-async function preview(body) { try { message([]); showPreview(await call("api/preview", body)); } catch (e) { $("preview").replaceChildren(); message(e.message, "error"); } }
-async function apply(id) {
-  try {
-    const done = await call("api/apply", {preview_id: id});
-    $("preview").replaceChildren();
-    message(["Written: config version " + done.version + ". Previous config exported as " + done.export + ". " + $("replaceWarning").textContent, ...done.notes]);
-  } catch (e) { $("preview").replaceChildren(); message(e.message, "error"); }
-  await load(false);
-}
-async function load(clear) {
-  try { state = await call("api/state"); } catch (e) { message(e.message, "error"); return; }
-  $("version").textContent = state.version;
-  $("undo").disabled = !state.undo;
-  $("rows").replaceChildren(...state.deploys.map(d => {
-    const tr = el("tr", undefined, d.deploy.enabled ? "" : "off"), actions = el("td");
-    const names = [d.trigger.type, ...d.trends.map(t => t.name)];
-    const skip = new Set(["type", "file", "rev"]);
-    tr.append(el("td", d.label.slice(7) + (d.deploy.enabled ? "" : " (off)")),
-      el("td", Object.entries(d.trigger).filter(e => !skip.has(e[0])).map(e => e.join("=")).join(" ")),
-      el("td", d.trends.map(t => t.name + " " + t.timeframe).join(", ")),
-      el("td", d.deploy.order_type),
-      el("td", names.map(n => n + ": " + (state.runners[n] === "not running" ? "runner not running: press Start in run_de.sh" : state.runners[n])).join(", ")));
-    actions.append(button("edit", () => fillForm(d)),
-      button(d.deploy.enabled ? "turn off" : "turn on", () => preview({action: d.deploy.enabled ? "disable" : "enable", deploy_label: d.label})),
-      button("remove", () => preview({action: "remove", deploy_label: d.label})));
-    tr.append(actions); return tr;
-  }));
-  if (clear) {
-    options($("strategy"), Object.keys(state.choices.strategies)); options($("symbol"), state.choices.symbols); options($("timeframe"), state.choices.timeframes);
-    fillForm(null);
+
+/* Trend dùng chung tính CẢ dòng đang tắt; một hay nhiều tham số lấy từ choices. */
+function sharedNotes() {
+  if (!form) return;
+  const symbol = $("symbol").value;
+  for (const row of document.querySelectorAll("#trends .trend")) {
+    const [type, frame] = row.querySelectorAll("select");
+    const specs = state.choices.trend_types[type.value], params = read(row);
+    const single = specs.length === 1;
+    const name = single ? type.value + params[specs[0].name].trim() : type.value;
+    const users = state.deploys.filter(d => d.label !== (form.mode === "edit" ? form.label : null) && d.symbol === symbol && d.trends.some(t => t.name === name && t.timeframe === frame.value));
+    const who = users.map(d => d.label + (d.deploy.enabled ? "" : " (turned OFF)")).join(", ");
+    notes(row.querySelector(".shared"), !users.length ? [] : name + "@" + frame.value + " is also used by " + users.length + ": " + who + ". "
+      + (single ? "Another value of " + specs[0].name + " makes a new module; they keep this one." : "Changing its parameters changes them too."));
   }
 }
-$("strategy").onchange = () => fillForm(null);
-$("addTrend").onclick = () => trendRow(null);
-$("cancel").onclick = () => load(true);
-$("undo").onclick = () => preview({action: "undo"});
-$("save").onclick = () => preview({
-  action: editing ? "edit" : "add", deploy_label: editing, strategy: $("strategy").value, symbol: $("symbol").value, timeframe: $("timeframe").value, params: read($("params")),
-  trends: [...document.querySelectorAll("#trends .trend")].map(row => { const s = row.querySelectorAll("select"); return {type: s[0].value, timeframe: s[1].value, params: read(row)}; }),
-  deploy: Object.assign({order_type: $("orderType").value}, read($("deployNumbers"))),
+
+const subject = (symbol, frame, strategy) => symbol + " " + frame + " · " + strategy;
+const formTitle = () => ({add: "Add", edit: "Edit", clone: "Clone"})[form.mode] + " · " + subject($("symbol").value, $("timeframe").value, $("strategy").value);
+
+function openForm(mode, d, key) {
+  if (writing || !state || !mayDiscard()) return;
+  current = d ? d.label : null;
+  const before = anchorTop();       // vị trí của CHÍNH hàng sắp sửa, trước khi ngăn làm bảng hẹp lại
+  sequence++; offer = null; menu = null;
+  form = {mode, label: d ? d.label : null, version: state.version, sourceOn: d ? d.deploy.enabled : true};
+  options($("strategy"), Object.keys(state.choices.strategies)); options($("symbol"), state.choices.symbols); options($("timeframe"), state.choices.timeframes);
+  if (d) { $("strategy").value = d.trigger.type; $("symbol").value = d.symbol; $("timeframe").value = d.timeframe; }
+  for (const id of ["strategy", "symbol", "timeframe"]) $(id).disabled = mode === "edit";
+  fill(d);
+  form.baseline = JSON.stringify(request());
+  form.strategy = $("strategy").value;
+  notes($("formNotes"), mode !== "clone" ? [] : ["Clone is an Add with these values copied. Choose another strategy, symbol or time frame: one strategy runs once per symbol and time frame.",
+    ...(form.sourceOn ? [] : ["The source is turned OFF. The copy will be created ON and can publish signals."])]);
+  sharedNotes();
+  show("form", formTitle(), key, before);
+}
+
+/* ---------- ngăn bên phải ---------- */
+function show(part, title, key, before = anchorTop()) {
+  if (key) opener = key;
+  $("drawer").hidden = false; document.body.classList.add("editing");
+  if (title) $("drawerTitle").textContent = title;
+  $("form").hidden = part !== "form"; $("preview").hidden = part !== "preview";
+  $("save").hidden = part !== "form"; $("confirm").hidden = part !== "preview"; $("confirm").disabled = false;
+  $("back").hidden = !(part === "preview" && form); $("cancel").textContent = part === "result" ? "Close" : "Cancel";
+  notes($("error"), []); $("busy").textContent = "";
+  if (part !== "result") notes($("result"), []);
+  draw(before);
+  $("drawerTitle").focus({preventScroll: true});   // không bao giờ đặt sẵn ở Confirm
+}
+
+function close() {
+  if (writing || $("drawer").hidden || !mayDiscard()) return;
+  const before = anchorTop();
+  sequence++; offer = null; form = null;
+  $("drawer").hidden = true; document.body.classList.remove("editing");
+  notes($("result"), []);
+  draw(before);
+  if (!(opener && focusKey(opener)) && !$("add").disabled) $("add").focus({preventScroll: true});
+}
+
+/* Turn on/off, Remove, Undo: không có form, chỉ xem trước rồi xác nhận. */
+function act(body, key) {
+  if (writing || !mayDiscard()) return;
+  current = body.deploy_label || null;
+  const before = anchorTop();
+  sequence++; offer = null; form = null; menu = null;
+  const d = state.deploys.find(x => x.label === current);
+  const what = {disable: "Turn off", enable: "Turn on", remove: "Remove", undo: "Undo last change"}[body.action];
+  $("preview").replaceChildren(el("p", "Asking the server for a preview...", "muted"));
+  show("preview", d ? what + " · " + subject(d.symbol, d.timeframe, d.trigger.type) : what, key, before);
+  $("confirm").hidden = true;
+  preview(body);
+}
+
+async function preview(body) {
+  const mine = ++sequence;
+  offer = null;
+  notes($("error"), []);
+  $("busy").textContent = "Asking the server for a preview...";
+  const got = await call("api/preview", body);
+  if (mine !== sequence) return;      // người dùng đã sửa hay làm việc khác trong lúc chờ
+  $("busy").textContent = "";
+  if (got.status !== 200) {
+    if (!form) $("preview").replaceChildren();
+    notes($("error"), got.data.error || "preview failed", "error");
+    return;
+  }
+  offer = got.data;
+  drawPreview(body);
+  show("preview");
+}
+
+function drawPreview(body) {
+  const data = offer, parts = [el("p", "Preview: " + data.action + " (version " + data.version + "). Nothing is written yet.", "muted s")];
+  const add = (text, cls) => parts.push(el("div", text, cls ? "note " + cls : "note"));
+  if (form && form.version !== data.version) add("The config changed since this form was opened (was version " + form.version + ", now " + data.version + "): check every before value.", "error");
+  data.notes.forEach(n => add(n));
+  if (form && form.mode === "clone" && !form.sourceOn) add("The source is turned OFF. The copy will be created ON and can publish signals.");
+  if (body.action === "remove") add("Undo keeps one write only and brings this back turned OFF.");
+  for (const c of data.clusters) {
+    if (!c.label.startsWith("MODULE:") || c.status === "created") continue;
+    const off = state.deploys.filter(d => !d.deploy.enabled && d.deploy.trends.includes(c.label)).map(d => d.label);
+    if (off.length) add(c.label + " is also used by runs turned OFF: " + off.join(", "));
+  }
+  for (const c of data.clusters) {
+    const table = el("table", undefined, "s"), head = el("tr");
+    ["field", "before", "after"].forEach(h => head.append(el("th", h)));
+    table.append(head);
+    for (const f of c.fields) {
+      const tr = el("tr");
+      [f[0], f[1] === null ? "-" : f[1], f[2] === null ? "-" : f[2]].forEach(v => tr.append(el("td", v)));
+      table.append(tr);
+    }
+    const group = el("div", undefined, "cluster");
+    group.append(el("b", c.label + " — " + c.status, "s"), table);
+    parts.push(group);
+  }
+  $("preview").replaceChildren(...parts);
+}
+
+async function write() {
+  if (writing || !offer) return;
+  writing = true; $("confirm").disabled = true; $("back").disabled = true;
+  $("busy").textContent = "Writing... do not close this page.";
+  const madeLabel = offer.clusters.map(c => c.label).find(l => l.startsWith("DEPLOY:"));
+  const id = offer.preview_id, title = $("drawerTitle").textContent; offer = null; sequence++;
+  const made = form && form.mode !== "edit" ? {symbol: $("symbol").value, label: madeLabel} : null;
+  const got = await call("api/apply", {preview_id: id});
+  writing = false; $("back").disabled = false; $("busy").textContent = "";
+  if (got.status === 200) {
+    const done = got.data;
+    form = null;
+    if (made) { open.add(made.symbol); current = made.label; }
+    show("result", "Written · " + title);
+    notes($("result"), ["Written: config version " + done.version + ". Previous config exported as " + done.export + ". " + $("replaceWarning").textContent, ...done.notes], "good");
+    await load();
+    if (made && anchorRow()) anchorRow().scrollIntoView({block: "center"});   // dòng mới phải thấy được
+    return;
+  }
+  // 503 trên lệnh ghi: Redis có thể đã nhận lệnh trước khi mất kết nối
+  const why = got.status === 0 ? NO_ANSWER : got.status === 503 ? got.data.error + ". It is NOT KNOWN whether this change was written: check the version and the rows." : got.data.error || "the write failed";
+  if (form) show("form"); else { $("preview").replaceChildren(); show("result", "Not confirmed"); }
+  notes($("error"), got.status === 409 ? [why, form ? "Press Preview again." : "Close and start again from the table."] : why, "error");
+  await load();
+}
+
+function edited() {
+  if (!form) return;
+  sequence++; offer = null;
+  notes($("error"), []); $("busy").textContent = "";
+  if (form.mode !== "edit") $("drawerTitle").textContent = formTitle();
+  sharedNotes();
+}
+
+$("form").addEventListener("input", edited);
+$("form").addEventListener("change", e => {
+  if (!form) return;
+  if (e.target === $("strategy")) {
+    const chosen = $("strategy").value;
+    $("strategy").value = form.strategy;
+    if ((form.mode === "clone" || dirty()) && !window.confirm("Changing the strategy replaces the parameters, trends and order settings in this form. Continue?")) return;
+    $("strategy").value = form.strategy = chosen;
+    fill(null);
+  }
+  edited();
 });
-load(true);
-</script></body></html>
+$("addTrend").onclick = () => { trendRow(null); edited(); };
+$("save").onclick = () => preview(request());
+$("confirm").onclick = write;
+$("back").onclick = () => { if (writing) return; sequence++; offer = null; show("form"); };
+$("cancel").onclick = close;
+$("close").onclick = close;
+$("add").dataset.key = "add";
+$("add").onclick = () => openForm("add", null, "add");
+$("undo").dataset.key = "undo";
+$("undo").onclick = () => act({action: "undo"}, "undo");
+$("reload").onclick = () => { if (!writing) load(); };
+$("fSymbol").onchange = $("fStrategy").onchange = () => draw();
+$("expand").onclick = () => {
+  if (!state) return;
+  const all = [...new Set(state.deploys.map(d => d.symbol))];
+  open = new Set(all.every(s => open.has(s)) ? [] : all);
+  draw();
+};
+document.addEventListener("keydown", e => {
+  if (e.key !== "Escape") return;
+  if (menu) { const id = menu.slice(7); menu = null; draw(); focusKey("more " + id); } else close();
+});
+window.addEventListener("beforeunload", e => { if (dirty() || writing) { e.preventDefault(); e.returnValue = ""; } });
+load();
+</script>
+</body>
+</html>
