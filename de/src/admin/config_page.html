@@ -34,10 +34,13 @@
   tr + tr > td { border-top: 1px solid var(--de-line); }
   #list thead th { position: sticky; top: 0; z-index: 2; background: var(--de-surface); border-bottom: 1px solid var(--de-line); }
   #list td.nowrap { white-space: nowrap; }
+  .cluster table { table-layout: fixed; }
+  .cluster th:first-child { width: 34%; }
   .cluster td { vertical-align: top; }
   .cluster td:first-child { white-space: nowrap; }
   .cluster td + td { overflow-wrap: anywhere; }
   #list tr.group button { font-weight: 600; }
+  #list tr.group button, #list td:last-child > button:first-child { padding-left: 0; border-left-width: 0; }
   #list tr.current > td { background: var(--de-raised); }
   .on { color: var(--ok); font-weight: 600; } .off { color: var(--de-muted); font-weight: 600; }
   .changed, .problem { color: var(--warn); }
@@ -46,7 +49,8 @@
   body.old #list { opacity: .55; }
   #drawer { position: fixed; top: 0; right: 0; bottom: 0; z-index: 5; width: var(--drawer); background: var(--de-surface); border-left: 1px solid var(--de-line); box-shadow: -8px 0 24px #0006; display: flex; flex-direction: column; }
   #drawer .hd { display: flex; gap: 8px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--de-line); }
-  #drawer .hd h2 { flex: 1; overflow-wrap: anywhere; }
+  #drawer .hd .head { flex: 1; min-width: 0; }
+  #drawer .hd h2 { overflow-wrap: anywhere; }
   #drawer .bd { flex: 1; overflow: auto; padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; }
   #drawer .bd > * { flex: none; }
   #drawer .ft { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--de-line); max-height: 40vh; overflow: auto; }
@@ -81,7 +85,7 @@
   </div>
 </main>
 <aside id="drawer" hidden aria-labelledby="drawerTitle">
-  <div class="hd"><h2 id="drawerTitle" tabindex="-1"></h2><button class="link" id="close" aria-label="Close">✕</button></div>
+  <div class="hd"><div class="head"><h2 id="drawerTitle" tabindex="-1"></h2><div class="muted s" id="drawerVersion"></div></div><button class="link" id="close" aria-label="Close">✕</button></div>
   <div class="bd">
     <div id="result"></div>
     <div id="form" hidden>
@@ -224,6 +228,7 @@ function draw(before = anchorTop()) {
   const focused = document.activeElement && document.activeElement.dataset.key;
   $("version").textContent = state ? state.version : "-";
   $("readAt").textContent = state ? "read " + readAt : "not read";
+  $("drawerVersion").textContent = !state ? "config not read" : "config version " + state.version + " · read " + readAt + (document.body.classList.contains("old") ? " (OLD data)" : "");
   $("add").disabled = !state;
   $("undo").disabled = !(state && state.undo);
   const shown = state ? state.deploys.filter(d => (!$("fSymbol").value || d.symbol === $("fSymbol").value) && (!$("fStrategy").value || d.trigger.type === $("fStrategy").value)) : [];
@@ -311,6 +316,7 @@ function sharedNotes() {
     const [type, frame] = row.querySelectorAll("select");
     const specs = state.choices.trend_types[type.value], params = read(row);
     const single = specs.length === 1;
+    if (single && params[specs[0].name] === undefined) continue;      // vừa đổi loại: sự kiện "change" gọi lại sau khi thay ô
     const name = single ? type.value + params[specs[0].name].trim() : type.value;
     const users = state.deploys.filter(d => d.label !== (form.mode === "edit" ? form.label : null) && d.symbol === symbol && d.trends.some(t => t.name === name && t.timeframe === frame.value));
     const who = users.map(d => d.label + (d.deploy.enabled ? "" : " (turned OFF)")).join(", ");
@@ -403,9 +409,10 @@ function drawPreview(body) {
   data.notes.forEach(n => add(n));
   if (form && form.mode === "clone" && !form.sourceOn) add("The source is turned OFF. The copy will be created ON and can publish signals.");
   if (body.action === "remove") add("Undo keeps one write only and brings this back turned OFF.");
+  const own = new Set([body.deploy_label, ...data.clusters.map(c => c.label)]);      // chính dòng đang sửa hay xoá
   for (const c of data.clusters) {
     if (!c.label.startsWith("MODULE:") || c.status === "created") continue;
-    const off = state.deploys.filter(d => !d.deploy.enabled && d.deploy.trends.includes(c.label)).map(d => d.label);
+    const off = state.deploys.filter(d => !own.has(d.label) && !d.deploy.enabled && d.deploy.trends.includes(c.label)).map(d => d.label);
     if (off.length) add(c.label + " is also used by runs turned OFF: " + off.join(", "));
   }
   for (const c of data.clusters) {
