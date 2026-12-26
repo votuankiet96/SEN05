@@ -57,7 +57,7 @@
   #drawer .ft { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--de-line); }
   #latest td { white-space: nowrap; padding: 3px 4px; }
   #latest button { text-align: left; }
-  body.stale main { opacity: .55; }
+  body.stale main .card:not(#att) { opacity: .55; }
 </style>
 </head>
 <body>
@@ -142,9 +142,9 @@ function attention() {
   const strategies = data.strategies || [];
   const signals = strategies.filter(s => s.signal === "unknown").length;
   if (signals) add("UNKNOWN", "Signals", "cannot be read for " + signals + " deployment(s)", "Check the result Redis; do not read “no signal” from this page until it clears");
-  const trends = strategies.filter(s => s.on && s.trends.some(trendBad)).length;
-  const covered = data.processes.some(p => BAD.includes(p.status) && data.strategies !== null && strategies.some(s => s.trends.some(t => p.name === "runner " + t.name.split("@")[0])));
-  if (trends && !covered) add("UNKNOWN", "Trend results", "old or unreadable for " + trends + " deployment(s)", "Open Audit for the rows marked old or ?");
+  const listed = new Set(data.processes.filter(p => BAD.includes(p.status)).map(p => p.name));
+  const trends = strategies.filter(s => s.on && s.trends.some(t => trendBad(t) && !listed.has("runner " + t.name.split("@")[0]))).length;
+  if (trends) add("UNKNOWN", "Trend results", "old or unreadable for " + trends + " deployment(s)", "Open Audit for the rows marked old or ?");
   return items;
 }
 
@@ -212,10 +212,10 @@ function gridView() {
   });
   return el("table", {id: "grid"}, el("tbody", {}, el("tr", {}, el("th", {}, ""), frames.map(f => el("th", {}, f))), rows));
 }
-function links(s) {
+function links(s, where = "") { // where: the drawer needs its own focus keys
   if (!s.view) return [el("span", {class: "muted off-button"}, "chart"), " · ", el("span", {class: "muted off-button"}, "audit")];
   const query = "?" + new URLSearchParams({strategy: s.view, symbol: s.symbol});
-  return [el("a", {href: "/" + query, "data-key": "chart " + keyOf(s)}, "chart"), " · ", el("a", {href: "/audit" + query, "data-key": "audit " + keyOf(s)}, "audit")];
+  return [el("a", {href: "/" + query, "data-key": "chart " + keyOf(s) + where}, "chart"), " · ", el("a", {href: "/audit" + query, "data-key": "audit " + keyOf(s) + where}, "audit")];
 }
 function trendWords(s, t) { return t.name + " " + (s.on ? ({up: "▲", down: "▼", flat: "–"}[t.bias] || "?") : "") + (t.stale ? " (stale, row of " + t.stale + ")" : ""); }
 function tableView() {
@@ -277,24 +277,25 @@ function facts(s) {
   if (!found.length) found.push("Nothing on this page blocks a signal. The strategy may simply not have produced one.");
   return found;
 }
+const lostNote = () => lost ? el("div", {class: "note UNKNOWN"}, "Page server cannot be reached; these figures are old, from " + data.now + " UTC.") : null;
 function drawDrawer() {
   $("drawer").hidden = selected === null;
   if (selected === null) return;
   const s = data && data.strategies ? data.strategies.find(each => keyOf(each) === selected) : undefined;
   $("drawer-title").textContent = selected;
   if (!s) {
-    $("drawer-body").replaceChildren(el("div", {class: "note"}, data && data.strategies === null ? "The configuration cannot be read, so this deployment is unknown." : "This deployment is no longer in the config."));
+    $("drawer-body").replaceChildren(...[lostNote(), el("div", {class: "note"}, data && data.strategies === null ? "The configuration cannot be read, so this deployment is unknown." : "This deployment is no longer in the config.")].filter(Boolean));
     $("drawer-foot").replaceChildren();
     return;
   }
   $("drawer-title").textContent = s.symbol + " " + s.frame + " · " + s.strategy;
   const heading = s.signal === "unknown" ? "The signal cannot be read" : s.last ? "State now" : "Why is there no signal?";
-  $("drawer-body").replaceChildren(
+  $("drawer-body").replaceChildren(...[lostNote(),
     el("table", {class: "s"}, el("tbody", {}, s.trends.map(t => el("tr", {}, el("td", {}, t.name), el("td", {class: t.bias === "up" && !t.stale ? "up" : t.bias === "down" && !t.stale ? "down" : s.on && trendBad(t) ? "t-CHECK" : ""}, trendWords(s, t).slice(t.name.length + 1) || (s.on ? "" : "off")))))),
     el("div", {}, "Last final signal: ", el("b", {class: s.last ? (s.last.side === "BUY" ? "up" : "down") : ""}, s.signal)),
     el("div", {}, el("b", {}, heading), facts(s).map(f => el("div", {class: "note"}, f))),
-    el("div", {class: "muted s"}, "This page does not know the reason for a particular candle. Audit shows it step by step."));
-  $("drawer-foot").replaceChildren(el("span", {}, links(s)), el("a", {href: "http://127.0.0.1:8519/", "data-key": "config"}, "Open Config (not preselected)"));
+    el("div", {class: "muted s"}, "This page does not know the reason for a particular candle. Audit shows it step by step.")].filter(Boolean));
+  $("drawer-foot").replaceChildren(el("span", {}, links(s, " drawer")), el("a", {href: "http://127.0.0.1:8519/", "data-key": "config"}, "Open Config (not preselected)"));
 }
 
 /* Vẽ lại mà không mất chỗ đang đứng: con trỏ bàn phím theo data-key, chỗ cuộn của trang và của ngăn. */
